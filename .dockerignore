@@ -1,0 +1,13 @@
+node_modules
+.git
+.github
+.next
+.vercel
+.env
+.env.*
+playwright-report
+test-results
+archived_project
+mockups
+docs
+*.log

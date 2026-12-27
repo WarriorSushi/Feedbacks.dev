@@ -14,6 +14,11 @@ import {
 } from '@feedbacks/shared';
 import { ProductUpdatesController } from './product-updates';
 import { acquireOverlay, releaseOverlay } from './overlay-coordinator';
+import {
+  getIdentifiedCustomer,
+  installFlightRecorder,
+  snapshotTelemetry,
+} from './flight-recorder';
 
 // ---- Helpers ----
 
@@ -137,6 +142,7 @@ class FeedbacksWidget {
   constructor(config: WidgetConfig, options: WidgetRuntimeOptions = {}) {
     this.cfg = { position: 'bottom-right', embedMode: 'modal', ...config };
     this.manualPresentation = options.manualPresentation === true;
+    installFlightRecorder();
     this.boot();
   }
 
@@ -849,6 +855,9 @@ class FeedbacksWidget {
       try {
         const submissionId = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined;
         const captchaToken = container.querySelector<HTMLInputElement>(`#fb-captcha-token-${id}`)?.value || '';
+        const telemetry = snapshotTelemetry();
+        const customer = getIdentifiedCustomer();
+        const effectiveEmail = email || customer?.email || '';
         let response: FeedbackResponse;
 
         if (file || this.screenshotData) {
@@ -857,11 +866,13 @@ class FeedbacksWidget {
           if (submissionId) fd.append('submissionId', submissionId);
           if (this.cfg.submissionContext) fd.append('submissionContext', this.cfg.submissionContext);
           fd.append('message', message);
-          if (email) fd.append('email', email);
+          if (effectiveEmail) fd.append('email', effectiveEmail);
           fd.append('url', sanitizeFeedbackPageUrl(window.location.href));
           fd.append('userAgent', navigator.userAgent);
           if (this.selectedCategory) fd.append('type', this.selectedCategory);
           if (this.selectedRating) fd.append('rating', String(this.selectedRating));
+          if (telemetry) fd.append('telemetry', JSON.stringify(telemetry));
+          if (customer) fd.append('customer', JSON.stringify(customer));
           if (this.screenshotData) fd.append('screenshot', this.dataUrlToBlob(this.screenshotData), 'screenshot.jpg');
           if (this.screenshotDiagnostic) {
             fd.append('screenshotCaptureErrorCode', this.screenshotDiagnostic.code);
@@ -877,11 +888,13 @@ class FeedbacksWidget {
             submissionId,
             submissionContext: this.cfg.submissionContext,
             message,
-            email: email || undefined,
+            email: effectiveEmail || undefined,
             url: sanitizeFeedbackPageUrl(window.location.href),
             userAgent: navigator.userAgent,
             type: this.selectedCategory || undefined,
             rating: this.selectedRating || undefined,
+            telemetry,
+            customer: customer || undefined,
             screenshot: this.screenshotData || undefined,
             screenshotCaptureErrorCode: this.screenshotDiagnostic?.code,
             screenshotCaptureErrorMessage: this.screenshotDiagnostic?.message,

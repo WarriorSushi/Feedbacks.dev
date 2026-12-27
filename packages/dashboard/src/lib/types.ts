@@ -1,25 +1,32 @@
 import type {
+  ApiKeyPresetId,
   BillingStatus,
   EntitlementSet,
   FeedbackPriority,
   FeedbackStatus,
   FeedbackType,
   PlanTier,
+  ProjectApiScope,
   SavedWidgetConfig,
   UsageSnapshot,
+  WidgetTelemetryPayload,
 } from '@feedbacks/shared'
 import type { BoardAnnouncement, BoardBranding, BoardVisibility } from '@/lib/public-board'
 
 export type {
+  ApiKeyPresetId,
   BillingStatus,
   EntitlementSet,
   FeedbackPriority,
   FeedbackStatus,
   FeedbackType,
+  FeedbacksIdentifyPayload,
   PlanTier,
+  ProjectApiScope,
   QuotaErrorCode,
   SavedWidgetConfig,
   UsageSnapshot,
+  WidgetTelemetryPayload,
 } from '@feedbacks/shared'
 
 export interface Project {
@@ -125,12 +132,67 @@ export interface Feedback {
   agent_name: string | null
   agent_session_id: string | null
   structured_data: StructuredFeedbackData | null
+  telemetry?: WidgetTelemetryPayload | null
+  end_user_id?: string | null
+  customer_mrr_cents?: number
+  customer_plan?: string | null
+  customer_company?: string | null
+  signal_id?: string | null
   resolved_at: string | null
   read_at: string | null
   created_at: string
   updated_at: string
   // Joined
   projects?: Pick<Project, 'id' | 'name'>
+}
+
+export interface FeedbackSignal {
+  id: string
+  project_id: string
+  title: string
+  summary: string | null
+  category: FeedbackType
+  status: 'open' | 'planned' | 'in_progress' | 'shipped' | 'closed'
+  priority: FeedbackPriority
+  feedback_count: number
+  vote_count: number
+  total_mrr_cents: number
+  impact_score: number
+  keywords: string[]
+  external_issue_provider: 'github' | 'linear' | null
+  external_issue_id: string | null
+  external_issue_url: string | null
+  shipped_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface ProjectApiKeySummary {
+  id: string
+  project_id: string
+  name: string
+  description: string | null
+  preset: ApiKeyPresetId
+  key_last_four: string
+  scopes: ProjectApiScope[]
+  rate_limit_per_min: number
+  request_count: number
+  created_at: string
+  expires_at: string | null
+  revoked_at: string | null
+  last_used_at: string | null
+}
+
+export interface McpToolLogEntry {
+  id: string
+  project_id: string
+  api_key_id: string | null
+  key_name: string
+  tool_name: string
+  status: 'ok' | 'error' | 'denied'
+  duration_ms: number
+  summary: string | null
+  created_at: string
 }
 
 export interface FeedbackAttachment {

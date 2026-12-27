@@ -408,13 +408,12 @@ export default function SettingsPage() {
         <section className="grid gap-6 p-5 sm:p-6 md:grid-cols-[150px_minmax(0,1fr)]">
           <div>
             <h2 className="font-semibold">Appearance</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Choose the calm light UI, focused dark UI, Windows 98, or your device preference.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Choose light mode, dark mode, or follow your device preference.</p>
           </div>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Appearance">
             {([
               ['light', 'Light'],
               ['dark', 'Dark'],
-              ['windows98', 'Windows 98'],
               ['system', 'Device'],
             ] as const).map(([value, label]) => (
               <Button

@@ -80,7 +80,7 @@ export default async function RootLayout({
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
-          themes={['light', 'dark', 'windows98']}
+          themes={['light', 'dark']}
           enableSystem
           disableTransitionOnChange
           nonce={nonce}

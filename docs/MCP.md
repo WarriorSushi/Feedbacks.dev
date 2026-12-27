@@ -1,92 +1,109 @@
-# feedbacks.dev MCP Setup
+# feedbacks.dev Remote MCP & Agent Setup
 
-This guide shows how to connect AI agents to feedbacks.dev through the versioned MCP server package hosted by feedbacks.dev.
+Connect ChatGPT, Claude.ai, Claude Code, Cursor, Windsurf, or your own customer support chatbots directly to **feedbacks.dev** over **Streamable HTTP** (`https://app.feedbacks.dev/api/mcp`) using named, least-privilege project API keys.
 
-The MCP server talks to the hosted REST API with a project API key. It does not need direct Supabase access.
-
-## Requirements
-
-- Node.js 20 or newer
-- A feedbacks.dev project API key
-- API access enabled for the account plan
-
-Project API keys are for trusted backends, CLIs, and agent configuration. Do not put them in public browser code. The browser widget uses the separate browser-safe project key in the generated install snippet.
-
-Hosted API URL:
+## Hosted Remote MCP Endpoint (Recommended - Zero Local Install)
 
 ```text
-https://app.feedbacks.dev
+https://app.feedbacks.dev/api/mcp
 ```
 
-Private/internal deployments can replace that URL with their own dashboard, API, widget, and public-board origin.
+Authenticate using either header:
 
-## Available Tools
+```text
+Authorization: Bearer fb_live_your_scoped_key
+X-API-Key: fb_live_your_scoped_key
+```
 
-- `submit_feedback` - submit a bug, idea, praise, or question
-- `submit_test_feedback` - submit a small verification item to the project inbox
-- `list_projects` - list the project attached to this API key
-- `get_project_setup_packet` - fetch exact install snippets, endpoints, and verification steps
-- `verify_widget_install` - inspect a reachable page for the widget and report inbox status
-- `list_feedback` - list recent feedback with optional filters
-- `search_feedback` - search feedback by keyword
-- `update_feedback_status` - update status, priority, or tags
-- `get_project_stats` - read project-level feedback statistics
+Create separate, least-privilege keys per bot or developer in **Dashboard -> Remote MCP & API Hub**:
 
-## Quick Smoke Test
+| Preset | Scopes Included | Best For |
+| :--- | :--- | :--- |
+| **Support Chatbot** | `feedback:read`, `feedback:write`, `board:read`, `updates:read`, `signals:read` | Customer-facing bots checking known issues & logging deduplicated requests |
+| **AI Coding Agent** | `feedback:read`, `feedback:write`, `signals:read`, `signals:write`, `agent:specs`, `updates:read`, `updates:write`, `project:read`, `setup:read` | Claude Code, Cursor, Codex, Devin |
+| **Analytics & Digest Bot** | `feedback:read`, `signals:read`, `board:read`, `updates:read`, `analytics:read`, `project:read` | Read-only executive product briefs in ChatGPT / Claude.ai / Slack |
+| **Full Automation** | All 13 project scopes | Trusted internal pipelines |
 
-From a terminal:
+## Available Remote MCP Tools (15 Tools)
+
+### Chatbot & Support Tools
+- `check_known_issues` - Match a user's bug or question against tracked issues, returning status and official team replies before escalating
+- `submit_or_upvote_feedback` - Submit new feedback or automatically deduplicate & upvote an existing request while attaching customer plan/MRR
+- `get_public_roadmap` - Read public voting board items sorted by votes
+- `get_recent_releases` - Read published What's New changelog updates so chatbots can tell users what recently shipped
+
+### AI Coding Agent Tools
+- `get_agent_fix_packet` - Compile an executable engineering spec (Markdown + JSON) with user quotes, MRR impact, captured console errors, failed API requests, and breadcrumbs
+- `list_top_signals` - List clustered product signals ranked by revenue-weighted Impact Score
+- `mark_shipped_and_notify` - Close the loop by marking a feedback item or signal shipped and posting a public team reply
+- `draft_release_note` - Draft a What's New release note for review
+
+### Triage, Search & Analytics Tools
+- `get_project_overview` - Project stats, unread counts, average rating, and top MRR signals
+- `list_feedback` - Filter feedback by status, type, priority, minimum customer MRR, and keyword
+- `get_feedback_detail` - Read full feedback details including Flight-Recorder telemetry and team notes
+- `search_feedback` - Search messages, tags, and companies
+- `triage_feedback` - Update status, priority, tags, or post an internal note / public reply
+- `get_analytics_summary` - Velocity, ratings, MRR represented, and top keywords
+- `get_project_setup_packet` - Exact widget install snippet and `Feedbacks.identify()` SDK snippet
+
+## MCP Resources & Prompts
+
+- **Resources**: `feedbacks://project/overview`, `feedbacks://signals/top`, `feedbacks://roadmap/public`, `feedbacks://releases/recent`
+- **Prompts**: `triage_inbox`, `weekly_product_brief`, `fix_top_bug`
+
+## Quick Connect
+
+### Claude Code (Remote HTTP)
 
 ```bash
-npm exec --yes --package=https://app.feedbacks.dev/mcp/feedbacks-mcp-server-1.0.0.tgz -- feedbacks-mcp --api-key fb_live_your_key
+claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp \
+  --header "Authorization: Bearer fb_live_your_key"
 ```
 
-For private/internal deployments:
-
-```bash
-npm exec --yes --package=https://app.feedbacks.dev/mcp/feedbacks-mcp-server-1.0.0.tgz -- feedbacks-mcp --api-key fb_live_your_key --api-url https://your-app-domain.com
-```
-
-The process is an MCP stdio server, so it waits for a client instead of printing a web page. If the key is missing, it exits with a clear error.
-
-## Claude Code
-
-Claude Code supports project-scoped `.mcp.json` files and environment variable expansion. Official reference: [Connect Claude Code to tools via MCP](https://code.claude.com/docs/en/mcp).
-
-Recommended project config:
+### Remote HTTP for Cursor
 
 ```json
 {
   "mcpServers": {
     "feedbacks": {
-      "type": "stdio",
-      "command": "npm",
-      "args": ["exec", "--yes", "--package=https://app.feedbacks.dev/mcp/feedbacks-mcp-server-1.0.0.tgz", "--", "feedbacks-mcp"],
-      "env": {
-        "FEEDBACKS_API_KEY": "${FEEDBACKS_API_KEY}",
-        "FEEDBACKS_API_URL": "${FEEDBACKS_API_URL:-https://app.feedbacks.dev}"
+      "url": "https://app.feedbacks.dev/api/mcp",
+      "headers": {
+        "Authorization": "Bearer fb_live_your_key"
       }
     }
   }
 }
 ```
 
-Then start Claude Code from the project directory and run:
+### Any Support Chatbot (Direct HTTP JSON-RPC)
 
-```text
-/mcp
+```bash
+curl -X POST https://app.feedbacks.dev/api/mcp \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer fb_live_your_key" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "check_known_issues",
+      "arguments": { "query": "csv export fails" }
+    }
+  }'
 ```
 
-If you prefer CLI setup:
+## Legacy Local Stdio Transport (Optional Fallback)
+
+If your client only supports local stdio MCP servers:
+
+## Claude Code
 
 ```bash
 claude mcp add --transport stdio feedbacks --env FEEDBACKS_API_KEY=fb_live_your_key -- npm exec --yes --package=https://app.feedbacks.dev/mcp/feedbacks-mcp-server-1.0.0.tgz -- feedbacks-mcp
 ```
 
 ## Cursor
-
-Cursor supports MCP servers through its MCP settings and `mcp.json` configuration. Official reference: [Cursor MCP docs](https://cursor.com/docs/mcp).
-
-Use this server entry:
 
 ```json
 {
@@ -104,60 +121,6 @@ Use this server entry:
 }
 ```
 
-After saving, refresh MCP tools in Cursor and confirm the feedbacks.dev tools are listed.
-
 ## Generic MCP Clients
 
-Any stdio-compatible MCP client can use:
-
-```json
-{
-  "command": "npm",
-  "args": ["exec", "--yes", "--package=https://app.feedbacks.dev/mcp/feedbacks-mcp-server-1.0.0.tgz", "--", "feedbacks-mcp"],
-  "env": {
-    "FEEDBACKS_API_KEY": "fb_live_your_key",
-    "FEEDBACKS_API_URL": "https://app.feedbacks.dev"
-  }
-}
-```
-
-For local package testing before publish:
-
-```json
-{
-  "command": "node",
-  "args": ["C:/coding/feedbacks.dev/packages/mcp-server/dist/index.js"],
-  "env": {
-    "FEEDBACKS_API_KEY": "fb_live_your_key",
-    "FEEDBACKS_API_URL": "http://127.0.0.1:3000"
-  }
-}
-```
-
-## Good Agent Prompts
-
-```text
-Use get_project_setup_packet, install the recommended Website snippet, then tell me how to verify the widget.
-```
-
-```text
-Submit a bug to feedbacks.dev: export fails on CSV files larger than 20 MB.
-```
-
-```text
-Search feedback for billing issues and summarize the top recurring theme.
-```
-
-```text
-Mark this feedback as reviewed and tag it with billing and onboarding.
-```
-
-## Troubleshooting
-
-| Symptom | Fix |
-|---------|-----|
-| Server exits immediately | Set `FEEDBACKS_API_KEY` or pass `--api-key`. |
-| Client shows no tools | Rebuild or refresh the MCP server in the client. |
-| API requests fail with 401 | Rotate the project API key and update the MCP config. |
-| API requests fail with 403 | Confirm the account plan allows MCP/API access. |
-| Self-hosted requests hit the hosted app | Set `FEEDBACKS_API_URL` to your own app origin. |
+Use either Streamable HTTP (`https://app.feedbacks.dev/api/mcp`) with `Authorization: Bearer fb_live_...` or the stdio command above.

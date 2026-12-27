@@ -1,65 +1,90 @@
 'use client'
+
+import * as React from 'react'
+import {
+  Bot,
+  Check,
+  Code2,
+  KeyRound,
+  Loader2,
+  Play,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+  Trash2,
+} from 'lucide-react'
+import {
+  API_KEY_PRESETS,
+  PROJECT_API_SCOPES,
+  SCOPE_DESCRIPTIONS,
+  type ApiKeyPresetId,
+  type ProjectApiScope,
+} from '@feedbacks/shared'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { CopyButton } from '@/components/copy-button'
-import type { Project } from '@/lib/types'
 import { CodeSnippet } from '@/components/code-snippet'
 import { PageHeader } from '@/components/ui/workspace-shell'
-import { DOCS_REVISION } from '@/lib/docs-content'
+import { toast } from '@/hooks/use-toast'
+import { formatRelativeTime } from '@/lib/utils'
+import type { McpToolLogEntry, Project, ProjectApiKeySummary } from '@/lib/types'
 
-function CodeBlock({ code, language = 'bash' }: { code: string; language?: string }) {
-  return (
-    <CodeSnippet tabs={[{ label: language.toUpperCase(), code, language }]} maxHeightClassName="max-h-96" />
-  )
-}
-
-function MethodBadge({ method }: { method: 'GET' | 'POST' | 'PATCH' }) {
-  const className =
-    method === 'POST'
-      ? 'bg-emerald-600 text-white hover:bg-emerald-600'
-      : method === 'PATCH'
-        ? 'bg-amber-600 text-white hover:bg-amber-600'
-        : 'bg-blue-600 text-white hover:bg-blue-600'
-
-  return <Badge className={className}>{method}</Badge>
-}
-
-function EndpointExample({
-  method,
-  path,
-  description,
-  code,
-  defaultOpen = false,
-}: {
-  method: 'GET' | 'POST' | 'PATCH'
-  path: string
-  description: string
-  code: string
-  defaultOpen?: boolean
-}) {
-  return (
-    <details open={defaultOpen} className="group border-b last:border-b-0">
-      <summary className="flex cursor-pointer list-none flex-col gap-3 px-4 py-4 transition-colors hover:bg-accent/40 md:flex-row md:items-center md:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <MethodBadge method={method} />
-            <code className="break-all font-mono text-sm">{path}</code>
-            <Badge variant="outline">docs {DOCS_REVISION}</Badge>
-          </div>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
-        </div>
-        <span className="shrink-0 text-sm font-medium text-primary">
-          <span className="group-open:hidden">Show curl</span>
-          <span className="hidden group-open:inline">Hide curl</span>
-        </span>
-      </summary>
-      <div className="border-t bg-muted/10 px-4 py-4">
-        <CodeBlock code={code} />
-      </div>
-    </details>
-  )
-}
+const PLAYGROUND_TOOLS = [
+  {
+    name: 'get_project_overview',
+    label: 'get_project_overview',
+    description: 'Project metrics, unread counts, and top MRR-weighted signals',
+    defaultArgs: '{}',
+  },
+  {
+    name: 'check_known_issues',
+    label: 'check_known_issues (Chatbot)',
+    description: 'Check whether a user problem matches an existing bug or planned request',
+    defaultArgs: JSON.stringify({ query: 'export crash', limit: 5 }, null, 2),
+  },
+  {
+    name: 'list_top_signals',
+    label: 'list_top_signals (MRR Impact)',
+    description: 'Clustered customer themes ranked by MRR and vote impact',
+    defaultArgs: JSON.stringify({ limit: 10 }, null, 2),
+  },
+  {
+    name: 'get_agent_fix_packet',
+    label: 'get_agent_fix_packet (Coding Agent)',
+    description: 'Generate an executable engineering fix spec with telemetry & user quotes',
+    defaultArgs: '{}',
+  },
+  {
+    name: 'get_public_roadmap',
+    label: 'get_public_roadmap',
+    description: 'Read public voting board items sorted by votes',
+    defaultArgs: JSON.stringify({ limit: 15 }, null, 2),
+  },
+  {
+    name: 'get_recent_releases',
+    label: 'get_recent_releases',
+    description: 'Read recently published changelog updates',
+    defaultArgs: JSON.stringify({ limit: 5 }, null, 2),
+  },
+  {
+    name: 'get_analytics_summary',
+    label: 'get_analytics_summary',
+    description: '30-day velocity, ratings, MRR represented, and top keywords',
+    defaultArgs: JSON.stringify({ days: 30 }, null, 2),
+  },
+  {
+    name: 'list_feedback',
+    label: 'list_feedback',
+    description: 'List recent feedback with optional status/type/MRR filters',
+    defaultArgs: JSON.stringify({ limit: 10 }, null, 2),
+  },
+] as const
 
 export function ApiDocs({
   project,
@@ -74,63 +99,249 @@ export function ApiDocs({
   rotatingApiKey: boolean
   onRotateApiKey: () => Promise<void>
 }) {
-  const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://app.feedbacks.dev'
-  const mcpPackageUrl = `${baseUrl}/mcp/feedbacks-mcp-server-1.0.0.tgz`
-  const exampleApiKey = projectKey || 'fb_live_YOUR_PRIVATE_KEY'
-  const endpoints = [
-    {
-      method: 'GET' as const,
-      path: '/api/v1/projects',
-      description: 'List the project attached to this API key. API keys are scoped to one project.',
-      code: `curl ${baseUrl}/api/v1/projects \\
-  -H "X-API-Key: ${exampleApiKey}"`,
-    },
-    {
-      method: 'POST' as const,
-      path: '/api/v1/feedback',
-      description: 'Submit feedback with optional structured data. Reusing the same Idempotency-Key safely returns the original 201 response.',
-      code: `curl -X POST ${baseUrl}/api/v1/feedback \\
-  -H "Content-Type: application/json" \\
-  -H "X-API-Key: ${exampleApiKey}" \\
-  -H "Idempotency-Key: feedback-REQUEST_UUID" \\
-  -d '{
-    "message": "Button click throws TypeError",
-    "type": "bug",
-    "priority": "high",
-    "agent_name": "claude-code",
-    "structured_data": {
-      "stack_trace": "TypeError: Cannot read property...",
-      "error_code": "ERR_NULL_REF",
-      "component": "LoginForm"
-    }
-  }'
+  const [origin, setOrigin] = React.useState('https://app.feedbacks.dev')
+  const [keys, setKeys] = React.useState<ProjectApiKeySummary[]>([])
+  const [logs, setLogs] = React.useState<McpToolLogEntry[]>([])
+  const [loadingKeys, setLoadingKeys] = React.useState(true)
 
-# 201 {"success":true,"id":"..."}
-# 401 {"error":"Invalid or missing API key"}
-# 409 when a key is reused with a different body`,
+  // New scoped key form
+  const [creating, setCreating] = React.useState(false)
+  const [showCreateForm, setShowCreateForm] = React.useState(false)
+  const [newKeyName, setNewKeyName] = React.useState('')
+  const [newKeyDesc, setNewKeyDesc] = React.useState('')
+  const [selectedPreset, setSelectedPreset] = React.useState<ApiKeyPresetId>('chatbot')
+  const [selectedScopes, setSelectedScopes] = React.useState<ProjectApiScope[]>([
+    ...API_KEY_PRESETS[0].scopes,
+  ])
+  const [rateLimit, setRateLimit] = React.useState(60)
+  const [revealedKey, setRevealedKey] = React.useState<{ key: string; name: string } | null>(null)
+  const [revokingId, setRevokingId] = React.useState<string | null>(null)
+
+  // Live MCP Playground state
+  const [selectedTool, setSelectedTool] = React.useState<string>(PLAYGROUND_TOOLS[0].name)
+  const [toolArgs, setToolArgs] = React.useState<string>(PLAYGROUND_TOOLS[0].defaultArgs)
+  const [runningTool, setRunningTool] = React.useState(false)
+  const [toolOutput, setToolOutput] = React.useState<{
+    durationMs: number
+    isError: boolean
+    payload: string
+  } | null>(null)
+
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setOrigin(window.location.origin)
+    }
+  }, [])
+
+  const fetchKeysAndLogs = React.useCallback(async () => {
+    setLoadingKeys(true)
+    try {
+      const res = await fetch(`/api/projects/${project.id}/api-keys`)
+      if (!res.ok) return
+      const data = await res.json()
+      setKeys(Array.isArray(data.keys) ? data.keys : [])
+      setLogs(Array.isArray(data.mcp_logs) ? data.mcp_logs : [])
+    } finally {
+      setLoadingKeys(false)
+    }
+  }, [project.id])
+
+  React.useEffect(() => {
+    void fetchKeysAndLogs()
+  }, [fetchKeysAndLogs])
+
+  const remoteMcpUrl = `${origin}/api/mcp`
+  const activeKeyToken = revealedKey?.key || projectKey || 'fb_live_YOUR_SCOPED_KEY'
+
+  const handleSelectPreset = (presetId: ApiKeyPresetId) => {
+    setSelectedPreset(presetId)
+    if (presetId !== 'custom') {
+      const found = API_KEY_PRESETS.find((p) => p.id === presetId)
+      if (found) setSelectedScopes([...found.scopes])
+    }
+  }
+
+  const toggleScope = (scope: ProjectApiScope) => {
+    setSelectedPreset('custom')
+    setSelectedScopes((prev) =>
+      prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope],
+    )
+  }
+
+  const handleCreateKey = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newKeyName.trim()) {
+      toast({ title: 'Name required', description: 'Give this key a descriptive name like "Support Chatbot".', variant: 'destructive' })
+      return
+    }
+    if (selectedScopes.length === 0) {
+      toast({ title: 'Select scopes', description: 'Choose at least one permission scope.', variant: 'destructive' })
+      return
+    }
+
+    setCreating(true)
+    try {
+      const res = await fetch(`/api/projects/${project.id}/api-keys`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newKeyName.trim(),
+          description: newKeyDesc.trim() || undefined,
+          preset: selectedPreset,
+          scopes: selectedScopes,
+          rate_limit_per_min: rateLimit,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to create API key')
+
+      setRevealedKey({ key: data.api_key, name: newKeyName.trim() })
+      setNewKeyName('')
+      setNewKeyDesc('')
+      setShowCreateForm(false)
+      await fetchKeysAndLogs()
+      toast({
+        title: 'Scoped MCP key created',
+        description: 'Copy this key now - for security, it will only be shown once.',
+      })
+    } catch (err) {
+      toast({
+        title: 'Failed to create key',
+        description: err instanceof Error ? err.message : 'Try again.',
+        variant: 'destructive',
+      })
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  const handleRevokeKey = async (keyId: string, name: string) => {
+    setRevokingId(keyId)
+    try {
+      const res = await fetch(`/api/projects/${project.id}/api-keys/${keyId}`, {
+        method: 'DELETE',
+      })
+      if (!res.ok) throw new Error('Failed to revoke key')
+      await fetchKeysAndLogs()
+      toast({ title: 'Key revoked', description: `"${name}" can no longer access REST or MCP endpoints.` })
+    } catch (err) {
+      toast({
+        title: 'Revoke failed',
+        description: err instanceof Error ? err.message : 'Try again.',
+        variant: 'destructive',
+      })
+    } finally {
+      setRevokingId(null)
+    }
+  }
+
+  const handleRunPlayground = async () => {
+    let parsedArgs: Record<string, unknown> = {}
+    try {
+      parsedArgs = toolArgs.trim() ? JSON.parse(toolArgs) : {}
+    } catch {
+      toast({ title: 'Invalid JSON arguments', description: 'Fix the JSON syntax before running the tool.', variant: 'destructive' })
+      return
+    }
+
+    setRunningTool(true)
+    try {
+      const res = await fetch(`/api/projects/${project.id}/mcp-test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tool: selectedTool, arguments: parsedArgs }),
+      })
+      const data = await res.json()
+      setToolOutput({
+        durationMs: data.duration_ms || 0,
+        isError: !res.ok || Boolean(data.isError),
+        payload: JSON.stringify(data.result ?? data, null, 2),
+      })
+      void fetchKeysAndLogs()
+    } catch (err) {
+      setToolOutput({
+        durationMs: 0,
+        isError: true,
+        payload: JSON.stringify({ error: err instanceof Error ? err.message : 'Request failed' }, null, 2),
+      })
+    } finally {
+      setRunningTool(false)
+    }
+  }
+
+  const activeKeys = keys.filter((k) => !k.revoked_at)
+  const revokedKeys = keys.filter((k) => Boolean(k.revoked_at))
+
+  const clientSnippets = [
+    {
+      label: 'Claude Code',
+      language: 'bash',
+      code: `# Zero-install Remote Streamable HTTP MCP (recommended)
+claude mcp add --transport http feedbacks ${remoteMcpUrl} \\
+  --header "Authorization: Bearer ${activeKeyToken}"`,
     },
     {
-      method: 'GET' as const,
-      path: '/api/v1/feedback',
-      description: 'List feedback with opaque cursor pagination and filters for status, type, agent, search, and limit. Pass nextCursor as cursor; page remains temporarily supported for older clients.',
-      code: `curl ${baseUrl}/api/v1/feedback?status=new&limit=10 \\
-  -H "X-API-Key: ${exampleApiKey}"`,
+      label: 'Cursor',
+      language: 'json',
+      code: `{
+  "mcpServers": {
+    "feedbacks": {
+      "url": "${remoteMcpUrl}",
+      "headers": {
+        "Authorization": "Bearer ${activeKeyToken}"
+      }
+    }
+  }
+}`,
     },
     {
-      method: 'GET' as const,
-      path: '/api/v1/projects/{id}',
-      description: 'Get project details and stats for the project attached to this API key.',
-      code: `curl ${baseUrl}/api/v1/projects/${project.id} \\
-  -H "X-API-Key: ${exampleApiKey}"`,
+      label: 'ChatGPT / Claude.ai',
+      language: 'text',
+      code: `Remote MCP Server URL:
+${remoteMcpUrl}
+
+Authentication Header:
+Authorization: Bearer ${activeKeyToken}
+
+Suggested prompts:
+- "Check known issues for CSV export failures before replying to the user"
+- "What are our top 5 revenue-impacting feature requests this month?"
+- "Generate an agent fix packet for the highest-priority open bug"`,
     },
     {
-      method: 'PATCH' as const,
-      path: '/api/v1/projects/{id}/feedback',
-      description: 'Update feedback status, priority, or tags after triage.',
-      code: `curl -X PATCH "${baseUrl}/api/v1/projects/${project.id}/feedback?feedback_id=FEEDBACK_ID" \\
+      label: 'Support Chatbot (HTTP)',
+      language: 'bash',
+      code: `# Ping directly from any chatbot, workflow, or server
+curl -X POST ${remoteMcpUrl} \\
   -H "Content-Type: application/json" \\
-  -H "X-API-Key: ${exampleApiKey}" \\
-  -d '{"status": "in_progress", "priority": "high"}'`,
+  -H "Authorization: Bearer ${activeKeyToken}" \\
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "check_known_issues",
+      "arguments": { "query": "billing invoice PDF missing" }
+    }
+  }'`,
+    },
+    {
+      label: 'Local Stdio (Legacy)',
+      language: 'json',
+      code: `// Keep this in personal MCP settings and never commit this configuration with live keys.
+{
+  "mcpServers": {
+    "feedbacks": {
+      "type": "stdio",
+      "command": "npm",
+      "args": ["exec", "--yes", "--package=${origin}/mcp/feedbacks-mcp-server-1.0.0.tgz", "--", "feedbacks-mcp"],
+      "env": {
+        "FEEDBACKS_API_KEY": "${activeKeyToken}",
+        "FEEDBACKS_API_URL": "${origin}"
+      }
+    }
+  }
+}`,
     },
   ]
 
@@ -138,177 +349,424 @@ export function ApiDocs({
     <div className="space-y-6">
       <PageHeader
         eyebrow={project.name}
-        title="API and MCP"
-        description="Use a private API key from a backend, script, or trusted agent. The browser embed uses a different publishable key."
+        title="Remote MCP & API Hub"
+        description="Connect ChatGPT, Claude, Cursor, or your customer support chatbots directly over Streamable HTTP using named, least-privilege API keys."
+        action={
+          <Button size="sm" onClick={() => setShowCreateForm((v) => !v)} className="gap-1.5">
+            <Plus className="h-4 w-4" />
+            New scoped key
+          </Button>
+        }
       />
-      <p className="-mt-3 text-xs text-muted-foreground">
-        REST and MCP documentation revision {DOCS_REVISION}
-      </p>
 
-      <details className="group rounded-lg border bg-card shadow-[var(--shadow-card)]">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4">
-          <div>
-            <p className="text-sm font-semibold text-foreground">Limits and trust boundaries</p>
-            <p className="mt-1 text-sm text-muted-foreground">Project scope, plan limits, rate limits, and webhook compatibility.</p>
-          </div>
-          <span className="text-xs font-medium text-primary group-open:hidden">Show</span>
-          <span className="hidden text-xs font-medium text-primary group-open:inline">Hide</span>
-        </summary>
-        <div className="divide-y border-t bg-surface-raised/35">
-          {[
-            ['Project scope', 'Each API key can access only its attached project.'],
-            ['Plan limits', 'Free access follows the shared project, monthly feedback, routing, analytics, and branding limits. Feedback history remains complete on both plans.'],
-            ['Rate limits', 'Public submission paths are rate limited and return friendly errors instead of exposing internals.'],
-            ['Pagination', 'List endpoints accept an opaque cursor and limit (maximum 100), then return nextCursor and hasMore. The legacy page parameter is temporarily supported and explicitly marked deprecated in response metadata.'],
-            ['Idempotency', 'Send a unique Idempotency-Key on feedback creation. Safe retries replay the original response; a different body with the same key returns 409.'],
-            ['Key rotation', 'Generate a replacement private key here, update trusted clients, then revoke the old key. Publishable widget keys are unaffected.'],
-            ['Permissions', 'Private keys are scoped to one project and explicit capabilities such as feedback:read and feedback:write.'],
-            ['Webhook payloads', 'Generic webhooks include a version field. Current payload version: 2026-06-22.'],
-            ['Linear', 'Use a signed generic webhook recipe when routing feedback into Linear.'],
-          ].map(([label, body]) => (
-            <div key={label} className="grid gap-1 px-4 py-3 md:grid-cols-[160px_minmax(0,1fr)]">
-              <p className="text-sm font-medium text-foreground">{label}</p>
-              <p className="text-sm leading-6 text-muted-foreground">{body}</p>
+      {/* Remote MCP Endpoint Hero Banner */}
+      <Card className="border-primary/25 bg-card">
+        <CardContent className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="default" className="gap-1">
+                <Sparkles className="h-3 w-3" />
+                Streamable HTTP MCP
+              </Badge>
+              <Badge variant="outline">15 Tools · 4 Resources · 3 Prompts</Badge>
+              <Badge variant="outline">Zero local install</Badge>
             </div>
-          ))}
-        </div>
-      </details>
+            <p className="text-sm text-muted-foreground">
+              Point any MCP-compatible AI client or chatbot to this endpoint with a scoped Bearer key.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
+            <code className="truncate font-mono text-xs sm:text-sm">{remoteMcpUrl}</code>
+            <CopyButton value={remoteMcpUrl} variant="ghost" size="sm" />
+          </div>
+        </CardContent>
+      </Card>
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Connection details</CardTitle>
-          <CardDescription>
-            Private keys begin with `fb_live_`, are revealed once, and never belong in browser code.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="divide-y rounded-b-lg border-t p-0">
-          <div className="grid gap-2 px-4 py-3 md:grid-cols-[160px_minmax(0,1fr)_auto] md:items-center">
-            <p className="text-sm font-medium">API key</p>
-            {projectKey ? (
-              <code className="break-all rounded bg-muted px-2 py-1.5 font-mono text-sm">
-                {projectKey}
-              </code>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Hidden{apiKeyLastFour ? `, ending in ${apiKeyLastFour}` : ''}. Generate a new private key to copy REST or MCP credentials.
+      {/* One-time revealed key callout */}
+      {(revealedKey || projectKey) && (
+        <Card className="border-emerald-500/40 bg-emerald-500/5">
+          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 space-y-1">
+              <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                Copy your new private key ({revealedKey?.name || 'Project API key'}) - shown once
               </p>
-            )}
-            {projectKey ? (
-              <CopyButton value={projectKey} variant="outline" size="sm" />
-            ) : (
+              <code className="block break-all rounded bg-background px-2.5 py-1.5 font-mono text-xs border">
+                {revealedKey?.key || projectKey}
+              </code>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <CopyButton value={revealedKey?.key || projectKey || ''} variant="outline" size="sm" />
+              {revealedKey && (
+                <Button variant="ghost" size="sm" onClick={() => setRevealedKey(null)}>
+                  Dismiss
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Create Scoped Key Drawer / Form */}
+      {showCreateForm && (
+        <Card className="border-primary/30">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Create a named, scoped MCP / API key</CardTitle>
+            <CardDescription>
+              Issue separate keys per chatbot or coding agent so you can restrict permissions and revoke individually.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleCreateKey} className="space-y-5">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="mcp-key-name">Key name</Label>
+                  <Input
+                    id="mcp-key-name"
+                    placeholder="e.g. Docs Support Chatbot or Claude Code"
+                    value={newKeyName}
+                    onChange={(e) => setNewKeyName(e.target.value)}
+                    maxLength={80}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="mcp-key-rate">Rate limit (requests / minute)</Label>
+                  <Input
+                    id="mcp-key-rate"
+                    type="number"
+                    min={10}
+                    max={600}
+                    value={rateLimit}
+                    onChange={(e) => setRateLimit(Number(e.target.value) || 60)}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="mcp-key-desc">Description (optional)</Label>
+                <Input
+                  id="mcp-key-desc"
+                  placeholder="Where is this key used?"
+                  value={newKeyDesc}
+                  onChange={(e) => setNewKeyDesc(e.target.value)}
+                  maxLength={240}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Role preset</Label>
+                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                  {API_KEY_PRESETS.map((preset) => {
+                    const active = selectedPreset === preset.id
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => handleSelectPreset(preset.id)}
+                        className={`rounded-lg border p-3 text-left transition-colors ${
+                          active
+                            ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                            : 'border-border hover:bg-accent/50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-foreground">{preset.label}</span>
+                          {active && <Check className="h-3.5 w-3.5 text-primary" />}
+                        </div>
+                        <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
+                          {preset.recommendedFor}
+                        </p>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Granular permissions ({selectedScopes.length} selected)</Label>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {PROJECT_API_SCOPES.map((scope) => {
+                    const checked = selectedScopes.includes(scope)
+                    const meta = SCOPE_DESCRIPTIONS[scope]
+                    return (
+                      <label
+                        key={scope}
+                        className={`flex cursor-pointer items-start gap-2.5 rounded-md border p-2.5 text-xs transition-colors ${
+                          checked ? 'border-primary/40 bg-primary/5' : 'border-border/70 hover:bg-muted/40'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleScope(scope)}
+                          className="mt-0.5 rounded border-input"
+                        />
+                        <span className="min-w-0">
+                          <span className="block font-mono font-medium text-foreground">{scope}</span>
+                          <span className="block text-[11px] text-muted-foreground">{meta.label}</span>
+                        </span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t pt-4">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setShowCreateForm(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={creating} className="gap-1.5">
+                  {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5" />}
+                  Generate scoped key
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Active Keys Table */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-3 pb-3">
+          <div>
+            <CardTitle className="text-base">Project MCP & API keys</CardTitle>
+            <CardDescription>
+              Each key is SHA-256 hashed at rest, scoped to this project only, and revocable without interrupting other bots.
+            </CardDescription>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => void fetchKeysAndLogs()} disabled={loadingKeys}>
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingKeys ? 'animate-spin' : ''}`} />
+            </Button>
+            {activeKeys.length === 0 && apiKeyLastFour && (
               <Button variant="outline" size="sm" onClick={() => void onRotateApiKey()} disabled={rotatingApiKey}>
-                {rotatingApiKey ? 'Generating' : 'Generate private key'}
+                {rotatingApiKey ? 'Rotating...' : `Rotate legacy (…${apiKeyLastFour})`}
               </Button>
             )}
           </div>
-          <div className="grid gap-2 px-4 py-3 md:grid-cols-[160px_minmax(0,1fr)_auto] md:items-center">
-            <p className="text-sm font-medium">Base URL</p>
-            <code className="break-all rounded bg-muted px-2 py-1.5 font-mono text-sm">{baseUrl}/api/v1</code>
-            <CopyButton value={`${baseUrl}/api/v1`} variant="outline" size="sm" />
-          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          {loadingKeys ? (
+            <div className="px-5 py-8 text-center text-sm text-muted-foreground">Loading keys…</div>
+          ) : activeKeys.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 border-t px-5 py-10 text-center">
+              <KeyRound className="h-8 w-8 text-muted-foreground/60" />
+              <div>
+                <p className="text-sm font-medium">No active scoped keys yet</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Create a dedicated key for your support chatbot, Claude Code, Cursor, or ChatGPT connector.
+                </p>
+              </div>
+              <Button size="sm" onClick={() => setShowCreateForm(true)} className="gap-1.5">
+                <Plus className="h-4 w-4" />
+                Create your first scoped key
+              </Button>
+            </div>
+          ) : (
+            <div className="divide-y border-t">
+              {activeKeys.map((k) => (
+                <div
+                  key={k.id}
+                  className="flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:justify-between"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-foreground">{k.name}</span>
+                      <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                        fb_live_••••{k.key_last_four}
+                      </code>
+                      <Badge variant="outline" className="text-[11px] capitalize">
+                        {k.preset.replace('_', ' ')}
+                      </Badge>
+                    </div>
+                    {k.description && <p className="text-xs text-muted-foreground">{k.description}</p>}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      {k.scopes.slice(0, 5).map((s) => (
+                        <span key={s} className="rounded bg-muted/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                          {s}
+                        </span>
+                      ))}
+                      {k.scopes.length > 5 && (
+                        <span className="text-[11px] text-muted-foreground">+{k.scopes.length - 5} more</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-4">
+                    <div className="text-right text-xs text-muted-foreground">
+                      <p className="font-medium text-foreground">{(k.request_count || 0).toLocaleString()} calls</p>
+                      <p>{k.last_used_at ? `Used ${formatRelativeTime(k.last_used_at)}` : 'Never used'}</p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={revokingId === k.id}
+                      onClick={() => void handleRevokeKey(k.id, k.name)}
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      {revokingId === k.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {revokedKeys.length > 0 && (
+            <details className="border-t bg-muted/20 px-5 py-3">
+              <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+                {revokedKeys.length} revoked key{revokedKeys.length === 1 ? '' : 's'}
+              </summary>
+              <div className="mt-2 space-y-1.5">
+                {revokedKeys.slice(0, 8).map((k) => (
+                  <div key={k.id} className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>
+                      {k.name} <code className="ml-1 font-mono">••••{k.key_last_four}</code>
+                    </span>
+                    <span>Revoked {k.revoked_at ? formatRelativeTime(k.revoked_at) : ''}</span>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
         </CardContent>
       </Card>
 
+      {/* Connect any AI Client or Chatbot */}
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Quick start: submit feedback</CardTitle>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Bot className="h-4 w-4 text-primary" />
+            Connect chatbots & coding agents
+          </CardTitle>
           <CardDescription>
-            Use this from a backend, script, or trusted agent. {projectKey ? 'Do not expose this private key in public browser code.' : 'Generate a private key before copying a real command.'}
+            Paste into Claude Code, Cursor, ChatGPT, Claude.ai, or call directly from your own customer support bot.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <CodeBlock code={endpoints.find((endpoint) => endpoint.path === '/api/v1/feedback' && endpoint.method === 'POST')?.code || ''} />
+          <CodeSnippet tabs={clientSnippets} maxHeightClassName="max-h-80" />
         </CardContent>
       </Card>
 
-      <details className="group rounded-lg border bg-card">
-        <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-3 px-6 py-5">
-          <div>
-            <p className="text-base font-semibold text-foreground">Endpoint reference</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Open this when you need listing, project stats, or triage updates.
-            </p>
-          </div>
-          <span className="text-sm font-medium text-primary">
-            <span className="group-open:hidden">Show endpoints</span>
-            <span className="hidden group-open:inline">Hide endpoints</span>
-          </span>
-        </summary>
-        <CardContent className="p-0">
-          <div className="overflow-hidden border-t">
-            {endpoints.map((endpoint, index) => (
-              <EndpointExample key={endpoint.path + endpoint.method} {...endpoint} defaultOpen={index === 1} />
-            ))}
+      {/* Live Interactive MCP Playground */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Terminal className="h-4 w-4 text-primary" />
+            Live MCP Playground
+          </CardTitle>
+          <CardDescription>
+            Test how chatbots and AI coding agents see your live project data right now - no terminal required.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+            <div className="space-y-1.5">
+              <Label className="text-xs text-muted-foreground">Select MCP tool</Label>
+              <div className="space-y-1">
+                {PLAYGROUND_TOOLS.map((tool) => {
+                  const active = selectedTool === tool.name
+                  return (
+                    <button
+                      key={tool.name}
+                      type="button"
+                      onClick={() => {
+                        setSelectedTool(tool.name)
+                        setToolArgs(tool.defaultArgs)
+                      }}
+                      className={`w-full rounded-md border px-3 py-2 text-left transition-colors ${
+                        active
+                          ? 'border-primary bg-primary/5 text-foreground'
+                          : 'border-transparent hover:bg-muted/60 text-muted-foreground'
+                      }`}
+                    >
+                      <p className="font-mono text-xs font-medium">{tool.label}</p>
+                      <p className="mt-0.5 text-[11px] leading-4 opacity-80">{tool.description}</p>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="mcp-playground-args" className="font-mono text-xs">
+                  tools/call → {selectedTool}
+                </Label>
+                <Button size="sm" onClick={() => void handleRunPlayground()} disabled={runningTool} className="gap-1.5">
+                  {runningTool ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                  Run tool
+                </Button>
+              </div>
+              <Textarea
+                id="mcp-playground-args"
+                value={toolArgs}
+                onChange={(e) => setToolArgs(e.target.value)}
+                rows={4}
+                className="font-mono text-xs"
+                placeholder="{}"
+              />
+
+              {toolOutput && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className={toolOutput.isError ? 'font-medium text-destructive' : 'font-medium text-emerald-600'}>
+                      {toolOutput.isError ? 'Tool returned error' : '200 OK'} · {toolOutput.durationMs}ms
+                    </span>
+                    <CopyButton value={toolOutput.payload} variant="ghost" size="sm" />
+                  </div>
+                  <pre className="max-h-80 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs leading-5">
+                    {toolOutput.payload}
+                  </pre>
+                </div>
+              )}
+            </div>
           </div>
         </CardContent>
-      </details>
+      </Card>
 
-      <details className="group rounded-lg border bg-card">
-        <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-3 px-6 py-5">
-          <div>
-            <p className="text-base font-semibold text-foreground">MCP server and agent tools</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Connect repo-aware agents to submit feedback, verify installs, and read setup packets.
+      {/* Recent MCP Audit Log */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Code2 className="h-4 w-4 text-primary" />
+            Recent MCP tool calls
+          </CardTitle>
+          <CardDescription>Live trace of every chatbot and AI agent call against this project.</CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          {logs.length === 0 ? (
+            <p className="border-t px-5 py-6 text-sm text-muted-foreground">
+              No MCP calls recorded yet. Run a tool in the playground above or connect Claude/Cursor to see live traces here.
             </p>
-          </div>
-          <span className="text-sm font-medium text-primary">
-            <span className="group-open:hidden">Show MCP setup</span>
-            <span className="hidden group-open:inline">Hide MCP setup</span>
-          </span>
-        </summary>
-        <div className="space-y-4 border-t px-6 py-5">
-          <p className="text-sm text-muted-foreground">
-            Use this only in personal MCP settings. It contains a private project key; never commit this configuration to source control. Use the environment-variable examples in the public MCP guide for shared <code className="bg-muted px-1 rounded">.mcp.json</code> configuration.
-          </p>
-          <CodeBlock language="json" code={`{
-  "mcpServers": {
-    "feedbacks": {
-      "type": "stdio",
-      "command": "npm",
-      "args": ["exec", "--yes", "--package=${mcpPackageUrl}", "--", "feedbacks-mcp"],
-      "env": {
-        "FEEDBACKS_API_KEY": "${exampleApiKey}",
-        "FEEDBACKS_API_URL": "${baseUrl}"
-      }
-    }
-  }
-}`} />
-
-          <div className="divide-y rounded-lg border bg-muted/10">
-            {[
-              ['submit_feedback', 'Submit a bug report or feature request.'],
-              ['submit_test_feedback', 'Send a verification item to the inbox.'],
-              ['list_projects', 'List the project attached to this API key.'],
-              ['get_project_setup_packet', 'Fetch exact install snippets and verification steps.'],
-              ['verify_widget_install', 'Inspect a reachable page and report inbox status.'],
-              ['list_feedback', 'List recent feedback with filters.'],
-              ['update_feedback_status', 'Change feedback status or priority.'],
-              ['get_project_stats', 'Get project overview stats.'],
-              ['search_feedback', 'Search feedback by keyword.'],
-            ].map(([tool, description]) => (
-              <div key={tool} className="grid gap-1 px-4 py-2.5 md:grid-cols-[220px_minmax(0,1fr)]">
-                <code className="rounded bg-background px-1.5 py-0.5 font-mono text-xs">{tool}</code>
-                <p className="text-sm text-muted-foreground">{description}</p>
-              </div>
-            ))}
-          </div>
-
-          <details className="rounded-lg border bg-muted/10">
-            <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Show example agent prompts</summary>
-            <div className="border-t p-4">
-            <CodeBlock code={`// In an AI agent conversation:
-// "Submit a bug report about the login form crashing"
-// → Agent calls submit_feedback with structured_data
-
-// "Show me all open bugs"
-// → Agent calls list_feedback with status=new, type=bug
-
-// "Mark feedback abc-123 as in progress"
-// → Agent calls update_feedback_status`} />
+          ) : (
+            <div className="divide-y border-t">
+              {logs.slice(0, 12).map((log) => (
+                <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-xs">
+                  <div className="flex items-center gap-2.5">
+                    <Badge
+                      variant={log.status === 'ok' ? 'secondary' : 'destructive'}
+                      className="font-mono text-[10px] uppercase"
+                    >
+                      {log.status}
+                    </Badge>
+                    <code className="font-mono font-medium text-foreground">{log.tool_name}</code>
+                    <span className="text-muted-foreground">via {log.key_name}</span>
+                  </div>
+                  <div className="flex items-center gap-3 text-muted-foreground">
+                    <span>{log.duration_ms}ms</span>
+                    <span>{formatRelativeTime(log.created_at)}</span>
+                  </div>
+                </div>
+              ))}
             </div>
-          </details>
-        </div>
-      </details>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

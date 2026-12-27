@@ -2,15 +2,12 @@
 
 import * as React from 'react'
 import { flushSync } from 'react-dom'
-import { Laptop, Moon, Palette, Sun } from 'lucide-react'
+import { Laptop, Moon, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { normalizeAppearanceTheme, persistSharedAppearance, type AppearanceTheme } from '@/lib/appearance'
 import { cn } from '@/lib/utils'
 
-type ViewTransition = {
-  ready: Promise<void>
-}
-
+type ViewTransition = { ready: Promise<void> }
 type ViewTransitionDocument = Document & {
   startViewTransition?: (callback: () => void) => ViewTransition
 }
@@ -24,28 +21,10 @@ interface ThemeToggleProps {
 const APPEARANCE_OPTIONS = [
   { value: 'light', label: 'Light', icon: Sun },
   { value: 'dark', label: 'Dark', icon: Moon },
-  { value: 'windows98', label: 'Windows 98', icon: Palette },
   { value: 'system', label: 'Device', icon: Laptop },
 ] as const
 
-function Windows98Mark({ className }: { className?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'windows98-toggle-mark relative z-[1] inline-flex min-w-8 flex-col items-center justify-center leading-none',
-        className,
-      )}
-    >
-      <span className="text-[6px] font-bold leading-[7px] tracking-[-0.01em]">Windows</span>
-      <span className="text-[15px] font-black leading-[14px] tracking-[-0.06em]">98</span>
-    </span>
-  )
-}
-
 function getMaxRadius(x: number, y: number) {
-  // Add a small overscan so scrollbar gutters, fractional device pixels, and
-  // screenshot viewports cannot leave an unrevealed corner sliver.
   return Math.hypot(
     Math.max(x, window.innerWidth - x),
     Math.max(y, window.innerHeight - y),
@@ -57,26 +36,23 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
   const [mounted, setMounted] = React.useState(false)
 
   React.useEffect(() => {
-    const storedTheme = normalizeAppearanceTheme(window.localStorage.getItem('theme'))
-    if (storedTheme) persistSharedAppearance(storedTheme)
+    const raw = window.localStorage.getItem('theme')
+    const normalized = normalizeAppearanceTheme(raw)
+    if (raw === 'windows98') {
+      setTheme('light')
+    }
+    if (normalized) persistSharedAppearance(normalized)
     setMounted(true)
-  }, [])
+  }, [setTheme])
 
-  const currentTheme = mounted ? (theme || resolvedTheme || 'light') : 'light'
+  const currentTheme = mounted ? (normalizeAppearanceTheme(theme) || (resolvedTheme === 'dark' ? 'dark' : 'light')) : 'light'
   const selectedTheme = currentTheme === 'system' ? (resolvedTheme || 'light') : currentTheme
-  const currentIndex = Math.max(
-    0,
-    APPEARANCE_OPTIONS.findIndex((option) => option.value === currentTheme),
-  )
+  const currentIndex = Math.max(0, APPEARANCE_OPTIONS.findIndex((o) => o.value === currentTheme))
   const currentOption = APPEARANCE_OPTIONS[currentIndex]
   const nextOption = APPEARANCE_OPTIONS[(currentIndex + 1) % APPEARANCE_OPTIONS.length]
 
-  const changeTheme = async (
-    nextTheme: AppearanceTheme,
-    target: HTMLElement,
-  ) => {
+  const changeTheme = async (nextTheme: AppearanceTheme, target: HTMLElement) => {
     if (nextTheme === currentTheme) return
-
     persistSharedAppearance(nextTheme)
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -93,37 +69,24 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
     const maxRadius = getMaxRadius(x, y)
 
     const transition = viewTransitionDocument.startViewTransition(() => {
-      flushSync(() => {
-        setTheme(nextTheme)
-      })
+      flushSync(() => setTheme(nextTheme))
     })
 
     await transition.ready
-
     document.documentElement.animate(
-      {
-        clipPath: [
-          `circle(0px at ${x}px ${y}px)`,
-          `circle(${maxRadius}px at ${x}px ${y}px)`,
-        ],
-      },
-      {
-        duration: nextTheme === 'windows98' ? 260 : 520,
-        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-        pseudoElement: '::view-transition-new(root)',
-      },
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxRadius}px at ${x}px ${y}px)`] },
+      { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', pseudoElement: '::view-transition-new(root)' },
     )
   }
 
   if (landing) {
-    const landingOptions = APPEARANCE_OPTIONS.filter((option) => option.value !== 'system')
-
+    const landingOptions = APPEARANCE_OPTIONS.filter((o) => o.value !== 'system')
     return (
       <div
         role="radiogroup"
-        aria-label="Landing page appearance"
+        aria-label="Theme"
         className={cn(
-          'landing-theme-toggle inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border/80 bg-background/70 p-0.5 shadow-sm sm:p-1',
+          'inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border/80 bg-background/80 p-0.5',
           className,
         )}
       >
@@ -136,23 +99,15 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
               type="button"
               role="radio"
               aria-checked={selected}
-              aria-label={`${option.label} appearance`}
+              aria-label={`${option.label} mode`}
               title={option.label}
-              onClick={(event) => void changeTheme(option.value, event.currentTarget)}
+              onClick={(e) => void changeTheme(option.value, e.currentTarget)}
               className={cn(
-                'landing-theme-option relative flex h-8 min-w-8 items-center justify-center gap-1 overflow-hidden rounded-md px-1 text-[11px] font-semibold text-muted-foreground transition-colors sm:h-10 sm:min-w-10 sm:gap-1.5 sm:px-2 lg:h-8 lg:min-w-8',
-                selected ? 'bg-card text-foreground shadow-sm' : 'hover:bg-accent hover:text-accent-foreground',
-                option.value === 'windows98' && 'landing-theme-option-98',
+                'flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors',
+                selected ? 'bg-card text-foreground shadow-sm' : 'hover:bg-accent hover:text-foreground',
               )}
             >
-              {option.value === 'windows98' ? (
-                <Windows98Mark />
-              ) : (
-                <>
-                  <Icon className="relative z-[1] h-3.5 w-3.5 shrink-0" />
-                  <span className="relative z-[1] hidden xl:inline">{option.label}</span>
-                </>
-              )}
+              <Icon className="h-3.5 w-3.5" />
             </button>
           )
         })}
@@ -162,23 +117,18 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
 
   if (collapsed) {
     const CurrentIcon = currentOption.icon
-
     return (
       <button
         type="button"
         aria-label={`Appearance: ${currentOption.label}. Switch to ${nextOption.label}`}
-        title={`${currentOption.label}. Switch to ${nextOption.label}`}
-        onClick={(event) => void changeTheme(nextOption.value, event.currentTarget)}
+        title={`${currentOption.label} - click to switch`}
+        onClick={(e) => void changeTheme(nextOption.value, e.currentTarget)}
         className={cn(
-          'flex h-10 w-full items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-accent-foreground',
+          'flex h-10 w-full items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground',
           className,
         )}
       >
-        {currentOption.value === 'windows98' ? (
-          <Windows98Mark />
-        ) : (
-          <CurrentIcon className="h-[17px] w-[17px]" />
-        )}
+        <CurrentIcon className="h-[17px] w-[17px]" />
       </button>
     )
   }
@@ -188,37 +138,33 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
       role="radiogroup"
       aria-label="Appearance"
       className={cn(
-        'grid grid-cols-4 gap-0.5 rounded-md border border-border/90 bg-surface-raised p-0.5 shadow-[inset_0_1px_0_hsl(var(--background)/0.8),0_1px_2px_hsl(var(--foreground)/0.1)]',
+        'grid grid-cols-3 gap-0.5 rounded-md border border-border/90 bg-surface-raised p-0.5',
         className,
       )}
     >
-        {APPEARANCE_OPTIONS.map((option) => {
-          const Icon = option.icon
-          const selected = currentTheme === option.value
-          return (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              aria-label={option.label}
-              title={option.label}
-              onClick={(event) => void changeTheme(option.value, event.currentTarget)}
-              className={cn(
-                'flex h-7 min-w-0 items-center justify-center rounded-sm border border-transparent text-[10px] font-semibold transition-colors',
-                selected
-                  ? 'border-border/80 bg-card text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:border-border/60 hover:bg-accent hover:text-accent-foreground',
-              )}
-            >
-              {option.value === 'windows98' ? (
-                <Windows98Mark />
-              ) : (
-                <Icon className="h-3.5 w-3.5 shrink-0" />
-              )}
-            </button>
-          )
-        })}
+      {APPEARANCE_OPTIONS.map((option) => {
+        const Icon = option.icon
+        const selected = currentTheme === option.value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            aria-label={option.label}
+            title={option.label}
+            onClick={(e) => void changeTheme(option.value, e.currentTarget)}
+            className={cn(
+              'flex h-7 items-center justify-center gap-1 rounded-sm border border-transparent text-[11px] font-medium transition-colors',
+              selected
+                ? 'border-border/80 bg-card text-foreground shadow-sm'
+                : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+            )}
+          >
+            <Icon className="h-3.5 w-3.5 shrink-0" />
+          </button>
+        )
+      })}
     </div>
   )
 }

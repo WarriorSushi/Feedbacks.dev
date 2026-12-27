@@ -1,11 +1,12 @@
 export const APPEARANCE_COOKIE_NAME = 'feedbacks-theme'
 
-export const APPEARANCE_THEMES = ['light', 'dark', 'windows98', 'system'] as const
+export const APPEARANCE_THEMES = ['light', 'dark', 'system'] as const
 
 export type AppearanceTheme = (typeof APPEARANCE_THEMES)[number]
 
 export function normalizeAppearanceTheme(value: string | null | undefined): AppearanceTheme | null {
-  return APPEARANCE_THEMES.includes(value as AppearanceTheme) ? value as AppearanceTheme : null
+  if (value === 'windows98') return 'light'
+  return APPEARANCE_THEMES.includes(value as AppearanceTheme) ? (value as AppearanceTheme) : null
 }
 
 export function persistSharedAppearance(theme: AppearanceTheme) {

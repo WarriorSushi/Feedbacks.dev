@@ -1,8 +1,10 @@
 import type { WidgetSubmissionContext } from './widget-install'
+import type { FeedbacksIdentifyPayload, WidgetTelemetryPayload } from './mcp'
 
 export * from './widget-install'
 export * from './plans'
 export * from './product-updates'
+export * from './mcp'
 
 export type FeedbackType = 'bug' | 'idea' | 'praise' | 'question'
 export type FeedbackStatus = 'new' | 'reviewed' | 'planned' | 'in_progress' | 'closed'
@@ -26,6 +28,8 @@ export interface FeedbackSubmission {
   screenshotCaptureErrorCode?: string
   screenshotCaptureErrorMessage?: string
   screenshotCaptureRenderer?: string
+  telemetry?: WidgetTelemetryPayload
+  customer?: FeedbacksIdentifyPayload
 }
 
 export type FeedbackData = FeedbackSubmission

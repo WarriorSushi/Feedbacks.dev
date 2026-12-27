@@ -1,0 +1,475 @@
+import type {
+  Feedback,
+  FeedbackPriority,
+  FeedbackSignal,
+  FeedbackType,
+  FeedbacksIdentifyPayload,
+  WidgetTelemetryPayload,
+} from '@/lib/types'
+
+const STOP_WORDS = new Set([
+  'the', 'and', 'for', 'that', 'this', 'with', 'from', 'have', 'when', 'your', 'just',
+  'into', 'about', 'there', 'their', 'what', 'which', 'would', 'could', 'should', 'please',
+  'need', 'want', 'make', 'does', 'dont', 'cant', 'wont', 'very', 'more', 'some', 'been',
+  'were', 'they', 'them', 'also', 'only', 'than', 'then', 'after', 'before', 'while',
+  'still', 'page', 'app', 'site', 'user', 'users', 'feature', 'issue', 'thing', 'stuff',
+])
+
+const PRIORITY_WEIGHT: Record<FeedbackPriority, number> = {
+  low: 0.75,
+  medium: 1,
+  high: 1.5,
+  critical: 2.25,
+}
+
+export function extractKeywords(text: string, maxKeywords = 8): string[] {
+  const normalized = text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/\s+/)
+    .map((token) => token.trim())
+    .filter((token) => token.length >= 3 && !STOP_WORDS.has(token))
+
+  const freq = new Map<string, number>()
+  for (const token of normalized) {
+    freq.set(token, (freq.get(token) || 0) + 1)
+  }
+
+  return Array.from(freq.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, maxKeywords)
+    .map(([word]) => word)
+}
+
+export function computeTextSimilarity(a: string, b: string): number {
+  const tokensA = new Set(extractKeywords(a, 24))
+  const tokensB = new Set(extractKeywords(b, 24))
+  if (tokensA.size === 0 || tokensB.size === 0) return 0
+
+  let intersection = 0
+  for (const token of tokensA) {
+    if (tokensB.has(token)) intersection++
+  }
+
+  const union = tokensA.size + tokensB.size - intersection
+  const jaccard = union > 0 ? intersection / union : 0
+
+  // Also reward substring containment for short titles vs longer bug reports
+  const normA = a.toLowerCase().trim()
+  const normB = b.toLowerCase().trim()
+  const containment =
+    normA.length >= 6 && normB.length >= 6 && (normA.includes(normB) || normB.includes(normA))
+      ? 0.35
+      : 0
+
+  return Math.min(1, Number((jaccard + containment).toFixed(4)))
+}
+
+/**
+ * Deterministic Revenue-Weighted Impact Score:
+ * Rewards volume (feedbackCount + voteCount), customer MRR (log-scaled so one whale
+ * amplifies without drowning everyone else), priority urgency, and recency.
+ */
+export function computeImpactScore(input: {
+  feedbackCount: number
+  voteCount: number
+  totalMrrCents: number
+  priority?: FeedbackPriority | null
+  lastActivityIso?: string | null
+}): number {
+  const volume = Math.max(1, input.feedbackCount) + Math.max(0, input.voteCount) * 0.65
+  const mrrDollars = Math.max(0, input.totalMrrCents) / 100
+  const mrrMultiplier = 1 + Math.log10(mrrDollars + 1) * 1.45
+  const urgencyMultiplier = PRIORITY_WEIGHT[input.priority || 'medium'] || 1
+
+  let recencyMultiplier = 1
+  if (input.lastActivityIso) {
+    const ageDays = Math.max(0, (Date.now() - new Date(input.lastActivityIso).getTime()) / (1000 * 60 * 60 * 24))
+    recencyMultiplier = Math.max(0.55, 1.25 - ageDays * 0.012)
+  }
+
+  return Number((volume * mrrMultiplier * urgencyMultiplier * recencyMultiplier * 10).toFixed(2))
+}
+
+export function formatMrr(cents: number | null | undefined): string {
+  const dollars = Math.round((cents || 0) / 100)
+  if (dollars <= 0) return '$0'
+  if (dollars >= 1000) {
+    return `$${(dollars / 1000).toFixed(dollars >= 10000 ? 0 : 1)}k`
+  }
+  return `$${dollars.toLocaleString('en-US')}`
+}
+
+export function sanitizeTelemetryPayload(raw: unknown): WidgetTelemetryPayload | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const input = raw as Record<string, unknown>
+
+  const consoleErrors = Array.isArray(input.consoleErrors)
+    ? input.consoleErrors
+        .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === 'object'))
+        .slice(-15)
+        .map((entry) => ({
+          level: (entry.level === 'unhandledrejection' ? 'unhandledrejection' : 'error') as 'error' | 'unhandledrejection',
+          message: String(entry.message || '').slice(0, 400),
+          source: entry.source ? String(entry.source).slice(0, 180) : undefined,
+          timestamp: typeof entry.timestamp === 'string' ? entry.timestamp.slice(0, 40) : new Date().toISOString(),
+        }))
+        .filter((entry) => entry.message.length > 0)
+    : undefined
+
+  const failedRequests = Array.isArray(input.failedRequests)
+    ? input.failedRequests
+        .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === 'object'))
+        .slice(-10)
+        .map((entry) => ({
+          method: String(entry.method || 'GET').toUpperCase().slice(0, 12),
+          path: sanitizeTelemetryPath(String(entry.path || '')),
+          status: Number.isFinite(Number(entry.status)) ? Math.max(0, Math.min(599, Math.trunc(Number(entry.status)))) : 0,
+          durationMs: Number.isFinite(Number(entry.durationMs)) ? Math.max(0, Math.min(120_000, Math.trunc(Number(entry.durationMs)))) : undefined,
+          timestamp: typeof entry.timestamp === 'string' ? entry.timestamp.slice(0, 40) : new Date().toISOString(),
+        }))
+        .filter((entry) => entry.path.length > 0)
+    : undefined
+
+  const breadcrumbs = Array.isArray(input.breadcrumbs)
+    ? input.breadcrumbs
+        .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === 'object'))
+        .slice(-12)
+        .map((entry) => ({
+          type: (entry.type === 'navigation' || entry.type === 'click' ? entry.type : 'custom') as 'navigation' | 'click' | 'custom',
+          label: String(entry.label || '').slice(0, 160),
+          timestamp: typeof entry.timestamp === 'string' ? entry.timestamp.slice(0, 40) : new Date().toISOString(),
+        }))
+        .filter((entry) => entry.label.length > 0)
+    : undefined
+
+  const viewportObj = input.viewport && typeof input.viewport === 'object' ? (input.viewport as Record<string, unknown>) : null
+  const viewport =
+    viewportObj && Number.isFinite(Number(viewportObj.width)) && Number.isFinite(Number(viewportObj.height))
+      ? {
+          width: Math.max(0, Math.min(10000, Math.trunc(Number(viewportObj.width)))),
+          height: Math.max(0, Math.min(10000, Math.trunc(Number(viewportObj.height)))),
+        }
+      : undefined
+
+  const appVersion = typeof input.appVersion === 'string' && input.appVersion.trim()
+    ? input.appVersion.trim().slice(0, 64)
+    : undefined
+
+  const payload: WidgetTelemetryPayload = {
+    ...(consoleErrors && consoleErrors.length > 0 ? { consoleErrors } : {}),
+    ...(failedRequests && failedRequests.length > 0 ? { failedRequests } : {}),
+    ...(breadcrumbs && breadcrumbs.length > 0 ? { breadcrumbs } : {}),
+    ...(viewport ? { viewport } : {}),
+    ...(appVersion ? { appVersion } : {}),
+    capturedAt: typeof input.capturedAt === 'string' ? input.capturedAt.slice(0, 40) : new Date().toISOString(),
+  }
+
+  if (!payload.consoleErrors && !payload.failedRequests && !payload.breadcrumbs && !payload.viewport && !payload.appVersion) {
+    return null
+  }
+  return payload
+}
+
+function sanitizeTelemetryPath(rawPath: string): string {
+  const trimmed = rawPath.trim()
+  if (!trimmed) return ''
+  try {
+    const parsed = new URL(trimmed, 'https://placeholder.invalid')
+    // Drop query strings and fragments so tokens/emails never enter telemetry
+    return parsed.pathname.slice(0, 220)
+  } catch {
+    return trimmed.split('?')[0].split('#')[0].slice(0, 220)
+  }
+}
+
+export function sanitizeCustomerIdentify(raw: unknown): {
+  externalId: string | null
+  email: string | null
+  name: string | null
+  company: string | null
+  plan: string | null
+  mrrCents: number
+  traits: Record<string, string | number | boolean>
+} | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const input = raw as FeedbacksIdentifyPayload & Record<string, unknown>
+
+  const externalId = typeof input.userId === 'string' && input.userId.trim() ? input.userId.trim().slice(0, 120) : null
+  const email = typeof input.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())
+    ? input.email.trim().toLowerCase().slice(0, 160)
+    : null
+  const name = typeof input.name === 'string' && input.name.trim() ? input.name.trim().slice(0, 120) : null
+  const company = typeof input.company === 'string' && input.company.trim() ? input.company.trim().slice(0, 120) : null
+  const plan = typeof input.plan === 'string' && input.plan.trim() ? input.plan.trim().slice(0, 64) : null
+
+  let mrrCents = 0
+  if (typeof input.mrr === 'number' && Number.isFinite(input.mrr) && input.mrr >= 0) {
+    mrrCents = Math.min(100_000_000, Math.round(input.mrr * 100))
+  } else if (typeof input.mrr_cents === 'number' && Number.isFinite(input.mrr_cents) && input.mrr_cents >= 0) {
+    mrrCents = Math.min(100_000_000, Math.round(input.mrr_cents))
+  }
+
+  const traits: Record<string, string | number | boolean> = {}
+  if (input.traits && typeof input.traits === 'object' && !Array.isArray(input.traits)) {
+    for (const [k, v] of Object.entries(input.traits).slice(0, 15)) {
+      if (typeof v === 'string') traits[k.slice(0, 48)] = v.slice(0, 160)
+      else if (typeof v === 'number' && Number.isFinite(v)) traits[k.slice(0, 48)] = v
+      else if (typeof v === 'boolean') traits[k.slice(0, 48)] = v
+    }
+  }
+
+  if (!externalId && !email && !company && !plan && mrrCents === 0) return null
+
+  return { externalId, email, name, company, plan, mrrCents, traits }
+}
+
+/**
+ * Generates an executable engineering fix packet for AI coding agents
+ * (Claude Code, Cursor, Codex, Devin) from a feedback item or signal cluster.
+ */
+export function buildAgentFixPacket(input: {
+  projectName: string
+  signal?: FeedbackSignal | null
+  items: Feedback[]
+}): {
+  title: string
+  priority: FeedbackPriority
+  category: FeedbackType
+  totalMrrUsd: number
+  reportCount: number
+  voteCount: number
+  affectedUrls: string[]
+  consoleErrors: Array<{ level: string; message: string; source?: string; timestamp: string }>
+  failedRequests: Array<{ method: string; path: string; status: number; timestamp: string }>
+  breadcrumbs: Array<{ type: string; label: string; timestamp: string }>
+  customerQuotes: Array<{ id: string; message: string; plan?: string | null; company?: string | null; mrrUsd: number; createdAt: string }>
+  markdownSpec: string
+} {
+  const primary = input.items[0]
+  const title = input.signal?.title || (primary?.message ? primary.message.slice(0, 96).replace(/\s+\S*$/, '') : 'Product Issue')
+  const priority = (input.signal?.priority || primary?.priority || 'medium') as FeedbackPriority
+  const category = (input.signal?.category || primary?.type || 'bug') as FeedbackType
+
+  const totalMrrCents = input.signal?.total_mrr_cents
+    ?? input.items.reduce((sum, item) => sum + (item.customer_mrr_cents || 0), 0)
+  const totalMrrUsd = Math.round(totalMrrCents / 100)
+  const reportCount = Math.max(input.signal?.feedback_count || 0, input.items.length)
+  const voteCount = Math.max(
+    input.signal?.vote_count || 0,
+    input.items.reduce((sum, item) => sum + (item.vote_count || 0), 0),
+  )
+
+  const affectedUrls = Array.from(
+    new Set(input.items.map((item) => item.url).filter((u): u is string => Boolean(u))),
+  ).slice(0, 10)
+
+  const consoleErrors = input.items
+    .flatMap((item) => item.telemetry?.consoleErrors || [])
+    .slice(0, 15)
+
+  const failedRequests = input.items
+    .flatMap((item) => item.telemetry?.failedRequests || [])
+    .slice(0, 15)
+
+  const breadcrumbs = input.items
+    .flatMap((item) => item.telemetry?.breadcrumbs || [])
+    .slice(0, 12)
+
+  const stackTraces = input.items
+    .map((item) => item.structured_data?.stack_trace)
+    .filter((s): s is string => Boolean(s))
+    .slice(0, 5)
+
+  const reproSteps = input.items
+    .flatMap((item) => item.structured_data?.reproduction_steps || [])
+    .slice(0, 10)
+
+  const customerQuotes = input.items.slice(0, 8).map((item) => ({
+    id: item.id,
+    message: item.message,
+    plan: item.customer_plan || null,
+    company: item.customer_company || null,
+    mrrUsd: Math.round((item.customer_mrr_cents || 0) / 100),
+    createdAt: item.created_at,
+  }))
+
+  const lines: string[] = [
+    `# Agent Fix Spec: ${title}`,
+    '',
+    `- **Project:** ${input.projectName}`,
+    `- **Type:** ${category} | **Priority:** ${priority}`,
+    `- **Signal Weight:** ${reportCount} report(s) · ${voteCount} vote(s) · $${totalMrrUsd.toLocaleString('en-US')}/mo MRR impacted`,
+    ...(input.signal?.external_issue_url ? [`- **Linked Issue:** ${input.signal.external_issue_url}`] : []),
+    '',
+    '## User Reports & Context',
+    ...customerQuotes.map((q) => {
+      const badge = [q.company, q.plan, q.mrrUsd > 0 ? `$${q.mrrUsd}/mo` : null].filter(Boolean).join(' · ')
+      return `- [${q.id.slice(0, 8)}]${badge ? ` (${badge})` : ''}: "${q.message}"`
+    }),
+  ]
+
+  if (affectedUrls.length > 0) {
+    lines.push('', '## Affected Routes / URLs', ...affectedUrls.map((u) => `- ${u}`))
+  }
+
+  if (consoleErrors.length > 0) {
+    lines.push(
+      '',
+      '## Captured Console & Runtime Errors',
+      ...consoleErrors.map((err) => `- \`[${err.level}]\` ${err.message}${err.source ? ` (${err.source})` : ''}`),
+    )
+  }
+
+  if (failedRequests.length > 0) {
+    lines.push(
+      '',
+      '## Captured Failed Network Requests',
+      ...failedRequests.map((req) => `- \`${req.method} ${req.path}\` → HTTP ${req.status}`),
+    )
+  }
+
+  if (stackTraces.length > 0) {
+    lines.push('', '## Stack Traces', ...stackTraces.map((trace) => `\`\`\`\n${trace}\n\`\`\``))
+  }
+
+  if (reproSteps.length > 0) {
+    lines.push('', '## Reproduction Steps', ...reproSteps.map((step, i) => `${i + 1}. ${step}`))
+  } else if (breadcrumbs.length > 0) {
+    lines.push(
+      '',
+      '## User Breadcrumbs Before Report',
+      ...breadcrumbs.map((b, i) => `${i + 1}. [${b.type}] ${b.label}`),
+    )
+  }
+
+  lines.push(
+    '',
+    '## Engineering Checklist',
+    '- [ ] Reproduce root cause using the affected routes, console errors, and failed API calls above.',
+    '- [ ] Implement fix with regression test coverage.',
+    '- [ ] After merging, call `mark_shipped_and_notify` (or `draft_or_publish_release_note`) via feedbacks.dev MCP to close the loop with affected users.',
+  )
+
+  return {
+    title,
+    priority,
+    category,
+    totalMrrUsd,
+    reportCount,
+    voteCount,
+    affectedUrls,
+    consoleErrors,
+    failedRequests,
+    breadcrumbs,
+    customerQuotes,
+    markdownSpec: lines.join('\n'),
+  }
+}
+
+/**
+ * Deterministic in-memory grouping fallback when clustering feedback items without an external LLM key.
+ * Also supports optional Gemini / OpenAI synthesis when GEMINI_API_KEY or OPENAI_API_KEY is configured.
+ */
+export function clusterFeedbackDeterministic(items: Feedback[]): Array<{
+  title: string
+  summary: string
+  category: FeedbackType
+  priority: FeedbackPriority
+  keywords: string[]
+  itemIds: string[]
+  feedbackCount: number
+  voteCount: number
+  totalMrrCents: number
+  impactScore: number
+}> {
+  const clusters: Array<{
+    seedText: string
+    items: Feedback[]
+    keywords: Set<string>
+  }> = []
+
+  for (const item of items) {
+    if (item.is_archived) continue
+    let bestCluster: (typeof clusters)[number] | null = null
+    let bestScore = 0
+
+    for (const cluster of clusters) {
+      const score = computeTextSimilarity(item.message, cluster.seedText)
+      if (score >= 0.24 && score > bestScore) {
+        bestScore = score
+        bestCluster = cluster
+      }
+    }
+
+    if (bestCluster) {
+      bestCluster.items.push(item)
+      for (const kw of extractKeywords(item.message, 6)) bestCluster.keywords.add(kw)
+    } else {
+      clusters.push({
+        seedText: item.message,
+        items: [item],
+        keywords: new Set(extractKeywords(item.message, 6)),
+      })
+    }
+  }
+
+  const priorityOrder: FeedbackPriority[] = ['low', 'medium', 'high', 'critical']
+
+  return clusters
+    .map((cluster) => {
+      const sorted = [...cluster.items].sort(
+        (a, b) => (b.customer_mrr_cents || 0) - (a.customer_mrr_cents || 0) || (b.vote_count || 0) - (a.vote_count || 0),
+      )
+      const lead = sorted[0]
+      const rawTitle = lead.message.replace(/\s+/g, ' ').trim()
+      const title = rawTitle.length <= 84 ? rawTitle : `${rawTitle.slice(0, 81).replace(/\s+\S*$/, '')}…`
+
+      const typeCounts = new Map<FeedbackType, number>()
+      let maxPriorityIdx = 1
+      let voteCount = 0
+      let totalMrrCents = 0
+      let latestIso = lead.created_at
+
+      for (const it of cluster.items) {
+        const t = (it.type || 'idea') as FeedbackType
+        typeCounts.set(t, (typeCounts.get(t) || 0) + 1)
+        const pIdx = priorityOrder.indexOf((it.priority || 'medium') as FeedbackPriority)
+        if (pIdx > maxPriorityIdx) maxPriorityIdx = pIdx
+        voteCount += it.vote_count || 0
+        totalMrrCents += it.customer_mrr_cents || 0
+        if (it.created_at > latestIso) latestIso = it.created_at
+      }
+
+      const category = (Array.from(typeCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || 'idea') as FeedbackType
+      const priority = priorityOrder[maxPriorityIdx] || 'medium'
+      const feedbackCount = cluster.items.length
+      const impactScore = computeImpactScore({
+        feedbackCount,
+        voteCount,
+        totalMrrCents,
+        priority,
+        lastActivityIso: latestIso,
+      })
+
+      const keywords = Array.from(cluster.keywords).slice(0, 8)
+      const summary =
+        feedbackCount === 1
+          ? lead.message.slice(0, 220)
+          : `${feedbackCount} related ${category} reports (${voteCount} votes, ${formatMrr(totalMrrCents)} MRR). Top themes: ${keywords.slice(0, 4).join(', ') || category}.`
+
+      return {
+        title,
+        summary,
+        category,
+        priority,
+        keywords,
+        itemIds: cluster.items.map((it) => it.id),
+        feedbackCount,
+        voteCount,
+        totalMrrCents,
+        impactScore,
+      }
+    })
+    .sort((a, b) => b.impactScore - a.impactScore)
+}

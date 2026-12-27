@@ -2,31 +2,73 @@ import { NextResponse } from 'next/server'
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase-server'
 import { hashProjectApiKey, isPrivateProjectApiKey } from '@/lib/project-api-keys'
 import type { Project } from '@/lib/types'
+import type { ProjectApiScope } from '@feedbacks/shared'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 export const SAFE_PROJECT_COLUMNS = 'id, owner_user_id, name, api_key_last_four, domain, webhooks, settings, environment, test_namespace, expires_at, quarantined_at, plan_frozen_at, plan_freeze_reason, created_at, updated_at'
 
-export type ProjectApiScope =
-  | 'feedback:read'
-  | 'feedback:write'
-  | 'project:read'
-  | 'project:write'
-  | 'setup:read'
+export type { ProjectApiScope }
+
+export interface AuthenticatedApiKeyContext {
+  project: Project
+  apiKeyId: string
+  keyName: string
+  scopes: ProjectApiScope[]
+  rateLimitPerMin: number
+}
+
+export function extractPrivateApiKeyFromRequest(request: Request): string | null {
+  const xApiKey = request.headers.get('X-API-Key')?.trim()
+  if (xApiKey) return xApiKey
+
+  const authHeader = request.headers.get('Authorization')?.trim()
+  if (authHeader) {
+    const match = /^Bearer\s+(.+)$/i.exec(authHeader)
+    if (match?.[1]) return match[1].trim()
+  }
+
+  return null
+}
 
 export async function authenticateApiKey(
   request: Request,
-  requiredScope: ProjectApiScope,
-): Promise<{ project: Project; apiKeyId: string; scopes: ProjectApiScope[] } | null> {
-  const apiKey = request.headers.get('X-API-Key')?.trim()
+  requiredScope: ProjectApiScope | 'any',
+): Promise<AuthenticatedApiKeyContext | null> {
+  const apiKey = extractPrivateApiKeyFromRequest(request)
   if (!apiKey || !isPrivateProjectApiKey(apiKey) || apiKey.length > 200) return null
 
   const admin = await createAdminSupabase()
   const keyHash = await hashProjectApiKey(apiKey)
-  const { data: keyRecord } = await admin
+
+  // Try selecting upgraded columns first, fall back cleanly if migration 067 is not yet applied
+  let keyRecord: {
+    id: string
+    project_id: string
+    name: string
+    scopes: string[]
+    expires_at: string | null
+    revoked_at: string | null
+    last_used_at: string | null
+    rate_limit_per_min?: number | null
+    request_count?: number | null
+  } | null = null
+
+  const extendedLookup = await admin
     .from('project_api_keys')
-    .select('id, project_id, scopes, expires_at, revoked_at, last_used_at')
+    .select('id, project_id, name, scopes, expires_at, revoked_at, last_used_at, rate_limit_per_min, request_count')
     .eq('key_hash', keyHash)
     .maybeSingle()
+
+  if (extendedLookup.error) {
+    const fallbackLookup = await admin
+      .from('project_api_keys')
+      .select('id, project_id, name, scopes, expires_at, revoked_at, last_used_at')
+      .eq('key_hash', keyHash)
+      .maybeSingle()
+    keyRecord = fallbackLookup.data
+  } else {
+    keyRecord = extendedLookup.data
+  }
 
   if (
     !keyRecord ||
@@ -36,8 +78,8 @@ export async function authenticateApiKey(
     return null
   }
 
-  const scopes = keyRecord.scopes as ProjectApiScope[]
-  if (!scopes.includes(requiredScope)) {
+  const scopes = (keyRecord.scopes || []) as ProjectApiScope[]
+  if (requiredScope !== 'any' && !scopes.includes(requiredScope)) {
     await admin.from('project_api_key_events').insert({
       project_id: keyRecord.project_id,
       api_key_id: keyRecord.id,
@@ -55,22 +97,37 @@ export async function authenticateApiKey(
 
   if (!project || project.plan_frozen_at) return null
 
+  const usedAt = new Date().toISOString()
   const lastUsedAt = keyRecord.last_used_at ? new Date(keyRecord.last_used_at).getTime() : 0
-  if (Date.now() - lastUsedAt > 60 * 60 * 1000) {
-    const usedAt = new Date().toISOString()
-    await Promise.all([
-      admin.from('project_api_keys').update({ last_used_at: usedAt }).eq('id', keyRecord.id),
-      admin.from('project_api_key_events').insert({
-        project_id: keyRecord.project_id,
-        api_key_id: keyRecord.id,
-        event_type: 'used',
-        metadata: { scope: requiredScope },
-        created_at: usedAt,
-      }),
-    ])
+  const shouldRecordUsageEvent = Date.now() - lastUsedAt > 5 * 60 * 1000
+
+  const updatePayload: Record<string, unknown> = { last_used_at: usedAt }
+  if (typeof keyRecord.request_count === 'number') {
+    updatePayload.request_count = keyRecord.request_count + 1
   }
 
-  return { project: project as Project, apiKeyId: keyRecord.id, scopes }
+  void Promise.all([
+    admin.from('project_api_keys').update(updatePayload).eq('id', keyRecord.id),
+    shouldRecordUsageEvent
+      ? admin.from('project_api_key_events').insert({
+          project_id: keyRecord.project_id,
+          api_key_id: keyRecord.id,
+          event_type: 'used',
+          metadata: { scope: requiredScope },
+          created_at: usedAt,
+        })
+      : Promise.resolve(),
+  ])
+
+  return {
+    project: project as Project,
+    apiKeyId: keyRecord.id,
+    keyName: keyRecord.name || 'API key',
+    scopes,
+    rateLimitPerMin: typeof keyRecord.rate_limit_per_min === 'number' && keyRecord.rate_limit_per_min >= 10
+      ? keyRecord.rate_limit_per_min
+      : 60,
+  }
 }
 
 type AuthResult =

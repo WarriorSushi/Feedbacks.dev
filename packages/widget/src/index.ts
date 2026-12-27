@@ -1,8 +1,13 @@
 import { buildFeedbackApiUrl, parseWidgetDataAttributes } from '@feedbacks/shared';
 import FeedbacksWidget from './widget';
+import {
+  clearCustomerIdentity,
+  identifyCustomer,
+  recordBreadcrumb,
+} from './flight-recorder';
 
 export type { WidgetConfig, FeedbackData, FeedbackResponse, CategoryType, EmbedMode, Position } from './types';
-export { FeedbacksWidget };
+export { FeedbacksWidget, identifyCustomer, clearCustomerIdentity, recordBreadcrumb };
 
 // Auto-init from script data attributes
 function autoInit(): void {
@@ -85,9 +90,19 @@ if (document.readyState === 'loading') {
   autoInit();
 }
 
-// Make available globally for programmatic use
+// Make available globally for programmatic use (SDK + legacy global)
 if (typeof window !== 'undefined') {
-  (window as unknown as Record<string, unknown>).FeedbacksWidget = FeedbacksWidget;
+  const win = window as unknown as Record<string, unknown>;
+  win.FeedbacksWidget = FeedbacksWidget;
+  win.Feedbacks = {
+    identify: identifyCustomer,
+    clearIdentity: clearCustomerIdentity,
+    recordBreadcrumb,
+    open: (projectKey?: string) => {
+      window.dispatchEvent(new CustomEvent('feedbacks:open', { detail: { projectKey } }));
+    },
+    Widget: FeedbacksWidget,
+  };
 }
 
 export default FeedbacksWidget;

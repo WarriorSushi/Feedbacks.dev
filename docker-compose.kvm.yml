@@ -1,0 +1,82 @@
+services:
+  feedbacks-web:
+    container_name: feedbacks-web
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+        NEXT_PUBLIC_APP_ORIGIN: ${NEXT_PUBLIC_APP_ORIGIN:-https://app.feedbacks.dev}
+        NEXT_PUBLIC_MARKETING_ORIGIN: ${NEXT_PUBLIC_MARKETING_ORIGIN:-https://www.feedbacks.dev}
+        NEXT_PUBLIC_HCAPTCHA_SITE_KEY: ${NEXT_PUBLIC_HCAPTCHA_SITE_KEY:-}
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
+    env_file:
+      - .env.production
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+    ports:
+      - "127.0.0.1:3100:3000"
+    restart: unless-stopped
+    networks:
+      - feedbacks-net
+
+  feedbacks-cron:
+    container_name: feedbacks-cron
+    image: alpine:3.21
+    depends_on:
+      feedbacks-web:
+        condition: service_healthy
+    env_file:
+      - .env.production
+    command:
+      - /bin/sh
+      - -c
+      - |
+        apk add --no-cache curl >/dev/null 2>&1
+        LAST_DIGEST=""
+        LAST_DELETIONS=""
+        LAST_BILLING=""
+        LAST_EA=""
+        while true; do
+          curl -sf -H "Authorization: Bearer $$CRON_SECRET" http://feedbacks-web:3000/api/cron/webhook-jobs >/dev/null 2>&1 || true
+          TODAY=$$(date -u +%Y-%m-%d)
+          HHMM=$$(date -u +%H%M)
+          if [ "$$HHMM" = "1300" ] && [ "$$LAST_DIGEST" != "$$TODAY" ]; then
+            curl -sf -H "Authorization: Bearer $$CRON_SECRET" http://feedbacks-web:3000/api/cron/notification-digests >/dev/null 2>&1 && LAST_DIGEST="$$TODAY" || true
+          fi
+          if [ "$$HHMM" = "0245" ] && [ "$$LAST_DELETIONS" != "$$TODAY" ]; then
+            curl -sf -H "Authorization: Bearer $$CRON_SECRET" http://feedbacks-web:3000/api/cron/account-deletions >/dev/null 2>&1 && LAST_DELETIONS="$$TODAY" || true
+          fi
+          if [ "$$HHMM" = "0315" ] && [ "$$LAST_BILLING" != "$$TODAY" ]; then
+            curl -sf -H "Authorization: Bearer $$CRON_SECRET" http://feedbacks-web:3000/api/cron/billing-lifecycle >/dev/null 2>&1 && LAST_BILLING="$$TODAY" || true
+          fi
+          if [ "$$HHMM" = "0330" ] && [ "$$LAST_EA" != "$$TODAY" ]; then
+            curl -sf -H "Authorization: Bearer $$CRON_SECRET" http://feedbacks-web:3000/api/cron/early-adopter >/dev/null 2>&1 && LAST_EA="$$TODAY" || true
+          fi
+          sleep 60
+        done
+    restart: unless-stopped
+    networks:
+      - feedbacks-net
+
+  feedbacks-tunnel:
+    container_name: feedbacks-tunnel
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    depends_on:
+      feedbacks-web:
+        condition: service_healthy
+    env_file:
+      - .env.production
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    restart: unless-stopped
+    networks:
+      - feedbacks-net
+
+networks:
+  feedbacks-net:
+    name: feedbacks-net
+    driver: bridge

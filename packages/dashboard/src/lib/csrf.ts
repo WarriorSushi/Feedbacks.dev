@@ -3,6 +3,7 @@ const CROSS_ORIGIN_API_PREFIXES = [
   '/api/feedback',
   '/api/widget/',
   '/api/v1/',
+  '/api/mcp',
   '/api/webhooks/',
   '/api/billing/webhook',
   '/api/cron/',

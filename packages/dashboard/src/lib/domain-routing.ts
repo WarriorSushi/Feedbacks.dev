@@ -5,6 +5,7 @@ const APEX_HOST = 'feedbacks.dev'
 const APP_SURFACE_PREFIXES = [
   '/auth',
   '/dashboard',
+  '/signals',
   '/projects',
   '/feedback',
   '/settings',

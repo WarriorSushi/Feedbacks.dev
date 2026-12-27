@@ -19,6 +19,7 @@ import {
 import { insertFeedbackWithAtomicQuota } from '@/lib/atomic-quota-writes'
 import { verifyCaptchaToken } from '@/lib/captcha'
 import { HOSTED_VERIFICATION_SUBMISSION_CONTEXT } from '@feedbacks/shared'
+import { sanitizeCustomerIdentify, sanitizeTelemetryPayload } from '@/lib/signals-engine'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -84,6 +85,8 @@ export async function POST(request: NextRequest) {
     // Parse body (JSON or FormData)
     const contentType = request.headers.get('content-type') ?? ''
     let fields: Record<string, string> = {}
+    let rawTelemetry: unknown = null
+    let rawCustomer: unknown = null
     let screenshotFile: File | null = null
     let attachmentFile: File | null = null
 
@@ -102,6 +105,10 @@ export async function POST(request: NextRequest) {
           screenshotFile = value
         } else if (key === 'attachment' && value instanceof File) {
           attachmentFile = value
+        } else if (key === 'telemetry') {
+          try { rawTelemetry = JSON.parse(String(value)) } catch { rawTelemetry = null }
+        } else if (key === 'customer') {
+          try { rawCustomer = JSON.parse(String(value)) } catch { rawCustomer = null }
         } else {
           fields[key] = String(value)
         }
@@ -111,8 +118,14 @@ export async function POST(request: NextRequest) {
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         return jsonError('Request body must be a JSON object', 400)
       }
-      fields = parsed as Record<string, string>
+      const obj = parsed as Record<string, unknown>
+      rawTelemetry = obj.telemetry ?? null
+      rawCustomer = obj.customer ?? null
+      fields = obj as Record<string, string>
     }
+
+    const telemetry = sanitizeTelemetryPayload(rawTelemetry)
+    const customer = sanitizeCustomerIdentify(rawCustomer)
 
     // Honeypot check
     if (fields.hp) {
@@ -428,6 +441,14 @@ export async function POST(request: NextRequest) {
         source: 'widget',
         ...(submissionContext ? { submission_context: submissionContext } : {}),
         ...(screenshotCaptureDiagnostic ? { screenshot_capture: screenshotCaptureDiagnostic } : {}),
+        ...(telemetry ? { telemetry } : {}),
+        ...(customer
+          ? {
+              customer_plan: customer.plan,
+              customer_company: customer.company,
+              customer_mrr_usd: Math.round(customer.mrrCents / 100),
+            }
+          : {}),
       },
       is_public: false,
       is_archived: false,
@@ -484,6 +505,74 @@ export async function POST(request: NextRequest) {
       eventName: 'first_feedback_received',
       admin,
     })
+
+    // Best-effort persist additive migration 067 telemetry & customer MRR fields
+    if (telemetry || customer) {
+      try {
+        let endUserId: string | null = null
+        if (customer && (customer.externalId || customer.email)) {
+          const matchCol = customer.externalId ? 'external_id' : 'email'
+          const matchVal = customer.externalId || customer.email!
+          const { data: existingEndUser } = await admin
+            .from('end_users')
+            .select('id')
+            .eq('project_id', project.id)
+            .eq(matchCol, matchVal)
+            .maybeSingle()
+
+          if (existingEndUser?.id) {
+            endUserId = existingEndUser.id
+            await admin
+              .from('end_users')
+              .update({
+                email: customer.email || undefined,
+                name: customer.name || undefined,
+                company: customer.company || undefined,
+                plan: customer.plan || undefined,
+                mrr_cents: customer.mrrCents,
+                traits: customer.traits,
+                last_seen_at: now,
+              })
+              .eq('id', existingEndUser.id)
+          } else {
+            const { data: insertedEndUser } = await admin
+              .from('end_users')
+              .insert({
+                project_id: project.id,
+                external_id: customer.externalId,
+                email: customer.email,
+                name: customer.name,
+                company: customer.company,
+                plan: customer.plan,
+                mrr_cents: customer.mrrCents,
+                traits: customer.traits,
+                first_seen_at: now,
+                last_seen_at: now,
+              })
+              .select('id')
+              .maybeSingle()
+            endUserId = insertedEndUser?.id || null
+          }
+        }
+
+        await admin
+          .from('feedback')
+          .update({
+            ...(telemetry ? { telemetry } : {}),
+            ...(customer
+              ? {
+                  end_user_id: endUserId,
+                  customer_mrr_cents: customer.mrrCents,
+                  customer_plan: customer.plan,
+                  customer_company: customer.company,
+                }
+              : {}),
+          })
+          .eq('id', feedbackId)
+      } catch {
+        // Ignore if migration 067 has not been applied yet; telemetry/customer are already preserved in metadata
+      }
+    }
 
     // Queue webhook delivery so retries survive the request lifecycle.
     if (project.webhooks) {

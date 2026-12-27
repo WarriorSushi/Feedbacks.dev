@@ -73,31 +73,32 @@ const primaryNavGroups: NavGroup[] = [
     ],
   },
   {
-    label: 'Set up project',
+    label: 'Triage & AI Signals',
     items: [
-      { href: '/project-overview', label: 'Project overview', icon: LayoutDashboard, tourId: 'nav-project-overview', projectTab: 'home' },
-      { href: '/install', label: 'Install & test', icon: Code2, tourId: 'nav-install', projectTab: 'install' },
-      { href: '/feedback-form', label: 'Customize form', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form' },
-    ],
-  },
-  {
-    label: 'Collect & review',
-    items: [
+      { href: '/signals', label: 'Product signals', icon: Sparkles, tourId: 'nav-signals' },
       { href: '/feedback', label: 'Feedback inbox', icon: Inbox, tourId: 'nav-feedback' },
     ],
   },
   {
-    label: 'Share with users',
+    label: 'Public & Changelog',
     items: [
-      { href: '/release-notes', label: 'Updates for users', icon: Megaphone, tourId: 'nav-updates', projectTab: 'release-notes' },
-      { href: '/board', label: 'My public page', icon: Globe, tourId: 'nav-boards', projectTab: 'board' },
+      { href: '/board', label: 'Public board', icon: Globe, tourId: 'nav-boards', projectTab: 'board' },
+      { href: '/release-notes', label: 'Changelog', icon: Megaphone, tourId: 'nav-updates', projectTab: 'release-notes' },
     ],
   },
   {
-    label: 'Connect',
+    label: 'Widget & SDK',
     items: [
+      { href: '/project-overview', label: 'Project overview', icon: LayoutDashboard, tourId: 'nav-project-overview', projectTab: 'home' },
+      { href: '/install', label: 'Install & SDK', icon: Code2, tourId: 'nav-install', projectTab: 'install' },
+      { href: '/feedback-form', label: 'Customize form', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form' },
+    ],
+  },
+  {
+    label: 'MCP & Integrations',
+    items: [
+      { href: '/api', label: 'Remote MCP & API', icon: Code2, tourId: 'nav-api', projectTab: 'api' },
       { href: '/integrations', label: 'Integrations', icon: Webhook, tourId: 'nav-integrations', projectTab: 'integrations' },
-      { href: '/api', label: 'API & MCP', icon: Code2, tourId: 'nav-api', projectTab: 'api' },
     ],
   },
 ]

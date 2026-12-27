@@ -572,6 +572,43 @@ export function FeedbacksWidgetScript() {
         </div>
       </details>
 
+      <details open className="group rounded-lg border bg-card">
+        <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-3 px-6 py-5">
+          <div>
+            <p className="text-base font-semibold text-foreground">Identify customers for MRR-weighted prioritization & Flight Recorder</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              The widget automatically captures recent console errors, failed network requests, and user breadcrumbs (&lt;20KB gzip). Call <code className="font-mono text-xs">Feedbacks.identify()</code> after login to attach plan &amp; MRR to every report.
+            </p>
+          </div>
+          <span className="text-sm font-medium text-primary">SDK snippet</span>
+        </summary>
+        <div className="space-y-4 border-t px-6 py-5">
+          <CodeSnippet
+            tabs={[
+              {
+                label: 'JavaScript / TypeScript',
+                language: 'ts',
+                code: `// Call after your user signs in - unlocks MRR impact ranking in Signals & Remote MCP
+window.Feedbacks?.identify({
+  userId: user.id,
+  email: user.email,
+  name: user.name,
+  company: org.name,
+  plan: org.plan,       // e.g. "pro" | "enterprise"
+  mrr: org.mrrDollars,  // monthly recurring revenue in USD
+});
+
+// Optional: record custom domain breadcrumbs
+window.Feedbacks?.recordBreadcrumb('Exported CSV report');
+
+// Call on logout
+window.Feedbacks?.clearIdentity();`,
+              },
+            ]}
+          />
+        </div>
+      </details>
+
       <details className="group rounded-lg border bg-card">
         <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-3 px-6 py-5">
           <div>

@@ -9,6 +9,7 @@ import { deriveEarlyAdopterStatus, getEarlyAdopterMembershipForUser, isEarlyAdop
 import { ProActivationCelebration } from '@/components/pro-activation-celebration'
 import { getProActivationKey, hasActivePro } from '@/lib/pro-activation'
 import { FeedbacksWidgetScript } from '@/components/feedbacks-widget-script'
+import { CommandPalette } from '@/components/command-palette'
 
 export default async function DashboardLayout({
   children,
@@ -132,6 +133,10 @@ export default async function DashboardLayout({
         userId={user.id}
         active={hasActivePro(billingAccount)}
         activationKey={getProActivationKey(billingAccount)}
+      />
+      <CommandPalette
+        currentProjectId={currentProjectId}
+        projects={((projects as Array<{ id: string; name: string }>) || []).map((p) => ({ id: p.id, name: p.name }))}
       />
     </div>
   )

@@ -22,6 +22,7 @@ const securityHeaders = [
 ]
 
 const nextConfig = {
+  output: process.env.BUILD_STANDALONE === '1' ? 'standalone' : undefined,
   reactStrictMode: true,
   poweredByHeader: false,
   allowedDevOrigins: ['127.0.0.1', 'localhost'],

@@ -2,6 +2,7 @@
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { z } from 'zod'
 import {
   submitFeedbackParams,
   listFeedbackParams,
@@ -27,10 +28,7 @@ if (!API_KEY) {
   process.exit(1)
 }
 
-async function apiRequest(
-  path: string,
-  options: RequestInit = {}
-): Promise<unknown> {
+async function apiRequest(path: string, options: RequestInit = {}): Promise<unknown> {
   const url = `${API_URL}/api/v1${path}`
   const res = await fetch(url, {
     ...options,
@@ -48,46 +46,60 @@ async function apiRequest(
   return data
 }
 
+async function remoteMcpCall(toolName: string, args: Record<string, unknown> = {}): Promise<string> {
+  const res = await fetch(`${API_URL}/api/mcp`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${API_KEY!}`,
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: Date.now(),
+      method: 'tools/call',
+      params: { name: toolName, arguments: args },
+    }),
+  })
+  const payload = (await res.json()) as {
+    result?: { content?: Array<{ text?: string }>; isError?: boolean }
+    error?: { message?: string }
+  }
+  if (!res.ok || payload.error) {
+    throw new Error(payload.error?.message ?? `Remote MCP error: ${res.status}`)
+  }
+  return payload.result?.content?.[0]?.text ?? JSON.stringify(payload.result ?? {}, null, 2)
+}
+
 const server = new McpServer({
   name: 'feedbacks',
-  version: '1.0.0',
+  version: '2.1.0',
 })
 
-// Cache project ID to avoid redundant API calls
 let cachedProjectId: string | null = null
 
 async function getProjectId(): Promise<string> {
   if (cachedProjectId) return cachedProjectId
-  const projectRes = await apiRequest('/projects') as { data: { id: string }[] }
+  const projectRes = (await apiRequest('/projects')) as { data: { id: string }[] }
   const projectId = projectRes.data?.[0]?.id
   if (!projectId) throw new Error('No project found for this API key')
   cachedProjectId = projectId
   return projectId
 }
 
-server.tool(
-  'list_projects',
-  'List projects available to this API key',
-  {},
-  async () => {
-    const result = await apiRequest('/projects')
-    return {
-      content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
-    }
-  }
-)
+server.tool('list_projects', 'List projects available to this API key', {}, async () => {
+  const result = await apiRequest('/projects')
+  return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
+})
 
 server.tool(
   'get_project_setup_packet',
   'Get exact widget install snippets, endpoints, and verification steps for the project',
   setupPacketParams.shape,
   async (params) => {
-    const projectId = params.project_id || await getProjectId()
+    const projectId = params.project_id || (await getProjectId())
     const result = await apiRequest(`/projects/${projectId}/setup-packet`)
-    return {
-      content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
-    }
-  }
+    return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
+  },
 )
 
 server.tool(
@@ -95,7 +107,7 @@ server.tool(
   'Check whether a page appears to include the feedbacks.dev widget and whether the project has received feedback',
   verifyWidgetInstallParams.shape,
   async (params) => {
-    const projectId = params.project_id || await getProjectId()
+    const projectId = params.project_id || (await getProjectId())
     const [packet, stats] = await Promise.all([
       apiRequest(`/projects/${projectId}/setup-packet`) as Promise<{
         project: { publicKey: string }
@@ -132,25 +144,29 @@ server.tool(
       }
     }
 
-    const result = {
-      projectId,
-      expectedWidgetResult: packet.widget.expectedResult,
-      hostedVerificationUrl: packet.verification.url,
-      inbox: {
-        totalFeedback: stats.stats?.totalFeedback ?? 0,
-        newFeedback: stats.stats?.newFeedback ?? 0,
-        hasReceivedFeedback: (stats.stats?.totalFeedback ?? 0) > 0,
-      },
-      pageCheck,
-      nextStep: pageCheck
-        ? 'If the page check passes, submit_test_feedback or submit from the widget, then confirm the item appears in the inbox.'
-        : 'Provide page_url to inspect the installed page, or open the hosted verification URL and submit one test item.',
-    }
-
     return {
-      content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
+      content: [
+        {
+          type: 'text' as const,
+          text: JSON.stringify(
+            {
+              projectId,
+              expectedWidgetResult: packet.widget.expectedResult,
+              hostedVerificationUrl: packet.verification.url,
+              inbox: {
+                totalFeedback: stats.stats?.totalFeedback ?? 0,
+                newFeedback: stats.stats?.newFeedback ?? 0,
+                hasReceivedFeedback: (stats.stats?.totalFeedback ?? 0) > 0,
+              },
+              pageCheck,
+            },
+            null,
+            2,
+          ),
+        },
+      ],
     }
-  }
+  },
 )
 
 server.tool(
@@ -166,16 +182,11 @@ server.tool(
         priority: 'low',
         url: params.url,
         agent_name: 'feedbacks-mcp',
-        structured_data: {
-          verification: true,
-          source: 'submit_test_feedback',
-        },
+        structured_data: { verification: true, source: 'submit_test_feedback' },
       }),
     })
-    return {
-      content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
-    }
-  }
+    return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
+  },
 )
 
 server.tool(
@@ -187,30 +198,21 @@ server.tool(
       method: 'POST',
       body: JSON.stringify(params),
     })
-    return {
-      content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
-    }
-  }
+    return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
+  },
 )
 
-server.tool(
-  'list_feedback',
-  'List recent feedback for the project',
-  listFeedbackParams.shape,
-  async (params) => {
-    const qs = new URLSearchParams()
-    if (params.status) qs.set('status', params.status)
-    if (params.type) qs.set('type', params.type)
-    if (params.search) qs.set('search', params.search)
-    qs.set('limit', String(params.limit))
-    qs.set('page', String(params.page))
+server.tool('list_feedback', 'List recent feedback for the project', listFeedbackParams.shape, async (params) => {
+  const qs = new URLSearchParams()
+  if (params.status) qs.set('status', params.status)
+  if (params.type) qs.set('type', params.type)
+  if (params.search) qs.set('search', params.search)
+  qs.set('limit', String(params.limit))
+  qs.set('page', String(params.page))
 
-    const result = await apiRequest(`/feedback?${qs.toString()}`)
-    return {
-      content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
-    }
-  }
-)
+  const result = await apiRequest(`/feedback?${qs.toString()}`)
+  return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
+})
 
 server.tool(
   'update_feedback_status',
@@ -218,7 +220,6 @@ server.tool(
   updateFeedbackStatusParams.shape,
   async (params) => {
     const projectId = await getProjectId()
-
     const qs = new URLSearchParams({ feedback_id: params.feedback_id })
     const body: Record<string, unknown> = { status: params.status }
     if (params.priority) body.priority = params.priority
@@ -228,43 +229,81 @@ server.tool(
       method: 'PATCH',
       body: JSON.stringify(body),
     })
-    return {
-      content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
-    }
-  }
+    return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
+  },
 )
 
-server.tool(
-  'get_project_stats',
-  'Get project overview with feedback statistics',
-  {},
-  async () => {
-    const projectId = await getProjectId()
-
-    const result = await apiRequest(`/projects/${projectId}`)
-    return {
-      content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
-    }
-  }
-)
+server.tool('get_project_stats', 'Get project overview with feedback statistics', {}, async () => {
+  const projectId = await getProjectId()
+  const result = await apiRequest(`/projects/${projectId}`)
+  return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
+})
 
 server.tool(
   'search_feedback',
   'Search feedback by keyword with optional filters',
   searchFeedbackParams.shape,
   async (params) => {
-    const qs = new URLSearchParams({
-      search: params.query,
-      limit: String(params.limit),
-    })
+    const qs = new URLSearchParams({ search: params.query, limit: String(params.limit) })
     if (params.type) qs.set('type', params.type)
     if (params.status) qs.set('status', params.status)
 
     const result = await apiRequest(`/feedback?${qs.toString()}`)
-    return {
-      content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
-    }
-  }
+    return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
+  },
+)
+
+// v2.1 Remote-MCP-backed high-leverage tools
+server.tool(
+  'check_known_issues',
+  'Check whether a user issue or feature request matches an already-tracked item and return its status and official team replies',
+  { query: z.string().min(2), limit: z.number().min(1).max(20).default(5) },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('check_known_issues', params) }],
+  }),
+)
+
+server.tool(
+  'list_top_signals',
+  'List clustered customer signals ranked by MRR and vote impact score',
+  {
+    category: z.enum(['bug', 'idea', 'praise', 'question']).optional(),
+    limit: z.number().min(1).max(30).default(10),
+  },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('list_top_signals', params) }],
+  }),
+)
+
+server.tool(
+  'get_agent_fix_packet',
+  'Generate an executable engineering fix spec (Markdown + JSON) with user quotes, MRR weight, console errors, and failed API calls',
+  { feedback_id: z.string().optional(), signal_id: z.string().optional() },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('get_agent_fix_packet', params) }],
+  }),
+)
+
+server.tool(
+  'get_recent_releases',
+  'Get recently published What’s New release notes',
+  { limit: z.number().min(1).max(20).default(10) },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('get_recent_releases', params) }],
+  }),
+)
+
+server.tool(
+  'mark_shipped_and_notify',
+  'Mark a feedback item or signal cluster as shipped and post a public closing reply',
+  {
+    feedback_id: z.string().optional(),
+    signal_id: z.string().optional(),
+    release_summary: z.string().min(4),
+  },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('mark_shipped_and_notify', params) }],
+  }),
 )
 
 async function main() {

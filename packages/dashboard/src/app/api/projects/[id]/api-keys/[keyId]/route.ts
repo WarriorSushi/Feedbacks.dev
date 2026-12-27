@@ -1,0 +1,44 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { getAuthedUserAndProject } from '@/lib/api-auth'
+
+type RouteParams = { params: Promise<{ id: string; keyId: string }> }
+
+export async function DELETE(_request: NextRequest, { params }: RouteParams) {
+  try {
+    const { id, keyId } = await params
+    const result = await getAuthedUserAndProject(id)
+    if ('error' in result) return result.error
+
+    const { project, user, admin } = result
+    const now = new Date().toISOString()
+
+    const { data: revoked, error } = await admin
+      .from('project_api_keys')
+      .update({ revoked_at: now })
+      .eq('id', keyId)
+      .eq('project_id', project.id)
+      .is('revoked_at', null)
+      .select('id, name, key_last_four')
+      .maybeSingle()
+
+    if (error) {
+      return NextResponse.json({ error: 'Failed to revoke API key' }, { status: 500 })
+    }
+    if (!revoked) {
+      return NextResponse.json({ error: 'API key not found or already revoked' }, { status: 404 })
+    }
+
+    await admin.from('project_api_key_events').insert({
+      project_id: project.id,
+      api_key_id: revoked.id,
+      actor_user_id: user.id,
+      event_type: 'revoked',
+      metadata: { name: revoked.name },
+      created_at: now,
+    })
+
+    return NextResponse.json({ revoked: true, id: revoked.id })
+  } catch {
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+  }
+}

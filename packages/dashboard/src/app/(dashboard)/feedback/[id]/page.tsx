@@ -31,6 +31,8 @@ import {
 } from 'lucide-react'
 import { FeedbackActions } from './feedback-actions'
 import { FeedbackScreenshot } from './feedback-screenshot'
+import { FeedbackTelemetryPanel } from './feedback-telemetry-panel'
+import { buildAgentFixPacket, sanitizeTelemetryPayload } from '@/lib/signals-engine'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import {
   FeedbackActivityTimeline,
@@ -121,6 +123,16 @@ export default async function FeedbackDetailPage({
   const fb = feedback as Feedback
   const browserSummary = fb.user_agent ? summarizeUserAgent(fb.user_agent) : null
   const screenshotCaptureDiagnostic = readScreenshotCaptureDiagnostic(fb.metadata)
+  const resolvedTelemetry = fb.telemetry || sanitizeTelemetryPayload(fb.metadata?.telemetry)
+  const customerMrrCents =
+    fb.customer_mrr_cents ||
+    (typeof fb.metadata?.customer_mrr_usd === 'number' ? Math.round(fb.metadata.customer_mrr_usd * 100) : 0)
+  const customerPlan = fb.customer_plan || (typeof fb.metadata?.customer_plan === 'string' ? fb.metadata.customer_plan : null)
+  const customerCompany = fb.customer_company || (typeof fb.metadata?.customer_company === 'string' ? fb.metadata.customer_company : null)
+  const fixPacket = buildAgentFixPacket({
+    projectName: fb.projects?.name || 'Project',
+    items: [{ ...fb, telemetry: resolvedTelemetry, customer_mrr_cents: customerMrrCents, customer_plan: customerPlan, customer_company: customerCompany }],
+  })
   const [{ data: notes }, { data: activity }, { data: recentProjectFeedback }] = await Promise.all([
     supabase
       .from('feedback_notes')
@@ -230,6 +242,14 @@ export default async function FeedbackDetailPage({
               </div>
             </CardContent>
           </Card>
+
+          <FeedbackTelemetryPanel
+            telemetry={resolvedTelemetry}
+            customerPlan={customerPlan}
+            customerCompany={customerCompany}
+            customerMrrCents={customerMrrCents}
+            fixSpecMarkdown={fixPacket.markdownSpec}
+          />
 
           {/* Mobile-only: key metadata inline */}
           <div className="flex flex-wrap gap-3 lg:hidden">
