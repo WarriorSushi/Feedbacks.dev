@@ -61,10 +61,12 @@ export const metadata: Metadata = {
   publisher: 'feedbacks.dev',
   icons: {
     icon: [
-      { url: '/new_logo_feedbacks.dev.svg', type: 'image/svg+xml' },
+      { url: '/new_logo_feedbacks.dev.svg?v=3', type: 'image/svg+xml' },
+      { url: '/new_logo_feedbacks.dev.png?v=3', type: 'image/png', sizes: '512x512' },
+      { url: '/favicon.ico?v=3', sizes: '32x32' },
     ],
-    shortcut: [{ url: '/new_logo_feedbacks.dev.svg', type: 'image/svg+xml' }],
-    apple: [{ url: '/new_logo_feedbacks.dev.svg', type: 'image/svg+xml' }],
+    shortcut: [{ url: '/favicon.ico?v=3' }],
+    apple: [{ url: '/apple-touch-icon.png?v=3', sizes: '180x180', type: 'image/png' }],
   },
 }
 

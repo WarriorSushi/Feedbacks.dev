@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og'
 
-export const alt = 'feedbacks.dev - collect feedback and show users what shipped'
+export const alt = 'feedbacks.dev - Agent-native feedback engine & Remote MCP'
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
@@ -10,65 +10,90 @@ export default function OpenGraphImage() {
       <div
         style={{
           alignItems: 'center',
-          background: '#f5f7f0',
-          color: '#171914',
+          background: '#F386A1',
+          color: '#1E1E1E',
           display: 'flex',
           height: '100%',
           justifyContent: 'center',
-          padding: '68px',
+          padding: '56px',
           width: '100%',
         }}
       >
         <div
           style={{
-            background: '#ffffff',
-            border: '2px solid #d9ded0',
-            borderRadius: '28px',
-            boxShadow: '0 32px 90px rgba(24, 28, 20, 0.12)',
+            background: '#FEFEFE',
+            border: '3px solid #1E1E1E',
+            boxShadow: '12px 12px 0px #1E1E1E',
             display: 'flex',
             flexDirection: 'column',
             height: '100%',
             justifyContent: 'space-between',
-            padding: '58px 64px',
             width: '100%',
           }}
         >
-          <div style={{ alignItems: 'center', display: 'flex', fontSize: 32, fontWeight: 700 }}>
-            <div
-              style={{
-                alignItems: 'center',
-                background: '#171914',
-                borderRadius: '10px',
-                color: '#9bd60b',
-                display: 'flex',
-                height: 42,
-                justifyContent: 'center',
-                marginRight: 16,
-                width: 42,
-              }}
-            >
-              f
-            </div>
-            feedbacks<span style={{ color: '#70a000' }}>.dev</span>
+          {/* Retro-OS Titlebar */}
+          <div
+            style={{
+              alignItems: 'center',
+              background: '#1E1E1E',
+              color: '#F386A1',
+              display: 'flex',
+              fontSize: 20,
+              fontWeight: 700,
+              justifyContent: 'space-between',
+              letterSpacing: 2,
+              padding: '16px 32px',
+              width: '100%',
+            }}
+          >
+            <span>FEEDBACKS.DEV // REMOTE MCP &amp; FLIGHT-RECORDER</span>
+            <span style={{ color: '#FEFEFE' }}>21 MCP TOOLS · &lt;20KB GZIP</span>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <div style={{ color: '#70a000', display: 'flex', fontSize: 22, fontWeight: 700, letterSpacing: 2 }}>
-              FEEDBACK AND UPDATES INSIDE YOUR APP
+          {/* Main Body */}
+          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between', padding: '44px 52px' }}>
+            {/* Recreated Black & Flamingo Pink Brand Mark */}
+            <div style={{ alignItems: 'center', display: 'flex', fontSize: 34, fontWeight: 700, letterSpacing: -1 }}>
+              <div
+                style={{
+                  alignItems: 'center',
+                  background: '#1E1E1E',
+                  border: '3px solid #F386A1',
+                  borderRadius: '9999px',
+                  display: 'flex',
+                  gap: 4,
+                  height: 48,
+                  justifyContent: 'center',
+                  marginRight: 16,
+                  padding: '0 8px',
+                  width: 48,
+                }}
+              >
+                <div style={{ background: '#F386A1', borderRadius: 99, height: 6, width: 16 }} />
+                <div style={{ background: '#F386A1', borderRadius: 99, height: 6, width: 6 }} />
+                <div style={{ background: '#F386A1', borderRadius: 99, height: 6, width: 6 }} />
+              </div>
+              <span>feedbacks.dev</span>
             </div>
-            <div style={{ display: 'flex', fontSize: 68, fontWeight: 750, letterSpacing: -3, lineHeight: 1.05, marginTop: 20 }}>
-              Find what users need.
-            </div>
-            <div style={{ display: 'flex', fontSize: 68, fontWeight: 750, letterSpacing: -3, lineHeight: 1.05 }}>
-              Show what you fixed.
-            </div>
-            <div style={{ color: '#606659', display: 'flex', fontSize: 27, lineHeight: 1.4, marginTop: 26 }}>
-              One lightweight embed. A useful inbox. Product updates users can see.
-            </div>
-          </div>
 
-          <div style={{ color: '#606659', display: 'flex', fontSize: 22 }}>
-            Install in minutes · Start free · Manage remotely
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <div style={{ display: 'flex', fontSize: 66, fontWeight: 700, letterSpacing: -3, lineHeight: 1.0 }}>
+                Find what users need.
+              </div>
+              <div style={{ display: 'flex', fontSize: 66, fontWeight: 700, letterSpacing: -3, lineHeight: 1.0, marginTop: 4 }}>
+                Ship from live signals.
+              </div>
+              <div style={{ color: '#555555', display: 'flex', fontSize: 25, lineHeight: 1.4, marginTop: 22 }}>
+                Flight-Recorder widget, MRR-ranked signals, and Hosted Remote MCP.
+              </div>
+            </div>
+
+            <div style={{ alignItems: 'center', display: 'flex', fontSize: 21, justifyContent: 'space-between', color: '#1E1E1E' }}>
+              <span>$0 Free Forever · $19/mo Pro Flat</span>
+              <span style={{ background: '#F386A1', border: '2px solid #1E1E1E', fontWeight: 700, padding: '6px 14px' }}>
+                Unlimited Tracked Users
+              </span>
+            </div>
           </div>
         </div>
       </div>
