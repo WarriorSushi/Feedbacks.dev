@@ -1,97 +1,97 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createHmac, timingSafeEqual } from 'node:crypto'
 import { createAdminSupabase } from '@/lib/supabase-server'
-import type { FeedbackSignal } from '@/lib/types'
+import { readRequestBodyWithLimit, RequestBodyTooLargeError } from '@/lib/request-body-limit'
+import {
+  closeFeedbackLoop,
+  findSignalsForExternalIssue,
+  parseLinearClosedIssue,
+  verifyLinearWebhookSignature,
+} from '@/lib/closed-loop'
+import type { Project } from '@/lib/types'
+
+const MAX_WEBHOOK_BYTES = 256 * 1024
 
 /**
  * Two-way Linear closed-loop webhook:
- * When a Linear issue linked to a feedback_signal moves to "completed",
- * feedbacks.dev automatically marks the signal shipped, closes linked feedback,
- * and drafts a What's New release note.
+ * Verifies HMAC-SHA256 (`linear-signature`), matches linked `feedback_signals`,
+ * marks the signal `shipped`, closes linked feedback, drafts a What's New
+ * release note, and triggers Pro-entitled requester/voter notifications safely.
  */
 export async function POST(request: NextRequest) {
   try {
-    const rawBody = await request.text()
     const secret = process.env.LINEAR_WEBHOOK_SECRET
-
-    if (secret) {
-      const signature = request.headers.get('linear-signature')?.trim() || ''
-      const expected = createHmac('sha256', secret).update(rawBody).digest('hex')
-      const sigBuf = Buffer.from(signature, 'utf8')
-      const expBuf = Buffer.from(expected, 'utf8')
-      if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) {
-        return NextResponse.json({ error: 'Invalid Linear webhook signature' }, { status: 401 })
-      }
+    if (!secret) {
+      return NextResponse.json({ error: 'Linear webhook secret is not configured' }, { status: 503 })
     }
 
-    const payload = JSON.parse(rawBody) as {
-      type?: string
-      action?: string
-      data?: {
-        id?: string
-        identifier?: string
-        title?: string
-        url?: string
-        state?: { type?: string; name?: string }
+    let bodyBytes: Uint8Array
+    try {
+      bodyBytes = await readRequestBodyWithLimit(request, MAX_WEBHOOK_BYTES)
+    } catch (error) {
+      if (error instanceof RequestBodyTooLargeError) {
+        return NextResponse.json({ error: 'Webhook payload too large' }, { status: 413 })
       }
+      throw error
     }
 
-    if (payload.type !== 'Issue' || !payload.data) {
+    const rawBody = new TextDecoder().decode(bodyBytes)
+    const signature = request.headers.get('linear-signature')
+    if (!verifyLinearWebhookSignature(rawBody, signature, secret)) {
+      return NextResponse.json({ error: 'Invalid Linear webhook signature' }, { status: 401 })
+    }
+
+    let payload: unknown
+    try {
+      payload = JSON.parse(rawBody)
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 })
+    }
+
+    const closedIssue = parseLinearClosedIssue(payload)
+    if (!closedIssue) {
       return NextResponse.json({ ignored: true })
-    }
-
-    const stateType = payload.data.state?.type?.toLowerCase()
-    if (stateType !== 'completed') {
-      return NextResponse.json({ ignored: true, reason: 'issue_not_completed' })
     }
 
     const admin = await createAdminSupabase()
-    const issueId = payload.data.identifier || payload.data.id || ''
-    const issueUrl = payload.data.url || ''
-
-    if (!issueId && !issueUrl) {
-      return NextResponse.json({ ignored: true })
-    }
-
-    let query = admin.from('feedback_signals').select('*').eq('external_issue_provider', 'linear')
-    if (issueUrl) {
-      query = query.or(`external_issue_id.eq.${issueId},external_issue_url.eq.${issueUrl}`)
-    } else {
-      query = query.eq('external_issue_id', issueId)
-    }
-
-    const { data: matchedSignals } = await query
-    const signals = (matchedSignals || []) as FeedbackSignal[]
+    const signals = await findSignalsForExternalIssue(admin, closedIssue)
     if (signals.length === 0) {
       return NextResponse.json({ matched: 0 })
     }
 
-    const now = new Date().toISOString()
+    let totalClosedFeedback = 0
+    let totalNotifications = 0
+    const draftedReleaseNotes: string[] = []
+
     for (const sig of signals) {
-      await Promise.all([
-        admin
-          .from('feedback_signals')
-          .update({ status: 'shipped', shipped_at: now, updated_at: now })
-          .eq('id', sig.id),
-        admin
-          .from('feedback')
-          .update({ status: 'closed', resolved_at: now, updated_at: now })
-          .eq('signal_id', sig.id)
-          .eq('project_id', sig.project_id),
-        admin.from('product_updates').insert({
-          project_id: sig.project_id,
-          title: `Shipped: ${sig.title}`.slice(0, 140),
-          body: `Resolved via Linear (${issueId || payload.data.title || 'issue completed'}). ${sig.summary || ''}`.trim().slice(0, 4000),
-          status: 'draft',
-          is_visible: true,
-          ctas: [],
-          created_at: now,
-          updated_at: now,
-        }),
-      ])
+      const { data: project } = await admin
+        .from('projects')
+        .select('id, name, owner_user_id')
+        .eq('id', sig.project_id)
+        .maybeSingle()
+      if (!project) continue
+
+      const loopResult = await closeFeedbackLoop({
+        admin,
+        project: project as Pick<Project, 'id' | 'name' | 'owner_user_id'>,
+        signal: sig,
+        releaseSummary: `Resolved via Linear (${closedIssue.issueId || closedIssue.title}). ${sig.summary || ''}`.trim(),
+        draftReleaseNote: true,
+      })
+
+      totalClosedFeedback += loopResult.closedFeedbackIds.length
+      totalNotifications += loopResult.boardNotificationsSent + loopResult.requesterNotificationsSent
+      if (loopResult.draftedReleaseNoteId) {
+        draftedReleaseNotes.push(loopResult.draftedReleaseNoteId)
+      }
     }
 
-    return NextResponse.json({ matched: signals.length, shipped: true })
+    return NextResponse.json({
+      matched: signals.length,
+      shipped: true,
+      closed_feedback_count: totalClosedFeedback,
+      drafted_release_notes: draftedReleaseNotes.length,
+      notifications_sent: totalNotifications,
+    })
   } catch {
     return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 })
   }

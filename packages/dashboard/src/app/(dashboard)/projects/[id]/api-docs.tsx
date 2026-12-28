@@ -49,9 +49,21 @@ const PLAYGROUND_TOOLS = [
     defaultArgs: JSON.stringify({ query: 'export crash', limit: 5 }, null, 2),
   },
   {
+    name: 'search_public_roadmap',
+    label: 'search_public_roadmap',
+    description: 'Search the public voting board by keyword, status, or category',
+    defaultArgs: JSON.stringify({ query: 'export', limit: 10 }, null, 2),
+  },
+  {
     name: 'list_top_signals',
     label: 'list_top_signals (MRR Impact)',
     description: 'Clustered customer themes ranked by MRR and vote impact',
+    defaultArgs: JSON.stringify({ limit: 10 }, null, 2),
+  },
+  {
+    name: 'list_actionable_bugs',
+    label: 'list_actionable_bugs (Coding Agent)',
+    description: 'Open bugs ranked by MRR impact, severity, and captured telemetry',
     defaultArgs: JSON.stringify({ limit: 10 }, null, 2),
   },
   {
@@ -61,10 +73,16 @@ const PLAYGROUND_TOOLS = [
     defaultArgs: '{}',
   },
   {
-    name: 'get_public_roadmap',
-    label: 'get_public_roadmap',
-    description: 'Read public voting board items sorted by votes',
-    defaultArgs: JSON.stringify({ limit: 15 }, null, 2),
+    name: 'get_weekly_digest',
+    label: 'get_weekly_digest',
+    description: '7-day executive digest of MRR signals, critical bugs, and releases',
+    defaultArgs: JSON.stringify({ days: 7 }, null, 2),
+  },
+  {
+    name: 'get_feedback_status',
+    label: 'get_feedback_status',
+    description: 'Look up status and official replies for a feedback ID or user email',
+    defaultArgs: JSON.stringify({ email: 'user@example.com' }, null, 2),
   },
   {
     name: 'get_recent_releases',
@@ -119,6 +137,7 @@ export function ApiDocs({
 
   // Live MCP Playground state
   const [selectedTool, setSelectedTool] = React.useState<string>(PLAYGROUND_TOOLS[0].name)
+  const [playgroundKeyId, setPlaygroundKeyId] = React.useState<string>('playground-full')
   const [toolArgs, setToolArgs] = React.useState<string>(PLAYGROUND_TOOLS[0].defaultArgs)
   const [runningTool, setRunningTool] = React.useState(false)
   const [toolOutput, setToolOutput] = React.useState<{
@@ -249,7 +268,11 @@ export function ApiDocs({
       const res = await fetch(`/api/projects/${project.id}/mcp-test`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tool: selectedTool, arguments: parsedArgs }),
+        body: JSON.stringify({
+          tool: selectedTool,
+          arguments: parsedArgs,
+          api_key_id: playgroundKeyId,
+        }),
       })
       const data = await res.json()
       setToolOutput({
@@ -360,27 +383,34 @@ curl -X POST ${remoteMcpUrl} \\
       />
 
       {/* Remote MCP Endpoint Hero Banner */}
-      <Card className="border-primary/25 bg-card">
-        <CardContent className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-1">
+      <div className="v3-os-window overflow-hidden">
+        <div className="v3-os-titlebar">
+          <span className="flex items-center gap-2">
+            <Sparkles className="h-3.5 w-3.5" />
+            REMOTE_MCP_ENDPOINT // STREAMABLE HTTP
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-live">
+            <span className="h-2 w-2 bg-live" />
+            21 TOOLS READY
+          </span>
+        </div>
+        <div className="flex flex-col gap-4 bg-card p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="default" className="gap-1">
-                <Sparkles className="h-3 w-3" />
-                Streamable HTTP MCP
-              </Badge>
-              <Badge variant="outline">15 Tools · 4 Resources · 3 Prompts</Badge>
+              <Badge variant="default">Streamable HTTP MCP</Badge>
+              <Badge variant="outline">21 Tools · 4 Resources · 3 Prompts</Badge>
               <Badge variant="outline">Zero local install</Badge>
             </div>
             <p className="text-sm text-muted-foreground">
               Point any MCP-compatible AI client or chatbot to this endpoint with a scoped Bearer key.
             </p>
           </div>
-          <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
-            <code className="truncate font-mono text-xs sm:text-sm">{remoteMcpUrl}</code>
+          <div className="flex items-center gap-2 border border-border bg-surface-raised px-3 py-2">
+            <code className="truncate font-mono text-xs font-semibold sm:text-sm">{remoteMcpUrl}</code>
             <CopyButton value={remoteMcpUrl} variant="ghost" size="sm" />
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {/* One-time revealed key callout */}
       {(revealedKey || projectKey) && (
@@ -391,7 +421,7 @@ curl -X POST ${remoteMcpUrl} \\
                 <ShieldCheck className="h-4 w-4 text-emerald-600" />
                 Copy your new private key ({revealedKey?.name || 'Project API key'}) - shown once
               </p>
-              <code className="block break-all rounded bg-background px-2.5 py-1.5 font-mono text-xs border">
+              <code className="block break-all border border-border bg-background px-2.5 py-1.5 font-mono text-xs">
                 {revealedKey?.key || projectKey}
               </code>
             </div>
@@ -464,10 +494,10 @@ curl -X POST ${remoteMcpUrl} \\
                         key={preset.id}
                         type="button"
                         onClick={() => handleSelectPreset(preset.id)}
-                        className={`rounded-lg border p-3 text-left transition-colors ${
+                        className={`border p-3 text-left transition-colors ${
                           active
-                            ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                            : 'border-border hover:bg-accent/50'
+                            ? 'border-border bg-flamingo text-ink shadow-[2px_2px_0_#1E1E1E]'
+                            : 'border-border/50 hover:border-border hover:bg-surface-raised'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -492,15 +522,15 @@ curl -X POST ${remoteMcpUrl} \\
                     return (
                       <label
                         key={scope}
-                        className={`flex cursor-pointer items-start gap-2.5 rounded-md border p-2.5 text-xs transition-colors ${
-                          checked ? 'border-primary/40 bg-primary/5' : 'border-border/70 hover:bg-muted/40'
+                        className={`flex cursor-pointer items-start gap-2.5 border p-2.5 text-xs transition-colors ${
+                          checked ? 'border-border bg-flamingo/20' : 'border-border/50 hover:bg-surface-raised'
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleScope(scope)}
-                          className="mt-0.5 rounded border-input"
+                          className="mt-0.5 border-border"
                         />
                         <span className="min-w-0">
                           <span className="block font-mono font-medium text-foreground">{scope}</span>
@@ -573,7 +603,7 @@ curl -X POST ${remoteMcpUrl} \\
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-foreground">{k.name}</span>
-                      <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                      <code className="border border-border/40 bg-surface-raised px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                         fb_live_••••{k.key_last_four}
                       </code>
                       <Badge variant="outline" className="text-[11px] capitalize">
@@ -583,7 +613,7 @@ curl -X POST ${remoteMcpUrl} \\
                     {k.description && <p className="text-xs text-muted-foreground">{k.description}</p>}
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       {k.scopes.slice(0, 5).map((s) => (
-                        <span key={s} className="rounded bg-muted/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                        <span key={s} className="border border-border/30 bg-surface-raised px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                           {s}
                         </span>
                       ))}
@@ -678,10 +708,10 @@ curl -X POST ${remoteMcpUrl} \\
                         setSelectedTool(tool.name)
                         setToolArgs(tool.defaultArgs)
                       }}
-                      className={`w-full rounded-md border px-3 py-2 text-left transition-colors ${
+                      className={`w-full border px-3 py-2 text-left transition-colors ${
                         active
-                          ? 'border-primary bg-primary/5 text-foreground'
-                          : 'border-transparent hover:bg-muted/60 text-muted-foreground'
+                          ? 'border-border bg-flamingo text-ink'
+                          : 'border-transparent hover:border-border/40 hover:bg-surface-raised text-muted-foreground'
                       }`}
                     >
                       <p className="font-mono text-xs font-medium">{tool.label}</p>
@@ -693,10 +723,25 @@ curl -X POST ${remoteMcpUrl} \\
             </div>
 
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="mcp-playground-args" className="font-mono text-xs">
-                  tools/call → {selectedTool}
-                </Label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Label htmlFor="mcp-playground-args" className="font-mono text-xs">
+                    tools/call → {selectedTool}
+                  </Label>
+                  <select
+                    aria-label="Run playground as key"
+                    value={playgroundKeyId}
+                    onChange={(e) => setPlaygroundKeyId(e.target.value)}
+                    className="h-8 border border-border bg-background px-2 font-mono text-[11px] text-foreground focus:outline-none focus:ring-2 focus:ring-flamingo"
+                  >
+                    <option value="playground-full">Key: Owner Full Access</option>
+                    {activeKeys.map((k) => (
+                      <option key={k.id} value={k.id}>
+                        Key: {k.name} (••••{k.key_last_four})
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <Button size="sm" onClick={() => void handleRunPlayground()} disabled={runningTool} className="gap-1.5">
                   {runningTool ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                   Run tool
@@ -714,12 +759,12 @@ curl -X POST ${remoteMcpUrl} \\
               {toolOutput && (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className={toolOutput.isError ? 'font-medium text-destructive' : 'font-medium text-emerald-600'}>
+                    <span className={toolOutput.isError ? 'font-medium text-destructive' : 'font-medium text-live'}>
                       {toolOutput.isError ? 'Tool returned error' : '200 OK'} · {toolOutput.durationMs}ms
                     </span>
                     <CopyButton value={toolOutput.payload} variant="ghost" size="sm" />
                   </div>
-                  <pre className="max-h-80 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs leading-5">
+                  <pre className="max-h-80 overflow-auto border border-border bg-surface-raised p-3 font-mono text-xs leading-5">
                     {toolOutput.payload}
                   </pre>
                 </div>

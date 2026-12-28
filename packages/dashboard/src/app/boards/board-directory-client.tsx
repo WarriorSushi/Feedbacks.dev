@@ -168,7 +168,7 @@ export function BoardDirectoryClient({
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                 Browse boards
               </p>
-              <div className="scroll-fade-x -mx-3 mt-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+              <div className="mt-3 flex flex-wrap gap-1.5">
                 {SORT_OPTIONS.map((option) => (
                   <button
                     key={option.value}
@@ -176,10 +176,10 @@ export function BoardDirectoryClient({
                     aria-pressed={sort === option.value}
                     onClick={() => updateUrl({ sort: option.value === 'trending' ? null : option.value })}
                     className={cn(
-                      'min-h-11 shrink-0 snap-start rounded-full px-3 py-2 text-sm font-medium transition-colors sm:min-h-10',
+                      'min-h-9 shrink-0 border px-2.5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.05em] transition-colors sm:px-3 sm:text-xs',
                       sort === option.value
-                        ? 'bg-foreground text-background'
-                        : 'bg-muted text-muted-foreground hover:text-foreground',
+                        ? 'border-border bg-flamingo text-ink shadow-[2px_2px_0_#1E1E1E]'
+                        : 'border-border/50 bg-card text-muted-foreground hover:border-border hover:text-foreground',
                     )}
                   >
                     {option.label}
@@ -197,7 +197,7 @@ export function BoardDirectoryClient({
                   onChange={(event) => setSearch(event.target.value)}
                   aria-label="Search public boards"
                   placeholder="Search boards..."
-                  className="h-11 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground sm:h-10"
+                  className="h-11 w-full border border-border bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground sm:h-10"
                 />
               </div>
               <p className="hidden max-w-[220px] text-sm leading-6 text-foreground/68 sm:block">
@@ -207,16 +207,16 @@ export function BoardDirectoryClient({
           </div>
 
           {categories.length > 0 && (
-            <div className="scroll-fade-x -mx-3 mt-4 flex snap-x gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+            <div className="mt-4 flex flex-wrap gap-1.5">
               <button
                 type="button"
                 aria-pressed={!category}
                 onClick={() => updateUrl({ category: null })}
                 className={cn(
-                  'min-h-11 shrink-0 snap-start rounded-full px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-9',
+                  'min-h-8 shrink-0 border px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors',
                   !category
-                    ? 'bg-foreground text-background'
-                    : 'bg-muted text-muted-foreground hover:text-foreground',
+                    ? 'border-border bg-primary text-primary-foreground'
+                    : 'border-border/40 bg-card text-muted-foreground hover:border-border hover:text-foreground',
                 )}
               >
                 All categories
@@ -228,10 +228,10 @@ export function BoardDirectoryClient({
                   aria-pressed={category === entry.value}
                   onClick={() => updateUrl({ category: category === entry.value ? null : entry.value })}
                   className={cn(
-                    'min-h-11 shrink-0 snap-start rounded-full px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-9',
+                    'min-h-8 shrink-0 border px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors',
                     category === entry.value
-                      ? 'bg-foreground text-background'
-                      : 'bg-muted text-muted-foreground hover:text-foreground',
+                      ? 'border-border bg-primary text-primary-foreground'
+                      : 'border-border/40 bg-card text-muted-foreground hover:border-border hover:text-foreground',
                   )}
                 >
                   {entry.label}
@@ -260,11 +260,11 @@ export function BoardDirectoryClient({
           <Link
             key={entry.slug}
             href={`/p/${entry.slug}`}
-            className="group min-w-0 rounded-lg border border-border/80 bg-card p-4 shadow-sm transition-colors hover:border-foreground/20 hover:shadow-md sm:rounded-2xl sm:p-5"
+            className="group min-w-0 border-[1.2px] border-border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:bg-surface-selected/35 sm:p-5"
           >
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0 flex items-start gap-3">
-                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-sm font-semibold text-foreground shadow-sm">
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center border border-border bg-flamingo/30 font-mono text-sm font-bold text-ink dark:text-foreground">
                   {entry.branding.logoEmoji || (entry.displayName || entry.title).slice(0, 1).toUpperCase()}
                 </span>
                 <div className="min-w-0">
@@ -293,7 +293,7 @@ export function BoardDirectoryClient({
                 {entry.branding.categories.slice(0, 4).map((tag) => (
                   <span
                     key={tag}
-                    className="max-w-full break-words rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground"
+                    className="max-w-full break-words border border-border/50 bg-surface-raised px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground"
                   >
                     {tag}
                   </span>
@@ -328,7 +328,7 @@ export function BoardDirectoryClient({
             type="button"
             onClick={() => void loadMore()}
             disabled={loadingMore}
-            className="inline-flex min-h-11 items-center gap-2 rounded-md border bg-background px-4 text-sm font-semibold transition-colors hover:bg-accent disabled:cursor-wait disabled:opacity-60"
+            className="inline-flex min-h-11 items-center gap-2 border border-border bg-card px-4 font-mono text-xs font-semibold uppercase tracking-[0.06em] shadow-[var(--shadow-card)] transition-colors hover:bg-flamingo hover:text-ink disabled:cursor-wait disabled:opacity-60"
           >
             {loadingMore ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowDown className="h-4 w-4" />}
             {loadingMore ? 'Loading more boards…' : `Show more boards (${Math.max(0, total - visibleEntries.length)} remaining)`}
@@ -342,7 +342,7 @@ export function BoardDirectoryClient({
       )}
 
       {total === 0 && (
-        <div className="mt-6 rounded-2xl border border-dashed border-border/80 bg-card px-6 py-12 text-center shadow-sm">
+        <div className="mt-6 border border-dashed border-border bg-card px-6 py-12 text-center shadow-[var(--shadow-card)]">
           <FolderOpen className="mx-auto h-9 w-9 text-muted-foreground/45" />
           <h2 className="mt-4 text-xl font-semibold text-foreground">
             {hasNoBoards

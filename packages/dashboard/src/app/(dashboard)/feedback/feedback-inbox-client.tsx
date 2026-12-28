@@ -46,8 +46,10 @@ import {
   FeedbackFilterPill,
   FeedbackInboxEmptyState,
   FeedbackInboxRow,
+  FeedbackTriagePreviewPane,
   FeedbackTypeIcon,
 } from './feedback-inbox-components'
+import { buildAgentFixPacket, sanitizeTelemetryPayload } from '@/lib/signals-engine'
 
 const types: FeedbackType[] = ['bug', 'idea', 'praise', 'question']
 
@@ -120,7 +122,9 @@ export function FeedbackInboxClient({
   const [selected, setSelected] = React.useState<Set<string>>(new Set())
   const [bulkLoading, setBulkLoading] = React.useState(false)
   const bulkRequestInFlightRef = React.useRef(false)
-  const [activeRowId, setActiveRowId] = React.useState<string | null>(null)
+  const [activeRowId, setActiveRowId] = React.useState<string | null>(initialFeedbacks[0]?.id ?? null)
+  const [copiedFixSpecId, setCopiedFixSpecId] = React.useState<string | null>(null)
+  const [quickUpdatingId, setQuickUpdatingId] = React.useState<string | null>(null)
   const hasLoadedRef = React.useRef(true)
   const lastLoadedQueryKeyRef = React.useRef(initialQueryKey)
   const latestFetchRef = React.useRef(0)
@@ -175,7 +179,11 @@ export function FeedbackInboxClient({
     setTotal(initialTotal)
     setSelected(new Set())
     setConfirmingDelete(false)
-    setActiveRowId((current) => initialFeedbacks.some((feedback) => feedback.id === current) ? current : null)
+    setActiveRowId((current) =>
+      initialFeedbacks.some((feedback) => feedback.id === current)
+        ? current
+        : initialFeedbacks[0]?.id ?? null,
+    )
     hasLoadedRef.current = true
     lastLoadedQueryKeyRef.current = initialQueryKey
     lastSyncedAtRef.current = Date.now()
@@ -190,6 +198,80 @@ export function FeedbackInboxClient({
       variant: 'destructive',
     })
   }, [initialLoadFailed])
+
+  const activeFeedback = React.useMemo(
+    () => feedbacks.find((fb) => fb.id === activeRowId) || feedbacks[0] || null,
+    [activeRowId, feedbacks],
+  )
+
+  const handleCopyAgentFixSpec = React.useCallback(async (fb: Feedback) => {
+    const resolvedTelemetry = fb.telemetry || sanitizeTelemetryPayload(fb.metadata?.telemetry)
+    const customerMrrCents =
+      fb.customer_mrr_cents ||
+      (typeof fb.metadata?.customer_mrr_usd === 'number' ? Math.round(fb.metadata.customer_mrr_usd * 100) : 0)
+    const customerPlan =
+      fb.customer_plan || (typeof fb.metadata?.customer_plan === 'string' ? fb.metadata.customer_plan : null)
+    const customerCompany =
+      fb.customer_company || (typeof fb.metadata?.customer_company === 'string' ? fb.metadata.customer_company : null)
+    const packet = buildAgentFixPacket({
+      projectName: fb.projects?.name || 'Project',
+      items: [{
+        ...fb,
+        telemetry: resolvedTelemetry,
+        customer_mrr_cents: customerMrrCents,
+        customer_plan: customerPlan,
+        customer_company: customerCompany,
+      }],
+    })
+    try {
+      await navigator.clipboard.writeText(packet.markdownSpec)
+      setCopiedFixSpecId(fb.id)
+      window.setTimeout(() => setCopiedFixSpecId((curr) => (curr === fb.id ? null : curr)), 1800)
+      toast({
+        title: 'Agent Fix Spec copied',
+        description: 'Paste directly into Claude Code, Cursor, or Codex.',
+      })
+    } catch {
+      toast({
+        title: 'Copy failed',
+        description: 'Clipboard permission was denied by the browser.',
+        variant: 'destructive',
+      })
+    }
+  }, [])
+
+  const handleQuickStatusChange = React.useCallback(async (fb: Feedback, nextStatus: FeedbackStatus) => {
+    if (quickUpdatingId) return
+    setQuickUpdatingId(fb.id)
+    try {
+      const response = await fetch('/api/feedback/bulk', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [fb.id], status: nextStatus }),
+      })
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null) as { error?: string } | null
+        throw new Error(payload?.error || 'Could not update status')
+      }
+      setFeedbacks((current) =>
+        current
+          .map((item) => (item.id === fb.id ? { ...item, status: nextStatus } : item))
+          .filter((item) => !status || item.status === status),
+      )
+      toast({
+        title: nextStatus === 'closed' ? 'Marked Shipped' : `Marked ${statusMeta[nextStatus].label}`,
+        description: 'Status updated in triage inbox.',
+      })
+    } catch (error) {
+      toast({
+        title: 'Status was not changed',
+        description: error instanceof Error ? error.message : 'Please try again.',
+        variant: 'destructive',
+      })
+    } finally {
+      setQuickUpdatingId(null)
+    }
+  }, [quickUpdatingId, status])
 
   React.useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -217,6 +299,24 @@ export function FeedbackInboxClient({
         return
       }
 
+      if (event.key === 'c' && activeFeedback) {
+        event.preventDefault()
+        void handleCopyAgentFixSpec(activeFeedback)
+        return
+      }
+
+      if (event.key === 's' && activeFeedback && activeFeedback.status !== 'closed') {
+        event.preventDefault()
+        void handleQuickStatusChange(activeFeedback, 'closed')
+        return
+      }
+
+      if (event.key === 'r' && activeFeedback && activeFeedback.status === 'new') {
+        event.preventDefault()
+        void handleQuickStatusChange(activeFeedback, 'reviewed')
+        return
+      }
+
       if (event.key === 'Enter' && activeRowId) {
         event.preventDefault()
         router.push(`/feedback/${activeRowId}?returnTo=${encodeURIComponent(returnTo)}`)
@@ -225,7 +325,7 @@ export function FeedbackInboxClient({
 
     window.addEventListener('keydown', handleShortcut)
     return () => window.removeEventListener('keydown', handleShortcut)
-  }, [activeRowId, feedbacks, returnTo, router])
+  }, [activeFeedback, activeRowId, feedbacks, handleCopyAgentFixSpec, handleQuickStatusChange, returnTo, router])
 
   const fetchFeedback = React.useCallback(async (signal?: AbortSignal) => {
     const requestId = ++latestFetchRef.current
@@ -246,7 +346,11 @@ export function FeedbackInboxClient({
       setTotal(result.total)
       setSelected(new Set())
       setConfirmingDelete(false)
-      setActiveRowId((current) => result.feedbacks.some((feedback) => feedback.id === current) ? current : null)
+      setActiveRowId((current) =>
+        result.feedbacks.some((feedback) => feedback.id === current)
+          ? current
+          : result.feedbacks[0]?.id ?? null,
+      )
       hasLoadedRef.current = true
       lastLoadedQueryKeyRef.current = queryKey
       lastSyncedAtRef.current = Date.now()
@@ -535,7 +639,7 @@ export function FeedbackInboxClient({
       />
 
       {/* ─── Filters ─────────────────────────────────────── */}
-      <div className="flex flex-col gap-3 rounded-lg border bg-card p-4 shadow-[var(--shadow-card)]">
+      <div className="flex flex-col gap-3 border border-border bg-card p-4 shadow-[var(--shadow-card)]">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <form data-tour="inbox-search" onSubmit={handleSearch} className="w-full lg:max-w-md">
             <div className="relative">
@@ -591,7 +695,7 @@ export function FeedbackInboxClient({
             </FeedbackFilterPill>
           ))}
 
-          <button type="button" onClick={() => setShowMoreFilters((value) => !value)} aria-expanded={showMoreFilters} className={cn('flex min-h-11 flex-shrink-0 items-center gap-1.5 rounded-md border px-3 text-[11px] font-medium md:min-h-8', showMoreFilters ? 'border-primary/30 bg-surface-selected text-foreground' : 'border-transparent bg-surface-raised text-muted-foreground hover:text-foreground')}><SlidersHorizontal className="h-3.5 w-3.5"/> More filters</button>
+          <button type="button" onClick={() => setShowMoreFilters((value) => !value)} aria-expanded={showMoreFilters} className={cn('flex min-h-11 flex-shrink-0 items-center gap-1.5 border px-3 font-mono text-[11px] font-semibold uppercase md:min-h-8', showMoreFilters ? 'border-border bg-flamingo text-ink' : 'border-border/50 bg-surface-raised text-muted-foreground hover:border-border hover:text-foreground')}><SlidersHorizontal className="h-3.5 w-3.5"/> More filters</button>
 
           {hasFilters && (
             <button
@@ -614,7 +718,7 @@ export function FeedbackInboxClient({
               aria-label="Sort feedback"
               value={sort}
               onChange={(event) => updateParams({ sort: event.target.value })}
-              className="h-10 rounded-md border bg-background pl-8 pr-7 text-xs md:h-8"
+              className="h-10 border border-border bg-background pl-8 pr-7 font-mono text-xs md:h-8"
             >
               <option value="newest">Newest</option>
               <option value="oldest">Oldest</option>
@@ -648,14 +752,15 @@ export function FeedbackInboxClient({
         )}
       </div>
 
-      {/* ─── Main List ────────────────────────────────────── */}
+      {/* ─── Main Split-Pane Triage Workbench ─────────────── */}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1.05fr)_440px]">
       <section
         data-tour="inbox-list"
         aria-busy={loading || refreshing}
-        className="relative overflow-hidden rounded-lg border bg-card shadow-[var(--shadow-card)]"
+        className="relative overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]"
       >
         {refreshing ? (
-          <div className="absolute right-3 top-2.5 z-10 inline-flex items-center gap-1.5 rounded-md border bg-background/95 px-2 py-1 text-[11px] font-medium text-muted-foreground shadow-sm" role="status">
+          <div className="absolute right-3 top-2.5 z-10 inline-flex items-center gap-1.5 border border-border bg-background/95 px-2 py-1 font-mono text-[11px] font-medium text-muted-foreground" role="status">
             <Loader2 className="h-3 w-3 animate-spin" />
             Updating results
           </div>
@@ -672,39 +777,55 @@ export function FeedbackInboxClient({
           }} />
         ) : (
           <div>
-            {/* Select-all header */}
-            <div className="flex items-center gap-3 border-b bg-muted/20 px-4 py-3">
-              <label className="-m-2 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
-                <span className="sr-only">Select all feedback on this page</span>
-                <input
-                  type="checkbox"
-                  checked={selected.size === feedbacks.length && feedbacks.length > 0}
-                  onChange={toggleSelectAll}
-                  className="h-4 w-4 rounded border accent-primary"
-                  aria-label="Select all feedback on this page"
-                />
-              </label>
-              <span className="text-xs text-muted-foreground">
-                {selected.size > 0
-                  ? `${selected.size} selected`
-                  : `Select all on this page`}
+            {/* Select-all header + keyboard triage hint */}
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-surface-raised px-4 py-2.5">
+              <div className="flex items-center gap-3">
+                <label className="-m-2 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+                  <span className="sr-only">Select all feedback on this page</span>
+                  <input
+                    type="checkbox"
+                    checked={selected.size === feedbacks.length && feedbacks.length > 0}
+                    onChange={toggleSelectAll}
+                    className="h-4 w-4 border accent-primary"
+                    aria-label="Select all feedback on this page"
+                  />
+                </label>
+                <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+                  {selected.size > 0
+                    ? `${selected.size} selected`
+                    : `Select all on this page`}
+                </span>
+              </div>
+              <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline">
+                [j/k] move · [c] copy fix spec · [s] ship
               </span>
             </div>
 
             {feedbacks.map((fb, index) => (
-                  <FeedbackInboxRow
-                    key={fb.id}
-                    fb={fb}
-                    selected={selected.has(fb.id)}
-                    active={activeRowId === fb.id}
-                    onToggle={() => toggleSelect(fb.id)}
-                    returnTo={returnTo}
+              <FeedbackInboxRow
+                key={fb.id}
+                fb={fb}
+                selected={selected.has(fb.id)}
+                active={activeFeedback?.id === fb.id}
+                onToggle={() => toggleSelect(fb.id)}
+                onSelectActive={() => setActiveRowId(fb.id)}
+                returnTo={returnTo}
                 tourTarget={index === 0}
               />
             ))}
           </div>
         )}
       </section>
+
+      <FeedbackTriagePreviewPane
+        feedback={activeFeedback}
+        returnTo={returnTo}
+        copiedFixSpec={Boolean(activeFeedback && copiedFixSpecId === activeFeedback.id)}
+        updatingStatus={Boolean(activeFeedback && quickUpdatingId === activeFeedback.id)}
+        onCopyFixSpec={(fb) => void handleCopyAgentFixSpec(fb)}
+        onQuickStatus={(fb, nextStatus) => void handleQuickStatusChange(fb, nextStatus)}
+      />
+      </div>
 
       {/* ─── Pagination ──────────────────────────────────── */}
       {totalPages > 1 && (

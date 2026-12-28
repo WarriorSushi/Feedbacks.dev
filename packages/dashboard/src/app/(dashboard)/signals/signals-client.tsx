@@ -42,11 +42,11 @@ type SignalMetrics = {
 }
 
 const STATUS_BADGE: Record<FeedbackSignal['status'], { label: string; className: string }> = {
-  open: { label: 'Open', className: 'border-zinc-500/30 bg-zinc-500/10 text-zinc-700 dark:text-zinc-300' },
-  planned: { label: 'Planned', className: 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300' },
-  in_progress: { label: 'In progress', className: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300' },
-  shipped: { label: 'Shipped', className: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' },
-  closed: { label: 'Closed', className: 'border-border bg-muted text-muted-foreground' },
+  open: { label: 'Open', className: 'border-border bg-surface-raised text-foreground' },
+  planned: { label: 'Planned', className: 'border-border bg-flamingo/35 text-ink dark:text-foreground' },
+  in_progress: { label: 'In progress', className: 'border-amber-600 bg-amber-500/15 text-amber-800 dark:text-amber-300' },
+  shipped: { label: 'Shipped', className: 'border-live bg-live/15 text-live' },
+  closed: { label: 'Closed', className: 'border-border/50 bg-muted text-muted-foreground' },
 }
 
 function CategoryIcon({ category }: { category: FeedbackSignal['category'] }) {
@@ -77,6 +77,11 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
   const [expandedId, setExpandedId] = React.useState<string | null>(null)
   const [copiedId, setCopiedId] = React.useState<string | null>(null)
   const [shippingId, setShippingId] = React.useState<string | null>(null)
+  const [linkingId, setLinkingId] = React.useState<string | null>(null)
+  const [issueProvider, setIssueProvider] = React.useState<'github' | 'linear'>('github')
+  const [issueIdInput, setIssueIdInput] = React.useState('')
+  const [issueUrlInput, setIssueUrlInput] = React.useState('')
+  const [savingLink, setSavingLink] = React.useState(false)
 
   const loadSignals = React.useCallback(async () => {
     setLoading(true)
@@ -164,6 +169,52 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
     }
   }
 
+  const handleLinkExternalIssue = async (signal: EnrichedSignal) => {
+    if (signal.id.startsWith('live-')) {
+      toast({
+        title: 'Synthesize first',
+        description: 'Click "Re-cluster signals" to persist this cluster before linking a GitHub or Linear issue.',
+      })
+      return
+    }
+    const cleanId = issueIdInput.trim()
+    const cleanUrl = issueUrlInput.trim()
+    if (!cleanId && !cleanUrl) {
+      toast({ title: 'Issue required', description: 'Enter an issue ID (e.g. ENG-42 or org/repo#184) or URL.', variant: 'destructive' })
+      return
+    }
+    setSavingLink(true)
+    try {
+      const res = await fetch(`/api/projects/${projectId}/signals`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          signal_id: signal.id,
+          external_issue_provider: issueProvider,
+          external_issue_id: cleanId || null,
+          external_issue_url: cleanUrl || null,
+        }),
+      })
+      if (!res.ok) throw new Error('Failed to link external issue')
+      setLinkingId(null)
+      setIssueIdInput('')
+      setIssueUrlInput('')
+      await loadSignals()
+      toast({
+        title: 'Two-way issue linked',
+        description: `Closing this ${issueProvider === 'github' ? 'GitHub' : 'Linear'} issue will automatically mark this signal shipped and draft a release note.`,
+      })
+    } catch (err) {
+      toast({
+        title: 'Could not link issue',
+        description: err instanceof Error ? err.message : 'Try again.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingLink(false)
+    }
+  }
+
   const filtered = filterCategory === 'all'
     ? signals
     : signals.filter((s) => s.category === filterCategory)
@@ -191,71 +242,63 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
       />
 
       {/* High-signal summary metrics */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-muted-foreground">Active signals</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight">{metrics.totalSignals}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-              <DollarSign className="h-3.5 w-3.5 text-emerald-600" />
-              MRR represented
-            </p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight text-emerald-600 dark:text-emerald-400">
-              {formatMrr(metrics.totalMrrCents)}
-              <span className="ml-1 text-xs font-normal text-muted-foreground">/mo</span>
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-              <AlertTriangle className="h-3.5 w-3.5 text-rose-500" />
-              Open bug clusters
-            </p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight">{metrics.highPriorityBugs}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-              <Rocket className="h-3.5 w-3.5 text-primary" />
-              Closed-loop shipped
-            </p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight">{metrics.shippedCount}</p>
-          </CardContent>
-        </Card>
+      <div className="grid border-l-[1.2px] border-t-[1.2px] border-border bg-card sm:grid-cols-2 lg:grid-cols-4">
+        <div className="border-b-[1.2px] border-r-[1.2px] border-border p-4">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Active signals</p>
+          <p className="mt-1.5 font-display text-3xl font-bold tracking-[-0.03em] tabular-nums">{metrics.totalSignals}</p>
+        </div>
+        <div className="border-b-[1.2px] border-r-[1.2px] border-border p-4">
+          <p className="flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            <DollarSign className="h-3.5 w-3.5 text-live" />
+            MRR represented
+          </p>
+          <p className="mt-1.5 font-display text-3xl font-bold tracking-[-0.03em] tabular-nums text-live">
+            {formatMrr(metrics.totalMrrCents)}
+            <span className="ml-1 font-mono text-xs font-normal text-muted-foreground">/mo</span>
+          </p>
+        </div>
+        <div className="border-b-[1.2px] border-r-[1.2px] border-border p-4">
+          <p className="flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            <AlertTriangle className="h-3.5 w-3.5 text-destructive" />
+            Open bug clusters
+          </p>
+          <p className="mt-1.5 font-display text-3xl font-bold tracking-[-0.03em] tabular-nums">{metrics.highPriorityBugs}</p>
+        </div>
+        <div className="border-b-[1.2px] border-r-[1.2px] border-border p-4">
+          <p className="flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            <Rocket className="h-3.5 w-3.5 text-foreground" />
+            Closed-loop shipped
+          </p>
+          <p className="mt-1.5 font-display text-3xl font-bold tracking-[-0.03em] tabular-nums">{metrics.shippedCount}</p>
+        </div>
       </div>
 
       {/* Category filter bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-lg border bg-card p-1">
+        <div className="inline-flex border border-border bg-card">
           {(['all', 'bug', 'idea', 'question', 'praise'] as const).map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setFilterCategory(cat)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
+              className={`border-r border-border px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] last:border-r-0 transition-colors ${
                 filterCategory === cat
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-flamingo text-ink'
+                  : 'text-muted-foreground hover:bg-surface-raised hover:text-foreground'
               }`}
             >
               {cat === 'all' ? `All (${signals.length})` : cat}
             </button>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">
-          Sorted by Impact Score = Volume × MRR × Priority × Recency
+        <p className="font-mono text-[11px] text-muted-foreground">
+          Impact = Volume x MRR x Priority x Recency
         </p>
       </div>
 
       {/* Signals list */}
       {loading ? (
-        <div className="rounded-lg border bg-card px-6 py-12 text-center text-sm text-muted-foreground">
+        <div className="border border-border bg-card px-6 py-12 text-center font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">
           Analyzing project signals…
         </div>
       ) : filtered.length === 0 ? (
@@ -274,7 +317,12 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
           </CardContent>
         </Card>
       ) : (
-        <div className="divide-y overflow-hidden rounded-xl border bg-card">
+        <div className="v3-os-window overflow-hidden">
+          <div className="v3-os-titlebar">
+            <span>MRR_SIGNALS // {projectName}</span>
+            <span className="text-paper/80">{filtered.length} CLUSTERS</span>
+          </div>
+          <div className="divide-y divide-border/30 bg-card">
           {filtered.map((signal) => {
             const expanded = expandedId === signal.id
             const statusMeta = STATUS_BADGE[signal.status] || STATUS_BADGE.open
@@ -290,7 +338,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                     <button
                       type="button"
                       onClick={() => setExpandedId(expanded ? null : signal.id)}
-                      className="mt-0.5 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      className="mt-0.5 border border-transparent p-1 text-muted-foreground hover:border-border hover:bg-surface-raised hover:text-foreground"
                       aria-label={expanded ? 'Collapse signal' : 'Expand signal'}
                     >
                       {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -374,16 +422,92 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                 </div>
 
                 {expanded && (
-                  <div className="border-t bg-muted/25 px-5 py-4 pl-12 space-y-4">
+                  <div className="border-t border-border/30 bg-surface-raised/60 px-5 py-4 pl-12 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border border-border/50 bg-card px-3.5 py-2.5 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                          Two-way issue sync:
+                        </span>
+                        {signal.external_issue_url || signal.external_issue_id ? (
+                          <a
+                            href={signal.external_issue_url || '#'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-foreground underline underline-offset-2"
+                          >
+                            [{signal.external_issue_provider?.toUpperCase() || 'ISSUE'}] {signal.external_issue_id || signal.external_issue_url}
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ) : (
+                          <span className="text-muted-foreground">Not linked to GitHub or Linear yet</span>
+                        )}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-[11px]"
+                        onClick={() => {
+                          if (linkingId === signal.id) {
+                            setLinkingId(null)
+                          } else {
+                            setLinkingId(signal.id)
+                            setIssueProvider(signal.external_issue_provider || 'github')
+                            setIssueIdInput(signal.external_issue_id || '')
+                            setIssueUrlInput(signal.external_issue_url || '')
+                          }
+                        }}
+                      >
+                        {linkingId === signal.id ? 'Cancel' : signal.external_issue_id ? 'Update link' : 'Link GitHub / Linear'}
+                      </Button>
+                    </div>
+
+                    {linkingId === signal.id && (
+                      <div className="grid gap-2 border border-border bg-card p-3 sm:grid-cols-[120px_1fr_1fr_auto]">
+                        <select
+                          aria-label="Issue tracker provider"
+                          value={issueProvider}
+                          onChange={(e) => setIssueProvider(e.target.value as 'github' | 'linear')}
+                          className="h-8 border border-border bg-background px-2 font-mono text-xs"
+                        >
+                          <option value="github">GitHub</option>
+                          <option value="linear">Linear</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={issueIdInput}
+                          onChange={(e) => setIssueIdInput(e.target.value)}
+                          placeholder={issueProvider === 'github' ? 'org/repo#184' : 'ENG-42'}
+                          className="h-8 border border-border bg-background px-2.5 font-mono text-xs"
+                        />
+                        <input
+                          type="url"
+                          value={issueUrlInput}
+                          onChange={(e) => setIssueUrlInput(e.target.value)}
+                          placeholder="https://github.com/..."
+                          className="h-8 border border-border bg-background px-2.5 font-mono text-xs"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="h-8 text-xs"
+                          disabled={savingLink}
+                          onClick={() => void handleLinkExternalIssue(signal)}
+                        >
+                          {savingLink ? 'Saving...' : 'Save link'}
+                        </Button>
+                      </div>
+                    )}
+
                     <div className="space-y-2">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                         Linked user reports ({signal.linked_items.length})
                       </p>
                       <div className="space-y-2">
                         {signal.linked_items.map((item) => (
                           <div
                             key={item.id}
-                            className="flex flex-col gap-1.5 rounded-lg border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
+                            className="flex flex-col gap-1.5 border border-border/50 bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
                           >
                             <div className="min-w-0 space-y-0.5">
                               <p className="text-xs text-foreground">{item.message}</p>
@@ -391,7 +515,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                                 {item.customer_company && <span className="font-medium text-foreground">{item.customer_company}</span>}
                                 {item.customer_plan && <Badge variant="outline" className="text-[10px]">{item.customer_plan}</Badge>}
                                 {(item.customer_mrr_cents || 0) > 0 && (
-                                  <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                                  <span className="font-medium text-live">
                                     {formatMrr(item.customer_mrr_cents)}/mo
                                   </span>
                                 )}
@@ -411,11 +535,11 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                     </div>
 
                     {signal.fix_spec_markdown && (
-                      <details className="rounded-lg border bg-card">
+                      <details className="border border-border bg-card">
                         <summary className="cursor-pointer px-3.5 py-2.5 text-xs font-semibold text-foreground">
                           Preview executable Agent Fix Spec (Claude Code / Cursor / Codex)
                         </summary>
-                        <pre className="max-h-72 overflow-auto border-t bg-muted/40 p-3.5 font-mono text-[11px] leading-5">
+                        <pre className="max-h-72 overflow-auto border-t border-border/40 bg-surface-raised p-3.5 font-mono text-[11px] leading-5">
                           {signal.fix_spec_markdown}
                         </pre>
                       </details>
@@ -425,6 +549,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
               </div>
             )
           })}
+          </div>
         </div>
       )}
     </div>

@@ -32,20 +32,23 @@ export function BoardFilters({
   ]
 
   return (
-    <section className="border-b border-border/70 pb-4">
+    <section className="border-b border-border pb-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <p className="text-sm font-semibold text-foreground">Ideas and bugs</p>
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            Ideas and bugs
+          </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {filterTabs.map((tab) => (
               <button
                 key={tab.value}
+                type="button"
                 onClick={() => onFilterChange(tab.value)}
                 className={cn(
-                  'rounded-full px-3 py-1.5 text-xs font-medium transition-colors',
+                  'border px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors',
                   filter === tab.value
-                    ? 'bg-foreground text-background'
-                    : 'bg-muted text-muted-foreground hover:text-foreground',
+                    ? 'border-border bg-flamingo text-ink shadow-[2px_2px_0_#1E1E1E]'
+                    : 'border-border/50 bg-background text-muted-foreground hover:border-border hover:text-foreground',
                 )}
               >
                 {tab.label}
@@ -63,7 +66,7 @@ export function BoardFilters({
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Search requests..."
               aria-label="Search board requests"
-              className="h-10 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground"
+              className="h-10 w-full rounded-none border border-border bg-background pl-9 pr-3 font-mono text-xs text-foreground placeholder:text-muted-foreground"
             />
           </div>
           <div className="relative min-w-[168px]">
@@ -72,7 +75,7 @@ export function BoardFilters({
               aria-label="Sort board requests"
               value={sort}
               onChange={(event) => onSortChange(event.target.value as SortMode)}
-              className="h-10 w-full appearance-none rounded-lg border border-border bg-background pl-9 pr-8 text-sm text-foreground"
+              className="h-10 w-full rounded-none border border-border bg-background py-2 pl-9 pr-3 font-mono text-xs leading-normal text-foreground"
             >
               <option value="votes">Most voted</option>
               <option value="newest">Newest</option>

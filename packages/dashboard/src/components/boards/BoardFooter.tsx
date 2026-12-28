@@ -10,7 +10,7 @@ interface BoardFooterProps {
 
 export function BoardFooter({ canModerate, projectId }: BoardFooterProps) {
   return (
-    <footer className="rounded-2xl border border-border/80 bg-card px-4 py-4 shadow-sm">
+    <footer className="border border-border bg-card px-4 py-4 shadow-[var(--shadow-card)]">
       <div className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
         <Link
           href="https://feedbacks.dev"

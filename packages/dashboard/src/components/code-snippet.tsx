@@ -22,7 +22,7 @@ export function CodeSnippet({ tabs, className, wrap = false, maxHeightClassName,
   const [activeTab, setActiveTab] = React.useState(0)
 
   return (
-    <div className={cn('overflow-hidden rounded-lg border border-zinc-700/80 bg-surface-code text-zinc-100 shadow-sm', className)}>
+    <div className={cn('min-w-0 max-w-full overflow-hidden border border-zinc-700/80 bg-surface-code text-zinc-100 shadow-sm', className)}>
       <div className="flex min-h-11 items-center justify-between gap-3 border-b border-zinc-700/80 bg-zinc-900/45 px-2">
         <div className="flex min-w-0 items-center">
           {tabs.length > 1 ? (

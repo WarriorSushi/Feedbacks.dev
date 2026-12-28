@@ -20,19 +20,19 @@ export function MarketingAcquisitionShell({ children }: { children: ReactNode })
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Acquisition pages">
             <Button asChild variant="ghost" size="sm"><Link href="/feedback-widget">Feedback widget</Link></Button>
             <Button asChild variant="ghost" size="sm"><Link href="/feedback-widget/nextjs">Next.js guide</Link></Button>
-            <Button asChild variant="ghost" size="sm"><Link href="/canny-alternative">Compare Canny</Link></Button>
+            <Button asChild variant="ghost" size="sm"><Link href="/#pricing-calculator">Flat pricing</Link></Button>
             <Button asChild variant="ghost" size="sm"><Link href="/docs" prefetch={false}>Docs</Link></Button>
           </nav>
           <div className="flex items-center gap-1 sm:gap-2">
             <ThemeToggle landing />
             <details className="relative lg:hidden">
-              <summary className="cursor-pointer list-none rounded-md px-2 py-2 text-sm font-medium hover:bg-accent">Menu</summary>
-              <nav className="absolute right-0 top-11 z-50 grid min-w-52 gap-1 rounded-lg border bg-popover p-2 shadow-[var(--shadow-float)]" aria-label="Mobile acquisition pages">
-                <Link className="rounded-md px-3 py-2 text-sm hover:bg-accent" href="/feedback-widget">Feedback widget</Link>
-                <Link className="rounded-md px-3 py-2 text-sm hover:bg-accent" href="/feedback-widget/nextjs">Next.js guide</Link>
-                <Link className="rounded-md px-3 py-2 text-sm hover:bg-accent" href="/canny-alternative">Compare Canny</Link>
-                <Link className="rounded-md px-3 py-2 text-sm hover:bg-accent" href="/docs" prefetch={false}>Docs</Link>
-                <Link className="rounded-md px-3 py-2 text-sm hover:bg-accent" href={authHref}>Sign in</Link>
+              <summary className="cursor-pointer list-none px-2 py-2 text-sm font-medium hover:bg-accent">Menu</summary>
+              <nav className="absolute right-0 top-11 z-50 grid min-w-52 gap-1 border border-border bg-popover p-2 shadow-[var(--shadow-float)]" aria-label="Mobile acquisition pages">
+                <Link className="px-3 py-2 text-sm hover:bg-accent" href="/feedback-widget">Feedback widget</Link>
+                <Link className="px-3 py-2 text-sm hover:bg-accent" href="/feedback-widget/nextjs">Next.js guide</Link>
+                <Link className="px-3 py-2 text-sm hover:bg-accent" href="/#pricing-calculator">Flat pricing</Link>
+                <Link className="px-3 py-2 text-sm hover:bg-accent" href="/docs" prefetch={false}>Docs</Link>
+                <Link className="px-3 py-2 text-sm hover:bg-accent" href={authHref}>Sign in</Link>
               </nav>
             </details>
             <Button asChild variant="ghost" size="sm" className="hidden lg:inline-flex"><Link href={authHref}>Sign in</Link></Button>
@@ -46,14 +46,14 @@ export function MarketingAcquisitionShell({ children }: { children: ReactNode })
       <footer className="border-t px-5 py-8 sm:px-6">
         <div className="mx-auto grid max-w-7xl gap-6 md:grid-cols-[1fr_auto_1fr] md:items-center">
           <BrandWordmark className="text-sm font-semibold" markClassName="h-5 w-5" />
-          <nav className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground" aria-label="Footer">
-            <Link href="/feedback-widget">Widget</Link>
-            <Link href="/feedback-widget/nextjs">Next.js</Link>
-            <Link href="/canny-alternative">Canny alternative</Link>
-            <Link href="/docs" prefetch={false}>Docs</Link>
-            <Link href="/privacy">Privacy</Link>
+          <nav className="flex flex-wrap gap-x-5 gap-y-2 font-mono text-xs text-muted-foreground" aria-label="Footer">
+            <Link href="/feedback-widget" className="hover:text-foreground">Widget</Link>
+            <Link href="/feedback-widget/nextjs" className="hover:text-foreground">Next.js</Link>
+            <Link href="/#pricing-calculator" className="hover:text-foreground">Pricing</Link>
+            <Link href="/docs" prefetch={false} className="hover:text-foreground">Docs</Link>
+            <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
             <PrivacyChoicesButton />
-            <Link href="/terms">Terms</Link>
+            <Link href="/terms" className="hover:text-foreground">Terms</Link>
           </nav>
           <a href="https://github.com/WarriorSushi/Feedbacks.dev" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground md:justify-self-end"><Github className="h-4 w-4" /> Source available</a>
         </div>
@@ -64,12 +64,12 @@ export function MarketingAcquisitionShell({ children }: { children: ReactNode })
 
 export function MarketingCodeBlock({ label, code }: { label: string; code: string }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-white/10 bg-surface-code text-surface-code-foreground shadow-[var(--shadow-card)]">
-      <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-        <span className="text-xs font-semibold text-white/70">{label}</span>
-        <span className="font-mono text-[10px] text-white/40">copy from your Install tab</span>
+    <div className="v3-os-window overflow-hidden">
+      <div className="v3-os-titlebar">
+        <span>{label}</span>
+        <span className="text-paper/75">copy from your Install tab</span>
       </div>
-      <pre className="overflow-x-auto p-5 text-[13px] leading-6"><code>{code}</code></pre>
+      <pre className="overflow-x-auto bg-surface-code p-5 text-[13px] leading-6 text-surface-code-foreground"><code>{code}</code></pre>
     </div>
   )
 }

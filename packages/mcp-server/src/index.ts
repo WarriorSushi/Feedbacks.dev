@@ -253,7 +253,16 @@ server.tool(
   },
 )
 
-// v2.1 Remote-MCP-backed high-leverage tools
+// v2.2 Remote-MCP-backed high-leverage tools (100% synced with /api/mcp)
+server.tool(
+  'get_project_overview',
+  'Get project overview, total/unread feedback counts, average rating, and top MRR signals',
+  {},
+  async () => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('get_project_overview', {}) }],
+  }),
+)
+
 server.tool(
   'check_known_issues',
   'Check whether a user issue or feature request matches an already-tracked item and return its status and official team replies',
@@ -264,14 +273,144 @@ server.tool(
 )
 
 server.tool(
+  'search_public_roadmap',
+  'Search the public voting board and roadmap by keyword, status, or category',
+  {
+    query: z.string().optional(),
+    status: z.enum(['new', 'reviewed', 'planned', 'in_progress', 'closed']).optional(),
+    type: z.enum(['bug', 'idea', 'praise', 'question']).optional(),
+    limit: z.number().min(1).max(50).default(15),
+  },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('search_public_roadmap', params) }],
+  }),
+)
+
+server.tool(
+  'get_public_roadmap',
+  'Read the project public voting board sorted by votes',
+  {
+    status: z.enum(['new', 'reviewed', 'planned', 'in_progress', 'closed']).optional(),
+    limit: z.number().min(1).max(50).default(20),
+  },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('get_public_roadmap', params) }],
+  }),
+)
+
+server.tool(
+  'submit_or_upvote_feedback',
+  'Submit new user feedback or automatically deduplicate and upvote an existing matching request with customer MRR',
+  {
+    message: z.string().min(2),
+    type: z.enum(['bug', 'idea', 'praise', 'question']).default('idea'),
+    priority: z.enum(['low', 'medium', 'high', 'critical']).optional(),
+    email: z.string().optional(),
+    url: z.string().optional(),
+    agent_name: z.string().optional(),
+    upvote_if_duplicate: z.boolean().default(true),
+    tags: z.array(z.string()).optional(),
+    customer: z
+      .object({
+        userId: z.string().optional(),
+        email: z.string().optional(),
+        name: z.string().optional(),
+        company: z.string().optional(),
+        plan: z.string().optional(),
+        mrr: z.number().optional(),
+      })
+      .optional(),
+  },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('submit_or_upvote_feedback', params) }],
+  }),
+)
+
+server.tool(
+  'get_feedback_status',
+  'Look up live triage status, votes, and official team replies by feedback_id or end-user email',
+  {
+    feedback_id: z.string().optional(),
+    email: z.string().optional(),
+    limit: z.number().min(1).max(20).default(5),
+  },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('get_feedback_status', params) }],
+  }),
+)
+
+server.tool(
+  'get_feedback_detail',
+  'Fetch complete feedback details including browser telemetry, customer MRR/plan, and team notes',
+  { feedback_id: z.string().min(1) },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('get_feedback_detail', params) }],
+  }),
+)
+
+server.tool(
+  'triage_feedback',
+  'Update status, priority, tags, or add an internal note or public team reply to a feedback item',
+  {
+    feedback_id: z.string().min(1),
+    status: z.enum(['new', 'reviewed', 'planned', 'in_progress', 'closed']).optional(),
+    priority: z.enum(['low', 'medium', 'high', 'critical']).optional(),
+    tags: z.array(z.string()).optional(),
+    note: z.string().optional(),
+    is_public_reply: z.boolean().default(false),
+  },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('triage_feedback', params) }],
+  }),
+)
+
+server.tool(
   'list_top_signals',
   'List clustered customer signals ranked by MRR and vote impact score',
   {
     category: z.enum(['bug', 'idea', 'praise', 'question']).optional(),
+    status: z.enum(['open', 'planned', 'in_progress', 'shipped', 'closed']).optional(),
     limit: z.number().min(1).max(30).default(10),
   },
   async (params) => ({
     content: [{ type: 'text' as const, text: await remoteMcpCall('list_top_signals', params) }],
+  }),
+)
+
+server.tool(
+  'merge_into_signal',
+  'Merge one or more feedback items into an existing or new signal cluster and recompute MRR impact',
+  {
+    feedback_ids: z.array(z.string()).min(1),
+    signal_id: z.string().optional(),
+    title: z.string().optional(),
+    category: z.enum(['bug', 'idea', 'praise', 'question']).optional(),
+    priority: z.enum(['low', 'medium', 'high', 'critical']).optional(),
+  },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('merge_into_signal', params) }],
+  }),
+)
+
+server.tool(
+  'get_weekly_digest',
+  'Generate an executive weekly digest of submission velocity, top MRR signals, critical bugs, and recent releases',
+  { days: z.number().min(1).max(30).default(7) },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('get_weekly_digest', params) }],
+  }),
+)
+
+server.tool(
+  'list_actionable_bugs',
+  'List open bugs ranked by MRR impact, severity, and attached browser telemetry',
+  {
+    require_telemetry: z.boolean().default(false),
+    min_mrr_usd: z.number().min(0).optional(),
+    limit: z.number().min(1).max(30).default(10),
+  },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('list_actionable_bugs', params) }],
   }),
 )
 
@@ -294,12 +433,51 @@ server.tool(
 )
 
 server.tool(
+  'draft_release_note',
+  'Create a draft What’s New release note',
+  {
+    title: z.string().min(2),
+    body: z.string().min(4),
+    cta_label: z.string().optional(),
+    cta_url: z.string().optional(),
+  },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('draft_release_note', params) }],
+  }),
+)
+
+server.tool(
+  'publish_release_note',
+  'Publish an existing draft release note by update_id or create and immediately publish a new one',
+  {
+    update_id: z.string().optional(),
+    title: z.string().optional(),
+    body: z.string().optional(),
+    cta_label: z.string().optional(),
+    cta_url: z.string().optional(),
+  },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('publish_release_note', params) }],
+  }),
+)
+
+server.tool(
+  'get_analytics_summary',
+  'Get feedback velocity, type/status breakdown, average rating, and total MRR represented',
+  { days: z.number().min(1).max(90).default(30) },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('get_analytics_summary', params) }],
+  }),
+)
+
+server.tool(
   'mark_shipped_and_notify',
-  'Mark a feedback item or signal cluster as shipped and post a public closing reply',
+  'Mark a feedback item or signal cluster as shipped, draft a release note, and trigger safe subscriber notifications',
   {
     feedback_id: z.string().optional(),
     signal_id: z.string().optional(),
     release_summary: z.string().min(4),
+    draft_release_note: z.boolean().default(true),
   },
   async (params) => ({
     content: [{ type: 'text' as const, text: await remoteMcpCall('mark_shipped_and_notify', params) }],

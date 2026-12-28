@@ -172,3 +172,23 @@ test('API key presets enforce least-privilege scopes for chatbots and analytics 
   assert.equal(full.scopes.length, PROJECT_API_SCOPES.length)
   assert.ok(computeTextSimilarity('csv export fails', 'csv export fails on big data') > 0.4)
 })
+
+test('Flight-Recorder widget captures fetch + XHR failures, SPA breadcrumbs, and live duplicate deflection', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const flightSrc = await readFile(new URL('../../../widget/src/flight-recorder.ts', import.meta.url), 'utf8')
+  const widgetSrc = await readFile(new URL('../../../widget/src/widget.ts', import.meta.url), 'utf8')
+  const similarRoute = await readFile(new URL('../../src/app/api/widget/similar/route.ts', import.meta.url), 'utf8')
+
+  assert.match(flightSrc, /XMLHttpRequest\.prototype/)
+  assert.match(flightSrc, /history\.pushState/)
+  assert.match(flightSrc, /history\.replaceState/)
+  assert.match(flightSrc, /popstate/)
+  assert.match(flightSrc, /scrubSecrets/)
+  assert.match(flightSrc, /identifyCustomer/)
+  assert.match(flightSrc, /clearCustomerIdentity/)
+
+  assert.match(widgetSrc, /\/api\/widget\/similar/)
+  assert.match(widgetSrc, /\+1 Me too/)
+  assert.match(similarRoute, /export async function GET/)
+  assert.match(similarRoute, /export async function POST/)
+})

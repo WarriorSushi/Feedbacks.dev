@@ -2,16 +2,8 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import {
   ArrowRight,
-  Bot,
   Check,
-  Code2,
-  Gauge,
   Github,
-  Layers,
-  LockKeyhole,
-  Rocket,
-  Sparkles,
-  Terminal,
 } from 'lucide-react'
 import { PLAN_MATRIX, generateInstallSnippets } from '@feedbacks/shared'
 import { AuthenticatedRedirect } from './authenticated-redirect'
@@ -22,7 +14,6 @@ import { LandingYcHero } from '@/components/landing-yc-hero'
 import { LandingCannyCalculator } from '@/components/landing-canny-calculator'
 import { PrivacyChoicesButton } from '@/components/privacy-choices-button'
 import { ThemeToggle } from '@/components/theme-toggle'
-import { Button } from '@/components/ui/button'
 import { CodeSnippet } from '@/components/code-snippet'
 import { publicEnv } from '@/lib/public-env'
 import { SITE_ORIGIN } from '@/lib/site'
@@ -47,7 +38,7 @@ export const metadata: Metadata = {
     siteName: 'feedbacks.dev',
     title: 'feedbacks.dev | Agent-native feedback engine & Remote MCP',
     description:
-      'Capture bugs with console & network telemetry in a <20KB widget, rank signals by customer MRR, connect chatbots & coding agents over Remote MCP, and undercut Canny at $19/mo flat.',
+      'Capture bugs with console & network telemetry in a <20KB widget, rank signals by customer MRR, connect chatbots & coding agents over Remote MCP, and pay $19/mo flat with unlimited tracked users.',
   },
   twitter: {
     card: 'summary_large_image',
@@ -82,37 +73,37 @@ const softwareApplicationJsonLd = {
 
 const MOAT_CARDS = [
   {
-    Icon: Bot,
+    code: '01',
     eyebrow: 'Remote MCP Hub',
-    title: 'First-class Streamable HTTP MCP with scoped keys',
-    body: 'Issue dedicated keys for Support Chatbots (check known issues & upvote duplicates), Claude Code/Cursor (pull bug telemetry & fix specs), and read-only Analytics Bots - with a built-in live playground and audit logs.',
+    title: 'Streamable HTTP MCP with scoped multi-keys',
+    body: 'Issue least-privilege keys for Support Chatbots (check known issues & upvote duplicates), Claude Code/Cursor (pull bug telemetry & fix specs), and Analytics Bots with a live browser playground.',
   },
   {
-    Icon: Terminal,
+    code: '02',
     eyebrow: 'Flight-Recorder Widget',
     title: 'Console errors, failed APIs & MRR in <20KB gzip',
-    body: 'Every bug report arrives with the last console errors, failed fetch status codes, click breadcrumbs, viewport screenshot, and customer plan/MRR via Feedbacks.identify().',
+    body: 'Every bug report arrives with recent console errors, failed HTTP status codes, click breadcrumbs, viewport screenshot, and customer plan/MRR via Feedbacks.identify().',
   },
   {
-    Icon: Sparkles,
+    code: '03',
     eyebrow: 'Signal Engine',
-    title: 'Revenue-weighted clustering instead of inbox noise',
-    body: 'Automatically groups duplicate requests from widgets, public boards, and chatbots into canonical Signals scored by Votes × Customer MRR × Urgency.',
+    title: 'Revenue-weighted clustering instead of flat noise',
+    body: 'Automatically groups duplicate requests from widgets, public boards, and chatbots into canonical Signals scored by Votes x Customer MRR x Urgency.',
   },
   {
-    Icon: Rocket,
+    code: '04',
     eyebrow: 'Closed-Loop Shipping',
-    title: 'Agent Fix Spec → Linear/GitHub → Auto Changelog',
+    title: 'Agent Fix Spec -> Linear/GitHub -> Auto Changelog',
     body: 'Hand any cluster straight to Cursor or Claude Code in one click. When Linear or GitHub closes the issue, feedbacks.dev drafts the What’s New release note and notifies voters.',
   },
   {
-    Icon: Layers,
+    code: '05',
     eyebrow: 'Public Board + Changelog',
-    title: 'Credible roadmap & in-app What’s New in one embed',
-    body: 'Share a crisp public voting board with instant duplicate deflection and announce shipped features in-app without installing a second script.',
+    title: 'Credible roadmap with live duplicate deflection',
+    body: 'Share a crisp public voting board that surfaces existing requests as users type and announce shipped features in-app without installing a second script.',
   },
   {
-    Icon: LockKeyhole,
+    code: '06',
     eyebrow: 'Zero-Trust Security',
     title: 'Split publishable & hashed private keys, RLS everywhere',
     body: 'Browser keys can never read your private inbox. Private MCP keys are SHA-256 hashed at rest, rate-limited per key, and individually revocable.',
@@ -128,236 +119,267 @@ export default function LandingPage() {
       />
       <AuthenticatedRedirect appOrigin={appOrigin} />
 
+      {/* Pinned 40px V3 Editorial Block Navbar */}
       <LandingScrollHeader>
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-6">
-          <Link
-            href="/"
-            className="inline-flex min-h-10 items-center font-semibold transition-opacity hover:opacity-80"
-            aria-label="feedbacks.dev home"
-          >
-            <BrandWordmark className="text-lg" textClassName="hidden sm:inline" priority />
-          </Link>
-          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
-            <Link href="#capabilities"><Button variant="ghost" size="sm">Capabilities</Button></Link>
-            <Link href="#canny-calculator"><Button variant="ghost" size="sm">vs. Canny</Button></Link>
-            <Link href="#install"><Button variant="ghost" size="sm">Install &amp; MCP</Button></Link>
-            <Link href="#pricing"><Button variant="ghost" size="sm">Pricing</Button></Link>
-            <Link href="/docs" prefetch={false}><Button variant="ghost" size="sm">Docs</Button></Link>
+        <div className="flex h-10 w-full items-stretch justify-between">
+          <div className="flex items-stretch">
+            <Link
+              href="/"
+              className="inline-flex items-center border-r-[1.2px] border-border px-4 font-display text-[16px] font-bold tracking-[-0.04em] transition-colors hover:bg-flamingo hover:text-ink sm:px-5"
+              aria-label="feedbacks.dev home"
+            >
+              <BrandWordmark hideMark className="text-[16px]" priority />
+            </Link>
+          </div>
+
+          <nav className="hidden items-center gap-6 lg:flex" aria-label="Main navigation">
+            <Link href="#fb-os-desktop" className="text-xs font-medium text-foreground/85 transition-colors hover:text-foreground hover:underline">
+              Signals
+            </Link>
+            <Link href="#install" className="text-xs font-medium text-foreground/85 transition-colors hover:text-foreground hover:underline">
+              Remote MCP
+            </Link>
+            <Link href="#pricing-calculator" className="text-xs font-medium text-foreground/85 transition-colors hover:text-foreground hover:underline">
+              Calculator
+            </Link>
+            <Link href="#pricing" className="text-xs font-medium text-foreground/85 transition-colors hover:text-foreground hover:underline">
+              Pricing
+            </Link>
+            <Link href="/docs" prefetch={false} className="text-xs font-medium text-foreground/85 transition-colors hover:text-foreground hover:underline">
+              Docs
+            </Link>
           </nav>
-          <div className="flex items-center gap-1.5 sm:gap-2">
+
+          <div className="flex items-center gap-2 pr-3 sm:pr-4">
             <ThemeToggle landing />
             <LandingMobileMenu />
-            <Link href={authHref}>
-              <Button size="sm" className="h-9 gap-1.5 px-3.5 font-medium">
-                Get started
-                <ArrowRight className="hidden h-3.5 w-3.5 sm:block" />
-              </Button>
+            <Link
+              href={authHref}
+              className="hidden h-7 items-center border-[1.2px] border-border bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-flamingo hover:text-ink sm:inline-flex"
+            >
+              MCP Console
+            </Link>
+            <Link
+              href={authHref}
+              className="inline-flex h-7 items-center border-[1.2px] border-border bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-flamingo hover:text-ink"
+            >
+              Start Free
             </Link>
           </div>
         </div>
       </LandingScrollHeader>
 
       <main>
-        {/* YC-Grade Hero + Live 4-Stage Pipeline */}
+        {/* V3 Hero + Interactive Flamingo Retro-OS Desktop */}
         <LandingYcHero authHref={authHref} />
 
-        {/* 6 Core Moats Grid */}
-        <section id="capabilities" className="border-b py-20 sm:py-28">
-          <div className="mx-auto max-w-7xl px-5 sm:px-6">
+        {/* 6 Core Moats Ruled Editorial Grid */}
+        <section id="capabilities" className="border-b-[1.2px] border-border bg-background py-16 sm:py-24">
+          <div className="mx-auto max-w-7xl px-5 sm:px-8">
             <div className="max-w-3xl">
-              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary">
-                Engineered for shipping velocity
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                [01] ENGINEERED FOR SHIPPING VELOCITY
               </p>
-              <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">
-                Everything Canny charges enterprise rates for - built agent-first from day one.
+              <h2 className="mt-3 font-display text-3xl font-bold leading-[0.98] tracking-[-0.04em] sm:text-5xl">
+                Everything legacy boards lock behind $399/mo tiers - built agent-first from day one.
               </h2>
             </div>
 
-            <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {MOAT_CARDS.map(({ Icon, eyebrow, title, body }) => (
+            <div className="mt-12 grid border-l-[1.2px] border-t-[1.2px] border-border md:grid-cols-2 lg:grid-cols-3">
+              {MOAT_CARDS.map(({ code, eyebrow, title, body }) => (
                 <article
                   key={title}
-                  className="flex flex-col rounded-xl border bg-card p-6 transition-colors hover:border-primary/40"
+                  className="flex flex-col justify-between border-b-[1.2px] border-r-[1.2px] border-border bg-card p-6 transition-colors hover:bg-surface-selected/45"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-primary">
-                      {eyebrow}
-                    </span>
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg border bg-muted/40">
-                      <Icon className="h-4 w-4 text-primary" />
-                    </span>
+                  <div>
+                    <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.08em]">
+                      <span className="font-bold text-foreground">{eyebrow}</span>
+                      <span className="text-muted-foreground">[{code}]</span>
+                    </div>
+                    <h3 className="mt-5 font-display text-xl font-bold leading-snug tracking-[-0.025em] text-foreground">
+                      {title}
+                    </h3>
+                    <p className="mt-3 text-sm leading-6 text-muted-foreground">{body}</p>
                   </div>
-                  <h3 className="mt-5 text-lg font-semibold tracking-tight text-foreground">{title}</h3>
-                  <p className="mt-2.5 text-sm leading-6 text-muted-foreground">{body}</p>
                 </article>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Interactive Canny Cost Calculator */}
+        {/* Interactive Tracked-User Cost Calculator on Flamingo Pink Editorial Canvas */}
         <LandingCannyCalculator authHref={authHref} />
 
         {/* 2-Minute Install & Remote MCP Setup */}
-        <section id="install" className="border-b py-20 sm:py-28">
-          <div className="mx-auto max-w-6xl px-5 sm:px-6">
-            <div className="mx-auto max-w-3xl text-center">
-              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary">
-                2-minute developer setup
+        <section id="install" className="border-b-[1.2px] border-border bg-background py-16 sm:py-24">
+          <div className="mx-auto max-w-6xl px-5 sm:px-8">
+            <div className="max-w-3xl">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                [03] 2-MINUTE DEVELOPER SETUP
               </p>
-              <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">
+              <h2 className="mt-3 font-display text-3xl font-bold leading-[0.98] tracking-[-0.04em] sm:text-5xl">
                 One snippet for your app. One URL for your AI stack.
               </h2>
-              <p className="mt-4 text-base leading-7 text-muted-foreground">
-                Paste the script once - manage form fields, changelog updates, and MCP keys remotely without ever
+              <p className="mt-4 text-sm leading-6 text-muted-foreground sm:text-base">
+                Paste the script once - manage form fields, changelog updates, and scoped MCP keys remotely without ever
                 redeploying your snippet.
               </p>
             </div>
 
             <div className="mt-12 grid gap-6 lg:grid-cols-2">
-              <div className="space-y-3 rounded-2xl border bg-card p-6">
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-sm font-semibold">
-                    <Code2 className="h-4 w-4 text-primary" />
-                    1. Drop-in Flight-Recorder Widget
-                  </span>
-                  <span className="font-mono text-[11px] text-muted-foreground">&lt;20KB gzip</span>
+              <div className="v3-os-window min-w-0">
+                <div className="v3-os-titlebar">
+                  <span>01 / FLIGHT-RECORDER WIDGET</span>
+                  <span className="text-paper/80">&lt;20KB GZIP</span>
                 </div>
-                <CodeSnippet
-                  tabs={[
-                    { label: 'HTML', language: 'html', code: installSnippet },
-                    {
-                      label: 'Identify MRR',
-                      language: 'ts',
-                      code: `window.Feedbacks?.identify({\n  userId: user.id,\n  email: user.email,\n  company: org.name,\n  plan: org.plan,\n  mrr: org.mrrDollars,\n});`,
-                    },
-                  ]}
-                />
+                <div className="min-w-0 p-4 sm:p-5">
+                  <CodeSnippet
+                    tabs={[
+                      { label: 'HTML', language: 'html', code: installSnippet },
+                      {
+                        label: 'Identify MRR',
+                        language: 'ts',
+                        code: `window.Feedbacks?.identify({\n  userId: user.id,\n  email: user.email,\n  company: org.name,\n  plan: org.plan,\n  mrr: org.mrrDollars,\n});`,
+                      },
+                    ]}
+                  />
+                </div>
               </div>
 
-              <div className="space-y-3 rounded-2xl border bg-card p-6">
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-sm font-semibold">
-                    <Bot className="h-4 w-4 text-primary" />
-                    2. Connect Remote MCP (Any Bot or IDE)
-                  </span>
-                  <span className="font-mono text-[11px] text-muted-foreground">Streamable HTTP</span>
+              <div className="v3-os-window min-w-0">
+                <div className="v3-os-titlebar">
+                  <span>02 / REMOTE MCP HUB</span>
+                  <span className="text-paper/80">STREAMABLE HTTP</span>
                 </div>
-                <CodeSnippet
-                  tabs={[
-                    {
-                      label: 'Claude Code',
-                      language: 'bash',
-                      code: `claude mcp add --transport http feedbacks \\\n  ${appOrigin}/api/mcp \\\n  --header "Authorization: Bearer fb_live_YOUR_KEY"`,
-                    },
-                    {
-                      label: 'Cursor',
-                      language: 'json',
-                      code: `{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${appOrigin}/api/mcp",\n      "headers": {\n        "Authorization": "Bearer fb_live_YOUR_KEY"\n      }\n    }\n  }\n}`,
-                    },
-                  ]}
-                />
+                <div className="min-w-0 p-4 sm:p-5">
+                  <CodeSnippet
+                    tabs={[
+                      {
+                        label: 'Claude Code',
+                        language: 'bash',
+                        code: `claude mcp add --transport http feedbacks \\\n  ${appOrigin}/api/mcp \\\n  --header "Authorization: Bearer fb_live_YOUR_KEY"`,
+                      },
+                      {
+                        label: 'Cursor',
+                        language: 'json',
+                        code: `{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${appOrigin}/api/mcp",\n      "headers": {\n        "Authorization": "Bearer fb_live_YOUR_KEY"\n      }\n    }\n  }\n}`,
+                      },
+                    ]}
+                  />
+                </div>
               </div>
             </div>
           </div>
         </section>
 
         {/* Transparent Flat Pricing */}
-        <section id="pricing" className="border-b bg-muted/20 py-20 sm:py-28">
-          <div className="mx-auto max-w-6xl px-5 sm:px-6">
-            <div className="mx-auto max-w-3xl text-center">
-              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary">
-                Transparent flat pricing
+        <section id="pricing" className="border-b-[1.2px] border-border bg-surface-raised/60 py-16 sm:py-24">
+          <div className="mx-auto max-w-6xl px-5 sm:px-8">
+            <div className="max-w-3xl">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                [04] TRANSPARENT FLAT PRICING
               </p>
-              <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">
+              <h2 className="mt-3 font-display text-3xl font-bold leading-[0.98] tracking-[-0.04em] sm:text-5xl">
                 Unlimited tracked users on every plan.
               </h2>
-              <p className="mt-4 text-base leading-7 text-muted-foreground">
+              <p className="mt-4 text-sm leading-6 text-muted-foreground sm:text-base">
                 Start free with no card and no trial timer. Upgrade only when you outgrow 2 projects or 500 monthly
                 submissions.
               </p>
             </div>
 
             <div className="mt-12 grid gap-6 lg:grid-cols-2">
-              <article className="flex flex-col rounded-2xl border bg-card p-8">
-                <p className="text-sm font-semibold text-foreground">Free forever</p>
-                <div className="mt-4 flex items-baseline gap-2">
-                  <span className="text-5xl font-semibold tracking-tight">${freePlan.monthlyPrice}</span>
-                  <span className="text-sm text-muted-foreground">no card required</span>
+              <article className="v3-os-window flex flex-col">
+                <div className="v3-os-titlebar">
+                  <span>PLAN_01 // FREE FOREVER</span>
+                  <span className="text-paper/80">NO CARD</span>
                 </div>
-                <p className="mt-3 text-sm text-muted-foreground">
-                  Full feedback loop for side projects, launches, and early-stage startups.
-                </p>
-                <ul className="mt-7 grid gap-2.5 text-sm sm:grid-cols-2">
-                  {[
-                    `${freePlan.projectLimit} projects`,
-                    `${freePlan.feedbackMonthlyLimit} feedback / month`,
-                    'Unlimited tracked voters',
-                    'Flight-Recorder widget (<20KB)',
-                    'Hosted Remote MCP + scoped keys',
-                    'Public board + changelog',
-                    'MRR Signal clustering',
-                    '1 webhook destination',
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-2">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-                <Link href={authHref} className="mt-auto block pt-8">
-                  <Button variant="outline" className="h-11 w-full gap-2">
+                <div className="flex flex-1 flex-col p-6 sm:p-8">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-display text-5xl font-bold tracking-[-0.04em]">${freePlan.monthlyPrice}</span>
+                    <span className="font-mono text-xs text-muted-foreground">/ month forever</span>
+                  </div>
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    Full feedback loop for side projects, launches, and early-stage startups.
+                  </p>
+                  <ul className="mt-7 grid gap-2.5 text-sm sm:grid-cols-2">
+                    {[
+                      `${freePlan.projectLimit} projects`,
+                      `${freePlan.feedbackMonthlyLimit} feedback / month`,
+                      'Unlimited tracked voters',
+                      'Flight-Recorder widget (<20KB)',
+                      'Hosted Remote MCP + scoped keys',
+                      'Public board + changelog',
+                      'MRR Signal clustering',
+                      '1 webhook destination',
+                    ].map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-live" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    href={authHref}
+                    className="mt-auto inline-flex h-11 w-full items-center justify-center gap-2 border-[1.2px] border-border bg-background font-mono text-xs font-bold uppercase tracking-[0.08em] text-foreground transition-colors hover:bg-flamingo hover:text-ink mt-8"
+                  >
                     Start free
                     <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
+                  </Link>
+                </div>
               </article>
 
-              <article className="relative flex flex-col rounded-2xl border-2 border-primary bg-card p-8 shadow-lg">
-                <div className="absolute right-6 top-6 rounded-full bg-primary px-3 py-1 text-[11px] font-semibold text-primary-foreground">
-                  Best value vs. Canny
+              <article className="v3-os-window flex flex-col">
+                <div className="v3-os-titlebar">
+                  <span>PLAN_02 // PRO FLAT</span>
+                  <span className="bg-flamingo px-1.5 py-0.5 text-[10px] font-bold text-ink">FLAT RATE</span>
                 </div>
-                <p className="text-sm font-semibold text-primary">Pro</p>
-                <div className="mt-4 flex items-baseline gap-2">
-                  <span className="text-5xl font-semibold tracking-tight">${proPlan.monthlyPrice}</span>
-                  <span className="text-sm text-muted-foreground">/ month flat</span>
-                </div>
-                <p className="mt-3 text-sm text-muted-foreground">
-                  For growing SaaS products replacing $399+/mo legacy feedback tools.
-                </p>
-                <ul className="mt-7 space-y-2.5 text-sm">
-                  {[
-                    'Unlimited projects, feedback & tracked users',
-                    'Multiple scoped Remote MCP keys + live audit logs',
-                    'AI-synthesized Signals & 1-click Agent Fix Specs',
-                    'Two-way Linear, GitHub Issues, Slack & Discord sync',
-                    'Instant email alerts, daily digests & voter notifications',
-                    'Custom branding & zero feedbacks.dev attribution',
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-                <Link href={proAuthHref} className="mt-auto block pt-8">
-                  <Button className="h-11 w-full gap-2 font-semibold">
+                <div className="flex flex-1 flex-col p-6 sm:p-8">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-display text-5xl font-bold tracking-[-0.04em]">${proPlan.monthlyPrice}</span>
+                    <span className="font-mono text-xs text-muted-foreground">/ month flat</span>
+                  </div>
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    For growing SaaS products replacing $399+/mo legacy feedback tools.
+                  </p>
+                  <ul className="mt-7 space-y-2.5 text-sm">
+                    {[
+                      'Unlimited projects, feedback & tracked users',
+                      'Multiple scoped Remote MCP keys + live audit logs',
+                      'AI-synthesized Signals & 1-click Agent Fix Specs',
+                      'Two-way Linear, GitHub Issues, Slack & Discord sync',
+                      'Instant email alerts, daily digests & voter notifications',
+                      'Custom branding & zero feedbacks.dev attribution',
+                    ].map((item) => (
+                      <li key={item} className="flex items-start gap-2.5">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-live" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    href={proAuthHref}
+                    className="mt-8 inline-flex h-11 w-full items-center justify-center gap-2 border-[1.2px] border-border bg-primary font-mono text-xs font-bold uppercase tracking-[0.08em] text-primary-foreground shadow-[3px_3px_0_#F386A1] transition-colors hover:bg-flamingo hover:text-ink"
+                  >
                     Upgrade to Pro - $19/mo
                     <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
+                  </Link>
+                </div>
               </article>
             </div>
           </div>
         </section>
 
         {/* Crisp Technical FAQ */}
-        <section className="border-b py-20 sm:py-24">
-          <div className="mx-auto max-w-4xl px-5 sm:px-6">
-            <h2 className="text-center text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">
+        <section className="border-b-[1.2px] border-border bg-background py-16 sm:py-24">
+          <div className="mx-auto max-w-4xl px-5 sm:px-8">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              [05] TECHNICAL FAQ
+            </p>
+            <h2 className="mt-3 font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">
               Developer FAQ
             </h2>
-            <div className="mt-10 divide-y rounded-xl border bg-card">
+            <div className="mt-8 divide-y divide-border border-[1.2px] border-border bg-card">
               {[
                 [
                   'How do chatbots and AI coding agents connect over MCP?',
@@ -368,18 +390,18 @@ export default function LandingPage() {
                   'No. The complete bundle stays under a CI-enforced 20KB gzip budget, loads asynchronously, strips query strings & tokens from failed request paths, and never exposes private keys in browser code.',
                 ],
                 [
-                  'Why are you so much cheaper than Canny?',
-                  'Canny charges per tracked user, punishing you as adoption grows. We use modern serverless infrastructure and flat-rate pricing ($0 Free / $19 Pro) so every user can vote and submit feedback without surprise invoices.',
+                  'Why is pricing flat instead of per tracked user?',
+                  'Legacy feedback boards meter every user who votes or comments, punishing you as adoption grows. We use modern serverless infrastructure and flat-rate pricing ($0 Free / $19 Pro) so every user can participate without surprise invoices.',
                 ],
                 [
-                  'Can we migrate off Canny or keep using our existing GitHub/Linear workflow?',
-                  'Yes. Connect GitHub Issues or Linear webhooks for two-way status sync, or import/query items directly via our REST API and Remote MCP tools.',
+                  'Can we migrate from a legacy feedback board and keep GitHub/Linear?',
+                  'Yes. Connect GitHub Issues or Linear webhooks for two-way status sync, or import and query items directly via our REST API and Remote MCP tools.',
                 ],
               ].map(([q, a]) => (
-                <details key={q} className="group px-6 py-4">
+                <details key={q} className="group px-5 py-4">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-foreground">
                     {q}
-                    <span className="font-mono text-lg text-primary transition-transform group-open:rotate-45">+</span>
+                    <span className="font-mono text-base font-bold text-foreground transition-transform group-open:rotate-45">+</span>
                   </summary>
                   <p className="mt-3 text-sm leading-6 text-muted-foreground">{a}</p>
                 </details>
@@ -388,39 +410,41 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Final CTA */}
-        <section className="py-20 sm:py-28">
-          <div className="mx-auto max-w-3xl px-5 text-center sm:px-6">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border bg-card">
-              <Gauge className="h-5 w-5 text-primary" />
-            </div>
-            <h2 className="mt-6 text-3xl font-semibold tracking-[-0.045em] sm:text-5xl">
+        {/* Final Editorial CTA */}
+        <section className="v3-flamingo-desktop border-b-[1.2px] border-ink py-16 text-ink sm:py-24">
+          <div className="mx-auto max-w-4xl px-5 text-center sm:px-8">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/80">
+              FB.DEV // READY TO DEPLOY
+            </p>
+            <h2 className="mt-4 font-display text-4xl font-bold leading-[0.95] tracking-[-0.045em] text-ink sm:text-6xl">
               Ship what your paying users actually ask for.
             </h2>
-            <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted-foreground">
-              Install the &lt;20KB widget, connect your AI agents over Remote MCP, and stop paying the Canny tax.
+            <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-ink/85 sm:text-base">
+              Install the &lt;20KB Flight-Recorder widget, connect your AI agents over Remote MCP, and ditch per-tracked-user pricing forever.
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Link href={authHref}>
-                <Button size="lg" className="h-11 gap-2 px-6">
-                  Create free project
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+              <Link
+                href={authHref}
+                className="inline-flex h-11 items-center gap-2 border-[1.2px] border-ink bg-ink px-6 font-mono text-xs font-bold uppercase tracking-[0.08em] text-paper shadow-[4px_4px_0_#FEFEFE] transition-colors hover:bg-paper hover:text-ink"
+              >
+                Create free project
+                <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link href="/boards">
-                <Button size="lg" variant="outline" className="h-11 px-6">
-                  Browse public boards
-                </Button>
+              <Link
+                href="/boards"
+                className="inline-flex h-11 items-center border-[1.2px] border-ink bg-paper px-6 font-mono text-xs font-bold uppercase tracking-[0.08em] text-ink shadow-[4px_4px_0_#1E1E1E] transition-colors hover:bg-ink hover:text-paper"
+              >
+                Browse public boards
               </Link>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t bg-card py-10">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 text-xs text-muted-foreground sm:flex-row sm:px-6">
+      <footer className="bg-background py-8">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 font-mono text-xs text-muted-foreground sm:flex-row sm:px-8">
           <div className="flex items-center gap-4">
-            <BrandWordmark className="text-sm" />
+            <BrandWordmark hideMark className="text-sm text-foreground" />
             <span>© {new Date().getFullYear()} feedbacks.dev</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">

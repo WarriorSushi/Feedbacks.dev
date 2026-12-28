@@ -232,7 +232,7 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-2xl space-y-8">
       <PageHeader eyebrow="Account" title="Settings" description="Manage your profile, alerts, privacy, appearance, and account." action={<MascotSpotlight variant="settings" className="h-24 w-24" sizes="96px" />} />
 
-      <div className="divide-y overflow-hidden rounded-lg border bg-card shadow-sm">
+      <div className="divide-y overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
         <section className="grid gap-6 p-5 sm:p-6 md:grid-cols-[150px_minmax(0,1fr)]">
           <div>
             <h2 className="font-semibold">Profile</h2>
@@ -399,7 +399,7 @@ export default function SettingsPage() {
               Necessary sign-in and security cookies stay active. Optional Google, Meta, and Reddit measurement remains off unless you allow it.
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <PrivacyChoicesButton className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium shadow-sm hover:bg-accent" />
+              <PrivacyChoicesButton className="inline-flex h-9 items-center justify-center border border-border bg-background px-3 text-sm font-medium shadow-[var(--shadow-card)] hover:bg-flamingo hover:text-ink" />
               <Button variant="ghost" size="sm" asChild><Link href="/privacy">Read the privacy policy</Link></Button>
             </div>
           </div>
@@ -434,7 +434,7 @@ export default function SettingsPage() {
         </section>
       </div>
 
-      <section className="overflow-hidden rounded-lg border border-destructive/35 bg-card shadow-sm">
+      <section className="overflow-hidden border border-destructive bg-card shadow-[var(--shadow-card)]">
         <div className="border-b border-destructive/25 bg-destructive/[0.045] px-5 py-4 sm:px-6">
           <h2 className="font-semibold">Delete account</h2>
           <p className="mt-1 text-sm text-muted-foreground">Permanently remove your account and all associated data.</p>

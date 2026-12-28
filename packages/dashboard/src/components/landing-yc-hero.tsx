@@ -2,360 +2,496 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import {
-  ArrowRight,
-  Bot,
-  Check,
-  Code2,
-  Cpu,
-  DollarSign,
-  Rocket,
-  Sparkles,
-  Terminal,
-} from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
+import { Check, Copy, Play } from 'lucide-react'
 
-const STAGES = [
+type SignalRecord = {
+  id: string
+  tag: 'BUG' | 'IDEA'
+  title: string
+  mrr: string
+  reports: number
+  endpoint: string
+  statusCode: string
+  isError: boolean
+  traceLines: string[]
+  claudeFix: string
+  cursorConfig: string
+  mcpResponse: string
+  installSnippet: string
+  statusText: string
+}
+
+const SIGNALS: SignalRecord[] = [
   {
-    id: 'widget',
-    step: '01',
-    label: 'Flight-Recorder Widget',
-    summary: 'Under 20KB gzip. Auto-captures console errors, failed API calls, breadcrumbs, viewport screenshot, and customer MRR.',
-    icon: Terminal,
+    id: 'csv-timeout',
+    tag: 'BUG',
+    title: 'CSV Timeout',
+    mrr: '$6.8k/mo',
+    reports: 14,
+    endpoint: 'POST /api/export/csv',
+    statusCode: 'HTTP 504',
+    isError: true,
+    traceLines: [
+      'Error: Query timeout after 30000ms',
+      '  at exportCsv (src/routes/export.ts:48:11)',
+      '  at runHandler (src/mcp/server.ts:112:4)',
+    ],
+    claudeFix: `# Agent Fix Spec [SIG-408] · $6.8k/mo MRR
+Target: src/routes/export.ts:48
+Cause: Unbuffered SELECT on >10k rows hits 30s gateway timeout.
+Fix: Stream cursor chunks (500 rows/batch) with Transfer-Encoding: chunked.
+Auto-close: Mark 14 linked reports Shipped & notify Acme Corp.`,
+    cursorConfig: `{
+  "mcpServers": {
+    "feedbacks": {
+      "url": "https://app.feedbacks.dev/api/mcp",
+      "headers": {
+        "Authorization": "Bearer fb_live_coding_agent"
+      }
+    }
+  }
+}`,
+    mcpResponse: `// POST /api/mcp -> tools/call: get_agent_fix_packet
+{
+  "signal": "CSV Timeout",
+  "mrr_impact_usd": 6800,
+  "http_errors": ["POST /api/export/csv -> 504"],
+  "fix_spec_ready": true
+}`,
+    installSnippet: `<script src="https://app.feedbacks.dev/widget/latest.js"
+  data-project="fb_pub_live_9a82" defer></script>`,
+    statusText: '200 OK · Fix Spec Ready',
   },
   {
-    id: 'signals',
-    step: '02',
-    label: 'MRR-Ranked Signals',
-    summary: 'Duplicate reports cluster automatically and rank by real revenue impact - not noisy anonymous upvotes.',
-    icon: Sparkles,
+    id: 'saml-sso',
+    tag: 'IDEA',
+    title: 'SAML SSO',
+    mrr: '$11.2k/mo',
+    reports: 8,
+    endpoint: 'SIGNAL /enterprise/auth',
+    statusCode: '8 ORGS',
+    isError: false,
+    traceLines: [
+      'Cluster: SAML 2.0 + Okta SCIM seat sync',
+      '  top_account: Acme Corp ($2,400/mo Enterprise)',
+      '  deflected_duplicates: 5 chatbot threads merged',
+    ],
+    claudeFix: `# Feature Spec [SIG-219] · $11.2k/mo MRR
+Requesters: Acme Corp, Northstar Labs, +6 paying orgs
+Scope: Add SAML metadata URL + ACS callback under /settings/sso.
+Linked Linear: ENG-419 -> Auto-draft What's New note on merge.`,
+    cursorConfig: `{
+  "mcpServers": {
+    "feedbacks": {
+      "url": "https://app.feedbacks.dev/api/mcp",
+      "headers": {
+        "Authorization": "Bearer fb_live_pm_triage"
+      }
+    }
+  }
+}`,
+    mcpResponse: `// POST /api/mcp -> tools/call: list_top_signals
+{
+  "rank": 1,
+  "signal": "SAML SSO",
+  "mrr_impact_usd": 11200,
+  "reports": 8,
+  "status": "planned"
+}`,
+    installSnippet: `window.Feedbacks?.identify({
+  userId: user.id, company: "Acme Corp", plan: "enterprise", mrr: 2400
+});`,
+    statusText: '200 OK · Ranked #1 by MRR',
   },
   {
-    id: 'mcp',
-    step: '03',
-    label: 'Remote MCP Hub',
-    summary: 'ChatGPT, Claude, Cursor, and your support bots ping /api/mcp directly with scoped Bearer keys.',
-    icon: Bot,
-  },
-  {
-    id: 'ship',
-    step: '04',
-    label: 'Agent Fix → Shipped',
-    summary: 'Copy an executable Agent Fix Spec or sync Linear/GitHub closes to auto-draft a changelog and notify users.',
-    icon: Rocket,
-  },
-] as const
-
-type StageId = (typeof STAGES)[number]['id']
-
-export function LandingYcHero({ authHref }: { authHref: string }) {
-  const [activeStage, setActiveStage] = React.useState<StageId>('mcp')
-
-  return (
-    <section className="relative overflow-hidden border-b bg-background">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_70%_50%_at_50%_-10%,hsl(var(--primary)/0.14),transparent)]"
-      />
-      <div className="relative mx-auto max-w-7xl px-5 pb-20 pt-14 sm:px-6 sm:pt-20 lg:pb-24">
-        {/* Eyebrow */}
-        <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-sm">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            <span>Hosted Remote MCP · Flight-Recorder Widget · $19/mo flat (unlimited tracked users)</span>
-          </div>
-
-          <h1 className="mt-7 text-balance text-4xl font-semibold tracking-[-0.045em] text-foreground sm:text-6xl lg:text-[64px] lg:leading-[1.04]">
-            The feedback engine built for teams who ship with AI.
-          </h1>
-
-          <p className="mt-6 max-w-2xl text-pretty text-base leading-7 text-muted-foreground sm:text-lg">
-            Canny charges $399+/mo just to host a passive voting board.{' '}
-            <span className="font-medium text-foreground">feedbacks.dev</span> captures bugs with console &amp; network
-            telemetry in a &lt;20KB widget, clusters requests by customer MRR, and exposes everything to your chatbots &amp;
-            coding agents over <span className="font-mono text-sm text-foreground">Remote MCP</span>.
-          </p>
-
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link href={authHref}>
-              <Button size="lg" className="h-11 gap-2 px-6 text-sm font-semibold">
-                Start free - no card required
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
-            <Link href="#canny-calculator">
-              <Button size="lg" variant="outline" className="h-11 px-6 text-sm font-medium">
-                Compare vs. Canny pricing
-              </Button>
-            </Link>
-          </div>
-
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-primary" />Zero per-tracked-user fees</span>
-            <span className="inline-flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-primary" />19.8KB gzip widget + Flight Recorder</span>
-            <span className="inline-flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-primary" />Streamable HTTP MCP included on Free</span>
-          </div>
-        </div>
-
-        {/* Interactive 4-Stage Product Showcase */}
-        <div className="mx-auto mt-14 max-w-6xl overflow-hidden rounded-2xl border bg-card shadow-xl">
-          {/* Stage Tabs */}
-          <div className="grid border-b bg-muted/30 sm:grid-cols-2 lg:grid-cols-4">
-            {STAGES.map((stage) => {
-              const Icon = stage.icon
-              const active = activeStage === stage.id
-              return (
-                <button
-                  key={stage.id}
-                  type="button"
-                  onClick={() => setActiveStage(stage.id)}
-                  className={`flex flex-col gap-1.5 border-b p-4 text-left transition-colors last:border-b-0 sm:border-r lg:border-b-0 lg:last:border-r-0 ${
-                    active
-                      ? 'bg-card text-foreground shadow-[inset_0_-2px_0_hsl(var(--primary))]'
-                      : 'text-muted-foreground hover:bg-card/60 hover:text-foreground'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] font-semibold text-primary">{stage.step}</span>
-                    <Icon className={`h-4 w-4 ${active ? 'text-primary' : 'text-muted-foreground'}`} />
-                  </div>
-                  <p className="text-sm font-semibold">{stage.label}</p>
-                  <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">{stage.summary}</p>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Interactive Stage Canvas */}
-          <div className="grid gap-6 p-6 lg:grid-cols-12 lg:p-8">
-            {activeStage === 'widget' && (
-              <>
-                <div className="space-y-4 lg:col-span-6">
-                  <Badge variant="outline" className="font-mono text-[11px]">
-                    1-line embed + optional identify()
-                  </Badge>
-                  <h3 className="text-xl font-semibold tracking-tight">
-                    Stop getting &ldquo;it didn&apos;t work&rdquo; reports with zero context.
-                  </h3>
-                  <p className="text-sm leading-6 text-muted-foreground">
-                    Our sub-20KB vanilla script ships a privacy-scrubbed Flight Recorder. When a user submits a bug, you
-                    automatically receive their last console errors, failed HTTP calls, click breadcrumbs, viewport
-                    screenshot, and customer MRR.
-                  </p>
-                  <pre className="overflow-x-auto rounded-xl border bg-zinc-950 p-4 font-mono text-xs leading-6 text-zinc-200">
-{`<script src="https://app.feedbacks.dev/widget/latest.js"
-  data-project="fb_pub_9a82c4..." defer></script>
-
-<script>
-  window.Feedbacks?.identify({
-    userId: user.id,
-    company: "Acme Corp",
-    plan: "enterprise",
-    mrr: 1400
-  });
-</script>`}
-                  </pre>
-                </div>
-                <div className="space-y-3 rounded-xl border bg-muted/25 p-5 lg:col-span-6">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-foreground">Captured automatically on submit</span>
-                    <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">Acme Corp · $1,400/mo</Badge>
-                  </div>
-                  <div className="rounded-lg border border-rose-500/25 bg-rose-500/5 p-3 font-mono text-xs">
-                    <p className="text-[10px] font-semibold uppercase text-rose-500">Console Error</p>
-                    <p className="mt-1 text-foreground">TypeError: Cannot read properties of undefined (reading &apos;rows&apos;)</p>
-                  </div>
-                  <div className="rounded-lg border bg-card p-3 font-mono text-xs">
-                    <p className="text-[10px] font-semibold uppercase text-amber-600">Failed Network Call</p>
-                    <div className="mt-1 flex items-center justify-between">
-                      <span>POST /api/reports/export-csv</span>
-                      <span className="font-semibold text-rose-500">HTTP 504 · 12,040ms</span>
-                    </div>
-                  </div>
-                  <div className="rounded-lg border bg-card p-3 font-mono text-xs text-muted-foreground">
-                    <p className="text-[10px] font-semibold uppercase text-foreground">Breadcrumbs</p>
-                    <p className="mt-1">1. [navigation] /billing/invoices</p>
-                    <p>2. [click] button: Export 2026 CSV</p>
-                  </div>
-                </div>
-              </>
-            )}
-
-            {activeStage === 'signals' && (
-              <>
-                <div className="space-y-4 lg:col-span-5">
-                  <Badge variant="outline" className="font-mono text-[11px]">
-                    Impact = Volume × MRR × Urgency
-                  </Badge>
-                  <h3 className="text-xl font-semibold tracking-tight">
-                    Know which 3 issues actually move revenue.
-                  </h3>
-                  <p className="text-sm leading-6 text-muted-foreground">
-                    Instead of 40 duplicate inbox rows, feedbacks.dev clusters incoming widget reports, public board
-                    votes, and chatbot submissions into canonical Signals weighted by paying customer MRR.
-                  </p>
-                  <div className="rounded-xl border bg-muted/30 p-4 text-xs text-muted-foreground">
-                    <p className="font-semibold text-foreground">Instant Duplicate Deflection</p>
-                    <p className="mt-1 leading-5">
-                      When users or chatbots submit an already-tracked request, feedbacks.dev links their MRR &amp; +1 vote
-                      to the existing cluster automatically.
-                    </p>
-                  </div>
-                </div>
-                <div className="space-y-2.5 lg:col-span-7">
-                  {[
-                    {
-                      title: 'CSV export times out on >10k rows',
-                      category: 'Bug',
-                      reports: 14,
-                      mrr: '$6,800/mo',
-                      impact: 96,
-                      traces: '9 console traces',
-                    },
-                    {
-                      title: 'SAML SSO & SCIM seat provisioning',
-                      category: 'Idea',
-                      reports: 8,
-                      mrr: '$11,200/mo',
-                      impact: 91,
-                      traces: '3 Enterprise asks',
-                    },
-                    {
-                      title: 'Webhook retry backoff visibility in UI',
-                      category: 'Idea',
-                      reports: 11,
-                      mrr: '$2,150/mo',
-                      impact: 74,
-                      traces: 'Public board #42',
-                    },
-                  ].map((sig) => (
-                    <div key={sig.title} className="flex flex-col gap-2 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant={sig.category === 'Bug' ? 'destructive' : 'secondary'} className="text-[10px]">
-                            {sig.category}
-                          </Badge>
-                          <span className="text-sm font-semibold">{sig.title}</span>
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          {sig.reports} reports · {sig.traces}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-3">
-                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                          <DollarSign className="h-3 w-3" />
-                          {sig.mrr}
-                        </span>
-                        <span className="font-mono text-xs font-semibold text-muted-foreground">
-                          Score {sig.impact}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {activeStage === 'mcp' && (
-              <>
-                <div className="space-y-4 lg:col-span-6">
-                  <Badge variant="outline" className="font-mono text-[11px]">
-                    POST https://app.feedbacks.dev/api/mcp
-                  </Badge>
-                  <h3 className="text-xl font-semibold tracking-tight">
-                    Give your chatbots &amp; AI coding agents live access with scoped MCP keys.
-                  </h3>
-                  <p className="text-sm leading-6 text-muted-foreground">
-                    Issue separate least-privilege keys for your Support Chatbot (check known issues + submit deduplicated
-                    feedback), Claude Code / Cursor (pull bug telemetry &amp; fix specs), or ChatGPT (weekly MRR digests).
-                  </p>
-                  <pre className="overflow-x-auto rounded-xl border bg-zinc-950 p-4 font-mono text-xs leading-6 text-zinc-200">
-{`# Connect Claude Code in 1 command (zero local package)
-claude mcp add --transport http feedbacks \\
-  https://app.feedbacks.dev/api/mcp \\
-  --header "Authorization: Bearer fb_live_bot_8f3a..."
-
-# Scoped Presets:
-# • Support Chatbot  -> check_known_issues, submit_or_upvote_feedback
-# • Coding Agent     -> get_agent_fix_packet, list_top_signals
-# • Analytics Bot    -> get_analytics_summary (read-only)`}
-                  </pre>
-                </div>
-                <div className="space-y-3 rounded-xl border bg-zinc-950 p-5 font-mono text-xs text-zinc-200 lg:col-span-6">
-                  <div className="flex items-center justify-between border-b border-zinc-800 pb-2.5 text-[11px] text-zinc-400">
-                    <span className="flex items-center gap-1.5"><Cpu className="h-3.5 w-3.5 text-emerald-400" /> Live MCP Tool Response</span>
-                    <span className="text-emerald-400">200 OK · 42ms</span>
-                  </div>
-                  <pre className="overflow-x-auto leading-5 text-zinc-300">
-{`// Support bot calls: check_known_issues("csv export fails")
+    id: 'webhook-retry',
+    tag: 'BUG',
+    title: 'Webhook Retry',
+    mrr: '$2.9k/mo',
+    reports: 6,
+    endpoint: 'POST /api/webhooks/linear',
+    statusCode: 'HTTP 429',
+    isError: true,
+    traceLines: [
+      'Error: Rate limit exceeded on Linear sync burst',
+      '  at deliverSignedHook (src/lib/webhook-delivery.ts:91:7)',
+      '  at processQueue (src/app/api/cron/webhook-jobs:34:9)',
+    ],
+    claudeFix: `# Agent Fix Spec [SIG-512] · $2.9k/mo MRR
+Target: src/lib/webhook-delivery.ts:91
+Cause: Missing Retry-After header inspection on HTTP 429 responses.
+Fix: Honor Retry-After + jittered backoff up to 5 attempts.`,
+    cursorConfig: `{
+  "mcpServers": {
+    "feedbacks": {
+      "url": "https://app.feedbacks.dev/api/mcp",
+      "headers": {
+        "Authorization": "Bearer fb_live_support_bot"
+      }
+    }
+  }
+}`,
+    mcpResponse: `// POST /api/mcp -> tools/call: check_known_issues
 {
   "known_issue_found": true,
-  "matches": [{
-    "id": "fb_941c",
-    "status": "in_progress",
-    "votes": 14,
-    "official_replies": [
-      "Streaming exporter is in staging - shipping Thursday."
-    ]
-  }],
-  "chatbot_guidance": "Share status with user or call submit_or_upvote_feedback to attach their MRR."
-}`}
-                  </pre>
-                </div>
-              </>
-            )}
+  "signal": "Webhook Retry",
+  "status": "in_progress",
+  "chatbot_guidance": "Attach customer MRR via submit_or_upvote_feedback."
+}`,
+    installSnippet: `npx feedbacks init --project fb_pub_live_9a82`,
+    statusText: '200 OK · Telemetry Attached',
+  },
+]
 
-            {activeStage === 'ship' && (
-              <>
-                <div className="space-y-4 lg:col-span-6">
-                  <Badge variant="outline" className="font-mono text-[11px]">
-                    Feedback → Agent PR → Linear/GitHub → Changelog
-                  </Badge>
-                  <h3 className="text-xl font-semibold tracking-tight">
-                    Close the loop from user report to shipped release note automatically.
-                  </h3>
-                  <p className="text-sm leading-6 text-muted-foreground">
-                    Every signal and bug compiles into a structured Agent Fix Packet for Claude Code, Cursor, or Devin.
-                    When your Linear or GitHub issue closes, feedbacks.dev marks the signal shipped, drafts your
-                    What&apos;s New release note, and notifies every customer who asked.
-                  </p>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    {[
-                      '1-click Agent Fix Spec (Markdown + JSON)',
-                      '2-way Linear & GitHub status sync',
-                      'In-app What’s New changelog widget',
-                      'Automatic public reply & voter notify',
-                    ].map((line) => (
-                      <div key={line} className="flex items-center gap-2 rounded-lg border bg-muted/25 px-3 py-2.5 text-xs font-medium">
-                        <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
-                        {line}
-                      </div>
+type InspectorMode = 'trace' | 'claude' | 'cursor' | 'mcp' | 'install'
+
+const PRICING_TIERS = [
+  { users: '500', legacy: 399 },
+  { users: '1,000', legacy: 599 },
+  { users: '2,500', legacy: 899 },
+] as const
+
+function WindowChrome() {
+  return (
+    <span className="inline-flex items-center gap-1.5" aria-hidden="true">
+      <span className="inline-block h-2.5 w-2.5 border border-[#F386A1]/85" />
+      <span className="inline-block h-2.5 w-2.5 border border-[#F386A1]/85" />
+    </span>
+  )
+}
+
+export function LandingYcHero({ authHref }: { authHref: string }) {
+  const [selectedSignalId, setSelectedSignalId] = React.useState<string>(SIGNALS[0].id)
+  const [inspectorMode, setInspectorMode] = React.useState<InspectorMode>('trace')
+  const [pricingIdx, setPricingIdx] = React.useState<number>(0)
+  const [copiedKey, setCopiedKey] = React.useState<string | null>(null)
+
+  const activeSignal = SIGNALS.find((s) => s.id === selectedSignalId) || SIGNALS[0]
+  const activePricing = PRICING_TIERS[pricingIdx]
+
+  const copyText = async (key: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopiedKey(key)
+      window.setTimeout(() => setCopiedKey((curr) => (curr === key ? null : curr)), 1800)
+    } catch {
+      // Clipboard unavailable in restricted browser context.
+    }
+  }
+
+  const jumpToTrace = () => {
+    setInspectorMode('trace')
+    document.getElementById('fb-os-desktop')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
+  return (
+    <section className="relative border-b-[1.2px] border-border">
+      {/* Upper Editorial Hero Canvas (#FEFEFE + grainy top wash) */}
+      <div className="v3-hero-wash relative overflow-hidden px-5 pb-10 pt-9 sm:px-8 sm:pb-12 sm:pt-11 lg:pb-14 lg:pt-12">
+        {/* Rotated vertical left margin telemetry */}
+        <div
+          aria-hidden="true"
+          className="v3-vertical-telemetry pointer-events-none absolute left-3 top-1/2 hidden -translate-y-1/2 select-none text-foreground/65 md:block lg:left-5"
+        >
+          FB.DEV // SIGNAL_ENGINE // MCP_NATIVE
+        </div>
+
+        {/* Rotated vertical right margin telemetry */}
+        <div
+          aria-hidden="true"
+          className="v3-vertical-telemetry pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 select-none text-foreground/50 xl:block lg:right-5"
+        >
+          FLIGHT_RECORDER 19.8KB // REMOTE_MCP /API/MCP
+        </div>
+
+        <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center text-center">
+          {/* Dotted monospace eyebrow */}
+          <div className="flex flex-wrap items-center justify-center gap-3 font-mono text-[11px] tracking-[0.04em] text-foreground/80 sm:text-xs">
+            <span>Introducing feedbacks.dev</span>
+            <span aria-hidden="true" className="hidden w-24 border-b border-dotted border-foreground/55 sm:inline-block" />
+            <span>Signal beyond voting boards</span>
+          </div>
+
+          {/* Giant tight-tracked condensed grotesque display headline */}
+          <h1 className="mt-5 font-display text-[44px] font-bold leading-[0.94] tracking-[-0.045em] text-foreground sm:text-7xl lg:text-[78px]">
+            From User Complaint
+            <br />
+            To Merged Diff
+          </h1>
+
+          {/* Thick 4px underline CTAs */}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-8 sm:gap-12">
+            <Link
+              href={authHref}
+              className="v3-underline-cta font-display text-2xl text-foreground sm:text-[30px]"
+            >
+              Start Shipping
+            </Link>
+            <Link
+              href="#install"
+              className="v3-underline-cta font-display text-2xl text-foreground sm:text-[30px]"
+            >
+              Connect MCP
+            </Link>
+          </div>
+
+          {/* Sub-trigger to jump directly to the interactive Retro-OS desktop */}
+          <button
+            type="button"
+            onClick={jumpToTrace}
+            className="mt-5 inline-flex items-center gap-2 font-mono text-xs font-medium tracking-[0.04em] text-foreground/80 transition-colors hover:text-foreground"
+          >
+            <span>Inspect Live Trace</span>
+            <Play className="h-2.5 w-2.5 fill-current" />
+          </button>
+
+          {/* Compact engineering proof strip */}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 font-mono text-[11px] text-muted-foreground">
+            <span>Flight-Recorder Widget (&lt;20KB)</span>
+            <span aria-hidden="true">/</span>
+            <span>MRR-Ranked Signals</span>
+            <span aria-hidden="true">/</span>
+            <span>Remote MCP Hub (/api/mcp)</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Signature Flamingo Pink Retro-OS Desktop Canvas (#F386A1) */}
+      <div
+        id="fb-os-desktop"
+        className="v3-flamingo-desktop border-t-[1.2px] border-ink px-4 pb-10 pt-4 text-ink sm:px-6 lg:px-10 lg:pb-12 lg:pt-5"
+      >
+        <div className="mx-auto max-w-7xl">
+          {/* Desktop OS status header */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink">
+            <span>FB.DEV.0S1</span>
+            <span className="inline-flex items-center gap-2">
+              <span className="h-2 w-2 bg-live border border-ink" />
+              <span>LIVE TELEMETRY -&gt; REMOTE MCP (/api/mcp)</span>
+            </span>
+          </div>
+
+          {/* 3-Column Interactive Retro-OS Window Stage */}
+          <div className="grid items-start gap-5 lg:grid-cols-12 lg:gap-6">
+            {/* Window 1: MRR SIGNALS 2.1 (Left) */}
+            <div className="v3-os-window-light min-w-0 lg:col-span-4 lg:mt-6">
+              <div className="v3-os-titlebar">
+                <span>MRR SIGNALS 2.1</span>
+                <WindowChrome />
+              </div>
+              <div className="divide-y divide-ink/15 p-2 font-mono text-xs">
+                {SIGNALS.map((sig) => {
+                  const selected = sig.id === activeSignal.id
+                  return (
+                    <button
+                      key={sig.id}
+                      type="button"
+                      onClick={() => setSelectedSignalId(sig.id)}
+                      aria-pressed={selected}
+                      className={`flex w-full items-center justify-between gap-2 px-2.5 py-2.5 text-left transition-colors ${
+                        selected
+                          ? 'bg-[#F386A1]/30 font-semibold text-ink outline outline-[1.2px] outline-ink'
+                          : 'text-ink/85 hover:bg-[#F386A1]/15'
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          className={`h-2 w-2 shrink-0 ${sig.tag === 'BUG' ? 'bg-live' : 'bg-ink'}`}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">
+                          [{sig.tag}] {sig.title}
+                        </span>
+                      </span>
+                      <span className="shrink-0 tabular-nums text-ink">· {sig.mrr}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="flex items-center justify-between border-t border-ink/20 bg-ink/[0.03] px-3 py-2 font-mono text-[10px] uppercase tracking-[0.05em] text-ink/70">
+                <span>Click signal to inspect</span>
+                <span>{activeSignal.reports} reports</span>
+              </div>
+            </div>
+
+            {/* Window 2: FLIGHT-RECORDER -> REMOTE MCP (Center Hero Focal Window) */}
+            <div className="v3-os-window-light min-w-0 lg:col-span-5">
+              <div className="v3-os-titlebar">
+                <span>FLIGHT-RECORDER -&gt; REMOTE MCP</span>
+                <WindowChrome />
+              </div>
+
+              <div className="p-4 sm:p-5">
+                {/* Active Endpoint + Status Header */}
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs font-bold">
+                  <span className="text-ink">{activeSignal.endpoint}</span>
+                  <span
+                    className={
+                      activeSignal.isError
+                        ? 'border border-red-700 bg-red-50 px-1.5 py-0.5 text-[11px] text-red-700'
+                        : 'border border-ink bg-[#F386A1]/30 px-1.5 py-0.5 text-[11px] text-ink'
+                    }
+                  >
+                    {activeSignal.statusCode}
+                  </span>
+                </div>
+
+                {/* Live Interactive Inspector Body */}
+                <div className="mt-3 min-h-[104px] border border-ink/20 bg-[#FAFAFA] p-3 font-mono text-[11px] leading-[1.55] text-ink">
+                  {inspectorMode === 'trace' && (
+                    <pre className="overflow-x-auto whitespace-pre-wrap">
+                      {activeSignal.traceLines.join('\n')}
+                    </pre>
+                  )}
+                  {inspectorMode === 'claude' && (
+                    <pre className="overflow-x-auto whitespace-pre-wrap">
+                      {activeSignal.claudeFix}
+                    </pre>
+                  )}
+                  {inspectorMode === 'cursor' && (
+                    <pre className="overflow-x-auto whitespace-pre-wrap">
+                      {activeSignal.cursorConfig}
+                    </pre>
+                  )}
+                  {inspectorMode === 'mcp' && (
+                    <pre className="overflow-x-auto whitespace-pre-wrap">
+                      {activeSignal.mcpResponse}
+                    </pre>
+                  )}
+                  {inspectorMode === 'install' && (
+                    <pre className="overflow-x-auto whitespace-pre-wrap">
+                      {activeSignal.installSnippet}
+                    </pre>
+                  )}
+                </div>
+
+                {/* Interactive Mode Pills (+trace / +claude / +cursor / +mcp / +install) */}
+                <div className="mt-3.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                  {(
+                    [
+                      ['trace', '+trace'],
+                      ['claude', '+claude'],
+                      ['cursor', '+cursor'],
+                      ['mcp', '+mcp'],
+                      ['install', '+install'],
+                    ] as const
+                  ).map(([mode, label]) => {
+                    const active = inspectorMode === mode
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setInspectorMode(mode)}
+                        aria-pressed={active}
+                        className={`border-[1.2px] border-ink px-2.5 py-1 font-semibold transition-colors ${
+                          active
+                            ? 'bg-ink text-paper'
+                            : 'bg-paper text-ink hover:bg-[#F386A1]/35'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {/* Live Status Footer + Copy */}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-ink/20 pt-3 font-mono text-xs">
+                  <span className="font-semibold text-live">{activeSignal.statusText}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void copyText(
+                        'inspector',
+                        inspectorMode === 'trace'
+                          ? `${activeSignal.endpoint} ${activeSignal.statusCode}\n${activeSignal.traceLines.join('\n')}`
+                          : inspectorMode === 'claude'
+                            ? activeSignal.claudeFix
+                            : inspectorMode === 'cursor'
+                              ? activeSignal.cursorConfig
+                              : inspectorMode === 'mcp'
+                                ? activeSignal.mcpResponse
+                                : activeSignal.installSnippet,
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 border border-ink px-2 py-0.5 text-[11px] font-semibold text-ink transition-colors hover:bg-ink hover:text-paper"
+                  >
+                    {copiedKey === 'inspector' ? (
+                      <>
+                        <Check className="h-3 w-3 text-live" />
+                        COPIED
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        COPY
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Stack: STATUS 0.1 + PRICING 1.1 */}
+            <div className="min-w-0 space-y-4 lg:col-span-3">
+              {/* Window 3: STATUS 0.1 */}
+              <div className="v3-os-window-light">
+                <div className="v3-os-titlebar">
+                  <span>STATUS 0.1</span>
+                  <WindowChrome />
+                </div>
+                <div className="space-y-3 p-3.5 font-mono text-xs">
+                  <p className="font-semibold text-ink">19.9KB GZIP · 21 MCP TOOLS</p>
+                  <button
+                    type="button"
+                    onClick={() => void copyText('cli', 'npx feedbacks init')}
+                    className="flex w-full items-center justify-between border border-ink/40 bg-[#FAFAFA] px-2.5 py-1.5 text-[11px] text-ink transition-colors hover:border-ink hover:bg-[#F386A1]/20"
+                  >
+                    <span>$ npx feedbacks init</span>
+                    {copiedKey === 'cli' ? (
+                      <span className="font-bold text-live">OK</span>
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Window 4: PRICING 1.1 */}
+              <div className="v3-os-window-light">
+                <div className="v3-os-titlebar">
+                  <span>PRICING 1.1</span>
+                  <WindowChrome />
+                </div>
+                <div className="space-y-2.5 p-3.5 font-mono text-xs">
+                  <div className="flex items-center gap-1">
+                    {PRICING_TIERS.map((tier, idx) => (
+                      <button
+                        key={tier.users}
+                        type="button"
+                        onClick={() => setPricingIdx(idx)}
+                        className={`border border-ink px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                          idx === pricingIdx ? 'bg-ink text-paper' : 'bg-paper text-ink hover:bg-[#F386A1]/30'
+                        }`}
+                      >
+                        {tier.users}
+                      </button>
                     ))}
+                    <span className="ml-1 text-[10px] text-ink/70">users</span>
                   </div>
+                  <p className="text-ink/75">
+                    Legacy boards: <span className="line-through decoration-red-600">${activePricing.legacy}/mo</span>
+                  </p>
+                  <p className="font-bold text-ink">feedbacks.dev: $19/mo flat</p>
+                  <Link
+                    href="#pricing-calculator"
+                    className="inline-block border-b border-ink pt-0.5 text-[11px] font-semibold text-ink hover:border-[#F386A1]"
+                  >
+                    Compare calculator -&gt;
+                  </Link>
                 </div>
-                <div className="space-y-3 rounded-xl border bg-muted/25 p-5 lg:col-span-6">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-1.5 font-semibold"><Code2 className="h-4 w-4 text-primary" /> Automated Loop Closure</span>
-                    <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">Shipped</Badge>
-                  </div>
-                  <div className="space-y-2 text-xs">
-                    <div className="rounded-lg border bg-card p-3">
-                      <p className="font-medium text-foreground">1. Linear ENG-412 moved to Done</p>
-                      <p className="text-muted-foreground">Webhook verified via HMAC-SHA256</p>
-                    </div>
-                    <div className="rounded-lg border bg-card p-3">
-                      <p className="font-medium text-foreground">2. 14 linked feedback items marked Shipped</p>
-                      <p className="text-muted-foreground">$6,800/mo impacted MRR closed automatically</p>
-                    </div>
-                    <div className="rounded-lg border bg-card p-3">
-                      <p className="font-medium text-foreground">3. What&apos;s New release note drafted &amp; voters notified</p>
-                      <p className="text-muted-foreground">&ldquo;Streaming CSV exports now handle 100k+ rows in under 2s.&rdquo;</p>
-                    </div>
-                  </div>
-                </div>
-              </>
-            )}
+              </div>
+            </div>
           </div>
         </div>
       </div>

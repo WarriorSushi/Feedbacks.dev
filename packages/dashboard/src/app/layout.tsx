@@ -2,7 +2,7 @@ import '@/lib/env' // validate env vars at startup
 import type { Metadata } from 'next'
 import { GeistMono } from 'geist/font/mono'
 import { GeistSans } from 'geist/font/sans'
-import { Instrument_Serif } from 'next/font/google'
+import { Archivo, JetBrains_Mono } from 'next/font/google'
 import { headers } from 'next/headers'
 import { cookies } from 'next/headers'
 import './globals.css'
@@ -15,19 +15,25 @@ import { MarketingMeasurement } from '@/components/marketing-measurement'
 import { Suspense } from 'react'
 import { APPEARANCE_COOKIE_NAME, normalizeAppearanceTheme } from '@/lib/appearance'
 
-const instrumentSerif = Instrument_Serif({
-  weight: '400',
+const archivo = Archivo({
+  weight: ['500', '600', '700'],
   subsets: ['latin'],
-  variable: '--font-instrument-serif',
+  variable: '--font-display',
+})
+
+const jetbrainsMono = JetBrains_Mono({
+  weight: ['400', '500', '600', '700'],
+  subsets: ['latin'],
+  variable: '--font-jetbrains-mono',
 })
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
   title: {
-    default: 'feedbacks.dev | Feedback forms and product updates',
+    default: 'feedbacks.dev | Agent-native feedback engine & Remote MCP',
     template: '%s | feedbacks.dev',
   },
-  description: 'Collect in-product feedback and show product updates to users with one lightweight embed. Install once, verify, and manage remotely.',
+  description: 'Capture bugs with console & network telemetry in a <20KB widget, rank signals by customer MRR, and connect AI agents over Hosted Remote MCP.',
   applicationName: 'feedbacks.dev',
   keywords: [
     'user feedback widget',
@@ -36,6 +42,7 @@ export const metadata: Metadata = {
     'feature request board',
     'product updates',
     'feedback API',
+    'remote mcp',
   ],
   authors: [{ name: 'feedbacks.dev', url: SITE_ORIGIN }],
   creator: 'feedbacks.dev',
@@ -76,10 +83,10 @@ export default async function RootLayout({
           />
         ) : null}
       </head>
-      <body className={`${GeistSans.className} ${GeistMono.variable} ${instrumentSerif.variable}`}>
+      <body className={`${GeistSans.className} ${GeistSans.variable} ${GeistMono.variable} ${archivo.variable} ${jetbrainsMono.variable}`}>
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="light"
           themes={['light', 'dark']}
           enableSystem
           disableTransitionOnChange

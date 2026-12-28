@@ -7,7 +7,7 @@ import type {
 } from '@feedbacks/shared';
 
 const MAX_ERRORS = 12;
-const MAX_REQUESTS = 8;
+const MAX_REQUESTS = 10;
 const MAX_BREADCRUMBS = 10;
 
 interface FlightRecorderState {
@@ -35,6 +35,8 @@ function getState(): FlightRecorderState {
   return win[STATE_KEY]!;
 }
 
+const nowIso = () => new Date().toISOString();
+
 function pushRing<T>(arr: T[], item: T, max: number): void {
   arr.push(item);
   if (arr.length > max) arr.splice(0, arr.length - max);
@@ -42,11 +44,22 @@ function pushRing<T>(arr: T[], item: T, max: number): void {
 
 function safePath(raw: string): string {
   try {
-    const parsed = new URL(raw, window.location.href);
-    return parsed.pathname.slice(0, 180);
+    return new URL(raw, window.location.href).pathname.slice(0, 180);
   } catch {
     return raw.split('?')[0].split('#')[0].slice(0, 180);
   }
+}
+
+function scrubSecrets(msg: string): string {
+  return msg
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [redacted]')
+    .replace(/fb_live_[A-Za-z0-9_-]+/g, '[redacted]')
+    .replace(/([?&](?:token|key|secret|auth|password|api_key)=)[^&\s]+/gi, '$1[redacted]')
+    .slice(0, 260);
+}
+
+function isWidgetEndpoint(url: string): boolean {
+  return url.includes('/api/feedback') || url.includes('/api/widget');
 }
 
 export function installFlightRecorder(appVersion?: string): void {
@@ -56,101 +69,103 @@ export function installFlightRecorder(appVersion?: string): void {
   if (state.installed) return;
   state.installed = true;
 
-  // 1) Console error hook (non-intrusive)
+  const pushErr = (level: 'error' | 'unhandledrejection', msg: string, source?: string) => {
+    const clean = scrubSecrets(msg);
+    if (clean && !clean.includes('[feedbacks.dev]')) {
+      pushRing(state.consoleErrors, { level, message: clean, ...(source ? { source } : {}), timestamp: nowIso() }, MAX_ERRORS);
+    }
+  };
+  const pushReq = (method: string, url: string, status: number, started: number) => {
+    if (!isWidgetEndpoint(url)) {
+      pushRing(state.failedRequests, { method: method.slice(0, 10), path: safePath(url), status, durationMs: Date.now() - started, timestamp: nowIso() }, MAX_REQUESTS);
+    }
+  };
+  const pushNav = () => {
+    const path = safePath(window.location.href);
+    const last = state.breadcrumbs[state.breadcrumbs.length - 1];
+    if (last && last.type === 'navigation' && last.label === path) return;
+    pushRing(state.breadcrumbs, { type: 'navigation', label: path, timestamp: nowIso() }, MAX_BREADCRUMBS);
+  };
+
+  // 1) Console error hook (non-intrusive, secret-scrubbed)
   const origError = console.error;
   console.error = (...args: unknown[]) => {
     try {
-      const msg = args
-        .map((a) => (a instanceof Error ? a.message : typeof a === 'string' ? a : JSON.stringify(a)))
-        .join(' ')
-        .slice(0, 260);
-      if (msg && !msg.includes('[feedbacks.dev]')) {
-        pushRing(state.consoleErrors, {
-          level: 'error',
-          message: msg,
-          timestamp: new Date().toISOString(),
-        }, MAX_ERRORS);
-      }
-    } catch { /* ignore serialization errors */ }
+      pushErr('error', args.map((a) => (a instanceof Error ? a.message : typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
+    } catch { /* ignore */ }
     return origError.apply(console, args);
   };
 
   // 2) Uncaught runtime errors & unhandled rejections
-  window.addEventListener('error', (event: ErrorEvent) => {
-    const message = (event.message || event.error?.message || 'Script error').slice(0, 260);
-    pushRing(state.consoleErrors, {
-      level: 'error',
-      message,
-      source: event.filename ? safePath(event.filename) : undefined,
-      timestamp: new Date().toISOString(),
-    }, MAX_ERRORS);
+  window.addEventListener('error', (e: ErrorEvent) => {
+    pushErr('error', e.message || e.error?.message || 'Script error', e.filename ? safePath(e.filename) : undefined);
   });
 
-  window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
-    const reason = event.reason;
-    const message = (reason instanceof Error ? reason.message : String(reason || 'Unhandled promise rejection')).slice(0, 260);
-    pushRing(state.consoleErrors, {
-      level: 'unhandledrejection',
-      message,
-      timestamp: new Date().toISOString(),
-    }, MAX_ERRORS);
+  window.addEventListener('unhandledrejection', (e: PromiseRejectionEvent) => {
+    const r = e.reason;
+    pushErr('unhandledrejection', r instanceof Error ? r.message : String(r || 'Unhandled rejection'));
   });
 
-  // 3) Failed fetch ring buffer (status >= 400 or network throw, strips query strings)
+  // 3) Failed fetch ring buffer (status >= 400 or network error; pathname only, no query/headers/body)
   if (typeof window.fetch === 'function') {
     const origFetch = window.fetch.bind(window);
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-      const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      const method = (init?.method || (typeof input !== 'string' && !(input instanceof URL) ? input.method : 'GET') || 'GET').toUpperCase();
-      const started = Date.now();
+      const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const m = (init?.method || (typeof input !== 'string' && !(input instanceof URL) ? input.method : 'GET') || 'GET').toUpperCase();
+      const s = Date.now();
       try {
         const res = await origFetch(input, init);
-        if (res.status >= 400 && !urlStr.includes('/api/feedback') && !urlStr.includes('/api/widget')) {
-          pushRing(state.failedRequests, {
-            method: method.slice(0, 10),
-            path: safePath(urlStr),
-            status: res.status,
-            durationMs: Date.now() - started,
-            timestamp: new Date().toISOString(),
-          }, MAX_REQUESTS);
-        }
+        if (res.status >= 400) pushReq(m, u, res.status, s);
         return res;
       } catch (err) {
-        if (!urlStr.includes('/api/feedback') && !urlStr.includes('/api/widget')) {
-          pushRing(state.failedRequests, {
-            method: method.slice(0, 10),
-            path: safePath(urlStr),
-            status: 0,
-            durationMs: Date.now() - started,
-            timestamp: new Date().toISOString(),
-          }, MAX_REQUESTS);
-        }
+        pushReq(m, u, 0, s);
         throw err;
       }
     };
   }
 
-  // 4) Lightweight interaction breadcrumbs
-  document.addEventListener('click', (event: MouseEvent) => {
-    const target = event.target as HTMLElement | null;
-    if (!target || target.closest('.fb-overlay,.fb-launcher')) return;
-    const el = target.closest('button,a,[role="button"]') as HTMLElement | null;
-    if (!el) return;
-    const label = (el.getAttribute('aria-label') || el.textContent || el.tagName).replace(/\s+/g, ' ').trim().slice(0, 80);
-    if (!label) return;
-    pushRing(state.breadcrumbs, {
-      type: 'click',
-      label: `${el.tagName.toLowerCase()}: ${label}`,
-      timestamp: new Date().toISOString(),
-    }, MAX_BREADCRUMBS);
+  // 4) Failed XMLHttpRequest (XHR) ring buffer (pathname only, never captures headers/tokens/bodies)
+  if (typeof XMLHttpRequest !== 'undefined') {
+    const proto = XMLHttpRequest.prototype;
+    const origOpen = proto.open;
+    const origSend = proto.send;
+    proto.open = function (method: string, url: string | URL, ...rest: unknown[]) {
+      (this as XMLHttpRequest & { __fb?: [string, string] }).__fb = [(method || 'GET').toUpperCase(), String(url)];
+      return origOpen.apply(this, [method, url, ...rest] as Parameters<typeof origOpen>);
+    };
+    proto.send = function (...args: Parameters<typeof origSend>) {
+      const meta = (this as XMLHttpRequest & { __fb?: [string, string] }).__fb;
+      if (meta && !isWidgetEndpoint(meta[1])) {
+        const s = Date.now();
+        this.addEventListener('loadend', () => {
+          if (this.status >= 400 || this.status === 0) pushReq(meta[0], meta[1], this.status, s);
+        });
+      }
+      return origSend.apply(this, args);
+    };
+  }
+
+  // 5) SPA route & interaction breadcrumbs
+  if (typeof history !== 'undefined') {
+    const wrap = (fn: History['pushState']) => function (this: History, ...a: Parameters<History['pushState']>) {
+      const out = fn.apply(this, a);
+      pushNav();
+      return out;
+    };
+    history.pushState = wrap(history.pushState);
+    history.replaceState = wrap(history.replaceState);
+  }
+  window.addEventListener('popstate', pushNav);
+
+  document.addEventListener('click', (e: MouseEvent) => {
+    const t = e.target as HTMLElement | null;
+    if (!t || t.closest('.fb-overlay,.fb-launcher')) return;
+    const el = t.closest('button,a,[role="button"]') as HTMLElement | null;
+    const label = el && (el.getAttribute('aria-label') || el.textContent || el.tagName).replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (el && label) pushRing(state.breadcrumbs, { type: 'click', label: `${el.tagName.toLowerCase()}: ${label}`, timestamp: nowIso() }, MAX_BREADCRUMBS);
   }, { capture: true, passive: true });
 
-  // Initial route breadcrumb
-  pushRing(state.breadcrumbs, {
-    type: 'navigation',
-    label: safePath(window.location.href),
-    timestamp: new Date().toISOString(),
-  }, MAX_BREADCRUMBS);
+  pushNav();
 }
 
 export function identifyCustomer(payload: FeedbacksIdentifyPayload): void {

@@ -17,65 +17,44 @@ function autoInit(): void {
     if (script.hasAttribute('data-fb-initialized')) return;
     script.setAttribute('data-fb-initialized', 'true');
 
-    const attr = (name: string) => script.getAttribute(name);
+    const attr = (name: string) => script.getAttribute(`data-${name}`) || undefined;
     let derivedApiUrl: string | undefined;
-    if (!attr('data-api-url')) {
+    if (!attr('api-url')) {
       try {
         derivedApiUrl = buildFeedbackApiUrl(new URL(script.src, window.location.href).origin);
       } catch {
         derivedApiUrl = undefined;
       }
     }
-    const config = parseWidgetDataAttributes(
-      {
-        project: attr('data-project') || undefined,
-        configVersion: attr('data-config-version') || undefined,
-        embedMode: attr('data-embed-mode') || undefined,
-        target: attr('data-target') || undefined,
-        position: attr('data-position') || undefined,
-        buttonText: attr('data-button-text') || undefined,
-        color: attr('data-color') || undefined,
-        bg: attr('data-bg') || undefined,
-        scale: attr('data-scale') || undefined,
-        modalWidth: attr('data-modal-width') || undefined,
-        apiUrl: attr('data-api-url') || derivedApiUrl,
-        enableUpdates: attr('data-enable-updates') || undefined,
-        updatesApiUrl: attr('data-updates-api-url') || undefined,
-        updatesEventsApiUrl: attr('data-updates-events-api-url') || undefined,
-        debug: attr('data-debug') || undefined,
-        requireEmail: attr('data-require-email') || undefined,
-        requireCaptcha: attr('data-require-captcha') || undefined,
-        captchaProvider: attr('data-captcha-provider') || undefined,
-        turnstileSiteKey: attr('data-turnstile-sitekey') || undefined,
-        hcaptchaSiteKey: attr('data-hcaptcha-sitekey') || undefined,
-        enableType: attr('data-enable-type') || undefined,
-        enableRating: attr('data-enable-rating') || undefined,
-        enableScreenshot: attr('data-enable-screenshot') || undefined,
-        screenshotRequired: attr('data-screenshot-required') || undefined,
-        enableAttachment: attr('data-enable-attachment') || undefined,
-        attachmentMaxMB: attr('data-attachment-maxmb') || undefined,
-        attachmentMimes: attr('data-attachment-mimes') || undefined,
-        formTitle: attr('data-form-title') || undefined,
-        formSubtitle: attr('data-form-subtitle') || undefined,
-        messageLabel: attr('data-message-label') || undefined,
-        messagePlaceholder: attr('data-message-placeholder') || undefined,
-        emailLabel: attr('data-email-label') || undefined,
-        submitText: attr('data-submit-text') || undefined,
-        cancelText: attr('data-cancel-text') || undefined,
-        successTitle: attr('data-success-title') || undefined,
-        successDescription: attr('data-success-description') || undefined,
-        openKey: attr('data-open-key') || undefined,
-        openAfter: attr('data-open-after') || undefined,
-      },
-      {
-        debug: script.hasAttribute('data-debug'),
-        requireEmail: script.hasAttribute('data-require-email'),
-        requireCaptcha: script.hasAttribute('data-require-captcha'),
-        enableScreenshot: script.hasAttribute('data-enable-screenshot'),
-        screenshotRequired: script.hasAttribute('data-screenshot-required'),
-        enableAttachment: script.hasAttribute('data-enable-attachment'),
-      },
-    );
+    const keys: Array<[string, string]> = [
+      ['project', 'project'], ['configVersion', 'config-version'], ['embedMode', 'embed-mode'],
+      ['target', 'target'], ['position', 'position'], ['buttonText', 'button-text'],
+      ['color', 'color'], ['bg', 'bg'], ['scale', 'scale'], ['modalWidth', 'modal-width'],
+      ['enableUpdates', 'enable-updates'], ['updatesApiUrl', 'updates-api-url'],
+      ['updatesEventsApiUrl', 'updates-events-api-url'], ['debug', 'debug'],
+      ['requireEmail', 'require-email'], ['requireCaptcha', 'require-captcha'],
+      ['captchaProvider', 'captcha-provider'], ['turnstileSiteKey', 'turnstile-sitekey'],
+      ['hcaptchaSiteKey', 'hcaptcha-sitekey'], ['enableType', 'enable-type'],
+      ['enableRating', 'enable-rating'], ['enableScreenshot', 'enable-screenshot'],
+      ['screenshotRequired', 'screenshot-required'], ['enableAttachment', 'enable-attachment'],
+      ['attachmentMaxMB', 'attachment-maxmb'], ['attachmentMimes', 'attachment-mimes'],
+      ['formTitle', 'form-title'], ['formSubtitle', 'form-subtitle'],
+      ['messageLabel', 'message-label'], ['messagePlaceholder', 'message-placeholder'],
+      ['emailLabel', 'email-label'], ['submitText', 'submit-text'], ['cancelText', 'cancel-text'],
+      ['successTitle', 'success-title'], ['successDescription', 'success-description'],
+      ['openKey', 'open-key'], ['openAfter', 'open-after'],
+    ];
+    const attrs: Record<string, string | undefined> = { apiUrl: attr('api-url') || derivedApiUrl };
+    for (const [k, a] of keys) attrs[k] = attr(a);
+    const has = (a: string) => script.hasAttribute(`data-${a}`);
+    const config = parseWidgetDataAttributes(attrs, {
+      debug: has('debug'),
+      requireEmail: has('require-email'),
+      requireCaptcha: has('require-captcha'),
+      enableScreenshot: has('enable-screenshot'),
+      screenshotRequired: has('screenshot-required'),
+      enableAttachment: has('enable-attachment'),
+    });
     if (!config) return;
 
     new FeedbacksWidget(config, {

@@ -75,7 +75,7 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
     await transition.ready
     document.documentElement.animate(
       { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxRadius}px at ${x}px ${y}px)`] },
-      { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', pseudoElement: '::view-transition-new(root)' },
+      { duration: 360, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', pseudoElement: '::view-transition-new(root)' },
     )
   }
 
@@ -86,7 +86,7 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
         role="radiogroup"
         aria-label="Theme"
         className={cn(
-          'inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border/80 bg-background/80 p-0.5',
+          'inline-flex shrink-0 items-center border border-border bg-background',
           className,
         )}
       >
@@ -103,8 +103,8 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
               title={option.label}
               onClick={(e) => void changeTheme(option.value, e.currentTarget)}
               className={cn(
-                'flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors',
-                selected ? 'bg-card text-foreground shadow-sm' : 'hover:bg-accent hover:text-foreground',
+                'flex h-7 w-7 items-center justify-center text-muted-foreground transition-colors',
+                selected ? 'bg-primary text-primary-foreground' : 'hover:bg-surface-selected hover:text-foreground',
               )}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -124,11 +124,11 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
         title={`${currentOption.label} - click to switch`}
         onClick={(e) => void changeTheme(nextOption.value, e.currentTarget)}
         className={cn(
-          'flex h-10 w-full items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground',
+          'flex h-9 w-full items-center justify-center border border-border/50 text-muted-foreground transition-colors hover:border-border hover:bg-surface-selected hover:text-foreground',
           className,
         )}
       >
-        <CurrentIcon className="h-[17px] w-[17px]" />
+        <CurrentIcon className="h-4 w-4" />
       </button>
     )
   }
@@ -138,7 +138,7 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
       role="radiogroup"
       aria-label="Appearance"
       className={cn(
-        'grid grid-cols-3 gap-0.5 rounded-md border border-border/90 bg-surface-raised p-0.5',
+        'grid grid-cols-3 border border-border bg-surface-raised',
         className,
       )}
     >
@@ -155,10 +155,10 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
             title={option.label}
             onClick={(e) => void changeTheme(option.value, e.currentTarget)}
             className={cn(
-              'flex h-7 items-center justify-center gap-1 rounded-sm border border-transparent text-[11px] font-medium transition-colors',
+              'flex h-7 items-center justify-center gap-1 border-r border-border/40 text-[11px] font-medium last:border-r-0 transition-colors',
               selected
-                ? 'border-border/80 bg-card text-foreground shadow-sm'
-                : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                ? 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground hover:bg-surface-selected hover:text-foreground',
             )}
           >
             <Icon className="h-3.5 w-3.5 shrink-0" />

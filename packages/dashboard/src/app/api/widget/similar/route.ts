@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { getPublicProjectLookup } from '@/lib/project-api-keys'
 import { checkRateLimit } from '@/lib/rate-limit'
-import { computeTextSimilarity } from '@/lib/signals-engine'
+import { readJsonBody } from '@/lib/api-request'
+import { computeTextSimilarity, sanitizeCustomerIdentify } from '@/lib/signals-engine'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
 }
 
@@ -17,6 +18,7 @@ export async function OPTIONS() {
 /**
  * Instant duplicate deflection for widgets & public boards:
  * Returns top 3 matching PUBLIC open items for a project as the user types.
+ * Accepts either `apiKey` (widget) or `slug` (public board).
  */
 export async function GET(request: NextRequest) {
   try {
@@ -27,43 +29,79 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url)
     const apiKey = searchParams.get('apiKey')?.trim() || ''
+    const slug = searchParams.get('slug')?.trim() || ''
     const q = searchParams.get('q')?.trim() || ''
 
-    if (!apiKey || q.length < 4) {
+    if ((!apiKey && !slug) || q.length < 4) {
       return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
-    }
-
-    const lookup = await getPublicProjectLookup(apiKey)
-    if (!lookup) {
-      return NextResponse.json({ matches: [] }, { status: 401, headers: CORS_HEADERS })
     }
 
     const admin = await createAdminSupabase()
-    const { data: project } = await admin
-      .from('projects')
-      .select('id, plan_frozen_at')
-      .eq(lookup.column, lookup.value)
-      .maybeSingle()
+    let projectId: string | null = null
+    let boardSlug: string | null = null
 
-    if (!project || project.plan_frozen_at) {
-      return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
+    if (apiKey) {
+      const lookup = await getPublicProjectLookup(apiKey)
+      if (!lookup) {
+        return NextResponse.json({ matches: [] }, { status: 401, headers: CORS_HEADERS })
+      }
+
+      const { data: project } = await admin
+        .from('projects')
+        .select('id, plan_frozen_at')
+        .eq(lookup.column, lookup.value)
+        .maybeSingle()
+
+      if (!project || project.plan_frozen_at) {
+        return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
+      }
+
+      const { data: board } = await admin
+        .from('public_board_settings')
+        .select('slug, enabled')
+        .eq('project_id', project.id)
+        .maybeSingle()
+
+      if (!board?.enabled) {
+        return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
+      }
+
+      projectId = project.id
+      boardSlug = board.slug
+    } else if (slug) {
+      const { data: board } = await admin
+        .from('public_board_settings')
+        .select('project_id, slug, enabled')
+        .eq('slug', slug)
+        .eq('enabled', true)
+        .maybeSingle()
+
+      if (!board?.project_id) {
+        return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
+      }
+
+      const { data: project } = await admin
+        .from('projects')
+        .select('id, plan_frozen_at')
+        .eq('id', board.project_id)
+        .maybeSingle()
+
+      if (!project || project.plan_frozen_at) {
+        return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
+      }
+
+      projectId = project.id
+      boardSlug = board.slug
     }
 
-    // Only expose items that are explicitly public on an enabled board
-    const { data: board } = await admin
-      .from('public_board_settings')
-      .select('slug, enabled')
-      .eq('project_id', project.id)
-      .maybeSingle()
-
-    if (!board?.enabled) {
+    if (!projectId || !boardSlug) {
       return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
     }
 
     const { data: publicItems } = await admin
       .from('feedback')
       .select('id, message, type, status, vote_count')
-      .eq('project_id', project.id)
+      .eq('project_id', projectId)
       .eq('is_public', true)
       .eq('is_archived', false)
       .neq('status', 'closed')
@@ -90,11 +128,88 @@ export async function GET(request: NextRequest) {
         type,
         status,
         vote_count,
-        board_slug: board.slug,
+        board_slug: boardSlug,
       }))
 
     return NextResponse.json({ matches }, { headers: CORS_HEADERS })
   } catch {
     return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
+  }
+}
+
+type WidgetUpvoteBody = {
+  apiKey?: string
+  feedbackId?: string
+  customer?: unknown
+}
+
+/**
+ * 1-click "+1 Me too" duplicate deflection upvote from inside the embeddable widget.
+ * Strictly validates that the target feedback item is public, open, and belongs to the project.
+ */
+export async function POST(request: NextRequest) {
+  try {
+    const { allowed } = await checkRateLimit(request, 'widget-similar-vote', 30, 1)
+    if (!allowed) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: CORS_HEADERS })
+    }
+
+    const bodyResult = await readJsonBody<WidgetUpvoteBody>(request)
+    if (!bodyResult.ok) {
+      return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400, headers: CORS_HEADERS })
+    }
+
+    const apiKey = bodyResult.data.apiKey?.trim() || ''
+    const feedbackId = bodyResult.data.feedbackId?.trim() || ''
+    if (!apiKey || !feedbackId) {
+      return NextResponse.json({ error: 'apiKey and feedbackId are required' }, { status: 400, headers: CORS_HEADERS })
+    }
+
+    const lookup = await getPublicProjectLookup(apiKey)
+    if (!lookup) {
+      return NextResponse.json({ error: 'Invalid project key' }, { status: 401, headers: CORS_HEADERS })
+    }
+
+    const admin = await createAdminSupabase()
+    const { data: project } = await admin
+      .from('projects')
+      .select('id, plan_frozen_at')
+      .eq(lookup.column, lookup.value)
+      .maybeSingle()
+
+    if (!project || project.plan_frozen_at) {
+      return NextResponse.json({ error: 'Project unavailable' }, { status: 403, headers: CORS_HEADERS })
+    }
+
+    const { data: item } = await admin
+      .from('feedback')
+      .select('id, vote_count, customer_mrr_cents')
+      .eq('id', feedbackId)
+      .eq('project_id', project.id)
+      .eq('is_public', true)
+      .eq('is_archived', false)
+      .neq('status', 'closed')
+      .maybeSingle()
+
+    if (!item) {
+      return NextResponse.json({ error: 'Item not found' }, { status: 404, headers: CORS_HEADERS })
+    }
+
+    const customer = sanitizeCustomerIdentify(bodyResult.data.customer)
+    const nextVotes = (item.vote_count || 0) + 1
+    const nextMrr = (item.customer_mrr_cents || 0) + (customer?.mrrCents || 0)
+
+    await admin
+      .from('feedback')
+      .update({
+        vote_count: nextVotes,
+        ...(nextMrr > (item.customer_mrr_cents || 0) ? { customer_mrr_cents: nextMrr } : {}),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', item.id)
+
+    return NextResponse.json({ voted: true, vote_count: nextVotes }, { headers: CORS_HEADERS })
+  } catch {
+    return NextResponse.json({ error: 'Could not record vote' }, { status: 500, headers: CORS_HEADERS })
   }
 }

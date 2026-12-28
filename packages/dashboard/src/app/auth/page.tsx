@@ -148,7 +148,7 @@ function AuthPageInner() {
   return (
     <main className="auth-shell relative min-h-screen overflow-hidden bg-background">
       <div className="auth-shell-atmosphere pointer-events-none absolute inset-0" aria-hidden="true" />
-      <Link href={marketingHomeHref} className="auth-back-home group absolute left-5 top-5 z-30 inline-flex items-center gap-1.5 rounded-md border bg-background/90 px-3 py-2 text-xs font-medium text-muted-foreground shadow-sm transition-[background-color,color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-foreground/20 hover:bg-background hover:text-foreground sm:left-8 sm:top-8">
+      <Link href={marketingHomeHref} className="auth-back-home group absolute left-5 top-5 z-30 inline-flex items-center gap-1.5 border border-border bg-background px-3 py-2 font-mono text-xs font-semibold text-foreground shadow-[var(--shadow-card)] transition-colors hover:bg-flamingo hover:text-ink sm:left-8 sm:top-8">
         <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" /> Back to home
       </Link>
 
@@ -164,12 +164,12 @@ function AuthPageInner() {
             <div className="mb-8">
               <h1 className="text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">{sent ? 'Check your inbox' : 'Sign in or create an account'}</h1>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">{sent ? `We sent a secure sign-in link to ${email}.` : 'Use Google, GitHub, or email. New accounts start on the Free plan.'}</p>
-              {invited && !sent && <p className="mt-3 rounded-md border border-primary/25 bg-primary/[0.05] px-3 py-2 text-xs leading-5 text-foreground">You were invited by another feedbacks.dev user. Their invite qualifies after you verify your email and genuinely activate your first project.</p>}
+              {invited && !sent && <p className="mt-3 border border-border bg-flamingo/20 px-3 py-2 text-xs leading-5 text-foreground">You were invited by another feedbacks.dev user. Their invite qualifies after you verify your email and genuinely activate your first project.</p>}
             </div>
 
             {sent ? (
               <div className="space-y-4">
-                <div className="flex items-start gap-3 rounded-lg border border-primary/25 bg-primary/[0.055] p-4">
+                <div className="flex items-start gap-3 border border-border bg-flamingo/20 p-4 shadow-[var(--shadow-card)]">
                   <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                   <div><p className="text-sm font-semibold">Magic link sent</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Open the newest email in this browser and device. The link expires in 24 hours and can be used once.</p></div>
                 </div>
@@ -186,7 +186,7 @@ function AuthPageInner() {
               </div>
             ) : (
               <div className="space-y-4">
-                {error && <p role="alert" aria-live="assertive" className="rounded-md border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-destructive">{error}</p>}
+                {error && <p role="alert" aria-live="assertive" className="border border-destructive bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
 
                 <div className="grid grid-cols-2 gap-2">
                   <Button variant="outline" className="h-11" type="button" onClick={() => void handleOAuth('google')} disabled={oauthLoading !== null}>

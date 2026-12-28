@@ -41,20 +41,47 @@ export function extractKeywords(text: string, maxKeywords = 8): string[] {
     .map(([word]) => word)
 }
 
+function buildTrigrams(text: string): Set<string> {
+  const cleaned = text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const out = new Set<string>()
+  if (cleaned.length < 3) return out
+  for (let i = 0; i <= cleaned.length - 3; i++) {
+    out.add(cleaned.slice(i, i + 3))
+  }
+  return out
+}
+
 export function computeTextSimilarity(a: string, b: string): number {
   const tokensA = new Set(extractKeywords(a, 24))
   const tokensB = new Set(extractKeywords(b, 24))
-  if (tokensA.size === 0 || tokensB.size === 0) return 0
 
-  let intersection = 0
-  for (const token of tokensA) {
-    if (tokensB.has(token)) intersection++
+  let tokenJaccard = 0
+  if (tokensA.size > 0 && tokensB.size > 0) {
+    let intersection = 0
+    for (const token of tokensA) {
+      if (tokensB.has(token)) intersection++
+    }
+    const union = tokensA.size + tokensB.size - intersection
+    tokenJaccard = union > 0 ? intersection / union : 0
   }
 
-  const union = tokensA.size + tokensB.size - intersection
-  const jaccard = union > 0 ? intersection / union : 0
+  // Character trigram Dice coefficient improves recall on plurals, inflections, and typos
+  const triA = buildTrigrams(a)
+  const triB = buildTrigrams(b)
+  let trigramDice = 0
+  if (triA.size > 0 && triB.size > 0) {
+    let triHit = 0
+    for (const tri of triA) {
+      if (triB.has(tri)) triHit++
+    }
+    trigramDice = (2 * triHit) / (triA.size + triB.size)
+  }
 
-  // Also reward substring containment for short titles vs longer bug reports
+  // Reward substring containment for short titles vs longer bug reports
   const normA = a.toLowerCase().trim()
   const normB = b.toLowerCase().trim()
   const containment =
@@ -62,7 +89,8 @@ export function computeTextSimilarity(a: string, b: string): number {
       ? 0.35
       : 0
 
-  return Math.min(1, Number((jaccard + containment).toFixed(4)))
+  const blended = Math.max(tokenJaccard, tokenJaccard * 0.65 + trigramDice * 0.55) + containment
+  return Math.min(1, Number(blended.toFixed(4)))
 }
 
 /**

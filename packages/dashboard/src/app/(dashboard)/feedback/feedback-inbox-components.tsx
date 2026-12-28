@@ -3,21 +3,32 @@
 import * as React from "react";
 import Link from "next/link";
 import {
+  AlertCircle,
   Bug,
+  Check,
+  CheckCircle2,
   CircleHelp,
+  Copy,
+  DollarSign,
+  ExternalLink,
   Flag,
+  Globe,
   Inbox,
   Lightbulb,
+  Loader2,
   MessageSquare,
+  Rocket,
   Search,
   Smile,
   Star,
+  Terminal,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { isFeedbackUnread } from "@/lib/feedback-read-state";
-import type { Feedback, FeedbackType } from "@/lib/types";
+import { formatMrr, sanitizeTelemetryPayload } from "@/lib/signals-engine";
+import type { Feedback, FeedbackStatus, FeedbackType } from "@/lib/types";
 import {
   cn,
   formatRelativeTime,
@@ -57,14 +68,15 @@ export function FeedbackFilterPill({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "flex items-center gap-1 rounded-md border px-3 py-1 text-[11px] font-medium transition-colors",
-        "min-h-11 flex-shrink-0 snap-start md:min-h-8",
+        "flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors",
+        "min-h-10 flex-shrink-0 snap-start md:min-h-8",
         active
-          ? "border-primary/30 bg-surface-selected text-foreground"
-          : "border-transparent bg-surface-raised text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground",
+          ? "border-border bg-flamingo text-ink shadow-[2px_2px_0_#1E1E1E]"
+          : "border-border/40 bg-surface-raised text-muted-foreground hover:border-border hover:bg-surface-selected hover:text-foreground",
       )}
     >
       {children}
@@ -77,6 +89,7 @@ export function FeedbackInboxRow({
   selected,
   active,
   onToggle,
+  onSelectActive,
   returnTo,
   tourTarget = false,
 }: {
@@ -84,6 +97,7 @@ export function FeedbackInboxRow({
   selected: boolean;
   active: boolean;
   onToggle: () => void;
+  onSelectActive?: () => void;
   returnTo: string;
   tourTarget?: boolean;
 }) {
@@ -91,42 +105,51 @@ export function FeedbackInboxRow({
   const source = getFeedbackSource(fb);
   const [firstLine, ...otherLines] = fb.message.split("\n").filter(Boolean);
   const preview = otherLines.join(" ");
+  const mrrCents =
+    fb.customer_mrr_cents ||
+    (typeof fb.metadata?.customer_mrr_usd === "number"
+      ? Math.round(fb.metadata.customer_mrr_usd * 100)
+      : 0);
+  const telemetry = fb.telemetry || sanitizeTelemetryPayload(fb.metadata?.telemetry);
+  const errorCount =
+    (telemetry?.consoleErrors?.length || 0) +
+    (telemetry?.failedRequests?.length || 0);
 
   return (
     <div
       data-tour={tourTarget ? "inbox-first-item" : undefined}
       data-feedback-row-id={fb.id}
+      onClick={() => onSelectActive?.()}
       className={cn(
-        "group relative flex items-start gap-3 border-b px-4 py-3.5 transition-colors last:border-b-0",
-        isUnread
-          ? "bg-surface-selected/45 hover:bg-surface-selected/65"
-          : "hover:bg-surface-raised/55",
-        selected && "bg-accent/60",
-        active && "ring-2 ring-inset ring-ring/60",
+        "group relative flex cursor-pointer items-start gap-3 border-b border-border/35 px-4 py-3 transition-colors last:border-b-0",
+        active
+          ? "bg-flamingo/25 border-l-[3px] border-l-ink dark:border-l-flamingo"
+          : isUnread
+            ? "bg-surface-selected/35 hover:bg-surface-selected/55"
+            : "hover:bg-surface-raised/65",
+        selected && "bg-surface-selected/60",
       )}
     >
-      <label className="-m-2 flex h-11 w-11 shrink-0 cursor-pointer items-start justify-center pt-2" onClick={(event) => event.stopPropagation()}>
+      <label
+        className="-m-2 flex h-11 w-11 shrink-0 cursor-pointer items-start justify-center pt-2"
+        onClick={(event) => event.stopPropagation()}
+      >
         <span className="sr-only">Select feedback</span>
         <input
           type="checkbox"
           checked={selected}
           onChange={onToggle}
-          className="h-4 w-4 rounded border accent-primary"
+          className="h-4 w-4 border accent-primary"
           aria-label="Select feedback"
         />
       </label>
 
-      <Link
-        href={`/feedback/${fb.id}?returnTo=${encodeURIComponent(returnTo)}`}
-        className="flex min-w-0 flex-1 items-start gap-2.5"
-      >
+      <div className="flex min-w-0 flex-1 items-start gap-2.5">
         <span
           aria-hidden="true"
           className={cn(
-            "mt-2 h-2 w-2 shrink-0 rounded-full transition-colors",
-            isUnread
-              ? "bg-primary shadow-[0_0_0_3px_oklch(var(--primary)/0.12)]"
-              : "bg-transparent",
+            "mt-2 h-2 w-2 shrink-0 transition-colors",
+            isUnread ? "bg-live border border-ink" : "bg-transparent",
           )}
         />
         <FeedbackTypeIcon
@@ -135,69 +158,101 @@ export function FeedbackInboxRow({
         />
 
         <div className="min-w-0 flex-1">
-          <p
-            className={cn(
-              "text-[13px] leading-relaxed",
-              isUnread
-                ? "font-medium text-foreground"
-                : "text-foreground/75 group-hover:text-foreground",
+          <div className="flex items-start justify-between gap-2">
+            <Link
+              href={`/feedback/${fb.id}?returnTo=${encodeURIComponent(returnTo)}`}
+              onClick={(event) => {
+                if (
+                  onSelectActive &&
+                  !event.metaKey &&
+                  !event.ctrlKey &&
+                  !event.shiftKey &&
+                  window.matchMedia("(min-width: 1024px)").matches
+                ) {
+                  event.preventDefault();
+                  onSelectActive();
+                }
+              }}
+              className={cn(
+                "text-[13px] leading-snug hover:underline",
+                isUnread
+                  ? "font-semibold text-foreground"
+                  : "font-medium text-foreground/85 group-hover:text-foreground",
+              )}
+            >
+              {isUnread && <span className="sr-only">Unread feedback: </span>}
+              {truncate(firstLine || fb.message, 92)}
+            </Link>
+            {mrrCents > 0 && (
+              <span className="shrink-0 border border-live bg-live/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-live">
+                {formatMrr(mrrCents)}/mo
+              </span>
             )}
-          >
-            {isUnread && <span className="sr-only">Unread feedback: </span>}
-            {truncate(firstLine || fb.message, 96)}
-          </p>
+          </div>
+
           {preview && (
             <p className="mt-1 truncate text-xs text-muted-foreground">
-              {truncate(preview, 120)}
+              {truncate(preview, 110)}
             </p>
           )}
 
-          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px]">
             <span
               className={cn(
-                "flex items-center gap-1 text-[11px]",
+                "flex items-center gap-1 font-semibold uppercase",
                 getStatusColor(fb.status),
               )}
             >
               <span
                 className={cn(
-                  "h-1.5 w-1.5 rounded-full",
+                  "h-1.5 w-1.5",
                   statusConfig[fb.status]?.dot || "bg-zinc-400",
                 )}
               />
               {statusConfig[fb.status]?.label || fb.status}
             </span>
-            <span className="text-[10px] text-muted-foreground/30">·</span>
-            {(fb.priority === "high" || fb.priority === "critical") && (
+            <span className="text-muted-foreground/40">/</span>
+            {errorCount > 0 && (
               <>
-                <span className={cn(
-                  "inline-flex items-center gap-1 text-[11px] font-medium capitalize",
-                  fb.priority === "critical" ? "text-destructive" : "text-amber-700 dark:text-amber-400",
-                )}>
-                  <Flag className="h-3 w-3" />
-                  {fb.priority}
+                <span className="inline-flex items-center gap-1 font-bold text-destructive">
+                  <Terminal className="h-2.5 w-2.5" />
+                  {errorCount} ERR
                 </span>
-                <span className="text-[10px] text-muted-foreground/30">·</span>
+                <span className="text-muted-foreground/40">/</span>
               </>
             )}
-            <span className="text-[11px] text-muted-foreground">{source}</span>
+            {(fb.priority === "high" || fb.priority === "critical") && (
+              <>
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 font-bold uppercase",
+                    fb.priority === "critical"
+                      ? "text-destructive"
+                      : "text-amber-700 dark:text-amber-400",
+                  )}
+                >
+                  <Flag className="h-2.5 w-2.5" />
+                  {fb.priority}
+                </span>
+                <span className="text-muted-foreground/40">/</span>
+              </>
+            )}
+            <span className="uppercase text-muted-foreground">{source}</span>
             {fb.projects && (
               <>
-                <span className="text-[10px] text-muted-foreground/30">·</span>
-                <span className="text-[11px] text-muted-foreground">
-                  {fb.projects.name}
-                </span>
+                <span className="text-muted-foreground/40">/</span>
+                <span className="text-muted-foreground">{fb.projects.name}</span>
               </>
             )}
             {fb.tags && fb.tags.length > 0 && (
               <>
-                <span className="text-[10px] text-muted-foreground/30">·</span>
+                <span className="text-muted-foreground/40">/</span>
                 <span className="hidden flex-wrap items-center gap-1 sm:flex">
                   {fb.tags.slice(0, 2).map((tagValue) => (
                     <Badge
                       key={tagValue}
                       variant="outline"
-                      className="h-4 px-1.5 text-[10px]"
+                      className="h-4 px-1 text-[9px]"
                     >
                       {tagValue}
                     </Badge>
@@ -205,15 +260,18 @@ export function FeedbackInboxRow({
                 </span>
               </>
             )}
-            <span className="text-[10px] text-muted-foreground/30">·</span>
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-muted-foreground/40">/</span>
+            <span className="text-muted-foreground">
               {formatRelativeTime(fb.created_at)}
             </span>
           </div>
         </div>
 
         {fb.rating && (
-          <div className="flex shrink-0 items-center gap-px self-start pt-1" aria-label={`Rating ${fb.rating} out of 5`}>
+          <div
+            className="flex shrink-0 items-center gap-px self-start pt-1"
+            aria-label={`Rating ${fb.rating} out of 5`}
+          >
             <span className="sr-only">{fb.rating} out of 5</span>
             {Array.from({ length: 5 }, (_, index) => (
               <Star
@@ -221,15 +279,255 @@ export function FeedbackInboxRow({
                 className={cn(
                   "h-2.5 w-2.5",
                   index < fb.rating!
-                    ? "fill-yellow-400 text-yellow-400"
-                    : "text-muted-foreground/12",
+                    ? "fill-amber-400 text-amber-400"
+                    : "text-muted-foreground/20",
                 )}
               />
             ))}
           </div>
         )}
-      </Link>
+      </div>
     </div>
+  );
+}
+
+export function FeedbackTriagePreviewPane({
+  feedback,
+  returnTo,
+  copiedFixSpec,
+  updatingStatus,
+  onCopyFixSpec,
+  onQuickStatus,
+}: {
+  feedback: Feedback | null;
+  returnTo: string;
+  copiedFixSpec: boolean;
+  updatingStatus: boolean;
+  onCopyFixSpec: (fb: Feedback) => void;
+  onQuickStatus: (fb: Feedback, nextStatus: FeedbackStatus) => void;
+}) {
+  if (!feedback) {
+    return (
+      <aside
+        aria-label="Feedback inspector"
+        className="v3-os-window hidden h-fit flex-col lg:sticky lg:top-14 lg:flex"
+      >
+        <div className="v3-os-titlebar">
+          <span>TRIAGE_INSPECTOR</span>
+          <span className="text-paper/70">IDLE</span>
+        </div>
+        <div className="p-6 text-center font-mono text-xs text-muted-foreground">
+          Select an item or press <kbd className="border border-border px-1 py-0.5 text-foreground">j</kbd> / <kbd className="border border-border px-1 py-0.5 text-foreground">k</kbd> to inspect telemetry, MRR context, and Agent Fix Specs.
+        </div>
+      </aside>
+    );
+  }
+
+  const telemetry =
+    feedback.telemetry || sanitizeTelemetryPayload(feedback.metadata?.telemetry);
+  const consoleErrors = telemetry?.consoleErrors || [];
+  const failedRequests = telemetry?.failedRequests || [];
+  const breadcrumbs = telemetry?.breadcrumbs || [];
+  const mrrCents =
+    feedback.customer_mrr_cents ||
+    (typeof feedback.metadata?.customer_mrr_usd === "number"
+      ? Math.round(feedback.metadata.customer_mrr_usd * 100)
+      : 0);
+  const customerCompany =
+    feedback.customer_company ||
+    (typeof feedback.metadata?.customer_company === "string"
+      ? feedback.metadata.customer_company
+      : null);
+  const customerPlan =
+    feedback.customer_plan ||
+    (typeof feedback.metadata?.customer_plan === "string"
+      ? feedback.metadata.customer_plan
+      : null);
+
+  return (
+    <aside
+      aria-label="Feedback inspector"
+      className="v3-os-window hidden h-fit flex-col lg:sticky lg:top-14 lg:flex"
+    >
+      <div className="v3-os-titlebar">
+        <span className="flex items-center gap-2 truncate">
+          <Terminal className="h-3.5 w-3.5 shrink-0" />
+          TRIAGE // {(feedback.type || "feedback").toUpperCase()}
+        </span>
+        <Link
+          href={`/feedback/${feedback.id}?returnTo=${encodeURIComponent(returnTo)}`}
+          className="inline-flex shrink-0 items-center gap-1 border border-[#F386A1] px-2 py-0.5 text-[10px] font-bold text-[#F386A1] transition-colors hover:bg-flamingo hover:text-ink"
+        >
+          OPEN
+          <ExternalLink className="h-2.5 w-2.5" />
+        </Link>
+      </div>
+
+      <div className="space-y-4 bg-card p-4 text-card-foreground">
+        {/* Quick Keyboard-Backed Triage Actions */}
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-border/30 pb-3">
+          <Button
+            type="button"
+            size="sm"
+            variant="default"
+            onClick={() => onCopyFixSpec(feedback)}
+            className="h-8 gap-1.5 font-mono text-[11px]"
+          >
+            {copiedFixSpec ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-live" />
+                COPIED [c]
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" />
+                FIX SPEC [c]
+              </>
+            )}
+          </Button>
+          {feedback.status !== "closed" && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={updatingStatus}
+              onClick={() => onQuickStatus(feedback, "closed")}
+              className="h-8 gap-1.5 font-mono text-[11px]"
+            >
+              {updatingStatus ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Rocket className="h-3.5 w-3.5 text-live" />
+              )}
+              SHIP [s]
+            </Button>
+          )}
+          {feedback.status === "new" && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={updatingStatus}
+              onClick={() => onQuickStatus(feedback, "reviewed")}
+              className="h-8 gap-1.5 font-mono text-[11px]"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              REVIEW [r]
+            </Button>
+          )}
+        </div>
+
+        {/* Status & Customer MRR Strip */}
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline">
+            {statusConfig[feedback.status]?.label || feedback.status}
+          </Badge>
+          {feedback.priority && (
+            <Badge variant="secondary">{feedback.priority}</Badge>
+          )}
+          {customerCompany && (
+            <span className="font-mono text-xs font-semibold text-foreground">
+              {customerCompany}
+            </span>
+          )}
+          {customerPlan && (
+            <Badge variant="outline">{customerPlan}</Badge>
+          )}
+          {mrrCents > 0 && (
+            <Badge className="gap-1 border-ink bg-live text-paper">
+              <DollarSign className="h-3 w-3" />
+              {formatMrr(mrrCents)}/mo
+            </Badge>
+          )}
+        </div>
+
+        {/* Full User Message */}
+        <div className="border border-border/40 bg-surface-soft p-3.5">
+          <p className="whitespace-pre-wrap text-sm leading-6 text-foreground">
+            {feedback.message}
+          </p>
+        </div>
+
+        {/* Context Metadata */}
+        <div className="space-y-1.5 font-mono text-[11px] text-muted-foreground">
+          {feedback.email && (
+            <p className="truncate">
+              <span className="text-foreground font-semibold">USER:</span>{" "}
+              {feedback.email}
+            </p>
+          )}
+          {feedback.url && (
+            <p className="truncate">
+              <span className="text-foreground font-semibold">PAGE:</span>{" "}
+              {feedback.url}
+            </p>
+          )}
+          <p>
+            <span className="text-foreground font-semibold">TIME:</span>{" "}
+            {formatRelativeTime(feedback.created_at)}
+          </p>
+        </div>
+
+        {/* Flight-Recorder Telemetry Readout */}
+        <div className="space-y-2.5 border-t border-border/30 pt-3">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+            Flight-Recorder Telemetry
+          </p>
+
+          {failedRequests.length > 0 && (
+            <div className="space-y-1 border border-destructive/50 bg-destructive/5 p-2.5 font-mono text-[11px]">
+              <p className="flex items-center gap-1 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">
+                <Globe className="h-3 w-3" />
+                Failed HTTP ({failedRequests.length})
+              </p>
+              {failedRequests.slice(0, 3).map((req, idx) => (
+                <div
+                  key={`${req.timestamp}-${idx}`}
+                  className="flex items-center justify-between gap-2"
+                >
+                  <span className="truncate text-foreground">
+                    <strong>{req.method}</strong> {req.path}
+                  </span>
+                  <span className="shrink-0 font-bold text-destructive">
+                    HTTP {req.status || "ERR"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {consoleErrors.length > 0 && (
+            <div className="space-y-1 border border-destructive bg-destructive/5 p-2.5 font-mono text-[11px]">
+              <p className="flex items-center gap-1 text-[10px] font-bold uppercase text-destructive">
+                <AlertCircle className="h-3 w-3" />
+                Console Errors ({consoleErrors.length})
+              </p>
+              {consoleErrors.slice(0, 3).map((err, idx) => (
+                <p
+                  key={`${err.timestamp}-${idx}`}
+                  className="line-clamp-2 break-all text-foreground"
+                >
+                  {err.message}
+                </p>
+              ))}
+            </div>
+          )}
+
+          {failedRequests.length === 0 && consoleErrors.length === 0 && (
+            <p className="font-mono text-[11px] text-muted-foreground">
+              {breadcrumbs.length > 0
+                ? `${breadcrumbs.length} user breadcrumbs captured · 0 runtime errors.`
+                : "No console or HTTP errors captured on this submission."}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface-raised px-3.5 py-2 font-mono text-[10px] text-muted-foreground">
+        <span>[j/k] move · [c] spec · [s] ship · [↵] full</span>
+        <span className="font-semibold text-foreground">⌘K</span>
+      </div>
+    </aside>
   );
 }
 
@@ -290,10 +588,23 @@ export function FeedbackInboxEmptyState({
           ? "Open a project, finish Setup, then send one test from your site. New feedback will appear here with page and browser context."
           : "Create one project first. Then choose the form style, install the code, and send one test."}
       </p>
-      <Link href={selectedProjectId ? `/projects/${selectedProjectId}/verify` : hasProjects ? "/projects" : "/projects/new"} className="mt-4">
+      <Link
+        href={
+          selectedProjectId
+            ? `/projects/${selectedProjectId}/verify`
+            : hasProjects
+              ? "/projects"
+              : "/projects/new"
+        }
+        className="mt-4"
+      >
         <Button variant="outline" size="sm" className="h-10 gap-1.5 text-xs">
           <Inbox className="h-3.5 w-3.5" />
-          {selectedProjectId ? "Verify this project" : hasProjects ? "Open projects" : "Create project"}
+          {selectedProjectId
+            ? "Verify this project"
+            : hasProjects
+              ? "Open projects"
+              : "Create project"}
         </Button>
       </Link>
     </div>

@@ -328,26 +328,26 @@ export function PublicBoard({
     >
       {board.customCss ? <style>{board.customCss}</style> : null}
       {viewerSignedIn && (
-        <div className="sticky top-0 z-30 border-b bg-background/92 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/78">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="font-medium text-foreground">Signed in to feedbacks.dev</span>
+        <div className="sticky top-0 z-30 border-b-[1.2px] border-border bg-card px-4 py-2">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 font-mono text-xs">
+            <span className="font-semibold text-foreground">Signed in to feedbacks.dev</span>
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href="/dashboard"
-                className="rounded-lg border bg-card px-3 py-1.5 font-medium text-foreground transition-colors hover:border-primary/35 hover:text-primary active:translate-y-px"
+                className="border border-border bg-background px-3 py-1 font-semibold text-foreground transition-colors hover:bg-flamingo hover:text-ink"
               >
                 Dashboard
               </Link>
               <Link
                 href="/dashboard/boards"
-                className="rounded-lg border bg-card px-3 py-1.5 font-medium text-foreground transition-colors hover:border-primary/35 hover:text-primary active:translate-y-px"
+                className="border border-border bg-background px-3 py-1 font-semibold text-foreground transition-colors hover:bg-flamingo hover:text-ink"
               >
                 Public boards
               </Link>
               {canModerate && (
                 <Link
                   href={`/projects/${board.projectId}?tab=board`}
-                  className="rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px"
+                  className="border border-border bg-primary px-3 py-1 font-bold text-primary-foreground transition-colors hover:bg-flamingo hover:text-ink"
                 >
                   Manage board
                 </Link>
@@ -371,13 +371,13 @@ export function PublicBoard({
 
       <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         {justSubmitted && (
-          <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <div className="mb-5 border border-live bg-live/10 px-4 py-3 font-mono text-xs font-semibold text-live">
             Thanks. Your post is now on the board.
           </div>
         )}
 
         {actionError && (
-          <div role="alert" aria-live="assertive" className="mb-5 flex items-start justify-between gap-3 rounded-md border border-destructive/35 bg-destructive/[0.07] px-4 py-3 text-sm text-destructive">
+          <div role="alert" aria-live="assertive" className="mb-5 flex items-start justify-between gap-3 border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
             <span>{actionError}</span>
             <button type="button" className="shrink-0 font-semibold underline underline-offset-2" onClick={() => { setActionError(null); setActionErrorId(null) }}>Dismiss</button>
           </div>
@@ -398,7 +398,7 @@ export function PublicBoard({
             />
 
             {voteError && (
-              <div className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+              <div className="mt-4 border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
                 {voteError}
               </div>
             )}
@@ -522,6 +522,20 @@ export function PublicBoard({
           showTypes={board.show_types}
           onClose={() => setShowSubmit(false)}
           onSubmitted={() => void handleSubmitted()}
+          onVotedExisting={(feedbackId, voted) => {
+            setFeedback((prev) =>
+              prev.map((entry) =>
+                entry.id === feedbackId
+                  ? { ...entry, vote_count: Math.max(0, entry.vote_count + (voted ? 1 : -1)) }
+                  : entry,
+              ),
+            )
+            const next = new Set(votedIds)
+            if (voted) next.add(feedbackId)
+            else next.delete(feedbackId)
+            setVotedIds(next)
+            writeSetStorage(votesKey, next)
+          }}
         />
       )}
       {reportTarget && (

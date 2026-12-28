@@ -6,310 +6,248 @@ import { acquireOverlay, claimUpdatesOwner, hasActiveOverlay, onOverlayAvailable
 type MetricType = 'impression' | 'dismissal' | 'cta_click'
 
 export class ProductUpdatesController {
-  private response: ProductUpdatesPublicResponse | null = null
-  private dialog: HTMLElement | null = null
-  private currentUpdate: ProductUpdateContent | null = null
-  private autoShown = false
-  private lastFocus: HTMLElement | null = null
-  private priorBodyOverflow = ''
-  private autoTimer: number | null = null
-  private seenTimer: number | null = null
-  private readonly abort = new AbortController()
-  private dialogAbort: AbortController | null = null
-  private readonly storage
-  private readonly ownsUpdates
-  private releaseOverlayListener: (() => void) | null = null
+  private _fb_res: ProductUpdatesPublicResponse | null = null
+  private _fb_dlg: HTMLElement | null = null
+  private _fb_cur: ProductUpdateContent | null = null
+  private _fb_shown = false
+  private _fb_focus: HTMLElement | null = null
+  private _fb_ovf = ''
+  private _fb_at: number | null = null
+  private _fb_st: number | null = null
+  private readonly _fb_ab = new AbortController()
+  private _fb_dab: AbortController | null = null
+  private readonly _fb_store
+  private readonly _fb_own
+  private _fb_unsub: (() => void) | null = null
 
   constructor(
-    private readonly cfg: WidgetConfig,
-    private readonly isFeedbackOpen: () => boolean,
+    private readonly _fb_cfg: WidgetConfig,
+    private readonly _fb_isOpen: () => boolean,
     initialResponse?: ProductUpdatesPublicResponse,
   ) {
-    this.storage = createProductUpdateStorage(cfg.projectKey)
-    this.ownsUpdates = claimUpdatesOwner(cfg.projectKey, this)
-    if (this.ownsUpdates) void this.start(initialResponse)
+    this._fb_store = createProductUpdateStorage(_fb_cfg.projectKey)
+    this._fb_own = claimUpdatesOwner(_fb_cfg.projectKey, this)
+    if (this._fb_own) void this._fb_start(initialResponse)
   }
 
-  private async start(initialResponse?: ProductUpdatesPublicResponse) {
-    this.releaseOverlayListener = onOverlayAvailable(() => this.maybeAutoShow())
-    document.addEventListener('click', this.onManualTrigger, { signal: this.abort.signal })
-    window.addEventListener('popstate', () => this.maybeAutoShow(), { signal: this.abort.signal })
-    document.addEventListener('visibilitychange', () => this.maybeAutoShow(), { signal: this.abort.signal })
-    window.addEventListener('feedbacks:updates:refresh', () => { void this.refreshUpdates() }, { signal: this.abort.signal })
-    if (initialResponse) {
-      this.setResponse(initialResponse)
-      return
-    }
+  private async _fb_start(initialResponse?: ProductUpdatesPublicResponse) {
+    const sig = { signal: this._fb_ab.signal }
+    this._fb_unsub = onOverlayAvailable(() => this._fb_auto())
+    document.addEventListener('click', this._fb_onTrig, sig)
+    window.addEventListener('popstate', () => this._fb_auto(), sig)
+    document.addEventListener('visibilitychange', () => this._fb_auto(), sig)
+    window.addEventListener('feedbacks:updates:refresh', () => { void this.refreshUpdates() }, sig)
+    if (initialResponse) { this._fb_set(initialResponse); return }
     await this.refreshUpdates()
   }
 
   async refreshUpdates(): Promise<void> {
-    if (!this.cfg.enableUpdates) return
+    if (!this._fb_cfg.enableUpdates) return
     try {
-      const url = new URL(this.cfg.updatesApiUrl || '', location.href)
-      url.searchParams.set('projectKey', this.cfg.projectKey)
-      const result = await fetch(url, { signal: this.abort.signal })
-      if (!result.ok) return
-      const response = await result.json() as ProductUpdatesPublicResponse
-      if (!response || !Array.isArray(response.updates)) return
-      this.setResponse(response)
-    } catch {
-      this.log('Unable to load updates')
-    }
+      const url = new URL(this._fb_cfg.updatesApiUrl || '', location.href)
+      url.searchParams.set('projectKey', this._fb_cfg.projectKey)
+      const r = await fetch(url, { signal: this._fb_ab.signal })
+      if (!r.ok) return
+      const res = await r.json() as ProductUpdatesPublicResponse
+      if (res && Array.isArray(res.updates)) this._fb_set(res)
+    } catch { /* ignore */ }
   }
 
-  private setResponse(response: ProductUpdatesPublicResponse) {
-    this.response = response
-    this.dispatch('feedbacks:updates:ready')
-    this.maybeAutoShow()
+  private _fb_set(res: ProductUpdatesPublicResponse) {
+    this._fb_res = res
+    this._fb_emit('feedbacks:updates:ready')
+    this._fb_auto()
   }
 
   async openUpdates(): Promise<boolean> {
-    if (!this.ownsUpdates || this.isFeedbackOpen() || hasActiveOverlay()) return false
-    const update = this.latestPathEligibleUpdate()
-    if (!update) return false
-    this.open(update, true)
+    if (!this._fb_own || this._fb_isOpen() || hasActiveOverlay()) return false
+    const u = this._fb_res && isProductUpdatePathEligible(location.pathname, this._fb_res.settings) ? this._fb_res.updates[0] : undefined
+    if (!u) return false
+    this._fb_open(u, true)
     return true
   }
 
-  closeUpdates(): void {
-    this.close(false)
-  }
+  closeUpdates(): void { this._fb_close(false) }
 
   getUnreadUpdateCount(): number {
-    const seen = this.storage.read().seen
-    return (this.response?.updates || []).filter((update) => !seen[update.id]).length
+    const seen = this._fb_store.read().seen
+    return (this._fb_res?.updates || []).filter((u) => !seen[u.id]).length
   }
 
-  isOpen(): boolean {
-    return Boolean(this.dialog)
-  }
+  isOpen(): boolean { return Boolean(this._fb_dlg) }
 
-  private onManualTrigger = (event: Event) => {
-    const trigger = (event.target as Element | null)?.closest?.('[data-feedbacks-updates-trigger]')
-    if (!trigger) return
-    event.preventDefault()
+  private _fb_onTrig = (e: Event) => {
+    if (!(e.target as Element | null)?.closest?.('[data-feedbacks-updates-trigger]')) return
+    e.preventDefault()
     void this.openUpdates()
   }
 
-  private latestPathEligibleUpdate() {
-    if (!this.response || !isProductUpdatePathEligible(location.pathname, this.response.settings)) return undefined
-    return this.response.updates[0]
-  }
-
-  private maybeAutoShow() {
-    if (
-      this.autoShown ||
-      this.dialog ||
-      this.isFeedbackOpen() ||
-      hasActiveOverlay() ||
-      document.visibilityState !== 'visible' ||
-      !this.response?.settings.autoShow
-    ) return
-
-    const seen = this.storage.read().seen
-    const update = this.response.updates.find((item) =>
-      !seen[item.id] && isProductUpdatePathEligible(location.pathname, this.response!.settings),
-    )
-    if (!update) return
-
-    if (this.autoTimer) clearTimeout(this.autoTimer)
-    this.autoTimer = window.setTimeout(() => {
-      if (!this.isFeedbackOpen() && !hasActiveOverlay() && !this.dialog && this.response && isProductUpdatePathEligible(location.pathname, this.response.settings)) {
-        this.open(update, false)
+  private _fb_auto() {
+    const res = this._fb_res
+    if (this._fb_shown || this._fb_dlg || this._fb_isOpen() || hasActiveOverlay() || document.visibilityState !== 'visible' || !res?.settings.autoShow) return
+    const seen = this._fb_store.read().seen
+    const u = res.updates.find((i) => !seen[i.id] && isProductUpdatePathEligible(location.pathname, res.settings))
+    if (!u) return
+    if (this._fb_at) clearTimeout(this._fb_at)
+    this._fb_at = window.setTimeout(() => {
+      if (!this._fb_isOpen() && !hasActiveOverlay() && !this._fb_dlg && this._fb_res && isProductUpdatePathEligible(location.pathname, this._fb_res.settings)) {
+        this._fb_open(u, false)
       }
-    }, this.response.settings.displayDelayMs)
+    }, res.settings.displayDelayMs)
   }
 
-  private open(update: ProductUpdateContent, manual: boolean) {
-    if (this.dialog || this.isFeedbackOpen() || hasActiveOverlay()) return
-    if (!manual) this.autoShown = true
-    this.currentUpdate = update
-    this.lastFocus = document.activeElement as HTMLElement | null
-    this.priorBodyOverflow = document.body.style.overflow
+  private _fb_open(u: ProductUpdateContent, manual: boolean) {
+    if (this._fb_dlg || this._fb_isOpen() || hasActiveOverlay()) return
+    if (!manual) this._fb_shown = true
+    this._fb_cur = u
+    this._fb_focus = document.activeElement as HTMLElement | null
+    this._fb_ovf = document.body.style.overflow
 
-    const overlay = document.createElement('div')
-    overlay.className = 'fb-update-overlay'
-    const modal = document.createElement('section')
-    modal.className = 'fb-update-modal'
-    const configuredTheme = this.response?.settings.theme || 'auto'
-    if (configuredTheme === 'dark' || (configuredTheme === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)) {
-      modal.classList.add('fb-update-theme-dark')
+    const ov = document.createElement('div')
+    ov.className = 'fb-update-overlay'
+    const m = document.createElement('section')
+    m.className = 'fb-update-modal'
+    const th = this._fb_res?.settings.theme || 'auto'
+    if (th === 'dark' || (th === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)) {
+      m.classList.add('fb-update-theme-dark')
     }
-    modal.tabIndex = -1
-    modal.setAttribute('role', 'dialog')
-    modal.setAttribute('aria-modal', 'true')
-    const titleId = `fb-update-title-${update.id}`
-    const summaryId = `fb-update-summary-${update.id}`
-    modal.setAttribute('aria-labelledby', titleId)
-    modal.setAttribute('aria-describedby', summaryId)
+    m.tabIndex = -1
+    m.setAttribute('role', 'dialog')
+    m.setAttribute('aria-modal', 'true')
+    const tid = `fb-update-title-${u.id}`
+    const sid = `fb-update-summary-${u.id}`
+    m.setAttribute('aria-labelledby', tid)
+    m.setAttribute('aria-describedby', sid)
 
-    const close = document.createElement('button')
-    close.className = 'fb-update-close'
+    const close = this._fb_el('button', '×', 'fb-update-close') as HTMLButtonElement
     close.type = 'button'
     close.setAttribute('aria-label', 'Close What’s New')
-    close.textContent = '×'
-    modal.append(close)
+    m.append(close)
 
-    if (update.imageUrl) {
-      const image = document.createElement('img')
-      image.className = 'fb-update-image'
-      image.src = update.imageUrl
-      image.alt = update.imageAltText || ''
-      image.loading = 'lazy'
-      image.onerror = () => image.remove()
-      modal.append(image)
+    if (u.imageUrl) {
+      const img = document.createElement('img')
+      img.className = 'fb-update-image'
+      img.src = u.imageUrl
+      img.alt = u.imageAltText || ''
+      img.loading = 'lazy'
+      img.onerror = () => img.remove()
+      m.append(img)
     }
 
-    modal.append(this.text('p', update.versionLabel || 'What’s New', 'fb-update-eyebrow'))
-    const title = this.text('h2', update.title, 'fb-update-title')
-    title.id = titleId
-    modal.append(title)
-    const summary = this.text('p', update.summary, 'fb-update-summary')
-    summary.id = summaryId
-    modal.append(summary)
+    m.append(this._fb_el('p', u.versionLabel || 'What’s New', 'fb-update-eyebrow'))
+    const h = this._fb_el('h2', u.title, 'fb-update-title'); h.id = tid; m.append(h)
+    const p = this._fb_el('p', u.summary, 'fb-update-summary'); p.id = sid; m.append(p)
 
-    if (update.highlights.length) {
-      const list = document.createElement('ul')
-      list.className = 'fb-update-list'
-      update.highlights.forEach((highlight) => list.append(this.text('li', highlight)))
-      modal.append(list)
+    if (u.highlights.length) {
+      const ul = document.createElement('ul')
+      ul.className = 'fb-update-list'
+      u.highlights.forEach((x) => ul.append(this._fb_el('li', x)))
+      m.append(ul)
     }
 
-    const ctas = update.ctas?.length
-      ? update.ctas
-      : update.ctaLabel && update.ctaUrl
-        ? [{ label: update.ctaLabel, url: update.ctaUrl }]
-        : []
+    const ctas = u.ctas?.length ? u.ctas : u.ctaLabel && u.ctaUrl ? [{ label: u.ctaLabel, url: u.ctaUrl }] : []
     if (ctas.length) {
-      const actions = document.createElement('div')
-      actions.className = 'fb-update-actions'
-      ctas.forEach((cta) => actions.append(this.createCta(update, cta, manual)))
-      modal.append(actions)
+      const act = document.createElement('div')
+      act.className = 'fb-update-actions'
+      ctas.forEach((c) => act.append(this._fb_cta(u, c, manual)))
+      m.append(act)
     }
-    if (this.response?.settings.showPoweredBy) modal.append(this.text('p', 'Powered by feedbacks.dev', 'fb-update-powered'))
+    if (this._fb_res?.settings.showPoweredBy) m.append(this._fb_el('p', 'Powered by feedbacks.dev', 'fb-update-powered'))
 
-    overlay.append(modal)
-    this.dialog = overlay
-    acquireOverlay(this, 'updates', () => this.close(false))
+    ov.append(m)
+    this._fb_dlg = ov
+    acquireOverlay(this, 'updates', () => this._fb_close(false))
     document.body.style.overflow = 'hidden'
-    document.body.append(overlay)
-    this.dialogAbort = new AbortController()
-    close.addEventListener('click', () => this.close(true), { signal: this.dialogAbort.signal })
-    overlay.addEventListener('click', (event) => { if (event.target === overlay) this.close(true) }, { signal: this.dialogAbort.signal })
-    document.addEventListener('keydown', (event) => this.handleKeydown(event, modal), { signal: this.dialogAbort.signal })
+    document.body.append(ov)
+    this._fb_dab = new AbortController()
+    const sig = { signal: this._fb_dab.signal }
+    close.addEventListener('click', () => this._fb_close(true), sig)
+    ov.addEventListener('click', (e) => { if (e.target === ov) this._fb_close(true) }, sig)
+    document.addEventListener('keydown', (e) => this._fb_key(e, m), sig)
     close.focus()
 
-    this.seenTimer = window.setTimeout(() => {
-      if (this.dialog && this.currentUpdate?.id === update.id) {
-        this.storage.markSeen(update.id)
-        this.recordMetric(update.id, 'impression')
+    this._fb_st = window.setTimeout(() => {
+      if (this._fb_dlg && this._fb_cur?.id === u.id) {
+        this._fb_store.markSeen(u.id)
+        this._fb_metric(u.id, 'impression')
       }
     }, 750)
-    this.dispatch('feedbacks:updates:shown', update.id, manual)
+    this._fb_emit('feedbacks:updates:shown', u.id, manual)
   }
 
-  private createCta(
-    update: ProductUpdateContent,
-    action: { label: string; url: string },
-    manual: boolean,
-  ) {
-    const cta = document.createElement('a')
-    cta.className = 'fb-update-cta'
-    cta.textContent = action.label
+  private _fb_cta(u: ProductUpdateContent, a: { label: string; url: string }, manual: boolean) {
+    const el = this._fb_el('a', a.label, 'fb-update-cta') as HTMLAnchorElement
     try {
-      const url = new URL(action.url, location.href)
-      cta.href = url.href
-      if (url.origin !== location.origin) {
-        cta.target = '_blank'
-        cta.rel = 'noopener noreferrer'
-      }
-    } catch {
-      cta.removeAttribute('href')
-    }
-    cta.addEventListener('click', () => {
-      this.storage.markSeen(update.id)
-      this.recordMetric(update.id, 'cta_click')
-      this.dispatch('feedbacks:updates:cta-clicked', update.id, manual)
+      const url = new URL(a.url, location.href)
+      el.href = url.href
+      if (url.origin !== location.origin) { el.target = '_blank'; el.rel = 'noopener noreferrer' }
+    } catch { el.removeAttribute('href') }
+    el.addEventListener('click', () => {
+      this._fb_store.markSeen(u.id)
+      this._fb_metric(u.id, 'cta_click')
+      this._fb_emit('feedbacks:updates:cta-clicked', u.id, manual)
     })
-    return cta
+    return el
   }
 
-  private handleKeydown(event: KeyboardEvent, modal: HTMLElement) {
-    if (event.key === 'Escape') {
-      this.close(true)
-      return
-    }
-    if (event.key !== 'Tab') return
-    const focusable = modal.querySelectorAll<HTMLElement>('button,a[href],[tabindex]:not([tabindex="-1"])')
-    const first = focusable[0]
-    const last = focusable[focusable.length - 1]
-    if (!first || !last) return
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first.focus()
-    }
+  private _fb_key(e: KeyboardEvent, m: HTMLElement) {
+    if (e.key === 'Escape') { this._fb_close(true); return }
+    if (e.key !== 'Tab') return
+    const f = m.querySelectorAll<HTMLElement>('button,a[href],[tabindex]:not([tabindex="-1"])')
+    if (!f.length) return
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus() }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus() }
   }
 
-  private close(dismissed: boolean) {
+  private _fb_close(dismissed: boolean) {
     releaseOverlay(this)
-    if (!this.dialog) return
-    const update = this.currentUpdate
-    if (this.seenTimer) clearTimeout(this.seenTimer)
-    this.seenTimer = null
-    this.dialogAbort?.abort()
-    this.dialogAbort = null
-    this.dialog.remove()
-    this.dialog = null
-    this.currentUpdate = null
-    document.body.style.overflow = this.priorBodyOverflow
-    this.lastFocus?.focus?.()
-    if (dismissed && update) {
-      this.storage.markDismissed(update.id)
-      this.recordMetric(update.id, 'dismissal')
-      this.dispatch('feedbacks:updates:dismissed', update.id)
+    if (!this._fb_dlg) return
+    const u = this._fb_cur
+    if (this._fb_st) clearTimeout(this._fb_st)
+    this._fb_st = null
+    this._fb_dab?.abort()
+    this._fb_dab = null
+    this._fb_dlg.remove()
+    this._fb_dlg = null
+    this._fb_cur = null
+    document.body.style.overflow = this._fb_ovf
+    this._fb_focus?.focus?.()
+    if (dismissed && u) {
+      this._fb_store.markDismissed(u.id)
+      this._fb_metric(u.id, 'dismissal')
+      this._fb_emit('feedbacks:updates:dismissed', u.id)
     }
   }
 
-  private recordMetric(updateId: string, type: MetricType) {
-    const url = this.cfg.updatesEventsApiUrl
+  private _fb_metric(updateId: string, type: MetricType) {
+    const url = this._fb_cfg.updatesEventsApiUrl
     if (!url) return
-    const body = JSON.stringify({ projectKey: this.cfg.projectKey, events: [{ updateId, type }] })
     try {
-      void fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true })
-    } catch {
-      this.log('Unable to record update metric')
-    }
+      void fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectKey: this._fb_cfg.projectKey, events: [{ updateId, type }] }), keepalive: true })
+    } catch { /* ignore */ }
   }
 
-  private dispatch(name: string, updateId?: string, manual?: boolean) {
+  private _fb_emit(name: string, updateId?: string, manual?: boolean) {
     window.dispatchEvent(new CustomEvent(name, { detail: {
-      projectKeySuffix: this.cfg.projectKey.slice(-4),
+      projectKeySuffix: this._fb_cfg.projectKey.slice(-4),
       ...(updateId ? { updateId } : {}),
       ...(manual === undefined ? {} : { manual }),
     } }))
   }
 
-  private text(tag: string, value: string, className?: string) {
-    const element = document.createElement(tag)
-    if (className) element.className = className
-    element.textContent = value
-    return element
-  }
-
-  private log(message: string) {
-    if (this.cfg.debug) console.debug(`[Feedbacks updates] ${message}`)
+  private _fb_el(tag: string, value: string, cls?: string) {
+    const el = document.createElement(tag)
+    if (cls) el.className = cls
+    el.textContent = value
+    return el
   }
 
   destroy() {
-    if (this.autoTimer) clearTimeout(this.autoTimer)
-    this.abort.abort()
-    this.releaseOverlayListener?.()
-    this.releaseOverlayListener = null
+    if (this._fb_at) clearTimeout(this._fb_at)
+    this._fb_ab.abort()
+    this._fb_unsub?.()
+    this._fb_unsub = null
     this.closeUpdates()
-    if (this.ownsUpdates) releaseUpdatesOwner(this.cfg.projectKey, this)
+    if (this._fb_own) releaseUpdatesOwner(this._fb_cfg.projectKey, this)
   }
 }

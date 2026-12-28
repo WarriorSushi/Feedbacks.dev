@@ -407,7 +407,7 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
   const sidebarContent = (
     <>
       {/* Logo row */}
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border/80 px-2.5">
+      <div className="flex h-10 shrink-0 items-center justify-between border-b-[1.2px] border-border px-2.5">
         <Button
           variant="ghost"
           size="icon"
@@ -461,20 +461,19 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
             aria-expanded={projectOpen}
             aria-label="Switch project"
             className={cn(
-              'group flex min-h-11 w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-left text-[13px]',
-              'border-border bg-card shadow-sm shadow-black/[0.025]',
-              'transition-[background-color,border-color,box-shadow,transform] duration-150 hover:border-primary/25 hover:bg-surface-overlay',
-              'active:scale-[0.99]',
-              projectOpen && 'border-primary/35 bg-surface-overlay shadow-md shadow-black/[0.06]'
+              'group flex min-h-11 w-full items-center justify-between border px-2.5 py-1.5 text-left text-[13px]',
+              'border-border bg-card shadow-[2px_2px_0_oklch(var(--border))]',
+              'transition-[background-color,border-color,box-shadow] duration-150 hover:bg-surface-selected',
+              projectOpen && 'bg-surface-selected'
             )}
           >
             <span className="flex min-w-0 items-center gap-2">
-              <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-[13px] leading-none ring-1 ring-primary/10">
+              <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center border border-border bg-flamingo/35 text-[13px] leading-none">
                 {projectIcon(currentProject)}
               </span>
               <span className="min-w-0">
-                <span className="block text-[10px] font-medium uppercase tracking-[0.11em] text-muted-foreground">Current project</span>
-                <span className="block truncate font-medium leading-4">
+                <span className="block font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Current project</span>
+                <span className="block truncate font-display font-bold leading-4">
                   {currentProject?.name ?? 'Select project'}
                 </span>
               </span>
@@ -584,7 +583,7 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
             <div key={groupLabel || 'home'} className="space-y-px">
               {!collapsed && group.label && (
                 <div className="mb-0.5 flex h-5 items-center gap-1 px-2.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/65">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                     {group.label}
                   </p>
                   {groupCanCollapse ? (
@@ -636,19 +635,19 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
                     onMouseEnter={() => { if (!item.external) router.prefetch(scopedHref) }}
                     onFocus={() => { if (!item.external) router.prefetch(scopedHref) }}
                     className={cn(
-                      'group relative flex min-h-10 items-center gap-2.5 rounded-md py-1.5 text-[13px] font-medium md:min-h-8',
-                      'transition-[background-color,color,transform] duration-150 active:scale-[0.98]',
+                      'group relative flex min-h-10 items-center gap-2.5 border border-transparent py-1.5 text-[13px] font-medium md:min-h-8',
+                      'transition-[background-color,color,border-color] duration-150',
                       collapsed ? 'justify-center px-2' : 'px-3',
                       isActive
-                        ? 'bg-surface-selected text-primary'
-                        : 'text-muted-foreground hover:bg-surface-raised hover:text-foreground',
+                        ? 'border-border bg-flamingo text-ink font-semibold shadow-[2px_2px_0_#1E1E1E] dark:shadow-[2px_2px_0_#FEFEFE]'
+                        : 'text-muted-foreground hover:border-border/40 hover:bg-surface-raised hover:text-foreground',
                       collapsed && groupIndex > 0 && group.items[0] === item && 'mt-2',
                     )}
                   >
                     {pendingHref === scopedHref ? (
-                      <Loader2 className="h-[17px] w-[17px] shrink-0 animate-spin text-primary" />
+                      <Loader2 className="h-[16px] w-[16px] shrink-0 animate-spin" />
                     ) : (
-                      <item.icon className={cn('h-[17px] w-[17px] shrink-0 transition-colors duration-150', isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground')} />
+                      <item.icon className={cn('h-[16px] w-[16px] shrink-0 transition-colors duration-150', isActive ? 'text-ink' : 'text-muted-foreground group-hover:text-foreground')} />
                     )}
                     {!collapsed && <span className="truncate">{item.label}</span>}
                     {itemUnreadCount > 0 ? (
@@ -757,7 +756,7 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
             <button
               type="button"
               className={cn(
-                'account-menu-trigger flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-accent-foreground/20 bg-accent text-[13px] font-bold text-accent-foreground transition-colors hover:bg-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:bg-accent/70',
+                'account-menu-trigger flex h-9 w-9 shrink-0 items-center justify-center rounded-none font-mono text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                 collapsed && 'mx-auto',
               )}
               aria-label={`Open account menu for ${displayName}`}
@@ -908,9 +907,9 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
       {/* ── Desktop sidebar (static flex child, full height from parent) ─ */}
       <aside
         className={cn(
-          'hidden md:flex md:flex-col md:border-r md:border-border/80 md:bg-surface-sidebar',
+          'hidden md:flex md:flex-col md:border-r-[1.2px] md:border-border md:bg-surface-sidebar',
           'transition-[width] duration-300 [transition-timing-function:cubic-bezier(0.25,1,0.5,1)]',
-          collapsed ? 'md:w-[60px]' : 'md:w-[232px]'
+          collapsed ? 'md:w-[60px]' : 'md:w-[236px]'
         )}
       >
         {sidebarContent}

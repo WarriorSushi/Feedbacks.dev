@@ -2,7 +2,6 @@
 
 import * as React from 'react'
 import { AlertCircle, Check, Copy, DollarSign, Footprints, Globe, Terminal } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/hooks/use-toast'
@@ -41,34 +40,40 @@ export function FeedbackTelemetryPanel({
   }
 
   return (
-    <Card className="border-primary/20">
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-          <Terminal className="h-4 w-4 text-primary" />
-          Developer Context & Agent Fix Spec
-        </CardTitle>
-        <Button size="sm" variant="outline" onClick={() => void handleCopySpec()} className="h-8 gap-1.5 text-xs">
+    <section className="v3-os-window overflow-hidden">
+      <div className="v3-os-titlebar">
+        <span className="flex items-center gap-2">
+          <Terminal className="h-3.5 w-3.5" />
+          FLIGHT-RECORDER -&gt; AGENT FIX SPEC
+        </span>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => void handleCopySpec()}
+          className="h-7 gap-1.5 border-[#F386A1] bg-paper px-2.5 font-mono text-[11px] font-bold text-ink hover:bg-flamingo hover:text-ink"
+        >
           {copied ? (
             <>
-              <Check className="h-3.5 w-3.5 text-emerald-600" />
-              Copied spec
+              <Check className="h-3 w-3 text-live" />
+              COPIED SPEC
             </>
           ) : (
             <>
-              <Copy className="h-3.5 w-3.5" />
-              Copy Agent Fix Spec
+              <Copy className="h-3 w-3" />
+              COPY FIX SPEC
             </>
           )}
         </Button>
-      </CardHeader>
-      <CardContent className="space-y-4">
+      </div>
+
+      <div className="space-y-4 bg-card p-5 text-card-foreground">
         {hasCustomer && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 px-3.5 py-2.5 text-xs">
-            <span className="font-medium text-muted-foreground">Customer:</span>
+          <div className="flex flex-wrap items-center gap-2 border border-border bg-surface-raised px-3.5 py-2.5 text-xs">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Customer:</span>
             {customerCompany && <span className="font-semibold text-foreground">{customerCompany}</span>}
             {customerPlan && <Badge variant="outline">{customerPlan}</Badge>}
             {(customerMrrCents || 0) > 0 && (
-              <Badge className="gap-1 bg-emerald-600 text-white hover:bg-emerald-600">
+              <Badge className="gap-1 border-ink bg-live text-paper">
                 <DollarSign className="h-3 w-3" />
                 {formatMrr(customerMrrCents)}/mo MRR
               </Badge>
@@ -80,14 +85,14 @@ export function FeedbackTelemetryPanel({
           <div className="space-y-3">
             {consoleErrors.length > 0 && (
               <div className="space-y-1.5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                <p className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-destructive">
                   <AlertCircle className="h-3.5 w-3.5" />
-                  Console & Runtime Errors ({consoleErrors.length})
+                  Console &amp; Runtime Errors ({consoleErrors.length})
                 </p>
-                <div className="space-y-1 rounded-md border border-rose-500/20 bg-rose-500/5 p-2.5 font-mono text-[11px]">
+                <div className="space-y-1 border border-destructive bg-destructive/5 p-3 font-mono text-[11px]">
                   {consoleErrors.map((err, i) => (
                     <div key={`${err.timestamp}-${i}`} className="break-all leading-5">
-                      <span className="mr-1.5 rounded bg-rose-500/15 px-1 py-0.5 text-[10px] uppercase text-rose-600 dark:text-rose-300">
+                      <span className="mr-1.5 border border-destructive/40 bg-destructive/15 px-1 py-0.5 text-[10px] font-bold uppercase text-destructive">
                         {err.level}
                       </span>
                       <span className="text-foreground">{err.message}</span>
@@ -100,18 +105,18 @@ export function FeedbackTelemetryPanel({
 
             {failedRequests.length > 0 && (
               <div className="space-y-1.5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
+                <p className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-amber-700 dark:text-amber-400">
                   <Globe className="h-3.5 w-3.5" />
                   Failed Network Requests ({failedRequests.length})
                 </p>
-                <div className="space-y-1 rounded-md border bg-muted/30 p-2.5 font-mono text-[11px]">
+                <div className="space-y-1 border border-border bg-surface-raised p-3 font-mono text-[11px]">
                   {failedRequests.map((req, i) => (
                     <div key={`${req.timestamp}-${i}`} className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-foreground">
                         <strong className="mr-1.5">{req.method}</strong>
                         {req.path}
                       </span>
-                      <span className="text-rose-600 dark:text-rose-400">
+                      <span className="font-bold text-destructive">
                         HTTP {req.status || 'ERR'}{req.durationMs ? ` · ${req.durationMs}ms` : ''}
                       </span>
                     </div>
@@ -121,15 +126,15 @@ export function FeedbackTelemetryPanel({
             )}
 
             {breadcrumbs.length > 0 && (
-              <details className="rounded-md border bg-muted/20">
-                <summary className="flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-medium text-muted-foreground">
+              <details className="border border-border bg-surface-soft">
+                <summary className="flex cursor-pointer items-center gap-1.5 px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                   <Footprints className="h-3.5 w-3.5" />
                   User Breadcrumbs ({breadcrumbs.length})
                 </summary>
-                <ol className="space-y-1 border-t px-3 py-2 font-mono text-[11px] text-muted-foreground">
+                <ol className="space-y-1 border-t border-border/40 px-3 py-2 font-mono text-[11px] text-muted-foreground">
                   {breadcrumbs.map((b, i) => (
                     <li key={`${b.timestamp}-${i}`}>
-                      {i + 1}. <span className="text-foreground">[{b.type}]</span> {b.label}
+                      {i + 1}. <span className="font-semibold text-foreground">[{b.type}]</span> {b.label}
                     </li>
                   ))}
                 </ol>
@@ -137,11 +142,11 @@ export function FeedbackTelemetryPanel({
             )}
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">
+          <p className="font-mono text-xs text-muted-foreground">
             No runtime errors or failed network calls were captured on this submission. You can still copy the Agent Fix Spec above for Claude Code or Cursor.
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   )
 }

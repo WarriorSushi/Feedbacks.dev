@@ -39,10 +39,10 @@ function DocsNavigation({ activeSlug, mobile = false }: { activeSlug: string; mo
                 key={page.slug}
                 href={page.slug === 'overview' ? '/docs' : `/docs/${page.slug}`}
                 className={cn(
-                  'block rounded-md px-2.5 py-2 text-sm transition-colors',
+                  'block border-l-2 px-2.5 py-2 text-sm transition-colors',
                   page.slug === activeSlug
-                    ? 'bg-primary/10 font-medium text-primary'
-                    : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                    ? 'border-ink bg-flamingo font-semibold text-ink'
+                    : 'border-transparent text-muted-foreground hover:border-border hover:bg-surface-raised hover:text-foreground',
                 )}
               >
                 {page.title}
@@ -60,32 +60,32 @@ function renderBlock(block: DocsBlock, index: number) {
   if (block.type === 'heading') return <h2 key={block.id} id={block.id} className="scroll-mt-24 border-t pt-8 text-xl font-semibold tracking-tight first:border-0 first:pt-0">{block.title}</h2>
   if (block.type === 'code') return <DocsCodeBlock key={index} {...block} label={`${block.label} · docs ${DOCS_REVISION}`} />
   if (block.type === 'list') return (
-    <ul key={index} className="my-4 max-w-[72ch] space-y-2 text-[15px] leading-7 text-foreground/78">
-      {block.items.map((item) => <li key={item} className="flex gap-3"><span className="mt-[11px] h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />{item}</li>)}
+    <ul key={index} className="my-4 max-w-[72ch] space-y-2 text-[15px] leading-7 text-foreground/80">
+      {block.items.map((item) => <li key={item} className="flex gap-3"><span className="mt-[11px] h-1.5 w-1.5 shrink-0 bg-flamingo border border-border" />{item}</li>)}
     </ul>
   )
   if (block.type === 'steps') return (
-    <ol key={index} className="my-5 max-w-[72ch] divide-y border-y">
+    <ol key={index} className="my-5 max-w-[72ch] divide-y border-y border-border">
       {block.items.map((item, itemIndex) => (
         <li key={item.title} className="grid grid-cols-[28px_minmax(0,1fr)] gap-3 py-4">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{itemIndex + 1}</span>
+          <span className="flex h-7 w-7 items-center justify-center border border-border bg-flamingo font-mono text-xs font-bold text-ink">{itemIndex + 1}</span>
           <div><p className="text-sm font-semibold">{item.title}</p><p className="mt-1 text-sm leading-6 text-muted-foreground">{item.body}</p></div>
         </li>
       ))}
     </ol>
   )
   if (block.type === 'table') return (
-    <div key={index} className="my-6 overflow-x-auto rounded-lg border">
+    <div key={index} className="my-6 overflow-x-auto border border-border shadow-[var(--shadow-card)]">
       <table className="w-full min-w-[560px] border-collapse text-left text-sm">
-        <thead className="bg-muted/60"><tr>{block.columns.map((column) => <th key={column} className="border-b px-4 py-3 font-semibold">{column}</th>)}</tr></thead>
-        <tbody>{block.rows.map((row) => <tr key={row.join('|')} className="border-b last:border-0">{row.map((cell, cellIndex) => <td key={`${cell}-${cellIndex}`} className="px-4 py-3 align-top leading-6 text-foreground/75 first:font-medium first:text-foreground">{cell}</td>)}</tr>)}</tbody>
+        <thead className="bg-surface-raised font-mono text-xs uppercase tracking-[0.06em]"><tr>{block.columns.map((column) => <th key={column} className="border-b border-border px-4 py-3 font-semibold">{column}</th>)}</tr></thead>
+        <tbody>{block.rows.map((row) => <tr key={row.join('|')} className="border-b border-border/30 last:border-0">{row.map((cell, cellIndex) => <td key={`${cell}-${cellIndex}`} className="px-4 py-3 align-top leading-6 text-foreground/80 first:font-medium first:text-foreground">{cell}</td>)}</tr>)}</tbody>
       </table>
     </div>
   )
   const CalloutIcon = block.tone === 'warning' ? TriangleAlert : block.tone === 'success' ? CheckCircle2 : Info
   return (
-    <div key={index} className={cn('my-6 flex max-w-[72ch] gap-3 rounded-lg border p-4', block.tone === 'warning' ? 'border-amber-500/30 bg-amber-500/[0.07]' : block.tone === 'success' ? 'border-emerald-500/30 bg-emerald-500/[0.07]' : 'bg-muted/40')}>
-      <CalloutIcon className={cn('mt-0.5 h-4 w-4 shrink-0', block.tone === 'warning' ? 'text-amber-600 dark:text-amber-400' : block.tone === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 'text-primary')} />
+    <div key={index} className={cn('my-6 flex max-w-[72ch] gap-3 border p-4 shadow-[var(--shadow-card)]', block.tone === 'warning' ? 'border-amber-600 bg-amber-500/10' : block.tone === 'success' ? 'border-live bg-live/10' : 'border-border bg-surface-raised')}>
+      <CalloutIcon className={cn('mt-0.5 h-4 w-4 shrink-0', block.tone === 'warning' ? 'text-amber-600 dark:text-amber-400' : block.tone === 'success' ? 'text-live' : 'text-foreground')} />
       <div><p className="text-sm font-semibold">{block.title}</p><p className="mt-1 text-sm leading-6 text-muted-foreground">{block.body}</p></div>
     </div>
   )
@@ -140,9 +140,9 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
             </div>
             <div className="mt-10 space-y-6">{page.blocks.map(renderBlock)}</div>
 
-            <nav aria-label="Adjacent documentation" className="mt-12 grid gap-3 border-t pt-6 sm:grid-cols-2">
-              {previous ? <Link href={previous.slug === 'overview' ? '/docs' : `/docs/${previous.slug}`} className="group rounded-lg border p-4 hover:bg-accent"><span className="flex items-center gap-1 text-xs text-muted-foreground"><ArrowLeft className="h-3.5 w-3.5" />Previous</span><span className="mt-1 block text-sm font-semibold group-hover:text-primary">{previous.title}</span></Link> : <span />}
-              {next && <Link href={`/docs/${next.slug}`} className="group rounded-lg border p-4 text-right hover:bg-accent"><span className="flex items-center justify-end gap-1 text-xs text-muted-foreground">Next<ArrowRight className="h-3.5 w-3.5" /></span><span className="mt-1 block text-sm font-semibold group-hover:text-primary">{next.title}</span></Link>}
+            <nav aria-label="Adjacent documentation" className="mt-12 grid gap-3 border-t border-border pt-6 sm:grid-cols-2">
+              {previous ? <Link href={previous.slug === 'overview' ? '/docs' : `/docs/${previous.slug}`} className="group border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:bg-flamingo hover:text-ink"><span className="flex items-center gap-1 font-mono text-[11px] uppercase text-muted-foreground group-hover:text-ink/75"><ArrowLeft className="h-3.5 w-3.5" />Previous</span><span className="mt-1 block text-sm font-semibold">{previous.title}</span></Link> : <span />}
+              {next && <Link href={`/docs/${next.slug}`} className="group border border-border bg-card p-4 text-right shadow-[var(--shadow-card)] transition-colors hover:bg-flamingo hover:text-ink"><span className="flex items-center justify-end gap-1 font-mono text-[11px] uppercase text-muted-foreground group-hover:text-ink/75">Next<ArrowRight className="h-3.5 w-3.5" /></span><span className="mt-1 block text-sm font-semibold">{next.title}</span></Link>}
             </nav>
           </main>
 

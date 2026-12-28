@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
 import { readJsonBody } from '@/lib/api-request'
+import { closeFeedbackLoop } from '@/lib/closed-loop'
 import {
   buildAgentFixPacket,
   clusterFeedbackDeterministic,
@@ -277,6 +278,7 @@ type PatchSignalBody = {
   status?: 'open' | 'planned' | 'in_progress' | 'shipped' | 'closed'
   priority?: FeedbackPriority
   external_issue_provider?: 'github' | 'linear' | null
+  external_issue_id?: string | null
   external_issue_url?: string | null
   draft_release_note?: boolean
   release_summary?: string
@@ -307,6 +309,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       }
       if (body.priority) updates.priority = body.priority
       if (body.external_issue_provider !== undefined) updates.external_issue_provider = body.external_issue_provider
+      if (body.external_issue_id !== undefined) updates.external_issue_id = body.external_issue_id
       if (body.external_issue_url !== undefined) updates.external_issue_url = body.external_issue_url
 
       const { data: sig } = await admin
@@ -330,10 +333,33 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       }
     }
 
-    // Cascade status updates to linked feedback items
+    // Closed-loop ship path: mark closed, post public reply, auto-draft release note, notify subscribers safely
+    if (body.status === 'shipped') {
+      const summary = body.release_summary?.trim() || `We just shipped: ${updatedTitle}. Thanks to everyone who reported and upvoted this!`
+      const loopResult = await closeFeedbackLoop({
+        admin,
+        project,
+        signalId: isSynthetic ? null : body.signal_id || null,
+        signal: { id: isSynthetic ? '' : body.signal_id || '', title: updatedTitle, summary },
+        feedbackIds: body.feedback_ids,
+        releaseSummary: summary,
+        draftReleaseNote: body.draft_release_note !== false,
+        actorUserId: user.id,
+      })
+
+      return NextResponse.json({
+        updated: true,
+        drafted_release_note_id: loopResult.draftedReleaseNoteId,
+        closed_feedback_count: loopResult.closedFeedbackIds.length,
+        notifications_sent: loopResult.boardNotificationsSent + loopResult.requesterNotificationsSent,
+        notifications_gated_by_plan: loopResult.notificationsGatedByPlan,
+      })
+    }
+
+    // Non-ship status cascade to linked feedback items
     if (body.status) {
       const mappedFeedbackStatus =
-        body.status === 'shipped' || body.status === 'closed'
+        body.status === 'closed'
           ? 'closed'
           : body.status === 'in_progress'
             ? 'in_progress'
@@ -354,40 +380,9 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       }
     }
 
-    // Optional closed-loop release note draft when shipping
-    let draftedUpdateId: string | null = null
-    if (body.status === 'shipped' && body.draft_release_note) {
-      const summary = body.release_summary?.trim() || `We just shipped: ${updatedTitle}. Thanks to everyone who reported and upvoted this!`
-      const { data: draft } = await admin
-        .from('product_updates')
-        .insert({
-          project_id: project.id,
-          title: `Shipped: ${updatedTitle}`.slice(0, 140),
-          body: summary.slice(0, 4000),
-          status: 'draft',
-          is_visible: true,
-          ctas: [],
-          created_at: now,
-          updated_at: now,
-        })
-        .select('id')
-        .maybeSingle()
-
-      draftedUpdateId = draft?.id || null
-
-      if (Array.isArray(body.feedback_ids) && body.feedback_ids[0]) {
-        await admin.from('feedback_notes').insert({
-          feedback_id: body.feedback_ids[0],
-          user_id: user.id,
-          content: `Shipped: ${summary.slice(0, 1500)}`,
-          is_public: true,
-        })
-      }
-    }
-
     return NextResponse.json({
       updated: true,
-      drafted_release_note_id: draftedUpdateId,
+      drafted_release_note_id: null,
     })
   } catch {
     return NextResponse.json({ error: 'Failed to update signal' }, { status: 500 })

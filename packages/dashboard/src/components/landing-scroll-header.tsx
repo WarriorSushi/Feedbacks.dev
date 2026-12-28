@@ -14,7 +14,7 @@ export function LandingScrollHeader({ children }: { children: React.ReactNode })
   }, [])
 
   return (
-    <header className={cn('landing-header sticky top-0 z-50 border-b border-transparent transition-[background-color,border-color,box-shadow] duration-300', scrolled && 'landing-header-scrolled')}>
+    <header className={cn('landing-header sticky top-0 z-50 transition-shadow duration-150', scrolled && 'landing-header-scrolled')}>
       {children}
     </header>
   )

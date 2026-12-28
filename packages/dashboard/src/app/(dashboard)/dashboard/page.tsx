@@ -275,14 +275,14 @@ export default async function DashboardPage({
             ? 'Your inbox is clear. Recent product signal is below.'
             : 'Connect the project and send one test to start the feedback loop.'}
         meta={selectedProject && (
-          <div className="dashboard-scope-toggle inline-flex items-center rounded-md border bg-surface-raised p-0.5 text-xs" aria-label="Dashboard project scope">
+          <div className="dashboard-scope-toggle inline-flex items-center border border-border bg-surface-raised p-0.5 text-xs" aria-label="Dashboard project scope">
             <Link
               href="/dashboard"
               data-testid="dashboard-current-project-scope"
               aria-current={!showingAllProjects ? 'page' : undefined}
               className={cn(
-                'rounded px-2.5 py-1.5 font-medium transition-colors',
-                !showingAllProjects ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                'px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors',
+                !showingAllProjects ? 'bg-flamingo text-ink' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {selectedProject.name}
@@ -292,8 +292,8 @@ export default async function DashboardPage({
               data-testid="dashboard-all-projects-scope"
               aria-current={showingAllProjects ? 'page' : undefined}
               className={cn(
-                'rounded px-2.5 py-1.5 font-medium transition-colors',
-                showingAllProjects ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                'px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors',
+                showingAllProjects ? 'bg-flamingo text-ink' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               All projects
@@ -349,21 +349,21 @@ export default async function DashboardPage({
       ) : <DashboardRefresher />}
 
       {/* ─── Stat Cards ───────────────────────────────────── */}
-      <div className="grid overflow-hidden rounded-lg border bg-card shadow-[var(--shadow-card)] sm:grid-cols-3">
+      <div className="grid overflow-hidden border border-border bg-card shadow-[var(--shadow-card)] sm:grid-cols-3">
         {statCards.map((stat) => (
-          <Link key={stat.id} href={stat.href} className={cn('block border-b border-border p-4 transition-colors last:border-b-0 hover:bg-surface-raised/55 sm:border-b-0 sm:border-r sm:last:border-r-0', stat.urgent && 'bg-amber-50/55 dark:bg-amber-950/20')}>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <Link key={stat.id} href={stat.href} className={cn('block border-b border-border p-4 transition-colors last:border-b-0 hover:bg-surface-selected/35 sm:border-b-0 sm:border-r sm:last:border-r-0', stat.urgent && 'bg-flamingo/20')}>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                   {stat.label}
                 </p>
                 <p
                   className={cn(
-                    'mt-2 text-xl font-semibold leading-none tabular-nums',
-                    stat.urgent && 'text-amber-600 dark:text-amber-400'
+                    'mt-2 font-display text-2xl font-bold leading-none tabular-nums',
+                    stat.urgent && 'text-foreground'
                   )}
                 >
                   {stat.value}
                 </p>
-                <p className="mt-1.5 text-[11px] text-muted-foreground">{stat.sub}</p>
+                <p className="mt-1.5 font-mono text-[11px] text-muted-foreground">{stat.sub}</p>
           </Link>
         ))}
       </div>
@@ -511,10 +511,10 @@ export default async function DashboardPage({
                             <span className="text-muted-foreground">({pct}%)</span>
                           </span>
                         </div>
-                        <div className="h-1 overflow-hidden rounded-full bg-muted">
+                        <div className="h-1.5 overflow-hidden bg-muted">
                           <div
                             className={cn(
-                              'h-full w-full origin-left rounded-full transition-transform duration-300 [transition-timing-function:var(--ease-out-quart)]',
+                              'h-full w-full origin-left transition-transform duration-300 [transition-timing-function:var(--ease-out-quart)]',
                               typeColorMap[type] || 'bg-zinc-400'
                             )}
                             style={{ transform: `scaleX(${pct / 100})` }}

@@ -26,20 +26,21 @@ function UpvoteButton({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       disabled={loading}
       aria-pressed={voted}
       className={cn(
-        'flex w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-border/80 bg-background px-2 py-2.5 text-sm transition-colors sm:w-[58px]',
+        'flex w-14 shrink-0 flex-col items-center justify-center border border-border px-2 py-2.5 text-sm transition-colors sm:w-[60px]',
         voted
-          ? 'border-primary/35 bg-primary/10 text-primary'
-          : 'text-foreground/72 hover:border-primary/25 hover:text-foreground',
+          ? 'bg-flamingo text-ink shadow-[2px_2px_0_#1E1E1E]'
+          : 'bg-background text-foreground hover:bg-surface-selected',
         loading && 'cursor-not-allowed opacity-60',
       )}
     >
       <ArrowUp className="h-4 w-4" />
-      <span className="mt-1 text-base font-semibold tabular-nums text-foreground">{count}</span>
-      <span className="text-[10px] font-medium text-muted-foreground">votes</span>
+      <span className="mt-1 font-display text-base font-bold tabular-nums">{count}</span>
+      <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.06em] opacity-75">votes</span>
     </button>
   )
 }
@@ -100,28 +101,30 @@ export function BoardFeedbackCard({
     <article
       id={`feedback-${item.id}`}
       className={cn(
-        'border-b border-border/70 py-5 transition-colors last:border-b-0',
-        isExpanded ? 'bg-card/40' : 'hover:bg-card/35',
+        'border-b border-border/35 py-5 transition-colors last:border-b-0',
+        isExpanded ? 'bg-surface-soft px-3' : 'hover:bg-surface-raised/50',
       )}
     >
-      <div className="flex items-start gap-4 px-0 sm:px-0">
+      <div className="flex items-start gap-4">
         <UpvoteButton count={item.vote_count} voted={voted} onClick={onVote} loading={voting} />
 
         <div className="min-w-0 flex-1">
-          <button onClick={onToggle} className="w-full text-left">
-            <h3 className="text-lg font-semibold leading-snug text-foreground">{getTitle(item.message)}</h3>
+          <button type="button" onClick={onToggle} className="w-full text-left">
+            <h3 className="font-display text-lg font-bold leading-snug tracking-[-0.02em] text-foreground">
+              {getTitle(item.message)}
+            </h3>
             {!isExpanded && getDescription(item.message) && (
-              <p className="mt-2 max-w-3xl text-sm leading-7 text-foreground/68">
+              <p className="mt-1.5 max-w-3xl text-sm leading-6 text-muted-foreground">
                 {getDescription(item.message)}
               </p>
             )}
           </button>
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
+          <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-2 font-mono text-[11px] text-muted-foreground">
             {type && (
               <span
                 className={cn(
-                  'inline-flex rounded-md border px-2 py-0.5 font-medium',
+                  'inline-flex border px-2 py-0.5 font-semibold uppercase tracking-[0.04em]',
                   type.tone,
                 )}
               >
@@ -130,14 +133,14 @@ export function BoardFeedbackCard({
             )}
             <span
               className={cn(
-                'inline-flex rounded-md border px-2 py-0.5 font-medium',
+                'inline-flex border px-2 py-0.5 font-semibold uppercase tracking-[0.04em]',
                 status.tone,
               )}
             >
               {status.label}
             </span>
             {replyCount > 0 && (
-              <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
+              <span className="inline-flex items-center gap-1 font-semibold text-foreground">
                 <MessageSquareQuote className="h-3.5 w-3.5" />
                 {replyCount} {replyCount === 1 ? 'team reply' : 'team replies'}
               </span>
@@ -145,26 +148,29 @@ export function BoardFeedbackCard({
             <span>{relativeTime(item.created_at)}</span>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
+          <div className="mt-3 flex flex-wrap items-center gap-4 font-mono text-xs">
             <button
+              type="button"
               onClick={onToggle}
-              className="font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="font-semibold text-muted-foreground transition-colors hover:text-foreground hover:underline"
             >
               {isExpanded ? 'Collapse thread' : threadLabel}
             </button>
             <button
+              type="button"
               onClick={onOpenReport}
               className="inline-flex items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
-              <ShieldAlert className="h-4 w-4" />
+              <ShieldAlert className="h-3.5 w-3.5" />
               Report post
             </button>
             {canWatchUpdates && (
               <button
+                type="button"
                 onClick={onToggleWatch}
                 className={cn(
-                  'font-medium transition-colors',
-                  watched ? 'text-primary hover:text-primary/80' : 'text-muted-foreground hover:text-foreground',
+                  'font-semibold transition-colors',
+                  watched ? 'text-live' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 {watched ? 'Watching' : 'Watch updates'}
@@ -173,9 +179,9 @@ export function BoardFeedbackCard({
           </div>
 
           {isExpanded && (
-            <div className="mt-4 space-y-4 border-t border-border/70 pt-4">
+            <div className="mt-4 space-y-4 border-t border-border/35 pt-4">
               {details && (
-                <p className="whitespace-pre-wrap text-sm leading-7 text-foreground/80">
+                <p className="whitespace-pre-wrap text-sm leading-7 text-foreground/85">
                   {details}
                 </p>
               )}
@@ -185,17 +191,17 @@ export function BoardFeedbackCard({
                   {comments.map((comment) => (
                     <div
                       key={comment.id}
-                      className="rounded-xl border border-border/70 bg-background px-4 py-4 shadow-sm"
+                      className="border border-border bg-card px-4 py-4 shadow-[2px_2px_0_oklch(var(--border))]"
                     >
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      <div className="flex items-center justify-between gap-3 font-mono">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-foreground">
                           Team reply
                         </p>
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-[11px] text-muted-foreground">
                           {relativeTime(comment.created_at)}
                         </span>
                       </div>
-                      <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-foreground/80">
+                      <p className="mt-2.5 whitespace-pre-wrap text-sm leading-7 text-foreground/85">
                         {comment.content}
                       </p>
                     </div>
@@ -204,13 +210,13 @@ export function BoardFeedbackCard({
               )}
 
               {canModerate && (
-                <div className="space-y-3 rounded-xl border border-border/70 bg-background px-4 py-4 shadow-sm">
+                <div className="space-y-3 border border-border bg-card px-4 py-4">
                   <div className="flex flex-wrap items-center gap-3">
                     <select
                       aria-label="Update status"
                       value={item.status}
                       onChange={(event) => onStatusChange(event.target.value)}
-                      className="h-9 rounded-lg border border-border bg-card px-3 text-sm"
+                      className="h-9 rounded-none border border-border bg-background px-3 font-mono text-xs"
                     >
                       {Object.entries(statusConfig).map(([value, config]) => (
                         <option key={value} value={value}>
@@ -219,8 +225,9 @@ export function BoardFeedbackCard({
                       ))}
                     </select>
                     <button
+                      type="button"
                       onClick={onHide}
-                      className="text-sm font-medium text-destructive transition-colors hover:text-destructive/80"
+                      className="font-mono text-xs font-semibold text-destructive transition-colors hover:underline"
                     >
                       Hide from board
                     </button>
@@ -231,16 +238,17 @@ export function BoardFeedbackCard({
                     onChange={(event) => onReplyDraftChange(event.target.value)}
                     aria-label="Public reply"
                     rows={3}
-                    className="min-h-[112px] w-full rounded-lg border border-border bg-card px-3 py-2.5 text-sm"
+                    className="min-h-[112px] w-full rounded-none border border-border bg-background px-3 py-2.5 text-sm"
                     placeholder="Share a public update or clarify the plan."
                     aria-invalid={Boolean(actionError)}
                   />
                   {actionError && <p role="alert" className="text-xs font-medium text-destructive">{actionError}</p>}
                   <button
+                    type="button"
                     onClick={onReplySubmit}
                     disabled={busy || replyDraft.trim().length === 0}
                     className={cn(
-                      'rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background transition hover:opacity-90',
+                      'border border-border bg-primary px-4 py-2 font-mono text-xs font-bold uppercase tracking-[0.06em] text-primary-foreground transition hover:bg-flamingo hover:text-ink',
                       (busy || replyDraft.trim().length === 0) && 'cursor-not-allowed opacity-60',
                     )}
                   >

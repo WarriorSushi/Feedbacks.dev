@@ -31,11 +31,11 @@ export default async function BoardsPage({
   const authHref = `${publicEnv.NEXT_PUBLIC_APP_ORIGIN}/auth`
 
   return (
-    <div className="board-directory-shell min-h-screen bg-[linear-gradient(180deg,_oklch(var(--background))_0%,_oklch(var(--muted))_100%)]">
-      <header className="border-b bg-background/85 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
+    <div className="board-directory-shell min-h-screen bg-background text-foreground">
+      <header className="landing-header sticky top-0 z-40">
+        <div className="mx-auto flex h-12 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="font-bold transition-opacity active:opacity-70">
-            <BrandWordmark className="text-lg" priority />
+            <BrandWordmark className="text-base" priority />
           </Link>
           <div className="flex items-center gap-2">
             <Link href={authHref}>
@@ -44,7 +44,7 @@ export default async function BoardsPage({
               </Button>
             </Link>
             <Link href={authHref}>
-              <Button size="sm" className="font-semibold">
+              <Button size="sm" className="font-mono text-xs uppercase tracking-[0.06em]">
                 Create board
                 <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
               </Button>

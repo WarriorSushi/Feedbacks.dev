@@ -1,0 +1,217 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import {
+  notifyPublicBoardSubscribersOfStatusChange,
+  notifyRequestersOfShippedFeedback,
+} from './notifications'
+import { publicEnv } from './public-env'
+import type { Feedback, FeedbackSignal, Project } from './types'
+import type { ParsedClosedIssue } from './closed-loop-webhooks'
+
+export {
+  verifyLinearWebhookSignature,
+  verifyGitHubWebhookSignature,
+  parseLinearClosedIssue,
+  parseGitHubClosedIssue,
+  type ParsedClosedIssue,
+} from './closed-loop-webhooks'
+
+/**
+ * Safely match feedback_signals linked to a Linear or GitHub issue using parameterized
+ * queries (no raw `.or()` string interpolation of untrusted payloads).
+ */
+export async function findSignalsForExternalIssue(
+  admin: SupabaseClient,
+  issue: ParsedClosedIssue,
+): Promise<FeedbackSignal[]> {
+  const seen = new Map<string, FeedbackSignal>()
+
+  if (issue.issueId) {
+    const { data } = await admin
+      .from('feedback_signals')
+      .select('*')
+      .eq('external_issue_provider', issue.provider)
+      .eq('external_issue_id', issue.issueId)
+      .limit(20)
+    for (const row of (data || []) as FeedbackSignal[]) {
+      seen.set(row.id, row)
+    }
+  }
+
+  if (issue.issueUrl) {
+    const { data } = await admin
+      .from('feedback_signals')
+      .select('*')
+      .eq('external_issue_provider', issue.provider)
+      .eq('external_issue_url', issue.issueUrl)
+      .limit(20)
+    for (const row of (data || []) as FeedbackSignal[]) {
+      seen.set(row.id, row)
+    }
+  }
+
+  return Array.from(seen.values())
+}
+
+export interface CloseLoopResult {
+  closedFeedbackIds: string[]
+  draftedReleaseNoteId: string | null
+  publicReplyPosted: boolean
+  boardNotificationsSent: number
+  requesterNotificationsSent: number
+  notificationsGatedByPlan: boolean
+}
+
+/**
+ * Unified Closed-Loop Execution Engine:
+ * 1) Marks signal `shipped` + linked feedback `closed` with `resolved_at`
+ * 2) Posts an official public team reply on the primary item
+ * 3) Optionally auto-drafts a What's New release note (`product_updates`)
+ * 4) Safely notifies public-board subscribers & requesters (Pro server-side entitlement gated,
+ *    zero plaintext email addresses returned).
+ */
+export async function closeFeedbackLoop(input: {
+  admin: SupabaseClient
+  project: Pick<Project, 'id' | 'name' | 'owner_user_id'>
+  signal?: Pick<FeedbackSignal, 'id' | 'title' | 'summary'> | null
+  signalId?: string | null
+  feedbackIds?: string[]
+  releaseSummary: string
+  draftReleaseNote?: boolean
+  actorUserId?: string | null
+}): Promise<CloseLoopResult> {
+  const now = new Date().toISOString()
+  const signalId = input.signal?.id || input.signalId || null
+  const isPersistedSignal = Boolean(signalId && !signalId.startsWith('live-'))
+  const summary = input.releaseSummary.trim().slice(0, 1800)
+
+  let signalTitle = input.signal?.title || 'Product update'
+  if (isPersistedSignal && signalId) {
+    const { data: updatedSig } = await input.admin
+      .from('feedback_signals')
+      .update({ status: 'shipped', shipped_at: now, updated_at: now })
+      .eq('id', signalId)
+      .eq('project_id', input.project.id)
+      .select('id, title')
+      .maybeSingle()
+    if (updatedSig?.title) signalTitle = updatedSig.title
+  }
+
+  // Fetch target feedback items before updating so we preserve oldStatus & requester emails
+  let targetItems: Array<Pick<Feedback, 'id' | 'message' | 'status' | 'email' | 'is_public'>> = []
+  if (isPersistedSignal && signalId) {
+    const { data } = await input.admin
+      .from('feedback')
+      .select('id, message, status, email, is_public')
+      .eq('signal_id', signalId)
+      .eq('project_id', input.project.id)
+      .limit(100)
+    targetItems = (data || []) as typeof targetItems
+  }
+
+  if (Array.isArray(input.feedbackIds) && input.feedbackIds.length > 0) {
+    const { data } = await input.admin
+      .from('feedback')
+      .select('id, message, status, email, is_public')
+      .in('id', input.feedbackIds)
+      .eq('project_id', input.project.id)
+      .limit(100)
+    const seen = new Set(targetItems.map((i) => i.id))
+    for (const row of (data || []) as typeof targetItems) {
+      if (!seen.has(row.id)) targetItems.push(row)
+    }
+  }
+
+  const closedFeedbackIds = targetItems.map((item) => item.id)
+  if (closedFeedbackIds.length > 0) {
+    await input.admin
+      .from('feedback')
+      .update({ status: 'closed', resolved_at: now, updated_at: now })
+      .in('id', closedFeedbackIds)
+      .eq('project_id', input.project.id)
+  }
+
+  let publicReplyPosted = false
+  if (closedFeedbackIds.length > 0 && summary) {
+    const { error: noteErr } = await input.admin.from('feedback_notes').insert({
+      feedback_id: closedFeedbackIds[0],
+      user_id: input.actorUserId || input.project.owner_user_id,
+      content: `Shipped: ${summary}`,
+      is_public: true,
+    })
+    publicReplyPosted = !noteErr
+  }
+
+  let draftedReleaseNoteId: string | null = null
+  if (input.draftReleaseNote) {
+    const { data: draft } = await input.admin
+      .from('product_updates')
+      .insert({
+        project_id: input.project.id,
+        title: `Shipped: ${signalTitle}`.slice(0, 140),
+        body: summary.slice(0, 4000),
+        status: 'draft',
+        is_visible: true,
+        ctas: [],
+        created_at: now,
+        updated_at: now,
+      })
+      .select('id')
+      .maybeSingle()
+    draftedReleaseNoteId = draft?.id || null
+  }
+
+  // Safe voter & requester notifications (Pro-entitled on the server, never leaking emails)
+  let boardNotificationsSent = 0
+  let boardUrl: string | null = null
+  const { data: board } = await input.admin
+    .from('public_board_settings')
+    .select('id, slug, title, display_name, enabled')
+    .eq('project_id', input.project.id)
+    .maybeSingle()
+
+  if (board?.enabled && board.slug) {
+    boardUrl = `${publicEnv.NEXT_PUBLIC_APP_ORIGIN}/p/${board.slug}`
+    const publicItems = targetItems.filter((item) => item.is_public && item.status !== 'closed').slice(0, 10)
+    const boardResults = await Promise.allSettled(
+      publicItems.map((item) =>
+        notifyPublicBoardSubscribersOfStatusChange({
+          board: {
+            id: board.id,
+            slug: board.slug,
+            title: board.title,
+            display_name: board.display_name,
+          },
+          feedback: { id: item.id, message: item.message, status: 'closed' },
+          oldStatus: item.status,
+          newStatus: 'shipped',
+          actorUserId: input.actorUserId || input.project.owner_user_id,
+        }),
+      ),
+    )
+    for (const r of boardResults) {
+      if (r.status === 'fulfilled') boardNotificationsSent += r.value.sent
+    }
+  }
+
+  const requesterEmails = targetItems
+    .map((item) => item.email)
+    .filter((email): email is string => Boolean(email))
+
+  const requesterResult = await notifyRequestersOfShippedFeedback({
+    projectOwnerUserId: input.project.owner_user_id,
+    projectName: input.project.name,
+    title: signalTitle,
+    releaseSummary: summary,
+    recipientEmails: requesterEmails,
+    boardUrl,
+  })
+
+  return {
+    closedFeedbackIds,
+    draftedReleaseNoteId,
+    publicReplyPosted,
+    boardNotificationsSent,
+    requesterNotificationsSent: requesterResult.sent,
+    notificationsGatedByPlan: requesterResult.gated,
+  }
+}

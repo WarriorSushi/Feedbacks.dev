@@ -577,3 +577,61 @@ export async function sendDailyFeedbackDigest(userId: string, windowStart: strin
     return { sent: false as const, count: 0 }
   }
 }
+
+/**
+ * Safely notify feedback requesters when a signal or feedback item ships.
+ * Strictly enforces Pro server-side entitlement on the project owner and
+ * returns only aggregate delivery counts (never plaintext recipient emails).
+ */
+export async function notifyRequestersOfShippedFeedback(input: {
+  projectOwnerUserId: string
+  projectName: string
+  title: string
+  releaseSummary: string
+  recipientEmails: string[]
+  boardUrl?: string | null
+}): Promise<{ sent: number; gated: boolean }> {
+  if (!isEmailEnabled()) return { sent: 0, gated: false }
+  const entitled = await canUserReceiveEmailAlerts(input.projectOwnerUserId)
+  if (!entitled) return { sent: 0, gated: true }
+
+  const uniqueEmails = Array.from(
+    new Set(
+      input.recipientEmails
+        .map((email) => email.trim().toLowerCase())
+        .filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)),
+    ),
+  ).slice(0, 50)
+
+  if (uniqueEmails.length === 0) return { sent: 0, gated: false }
+
+  const safeProjectName = escapeEmailHtml(input.projectName)
+  const safeTitle = escapeEmailHtml(input.title)
+  const safeSummary = escapeEmailHtml(input.releaseSummary)
+  const safeBoardUrl = input.boardUrl ? escapeEmailHtml(input.boardUrl) : null
+
+  const subject = `[${input.projectName}] Shipped: ${input.title.slice(0, 90)}`
+  const text = [
+    `Good news from ${input.projectName}.`,
+    `An item you reported or requested has shipped: ${input.title}`,
+    '',
+    input.releaseSummary,
+    safeBoardUrl ? `\nView updates: ${input.boardUrl}` : '',
+  ].join('\n').trim()
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1E1E1E;">
+      <p style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #03AA5C; margin: 0 0 8px;">Shipped</p>
+      <h2 style="margin: 0 0 12px; font-size: 22px; line-height: 1.25;">${safeTitle}</h2>
+      <p style="margin: 0 0 16px; color: #3D3D3D;">${safeSummary}</p>
+      <p style="margin: 0 0 20px; font-size: 13px; color: #666666;">Thanks for sharing feedback with <strong>${safeProjectName}</strong>.</p>
+      ${safeBoardUrl ? `<p style="margin: 0;"><a href="${safeBoardUrl}" style="display:inline-block;padding:10px 16px;background:#1E1E1E;color:#FEFEFE;text-decoration:none;font-weight:700;font-size:13px;">View public roadmap</a></p>` : ''}
+    </div>
+  `
+
+  const settled = await Promise.allSettled(
+    uniqueEmails.map((to) => sendResendEmail({ to, subject, text, html })),
+  )
+  const sent = settled.filter((r) => r.status === 'fulfilled' && r.value === true).length
+  return { sent, gated: false }
+}

@@ -5,8 +5,9 @@ import Link from 'next/link'
 import { Menu } from 'lucide-react'
 
 const links = [
-  ['#product', 'Product'],
-  ['#setup', 'Install'],
+  ['#fb-os-desktop', 'Signals'],
+  ['#install', 'Remote MCP'],
+  ['#pricing-calculator', 'Calculator'],
   ['#pricing', 'Pricing'],
   ['/early-access', 'Join the Early Adopter Programme'],
   ['/docs', 'Docs'],
@@ -18,9 +19,25 @@ export function LandingMobileMenu() {
 
   return (
     <details ref={detailsRef} className="relative lg:hidden">
-      <summary className="inline-flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-md text-sm font-medium hover:bg-accent sm:w-auto sm:px-2"><Menu className="h-4 w-4 sm:hidden" /><span className="sr-only sm:not-sr-only">Menu</span></summary>
-      <nav className="absolute right-0 top-11 z-50 grid min-w-44 gap-1 rounded-lg border bg-popover p-2 shadow-[var(--shadow-float)]" aria-label="Mobile navigation">
-        {links.map(([href, label]) => <Link key={href} onClick={close} className="flex min-h-11 items-center rounded-md px-3 text-sm hover:bg-accent" href={href} prefetch={href === '/docs' ? false : undefined}>{label}</Link>)}
+      <summary className="inline-flex h-7 w-7 cursor-pointer list-none items-center justify-center border border-border bg-background text-xs font-mono font-semibold hover:bg-flamingo hover:text-ink sm:w-auto sm:px-2.5">
+        <Menu className="h-3.5 w-3.5 sm:hidden" />
+        <span className="sr-only sm:not-sr-only">MENU</span>
+      </summary>
+      <nav
+        className="absolute right-0 top-9 z-50 grid min-w-48 border-[1.2px] border-ink bg-paper p-1 shadow-[4px_4px_0_#1E1E1E] dark:border-border dark:bg-card"
+        aria-label="Mobile navigation"
+      >
+        {links.map(([href, label]) => (
+          <Link
+            key={href}
+            onClick={close}
+            className="flex min-h-9 items-center px-3 font-mono text-xs font-medium text-foreground hover:bg-flamingo hover:text-ink"
+            href={href}
+            prefetch={href === '/docs' ? false : undefined}
+          >
+            {label}
+          </Link>
+        ))}
       </nav>
     </details>
   )
