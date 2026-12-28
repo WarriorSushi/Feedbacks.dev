@@ -574,7 +574,7 @@ export function CustomizeTab({
                   </div>
                   <div className="mt-2.5 flex items-center justify-between gap-2 font-mono text-[10px]">
                     <span className="text-lapis">{template.bestFor}</span>
-                    <span className="border border-border/70 px-1.5 py-0.5 uppercase text-muted-foreground">
+                    <span className="shrink-0 whitespace-nowrap border border-border/70 px-1.5 py-0.5 uppercase text-muted-foreground">
                       {template.config.buttonStyle}
                     </span>
                   </div>
@@ -749,7 +749,7 @@ export function CustomizeTab({
                     </div>
                     <div className="space-y-2 sm:col-span-2">
                       <Label>Launcher button style</Label>
-                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                         {WIDGET_BUTTON_STYLES.map((styleOpt) => {
                           const active = (config.buttonStyle || 'pill') === styleOpt.id
                           return (
@@ -767,7 +767,7 @@ export function CustomizeTab({
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-xs font-semibold text-foreground">{styleOpt.label}</span>
                                 <span
-                                  className={`h-3.5 w-6 border ${
+                                  className={`h-3.5 w-6 shrink-0 border ${
                                     styleOpt.id === 'pill'
                                       ? 'rounded-full border-transparent bg-primary'
                                       : styleOpt.id === 'rounded'
