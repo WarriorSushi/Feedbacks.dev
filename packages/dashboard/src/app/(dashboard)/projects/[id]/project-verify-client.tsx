@@ -300,7 +300,7 @@ export function ProjectVerifyClient({
               interactive
               size={58}
               className="shrink-0"
-              label="Celebrating mascot with starry eyes"
+              label="Celebrating mascot"
             />
             <div>
               <p className="font-semibold text-foreground">Test feedback arrived from your product. Make the form yours.</p>

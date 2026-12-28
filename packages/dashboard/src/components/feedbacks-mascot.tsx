@@ -39,104 +39,484 @@ const INTERACTIVE_CYCLE: MascotMood[] = [
   'success',
 ]
 
-// Pixel-art circular border mask on a 32x32 grid (center 15.5, 15.5, r=14.5)
-// Drawn with crisp integer pixel rects so it matches the retro pixel-art identity 1:1.
-const CIRCLE_ROWS: ReadonlyArray<{ y: number; x: number; w: number }> = [
-  { y: 1, x: 11, w: 10 },
-  { y: 2, x: 8, w: 16 },
-  { y: 3, x: 6, w: 20 },
-  { y: 4, x: 5, w: 22 },
-  { y: 5, x: 4, w: 24 },
-  { y: 6, x: 3, w: 26 },
-  { y: 7, x: 3, w: 26 },
-  { y: 8, x: 2, w: 28 },
-  { y: 9, x: 2, w: 28 },
-  { y: 10, x: 2, w: 28 },
-  { y: 11, x: 1, w: 30 },
-  { y: 12, x: 1, w: 30 },
-  { y: 13, x: 1, w: 30 },
-  { y: 14, x: 1, w: 30 },
-  { y: 15, x: 1, w: 30 },
-  { y: 16, x: 1, w: 30 },
-  { y: 17, x: 1, w: 30 },
-  { y: 18, x: 1, w: 30 },
-  { y: 19, x: 1, w: 30 },
-  { y: 20, x: 1, w: 30 },
-  { y: 21, x: 2, w: 28 },
-  { y: 22, x: 2, w: 28 },
-  { y: 23, x: 2, w: 28 },
-  { y: 24, x: 3, w: 26 },
-  { y: 25, x: 3, w: 26 },
-  { y: 26, x: 4, w: 24 },
-  { y: 27, x: 5, w: 22 },
-  { y: 28, x: 6, w: 20 },
-  { y: 29, x: 8, w: 16 },
-  { y: 30, x: 11, w: 10 },
-]
-
-const INNER_ROWS: ReadonlyArray<{ y: number; x: number; w: number }> = [
-  { y: 3, x: 11, w: 10 },
-  { y: 4, x: 8, w: 16 },
-  { y: 5, x: 7, w: 18 },
-  { y: 6, x: 5, w: 22 },
-  { y: 7, x: 5, w: 22 },
-  { y: 8, x: 4, w: 24 },
-  { y: 9, x: 4, w: 24 },
-  { y: 10, x: 4, w: 24 },
-  { y: 11, x: 3, w: 26 },
-  { y: 12, x: 3, w: 26 },
-  { y: 13, x: 3, w: 26 },
-  { y: 14, x: 3, w: 26 },
-  { y: 15, x: 3, w: 26 },
-  { y: 16, x: 3, w: 26 },
-  { y: 17, x: 3, w: 26 },
-  { y: 18, x: 3, w: 26 },
-  { y: 19, x: 3, w: 26 },
-  { y: 20, x: 3, w: 26 },
-  { y: 21, x: 4, w: 24 },
-  { y: 22, x: 4, w: 24 },
-  { y: 23, x: 4, w: 24 },
-  { y: 24, x: 5, w: 22 },
-  { y: 25, x: 5, w: 22 },
-  { y: 26, x: 7, w: 18 },
-  { y: 27, x: 8, w: 16 },
-  { y: 28, x: 11, w: 10 },
-]
-
+// Exact feedbacks.dev brand palette
 const PINK = '#F386A1'
 const PINK_LIGHT = '#FAB2C4'
-const PINK_DEEP = '#C95A78'
-const BLUSH = '#7F3F54'
+const PINK_DEEP = '#D95B7A'
 const BODY_DARK = '#1C1D20'
+const BODY_SHADOW = '#0D0E10'
+const BODY_HIGHLIGHT = '#28292E'
 const LAPIS = '#346BCB'
 const LAPIS_LIGHT = '#83A4DD'
 const SAGE = '#03AA5C'
 const TOPAZ = '#F2CA2C'
 const PAPER = '#F8F8F2'
 
-function PixelDot({ x, y, size = 3, fill = PINK }: { x: number; y: number; size?: number; fill?: string }) {
-  if (size <= 2) {
-    return <rect x={x} y={y} width={size} height={size} fill={fill} />
+type SquashLevel = -2 | -1 | 0 | 1 | 2
+
+type ScanRow = { y: number; x: number; w: number }
+type BodyGeometry = { outer: ScanRow[]; inner: ScanRow[]; topY: number; bottomY: number }
+
+/**
+ * Generates crisp integer-pixel circular / squashed-elliptical scanlines anchored
+ * to the ground line (y = 31) so squash-and-stretch preserves volume and weight.
+ */
+function buildPixelCircle(rx: number, ry: number, bottomY = 31): BodyGeometry {
+  const cx = 16
+  const cy = bottomY - ry
+  const outer: ScanRow[] = []
+  const inner: ScanRow[] = []
+  const minY = Math.floor(cy - ry)
+  const maxY = Math.ceil(cy + ry)
+
+  for (let y = minY; y < maxY; y++) {
+    const dy = y + 0.5 - cy
+    const ny = dy / ry
+    if (ny * ny > 1) continue
+    const halfOuter = Math.round(rx * Math.sqrt(Math.max(0, 1 - ny * ny)))
+    if (halfOuter > 0) {
+      outer.push({ y, x: cx - halfOuter, w: halfOuter * 2 })
+    }
+
+    const innerRy = Math.max(2, ry - 2)
+    const innerRx = Math.max(2, rx - 2)
+    const iny = dy / innerRy
+    if (iny * iny <= 1) {
+      const halfInner = Math.round(innerRx * Math.sqrt(Math.max(0, 1 - iny * iny)))
+      if (halfInner > 0) {
+        inner.push({ y, x: cx - halfInner, w: halfInner * 2 })
+      }
+    }
   }
-  return (
-    <g>
-      <rect x={x + 1} y={y} width={size - 2} height={size} fill={fill} />
-      <rect x={x} y={y + 1} width={size} height={size - 2} fill={fill} />
-    </g>
-  )
+
+  return {
+    outer,
+    inner,
+    topY: outer[0]?.y ?? 1,
+    bottomY,
+  }
 }
 
-function FloatingHand({
-  cx,
-  cy,
-  className,
-}: {
-  cx: number
-  cy: number
-  className?: string
-}) {
+const BODY_SHAPES: Record<SquashLevel, BodyGeometry> = {
+  [-2]: buildPixelCircle(13, 17, 31), // Peak jump stretch
+  [-1]: buildPixelCircle(14, 16, 31), // Liftoff / rebound stretch
+  [0]: buildPixelCircle(15, 15, 31),  // Exact circular logo mark
+  [1]: buildPixelCircle(16, 13.5, 31), // Soft anticipation / settle
+  [2]: buildPixelCircle(17, 12, 31),  // Deep squash / landing impact
+}
+
+type FrameState = {
+  // Body motion & squash-stretch
+  bx?: number
+  by?: number
+  sq?: SquashLevel
+  // Whole-face offset (bar + two dots move together for glances & follow-through)
+  fx?: number
+  fy?: number
+  // Bar modulation (STILL strictly 1 pill bar)
+  barW?: number
+  barH?: number
+  barDx?: number
+  barDy?: number
+  barTilt?: -1 | 0 | 1
+  barCurve?: -1 | 0 | 1
+  barColor?: string
+  // Dot 1 & Dot 2 modulation (STILL strictly 2 dots)
+  d1Dx?: number
+  d1Dy?: number
+  d1H?: 1 | 2 | 4 | 5
+  d1Color?: string
+  d2Dx?: number
+  d2Dy?: number
+  d2H?: 1 | 2 | 4 | 5
+  d2Color?: string
+  // Orbital loading phase (0..11): bends bar + 2 dots around circular inner track
+  orbit?: number
+  // Detached floating pixel hands [x, y]
+  hL?: [number, number] | null
+  hR?: [number, number] | null
+  // Prop & FX phase index
+  fxStep?: number
+  // Flash accents (sparkles, shock ticks, etc.)
+  burst?: 'sparkle1' | 'sparkle2' | 'sparkle3' | 'shock' | 'lock' | null
+}
+
+type KeyframeStep = readonly [ticks: number, state: FrameState]
+
+type SceneDefinition = {
+  steps: readonly KeyframeStep[]
+  still: FrameState
+  hasProps?: boolean
+  propKind?:
+    | 'thinking'
+    | 'umbrella'
+    | 'typing'
+    | 'radar'
+    | 'megaphone'
+    | 'mechanic'
+    | 'host'
+    | 'librarian'
+    | 'navigator'
+    | 'gift'
+    | 'billing'
+    | 'none'
+}
+
+const FPS = 12
+
+const SCENES: Record<MascotMood, SceneDefinition> = {
+  // Calm logo rest -> crisp double blink -> curious glance right & left -> settle
+  idle: {
+    still: {},
+    steps: [
+      [14, {}],
+      [2, { d1H: 1, d2H: 1, barH: 3, fy: 1 }],
+      [4, {}],
+      [2, { d1H: 1, d2H: 1, barH: 3, fy: 1 }],
+      [12, {}],
+      [2, { fx: 1, d1Dy: -1 }],
+      [8, { fx: 2 }],
+      [2, { fx: 2, d1H: 1, d2H: 1 }],
+      [4, { fx: 1 }],
+      [2, { fx: -1, d2Dy: -1 }],
+      [8, { fx: -2 }],
+      [3, { fx: 0, sq: 1, fy: 1 }],
+      [2, { fx: 0, sq: 0 }],
+    ],
+  },
+
+  // Anticipation squash -> cheerful hop -> land squash -> 3-beat waving hand + happy bar arc
+  hello: {
+    hasProps: true,
+    still: { barCurve: 1, hR: [35, 11] },
+    steps: [
+      [5, { hR: [35, 18] }],
+      [2, { sq: 1, fy: 1, hR: [35, 20] }],
+      [2, { by: -3, sq: -1, fy: -1, d1Dy: -1, hR: [36, 10] }],
+      [3, { by: -4, sq: -1, fy: -1, d1Dy: -1, d2Dy: -1, barCurve: 1, hR: [37, 8] }],
+      [2, { by: 0, sq: 2, fy: 2, barCurve: 1, hR: [35, 13] }],
+      [2, { by: 0, sq: -1, fy: 0, barCurve: 1, hR: [36, 9] }],
+      // 3 crisp wave beats
+      [2, { barCurve: 1, fx: 1, hR: [37, 8] }],
+      [2, { barCurve: 1, fx: 1, d1Dy: -1, hR: [34, 10] }],
+      [2, { barCurve: 1, fx: 1, d2Dy: -1, hR: [38, 8] }],
+      [2, { barCurve: 1, fx: 1, d1H: 1, d2H: 1, hR: [35, 10] }],
+      [2, { barCurve: 1, fx: 1, hR: [38, 8] }],
+      [2, { barCurve: 1, fx: 0, hR: [34, 11] }],
+      [2, { sq: 1, fy: 1, hR: [35, 16] }],
+      [8, { hR: [35, 18] }],
+    ],
+  },
+
+  // Joyful rhythmic double-bounce with out-of-phase musical dot hops & curved pill bar
+  happy: {
+    hasProps: true,
+    still: { by: -2, barCurve: 1, d1Dy: -1, burst: 'sparkle1' },
+    steps: [
+      [4, { barCurve: 1 }],
+      [2, { sq: 1, fy: 1, barCurve: 1 }],
+      [2, { by: -3, sq: -1, barCurve: 1, d1Dy: -2, d2Dy: 0 }],
+      [3, { by: -4, sq: -1, barCurve: 1, d1Dy: -1, d2Dy: -2, burst: 'sparkle1' }],
+      [2, { by: 0, sq: 2, fy: 2, barCurve: 1, barW: 14 }],
+      [2, { by: -4, sq: -2, barCurve: 1, d1Dy: -2, d2Dy: -1, burst: 'sparkle2' }],
+      [3, { by: -5, sq: -1, barCurve: 1, d1Dy: -1, d2Dy: -2, burst: 'sparkle3' }],
+      [2, { by: 0, sq: 2, fy: 2, barCurve: 1 }],
+      [2, { by: 0, sq: -1, fy: 0, barCurve: 1 }],
+      [2, { barCurve: 1, d1H: 1, d2H: 1 }],
+      [8, { barCurve: 1 }],
+    ],
+  },
+
+  // Glance -> cheeky squash lean -> right dot snaps to horizontal wink dash -> spring pop
+  wink: {
+    still: { bx: 1, barTilt: 1, barCurve: 1, d2H: 1, d1Dy: -1 },
+    steps: [
+      [8, {}],
+      [2, { fx: 1 }],
+      [2, { bx: 1, sq: 1, fy: 1, fx: 1 }],
+      [3, { bx: 1, sq: 0, barTilt: 1, barCurve: 1, d2H: 1, d1Dy: -1, d1Color: PINK_LIGHT }],
+      [7, { bx: 1, barTilt: 1, barCurve: 1, d2H: 1, d1Dy: -1 }],
+      [2, { bx: 0, sq: -1, d2H: 5, d2Color: PINK_LIGHT, d1Dy: 0 }],
+      [2, { sq: 1, fy: 1 }],
+      [8, {}],
+    ],
+  },
+
+  // Lean back -> bar & dots shift up-right -> sequential dot pulse + popping pixel '?'
+  thinking: {
+    hasProps: true,
+    propKind: 'thinking',
+    still: { bx: -1, fx: 1, fy: -2, barW: 10, barTilt: -1, fxStep: 2 },
+    steps: [
+      [4, { bx: -1, fx: 1, fy: -1, barW: 11, fxStep: 0 }],
+      [2, { bx: -1, sq: 1, fx: 2, fy: -1, barW: 10, barTilt: -1, fxStep: 1 }],
+      [4, { bx: -1, fx: 2, fy: -2, barW: 10, barTilt: -1, d1Dy: -1, fxStep: 2 }],
+      [4, { bx: -1, fx: 2, fy: -2, barW: 10, barTilt: -1, d2Dy: -1, fxStep: 3 }],
+      [4, { bx: -1, fx: 2, fy: -2, barW: 9, barTilt: -1, d1Dy: -1, d1Color: PINK_LIGHT, fxStep: 2 }],
+      [4, { bx: -1, fx: 2, fy: -2, barW: 10, barTilt: -1, d2Dy: -1, d2Color: PINK_LIGHT, fxStep: 3 }],
+      [2, { bx: -1, fx: 2, fy: -2, barW: 10, d1H: 1, d2H: 1, fxStep: 2 }],
+      [4, { bx: 0, fx: 1, fy: -1, barW: 11, fxStep: 1 }],
+      [6, { fxStep: 0 }],
+    ],
+  },
+
+  // Crisp 12-frame pixel orbital chase (bar arc + 2 chasing dots, 12 FPS)
+  loading: {
+    still: { orbit: 2 },
+    steps: [
+      [1, { orbit: 0 }],
+      [1, { orbit: 1 }],
+      [1, { orbit: 2 }],
+      [1, { orbit: 3, sq: 1 }],
+      [1, { orbit: 4 }],
+      [1, { orbit: 5 }],
+      [1, { orbit: 6 }],
+      [1, { orbit: 7 }],
+      [1, { orbit: 8 }],
+      [1, { orbit: 9, sq: -1 }],
+      [1, { orbit: 10 }],
+      [1, { orbit: 11 }],
+    ],
+  },
+
+  'loading-ring': {
+    still: { orbit: 5 },
+    steps: [
+      [1, { orbit: 0 }],
+      [1, { orbit: 1 }],
+      [1, { orbit: 2 }],
+      [1, { orbit: 3 }],
+      [1, { orbit: 4 }],
+      [1, { orbit: 5 }],
+      [1, { orbit: 6 }],
+      [1, { orbit: 7 }],
+      [1, { orbit: 8 }],
+      [1, { orbit: 9 }],
+      [1, { orbit: 10 }],
+      [1, { orbit: 11 }],
+    ],
+  },
+
+  // Anticipation dip -> explosive vertical pop -> bar contracts & both dots expand -> pancake land
+  wow: {
+    hasProps: true,
+    still: { by: -4, sq: -2, barW: 7, barH: 5, d1H: 5, d2H: 5, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, burst: 'shock' },
+    steps: [
+      [6, {}],
+      [2, { sq: 1, fy: 1, barW: 11 }],
+      [2, { by: -6, sq: -2, barW: 7, barH: 5, barDx: 2, d1H: 5, d2H: 5, d1Dy: -1, d2Dy: -1, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, burst: 'shock' }],
+      [5, { by: -5, sq: -1, barW: 8, barH: 5, barDx: 2, d1H: 5, d2H: 5, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, burst: 'shock' }],
+      [2, { by: 0, sq: 2, fy: 2, barW: 14, barH: 3 }],
+      [2, { by: 0, sq: -1, fy: -1 }],
+      [2, { d1H: 1, d2H: 1 }],
+      [8, {}],
+    ],
+  },
+
+  // Full Pixar celebration leap: deep squash -> huge jump + cheering hands + 3-phase sparkle burst -> rebound
+  success: {
+    hasProps: true,
+    still: { by: -5, sq: -1, barCurve: 1, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, hL: [-5, 6], hR: [36, 6], burst: 'sparkle2' },
+    steps: [
+      [4, { hL: [-4, 19], hR: [35, 19] }],
+      [2, { sq: 2, fy: 2, hL: [-5, 22], hR: [36, 22] }],
+      [2, { by: -5, sq: -2, fy: -1, barCurve: 1, d1Dy: -1, hL: [-5, 8], hR: [36, 8], burst: 'sparkle1' }],
+      [3, { by: -7, sq: -2, fy: -2, barCurve: 1, d1Dy: -1, d2Dy: -2, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, hL: [-5, 4], hR: [36, 4], burst: 'sparkle2' }],
+      [3, { by: -6, sq: -1, fy: -1, barCurve: 1, d1Dy: -2, d2Dy: -1, d1Color: SAGE, d2Color: TOPAZ, hL: [-4, 5], hR: [35, 5], burst: 'sparkle3' }],
+      [2, { by: 0, sq: 2, fy: 2, barCurve: 1, barW: 14, hL: [-5, 15], hR: [36, 15] }],
+      [2, { by: -3, sq: -1, fy: -1, barCurve: 1, hL: [-5, 9], hR: [36, 9], burst: 'sparkle1' }],
+      [2, { by: 0, sq: 1, fy: 1, barCurve: 1, hL: [-4, 16], hR: [35, 16] }],
+      [2, { barCurve: 1, d1H: 1, d2H: 1, hL: [-4, 18], hR: [35, 18] }],
+      [8, { barCurve: 1, hL: [-4, 19], hR: [35, 19] }],
+    ],
+  },
+
+  // Continuous 12 FPS diagonal rain + canopy splashes while cozy mascot peeks up & blinks
+  umbrella: {
+    hasProps: true,
+    propKind: 'umbrella',
+    still: { fy: -1, barCurve: 1, fxStep: 1 },
+    steps: [
+      [2, { fy: -1, fxStep: 0 }],
+      [2, { fy: -1, sq: 1, fxStep: 1 }],
+      [2, { fy: -2, fx: 1, fxStep: 2 }],
+      [2, { fy: -2, fx: 1, fxStep: 3 }],
+      [2, { fy: -1, fx: 1, d1H: 1, d2H: 1, fxStep: 0 }],
+      [2, { fy: -1, fx: 0, sq: 1, fxStep: 1 }],
+      [2, { fy: -2, fx: -1, fxStep: 2 }],
+      [2, { fy: -1, fx: -1, barCurve: 1, fxStep: 3 }],
+    ],
+  },
+
+  // Rapid alternating pixel hands typing on glowing pixel keyboard -> Enter slam + green flash
+  typing: {
+    hasProps: true,
+    propKind: 'typing',
+    still: { sq: 1, fy: 1, barW: 11, fxStep: 1 },
+    steps: [
+      [2, { sq: 1, fy: 1, fx: -2, barW: 11, d1Dy: -1, fxStep: 0 }],
+      [2, { sq: 1, fy: 1, fx: -1, barW: 10, d2Dy: -1, fxStep: 1 }],
+      [2, { sq: 1, fy: 1, fx: 0, barW: 11, d1Dy: -1, fxStep: 2 }],
+      [2, { sq: 1, fy: 1, fx: 1, barW: 10, d2Dy: -1, fxStep: 3 }],
+      [2, { sq: 1, fy: 1, fx: 2, barW: 11, d1Dy: -1, fxStep: 0 }],
+      [2, { sq: 1, fy: 1, fx: 2, barW: 12, d1H: 1, d2H: 1, fxStep: 1 }],
+      // Hit Enter -> quick pop & green lock
+      [2, { sq: 2, fy: 2, fx: 0, barW: 13, fxStep: 4 }],
+      [2, { by: -2, sq: -1, fy: -1, barCurve: 1, d1Color: SAGE, d2Color: SAGE, fxStep: 5, burst: 'lock' }],
+      [4, { sq: 0, barCurve: 1, fxStep: 2 }],
+    ],
+  },
+
+  // Expanding green/lapis pixel radar pulses while bar & dots track the sweep and lock green
+  radar: {
+    hasProps: true,
+    propKind: 'radar',
+    still: { fx: 1, fxStep: 2 },
+    steps: [
+      [3, { fx: -1, fxStep: 0 }],
+      [3, { fx: 0, fxStep: 1 }],
+      [3, { fx: 1, fxStep: 2 }],
+      [3, { fx: 2, fxStep: 3 }],
+      [2, { fx: 2, d1H: 1, d2H: 1, fxStep: 0 }],
+      [3, { fx: 1, fxStep: 1 }],
+      [2, { by: -2, sq: -1, fx: 2, barColor: PINK_LIGHT, d1Color: SAGE, d2Color: SAGE, fxStep: 4, burst: 'lock' }],
+      [3, { by: 0, sq: 1, fx: 1, d1Color: SAGE, d2Color: SAGE, fxStep: 2 }],
+      [4, { fx: 0, fxStep: 0 }],
+    ],
+  },
+
+  // Anticipation lean back -> forward shout holding megaphone -> 3 staggered sound wave rings
+  megaphone: {
+    hasProps: true,
+    propKind: 'megaphone',
+    still: { bx: 1, barW: 14, barH: 5, fxStep: 2 },
+    steps: [
+      [5, { fxStep: 0 }],
+      [2, { bx: -1, sq: 1, barW: 9, fxStep: 0 }],
+      [2, { bx: 2, by: -1, sq: -1, barW: 14, barH: 5, d1Dy: -1, fxStep: 1 }],
+      [2, { bx: 2, by: -1, sq: -1, barW: 14, barH: 5, d2Dy: -1, d1Color: PINK_LIGHT, fxStep: 2 }],
+      [3, { bx: 2, by: 0, sq: 0, barW: 13, barH: 5, d1Dy: -1, d2Color: PINK_LIGHT, fxStep: 3 }],
+      [2, { bx: 1, sq: 1, fy: 1, barCurve: 1, fxStep: 2 }],
+      [2, { bx: 0, d1H: 1, d2H: 1, fxStep: 0 }],
+      [6, { fxStep: 0 }],
+    ],
+  },
+
+  // Ratcheting pixel wrench with gold spark click + satisfied nod
+  mechanic: {
+    hasProps: true,
+    propKind: 'mechanic',
+    still: { fx: 1, fxStep: 1 },
+    steps: [
+      [4, { fx: 1, fxStep: 0 }],
+      [2, { sq: 1, fx: 1, fy: 1, fxStep: 1 }],
+      [2, { sq: 0, fx: 2, barTilt: 1, fxStep: 2, burst: 'sparkle1' }],
+      [3, { fx: 2, fxStep: 1 }],
+      [2, { sq: 1, fx: 1, fy: 1, fxStep: 2, burst: 'sparkle2' }],
+      [2, { by: -2, sq: -1, barCurve: 1, fxStep: 0 }],
+      [2, { sq: 1, barCurve: 1, d1H: 1, d2H: 1, fxStep: 0 }],
+      [6, { fxStep: 0 }],
+    ],
+  },
+
+  // VIP Early Adopter gold badge with sweeping white pixel glint + cheerful wink
+  host: {
+    hasProps: true,
+    propKind: 'host',
+    still: { barCurve: 1, fxStep: 1 },
+    steps: [
+      [5, { barCurve: 1, fxStep: 0 }],
+      [2, { by: -2, sq: -1, barCurve: 1, fxStep: 1 }],
+      [2, { by: 0, sq: 1, barCurve: 1, fxStep: 2 }],
+      [2, { barCurve: 1, fxStep: 3 }],
+      [5, { barCurve: 1, d2H: 1, barTilt: 1, fxStep: 0 }],
+      [2, { d2H: 5, barCurve: 1, fxStep: 0 }],
+      [6, { barCurve: 1, fxStep: 0 }],
+    ],
+  },
+
+  // Open pixel docs book with animated page flip + left-to-right dot reading scan
+  librarian: {
+    hasProps: true,
+    propKind: 'librarian',
+    still: { fx: 1, fy: 1, fxStep: 0 },
+    steps: [
+      [4, { fx: -1, fy: 1, fxStep: 0 }],
+      [4, { fx: 1, fy: 1, fxStep: 0 }],
+      [4, { fx: 2, fy: 1, fxStep: 0 }],
+      [2, { fx: 2, fy: 1, d1H: 1, d2H: 1, fxStep: 1 }],
+      [2, { sq: 1, fx: 0, fy: 1, fxStep: 2 }],
+      [3, { fx: -1, fy: 1, fxStep: 3 }],
+      [4, { fx: 0, fy: 1, fxStep: 0 }],
+    ],
+  },
+
+  // Pixel compass with swinging needle that locks North + quick hop
+  navigator: {
+    hasProps: true,
+    propKind: 'navigator',
+    still: { fx: 1, fxStep: 0 },
+    steps: [
+      [3, { fx: -1, fxStep: 0 }],
+      [3, { fx: 0, fxStep: 1 }],
+      [3, { fx: 2, fxStep: 2 }],
+      [2, { fx: 1, fxStep: 1 }],
+      [2, { by: -2, sq: -1, fx: 1, barCurve: 1, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, fxStep: 3, burst: 'lock' }],
+      [3, { by: 0, sq: 1, fx: 1, fxStep: 3 }],
+      [6, { fx: 1, fxStep: 3 }],
+    ],
+  },
+
+  // Pixel gift box whose lid pops up with golden sparkle burst + excited bounce
+  gift: {
+    hasProps: true,
+    propKind: 'gift',
+    still: { barCurve: 1, fxStep: 2, burst: 'sparkle1' },
+    steps: [
+      [5, { barCurve: 1, fxStep: 0 }],
+      [2, { sq: 1, fy: 1, fxStep: 1 }],
+      [2, { by: -3, sq: -1, barCurve: 1, d1Dy: -1, d2Dy: -1, fxStep: 2, burst: 'sparkle2' }],
+      [4, { by: -2, sq: 0, barCurve: 1, fxStep: 3, burst: 'sparkle3' }],
+      [2, { by: 0, sq: 2, fy: 1, barCurve: 1, fxStep: 1 }],
+      [2, { d1H: 1, d2H: 1, fxStep: 0 }],
+      [6, { barCurve: 1, fxStep: 0 }],
+    ],
+  },
+
+  // Crisp Pro card with diagonal pixel glint + confident wink
+  billing: {
+    hasProps: true,
+    propKind: 'billing',
+    still: { barCurve: 1, fxStep: 1 },
+    steps: [
+      [6, { fxStep: 0 }],
+      [2, { fx: 1, fxStep: 1 }],
+      [2, { fx: 1, fxStep: 2 }],
+      [2, { fx: 1, barCurve: 1, d2H: 1, fxStep: 3 }],
+      [4, { fx: 1, barCurve: 1, d2H: 1, fxStep: 0 }],
+      [2, { sq: 1, fy: 1, fxStep: 0 }],
+      [6, { fxStep: 0 }],
+    ],
+  },
+}
+
+function expandScene(steps: readonly KeyframeStep[]): FrameState[] {
+  const frames: FrameState[] = []
+  for (const [ticks, state] of steps) {
+    for (let i = 0; i < ticks; i++) {
+      frames.push(state)
+    }
+  }
+  return frames.length > 0 ? frames : [{}]
+}
+
+const EXPANDED_SCENES: Record<MascotMood, FrameState[]> = Object.fromEntries(
+  Object.entries(SCENES).map(([key, def]) => [key, expandScene(def.steps)]),
+) as Record<MascotMood, FrameState[]>
+
+function FloatingHand({ cx, cy }: { cx: number; cy: number }) {
   return (
-    <g className={className}>
+    <g>
       <rect x={cx - 1} y={cy - 2} width={3} height={5} fill={PINK} />
       <rect x={cx - 2} y={cy - 1} width={5} height={3} fill={PINK} />
       <rect x={cx - 1} y={cy - 1} width={2} height={2} fill={BODY_DARK} />
@@ -145,464 +525,480 @@ function FloatingHand({
   )
 }
 
-function MascotFace({ mood }: { mood: MascotMood }) {
-  switch (mood) {
-    case 'idle':
-      return (
-        <g className="mascot-face-idle">
-          {/* Iconic pill bar + two dots */}
-          <rect x={6} y={14} width={10} height={4} fill={PINK} />
-          <rect x={5} y={15} width={12} height={2} fill={PINK} />
-          <rect x={6} y={14} width={9} height={1} fill={PINK_LIGHT} opacity={0.65} />
-          <PixelDot x={19} y={14} size={4} fill={PINK} />
-          <PixelDot x={24} y={14} size={4} fill={PINK} />
-        </g>
-      )
-
-    case 'hello':
-    case 'billing':
-    case 'navigator':
-      return (
-        <g className="mascot-face-hello">
-          {/* Two dot eyes with sparkle highlight */}
-          <rect x={10} y={11} width={3} height={4} fill={PINK} />
-          <rect x={11} y={12} width={1} height={1} fill="#FFFFFF" />
-          <rect x={19} y={11} width={3} height={4} fill={PINK} />
-          <rect x={20} y={12} width={1} height={1} fill="#FFFFFF" />
-          {/* Curved pill smile */}
-          <rect x={10} y={18} width={2} height={2} fill={PINK} />
-          <rect x={12} y={19} width={8} height={2} fill={PINK} />
-          <rect x={20} y={18} width={2} height={2} fill={PINK} />
-          <rect x={13} y={20} width={6} height={1} fill={PINK_DEEP} opacity={0.45} />
-        </g>
-      )
-
-    case 'happy':
-    case 'umbrella':
-      return (
-        <g className="mascot-face-happy">
-          {/* Happy curved eyes */}
-          <rect x={9} y={13} width={2} height={1} fill={PINK} />
-          <rect x={10} y={12} width={3} height={1} fill={PINK} />
-          <rect x={12} y={13} width={2} height={1} fill={PINK} />
-
-          <rect x={18} y={13} width={2} height={1} fill={PINK} />
-          <rect x={19} y={12} width={3} height={1} fill={PINK} />
-          <rect x={21} y={13} width={2} height={1} fill={PINK} />
-
-          {/* Rosy pixel cheeks */}
-          <rect x={7} y={16} width={3} height={2} fill={BLUSH} />
-          <rect x={22} y={16} width={3} height={2} fill={BLUSH} />
-
-          {/* Wide happy smile */}
-          <rect x={11} y={18} width={2} height={2} fill={PINK} />
-          <rect x={13} y={19} width={6} height={2} fill={PINK} />
-          <rect x={19} y={18} width={2} height={2} fill={PINK} />
-        </g>
-      )
-
-    case 'thinking':
-    case 'librarian':
-      return (
-        <g className="mascot-face-thinking">
-          {/* Tilted brows */}
-          <rect x={9} y={10} width={3} height={1} fill={PINK_DEEP} />
-          <rect x={19} y={9} width={3} height={1} fill={PINK_DEEP} />
-          {/* Eyes looking up-right */}
-          <rect x={10} y={12} width={3} height={3} fill={PINK} />
-          <rect x={12} y={12} width={1} height={1} fill="#FFFFFF" />
-          <rect x={19} y={11} width={3} height={3} fill={PINK} />
-          <rect x={21} y={11} width={1} height={1} fill="#FFFFFF" />
-          {/* Tilted straight pill mouth */}
-          <rect x={12} y={20} width={4} height={2} fill={PINK} />
-          <rect x={16} y={19} width={4} height={2} fill={PINK} />
-        </g>
-      )
-
-    case 'mechanic':
-    case 'typing':
-      return (
-        <g className="mascot-face-mechanic">
-          {/* Determined brows */}
-          <rect x={9} y={10} width={4} height={1} fill={PINK} />
-          <rect x={19} y={10} width={4} height={1} fill={PINK} />
-          {/* Crisp focused eyes */}
-          <rect x={10} y={12} width={3} height={3} fill={PINK} />
-          <rect x={11} y={12} width={1} height={1} fill="#FFFFFF" />
-          <rect x={19} y={12} width={3} height={3} fill={PINK} />
-          <rect x={20} y={12} width={1} height={1} fill="#FFFFFF" />
-          {/* Focused smirk */}
-          <rect x={12} y={19} width={7} height={2} fill={PINK} />
-          <rect x={19} y={18} width={2} height={2} fill={PINK} />
-        </g>
-      )
-
-    case 'radar':
-      return (
-        <g className="mascot-face-radar">
-          {/* Alert scanning eyes */}
-          <rect x={9} y={11} width={4} height={4} fill={PINK} />
-          <rect x={11} y={12} width={1} height={2} fill="#FFFFFF" />
-          <rect x={19} y={11} width={4} height={4} fill={PINK} />
-          <rect x={21} y={12} width={1} height={2} fill="#FFFFFF" />
-          {/* Steady radar mouth */}
-          <rect x={12} y={19} width={8} height={2} fill={PINK} />
-          <rect x={14} y={19} width={4} height={1} fill={PINK_LIGHT} />
-        </g>
-      )
-
-    case 'megaphone':
-      return (
-        <g className="mascot-face-megaphone">
-          {/* Excited eyes */}
-          <rect x={10} y={11} width={3} height={4} fill={PINK} />
-          <rect x={11} y={12} width={1} height={1} fill="#FFFFFF" />
-          <rect x={18} y={13} width={2} height={1} fill={PINK} />
-          <rect x={19} y={12} width={3} height={1} fill={PINK} />
-          <rect x={21} y={13} width={2} height={1} fill={PINK} />
-          {/* Cheeks + cheering open mouth */}
-          <rect x={7} y={16} width={2} height={2} fill={BLUSH} />
-          <rect x={23} y={16} width={2} height={2} fill={BLUSH} />
-          <rect x={12} y={18} width={8} height={4} fill={PINK_DEEP} />
-          <rect x={13} y={20} width={6} height={2} fill={PINK_LIGHT} />
-        </g>
-      )
-
-    case 'loading':
-      return (
-        <g className="mascot-spin-orbital" style={{ transformOrigin: '16px 16px' }}>
-          {/* Bent pill arc on bottom-left + trailing orbital dots */}
-          <rect x={9} y={15} width={2} height={4} fill={PINK} />
-          <rect x={10} y={18} width={2} height={3} fill={PINK} />
-          <rect x={11} y={20} width={4} height={2} fill={PINK} />
-          <rect x={14} y={21} width={4} height={2} fill={PINK} />
-          <PixelDot x={15} y={8} size={3} fill={PINK} />
-          <PixelDot x={20} y={10} size={3} fill={PINK} />
-          <PixelDot x={22} y={15} size={3} fill={PINK} />
-          <PixelDot x={20} y={20} size={3} fill={PINK_LIGHT} />
-        </g>
-      )
-
-    case 'loading-ring':
-      return (
-        <g className="mascot-spin-orbital" style={{ transformOrigin: '16px 16px' }}>
-          <PixelDot x={15} y={8} size={3} fill={PINK} />
-          <rect x={19} y={10} width={2} height={2} fill={PINK_DEEP} />
-          <PixelDot x={21} y={14} size={3} fill={PINK} />
-          <rect x={19} y={19} width={2} height={2} fill={PINK_DEEP} />
-          <PixelDot x={15} y={21} size={3} fill={PINK} />
-          <rect x={11} y={19} width={2} height={2} fill={PINK_DEEP} />
-          <PixelDot x={8} y={14} size={3} fill={BLUSH} />
-          <rect x={11} y={10} width={2} height={2} fill={PINK_DEEP} />
-        </g>
-      )
-
-    case 'wow':
-      return (
-        <g className="mascot-face-wow">
-          {/* Raised brows */}
-          <rect x={9} y={8} width={3} height={1} fill={PINK_DEEP} />
-          <rect x={20} y={8} width={3} height={1} fill={PINK_DEEP} />
-          {/* Wide pixel O eyes */}
-          <rect x={8} y={11} width={5} height={5} fill={PINK} />
-          <rect x={10} y={12} width={2} height={3} fill={BODY_DARK} />
-          <rect x={10} y={12} width={1} height={1} fill="#FFFFFF" />
-
-          <rect x={19} y={11} width={5} height={5} fill={PINK} />
-          <rect x={21} y={12} width={2} height={3} fill={BODY_DARK} />
-          <rect x={21} y={12} width={1} height={1} fill="#FFFFFF" />
-
-          {/* Surprised O mouth */}
-          <rect x={14} y={18} width={4} height={6} fill={PINK_DEEP} />
-          <rect x={13} y={19} width={6} height={4} fill={PINK_DEEP} />
-          <rect x={15} y={21} width={2} height={2} fill={PINK_LIGHT} />
-        </g>
-      )
-
-    case 'wink':
-    case 'host':
-      return (
-        <g className="mascot-face-wink">
-          {/* Open left eye */}
-          <rect x={10} y={12} width={3} height={4} fill={PINK} />
-          <rect x={11} y={13} width={1} height={1} fill="#FFFFFF" />
-          {/* Winking right eye */}
-          <rect x={18} y={14} width={2} height={1} fill={PINK} />
-          <rect x={19} y={13} width={3} height={1} fill={PINK} />
-          <rect x={21} y={14} width={2} height={1} fill={PINK} />
-          {/* Playful asymmetric smile */}
-          <rect x={12} y={19} width={6} height={2} fill={PINK} />
-          <rect x={18} y={18} width={2} height={2} fill={PINK} />
-          <rect x={20} y={17} width={1} height={2} fill={PINK} />
-        </g>
-      )
-
-    case 'success':
-    case 'gift':
-      return (
-        <g className="mascot-face-success">
-          {/* Starry 4-point sparkle eyes */}
-          <g className="mascot-sparkle">
-            <rect x={11} y={9} width={1} height={7} fill={PINK_LIGHT} />
-            <rect x={8} y={12} width={7} height={1} fill={PINK_LIGHT} />
-            <rect x={10} y={11} width={3} height={3} fill={PINK} />
-            <rect x={11} y={12} width={1} height={1} fill="#FFFFFF" />
-
-            <rect x={20} y={9} width={1} height={7} fill={PINK_LIGHT} />
-            <rect x={17} y={12} width={7} height={1} fill={PINK_LIGHT} />
-            <rect x={19} y={11} width={3} height={3} fill={PINK} />
-            <rect x={20} y={12} width={1} height={1} fill="#FFFFFF" />
-          </g>
-          {/* Cheeks */}
-          <rect x={6} y={16} width={3} height={2} fill={BLUSH} />
-          <rect x={23} y={16} width={3} height={2} fill={BLUSH} />
-          {/* Big open grin */}
-          <rect x={11} y={18} width={10} height={4} fill={PINK_DEEP} />
-          <rect x={12} y={22} width={8} height={2} fill={PINK_DEEP} />
-          <rect x={13} y={21} width={6} height={2} fill={PINK_LIGHT} />
-        </g>
-      )
+/**
+ * Pure dot renderer (ONLY the 2 dots from the logo):
+ * Supports h = 1 (blink/wink dash), h = 2 (squint), h = 4 (exact logo dot), h = 5 (surprised pop)
+ */
+function PixelLogoDot({
+  x,
+  y,
+  h = 4,
+  fill = PINK,
+}: {
+  x: number
+  y: number
+  h?: 1 | 2 | 4 | 5
+  fill?: string
+}) {
+  if (h === 1) {
+    return (
+      <g>
+        <rect x={x} y={y + 2} width={4} height={1} fill={BODY_SHADOW} />
+        <rect x={x} y={y + 1} width={4} height={1} fill={fill} />
+      </g>
+    )
   }
+  if (h === 2) {
+    return (
+      <g>
+        <rect x={x} y={y + 2} width={4} height={2} fill={BODY_SHADOW} />
+        <rect x={x} y={y + 1} width={4} height={2} fill={fill} />
+      </g>
+    )
+  }
+  if (h === 5) {
+    return (
+      <g>
+        <rect x={x} y={y} width={5} height={5} fill={BODY_SHADOW} />
+        <rect x={x + 1} y={y - 1} width={3} height={5} fill={fill} />
+        <rect x={x} y={y} width={5} height={3} fill={fill} />
+        <rect x={x + 1} y={y - 1} width={2} height={1} fill={PINK_LIGHT} opacity={0.65} />
+      </g>
+    )
+  }
+  // Exact 4x4 rounded pixel dot matching new_logo_feedbacks.dev.svg
+  return (
+    <g>
+      <rect x={x + 1} y={y + 1} width={2} height={4} fill={BODY_SHADOW} />
+      <rect x={x} y={y + 2} width={4} height={2} fill={BODY_SHADOW} />
+      <rect x={x + 1} y={y} width={2} height={4} fill={fill} />
+      <rect x={x} y={y + 1} width={4} height={2} fill={fill} />
+      <rect x={x + 1} y={y} width={2} height={1} fill={PINK_LIGHT} opacity={0.55} />
+    </g>
+  )
 }
 
-function MascotPropsAndHands({ mood }: { mood: MascotMood }) {
-  switch (mood) {
-    case 'thinking':
-      return (
-        <g className="mascot-qmark">
-          {/* Pixel ? badge top right */}
-          <rect x={32} y={-2} width={4} height={1} fill={PINK} />
-          <rect x={31} y={-1} width={2} height={1} fill={PINK} />
-          <rect x={35} y={-1} width={2} height={2} fill={PINK} />
-          <rect x={33} y={1} width={2} height={2} fill={PINK} />
-          <rect x={33} y={4} width={2} height={2} fill={PINK} />
-        </g>
-      )
+/**
+ * Pure pill bar renderer (ONLY the 1 pill bar from the logo):
+ * Supports width, height, subtle 1px pixel tilt, and subtle 1px happy curve - always 1 continuous bar.
+ */
+function PixelLogoBar({
+  x,
+  y,
+  w = 13,
+  h = 4,
+  tilt = 0,
+  curve = 0,
+  fill = PINK,
+}: {
+  x: number
+  y: number
+  w?: number
+  h?: number
+  tilt?: -1 | 0 | 1
+  curve?: -1 | 0 | 1
+  fill?: string
+}) {
+  const safeW = Math.max(6, Math.min(15, w))
+  const safeH = Math.max(2, Math.min(5, h))
 
-    case 'umbrella':
+  if (curve === 1 && safeH >= 3) {
+    // Subtle smiling pill arc: left/right caps sit 1px higher than middle body (still 1 pill bar!)
+    const midX = x + 2
+    const midW = Math.max(2, safeW - 4)
+    return (
+      <g>
+        {/* Subtle depth shadow */}
+        <rect x={x} y={y + 1} width={3} height={safeH - 1} fill={BODY_SHADOW} />
+        <rect x={midX} y={y + 2} width={midW} height={safeH - 1} fill={BODY_SHADOW} />
+        <rect x={x + safeW - 3} y={y + 1} width={3} height={safeH - 1} fill={BODY_SHADOW} />
+        {/* Continuous pill bar */}
+        <rect x={x} y={y} width={3} height={safeH - 1} fill={fill} />
+        <rect x={x + 1} y={y - 1} width={2} height={1} fill={fill} />
+        <rect x={midX} y={y + 1} width={midW} height={safeH - 1} fill={fill} />
+        <rect x={x + safeW - 3} y={y} width={3} height={safeH - 1} fill={fill} />
+        <rect x={x + safeW - 3} y={y - 1} width={2} height={1} fill={fill} />
+        <rect x={midX + 1} y={y + 1} width={Math.max(1, midW - 2)} height={1} fill={PINK_LIGHT} opacity={0.5} />
+      </g>
+    )
+  }
+
+  if (tilt !== 0 && safeH >= 3) {
+    const half = Math.floor(safeW / 2)
+    const leftY = tilt === 1 ? y : y + 1
+    const rightY = tilt === 1 ? y + 1 : y
+    return (
+      <g>
+        <rect x={x} y={leftY + 1} width={half + 1} height={safeH - 1} fill={BODY_SHADOW} />
+        <rect x={x + half} y={rightY + 1} width={safeW - half} height={safeH - 1} fill={BODY_SHADOW} />
+        <rect x={x + 1} y={leftY} width={half} height={safeH - 1} fill={fill} />
+        <rect x={x} y={leftY + 1} width={half + 1} height={Math.max(1, safeH - 2)} fill={fill} />
+        <rect x={x + half} y={rightY} width={safeW - half - 1} height={safeH - 1} fill={fill} />
+        <rect x={x + half} y={rightY + 1} width={safeW - half} height={Math.max(1, safeH - 2)} fill={fill} />
+      </g>
+    )
+  }
+
+  // Exact pill bar with rounded 1px pixel ends matching new_logo_feedbacks.dev.svg
+  return (
+    <g>
+      <rect x={x + 1} y={y + 1} width={safeW - 2} height={safeH} fill={BODY_SHADOW} />
+      <rect x={x} y={y + 2} width={safeW} height={Math.max(1, safeH - 2)} fill={BODY_SHADOW} />
+      <rect x={x + 1} y={y} width={safeW - 2} height={safeH} fill={fill} />
+      <rect x={x} y={y + 1} width={safeW} height={Math.max(1, safeH - 2)} fill={fill} />
+      <rect x={x + 2} y={y} width={Math.max(2, safeW - 4)} height={1} fill={PINK_LIGHT} opacity={0.55} />
+    </g>
+  )
+}
+
+/**
+ * 12-step integer-pixel orbital morph of the exact 1 bar + 2 dots inside the circular badge.
+ */
+function OrbitalLogoFace({ step }: { step: number }) {
+  const angle = (step % 12) * ((Math.PI * 2) / 12)
+  const radius = 8.2
+  // 5 connected pixel segments forming the bent orbiting bar
+  const barPoints = [0, 1, 2, 3, 4].map((i) => {
+    const a = angle + i * 0.28
+    return {
+      x: Math.round(16 + Math.cos(a) * radius) - 1,
+      y: Math.round(16 + Math.sin(a) * radius) - 1,
+    }
+  })
+  // 2 trailing logo dots chasing the bar
+  const d1Angle = angle + 2.15
+  const d2Angle = angle + 2.85
+  const d1 = {
+    x: Math.round(16 + Math.cos(d1Angle) * radius) - 2,
+    y: Math.round(16 + Math.sin(d1Angle) * radius) - 2,
+  }
+  const d2 = {
+    x: Math.round(16 + Math.cos(d2Angle) * radius) - 2,
+    y: Math.round(16 + Math.sin(d2Angle) * radius) - 2,
+  }
+
+  return (
+    <g>
+      {barPoints.map((pt, idx) => (
+        <rect
+          key={idx}
+          x={pt.x}
+          y={pt.y}
+          width={3}
+          height={3}
+          fill={idx === 4 ? PINK_LIGHT : idx === 0 ? PINK_DEEP : PINK}
+        />
+      ))}
+      <PixelLogoDot x={d1.x} y={d1.y} h={4} fill={PINK} />
+      <PixelLogoDot x={d2.x} y={d2.y} h={4} fill={PINK_LIGHT} />
+    </g>
+  )
+}
+
+function BurstFx({ burst }: { burst: FrameState['burst'] }) {
+  if (!burst) return null
+
+  if (burst === 'shock') {
+    return (
+      <g>
+        <rect x={15} y={-8} width={2} height={4} fill={TOPAZ} />
+        <rect x={8} y={-6} width={2} height={3} fill={PINK_LIGHT} />
+        <rect x={22} y={-6} width={2} height={3} fill={PINK_LIGHT} />
+      </g>
+    )
+  }
+
+  if (burst === 'lock') {
+    return (
+      <g>
+        <rect x={15} y={-6} width={2} height={2} fill={SAGE} />
+        <rect x={12} y={-4} width={2} height={1} fill={SAGE} />
+        <rect x={18} y={-4} width={2} height={1} fill={SAGE} />
+      </g>
+    )
+  }
+
+  if (burst === 'sparkle1') {
+    return (
+      <g>
+        <rect x={-4} y={0} width={2} height={2} fill={TOPAZ} />
+        <rect x={34} y={-2} width={2} height={2} fill={PINK_LIGHT} />
+      </g>
+    )
+  }
+
+  if (burst === 'sparkle2') {
+    return (
+      <g>
+        {/* 4-point pixel sparkles */}
+        <rect x={-5} y={-3} width={1} height={5} fill={TOPAZ} />
+        <rect x={-7} y={-1} width={5} height={1} fill={TOPAZ} />
+        <rect x={36} y={-5} width={1} height={5} fill={SAGE} />
+        <rect x={34} y={-3} width={5} height={1} fill={SAGE} />
+        <rect x={15} y={-9} width={2} height={2} fill={PINK_LIGHT} />
+      </g>
+    )
+  }
+
+  // sparkle3
+  return (
+    <g>
+      <rect x={-3} y={-6} width={2} height={2} fill={PINK_LIGHT} />
+      <rect x={16} y={-10} width={1} height={5} fill={TOPAZ} />
+      <rect x={14} y={-8} width={5} height={1} fill={TOPAZ} />
+      <rect x={35} y={1} width={2} height={2} fill={SAGE} />
+    </g>
+  )
+}
+
+function SceneProps({
+  propKind,
+  fxStep = 0,
+  by = 0,
+}: {
+  propKind?: SceneDefinition['propKind']
+  fxStep?: number
+  by?: number
+}) {
+  switch (propKind) {
+    case 'thinking': {
+      const qy = fxStep === 0 ? 1 : fxStep === 1 ? -1 : fxStep === 3 ? -4 : -3
+      const scaleSmall = fxStep === 0
       return (
         <g>
-          {/* Raindrops */}
-          <g className="mascot-rain">
-            <rect x={-5} y={-4} width={1} height={3} fill={LAPIS_LIGHT} />
-            <rect x={36} y={-2} width={1} height={3} fill={LAPIS_LIGHT} />
-            <rect x={-7} y={14} width={1} height={3} fill={LAPIS} />
-            <rect x={39} y={12} width={1} height={3} fill={LAPIS} />
-          </g>
-          {/* Pixel Umbrella held up by floating circle hand */}
-          <g className="mascot-umbrella-bob">
-            {/* Canopy */}
-            <rect x={8} y={-10} width={18} height={2} fill={LAPIS} />
-            <rect x={5} y={-8} width={24} height={2} fill={LAPIS} />
-            <rect x={3} y={-6} width={28} height={2} fill={LAPIS_LIGHT} />
-            <rect x={11} y={-10} width={4} height={6} fill={PINK} />
-            <rect x={19} y={-10} width={4} height={6} fill={PINK} />
-            {/* Tip */}
-            <rect x={16} y={-12} width={2} height={2} fill={BODY_DARK} />
-            {/* Handle going down right side to floating hand */}
-            <rect x={33} y={-4} width={1} height={22} fill={BODY_DARK} />
-            <rect x={31} y={18} width={3} height={1} fill={BODY_DARK} />
-            <rect x={31} y={17} width={1} height={1} fill={BODY_DARK} />
-            {/* Floating circle hand gripping umbrella handle */}
-            <FloatingHand cx={33} cy={14} />
-          </g>
-          <FloatingHand cx={-4} cy={20} className="mascot-hand-idle" />
-        </g>
-      )
-
-    case 'hello':
-      return (
-        <g>
-          {/* One playful waving floating circle hand */}
-          <FloatingHand cx={36} cy={10} className="mascot-hand-wave" />
-        </g>
-      )
-
-    case 'success':
-      return (
-        <g>
-          {/* Two cheering floating hands + pixel confetti */}
-          <FloatingHand cx={-4} cy={10} className="mascot-hand-wave" />
-          <FloatingHand cx={36} cy={10} className="mascot-hand-wave" />
-          <rect x={-5} y={-2} width={2} height={2} fill={TOPAZ} className="mascot-sparkle" />
-          <rect x={35} y={-3} width={2} height={2} fill={SAGE} className="mascot-sparkle" />
-          <rect x={16} y={-7} width={2} height={2} fill={PINK} className="mascot-sparkle" />
-        </g>
-      )
-
-    case 'host':
-      return (
-        <g>
-          {/* VIP Early Adopter badge card held by hovering hands */}
-          <FloatingHand cx={-4} cy={18} className="mascot-hand-idle" />
-          <g className="mascot-hand-wave">
-            <rect x={31} y={5} width={10} height={12} fill={BODY_DARK} />
-            <rect x={32} y={6} width={8} height={10} fill={TOPAZ} />
-            <rect x={34} y={8} width={4} height={4} fill={BODY_DARK} />
-            <rect x={35} y={9} width={2} height={2} fill={PINK} />
-            <rect x={33} y={13} width={6} height={1} fill={BODY_DARK} />
-            <FloatingHand cx={34} cy={18} />
-          </g>
-        </g>
-      )
-
-    case 'librarian':
-      return (
-        <g>
-          {/* Open pixel docs book held by two floating circle hands */}
-          <g className="mascot-hand-idle">
-            <rect x={28} y={12} width={13} height={10} fill={BODY_DARK} />
-            <rect x={29} y={13} width={5} height={8} fill={PAPER} />
-            <rect x={35} y={13} width={5} height={8} fill={PAPER} />
-            <rect x={30} y={15} width={3} height={1} fill={LAPIS} />
-            <rect x={30} y={17} width={3} height={1} fill={PINK} />
-            <rect x={36} y={15} width={3} height={1} fill={BODY_DARK} />
-            <rect x={36} y={17} width={2} height={1} fill={SAGE} />
-            <FloatingHand cx={29} cy={23} />
-            <FloatingHand cx={39} cy={23} />
-          </g>
-        </g>
-      )
-
-    case 'mechanic':
-      return (
-        <g>
-          {/* Pixel wrench + floating circle hands */}
-          <FloatingHand cx={-4} cy={18} className="mascot-hand-idle" />
-          <g className="mascot-wrench-turn" style={{ transformOrigin: '35px 14px' }}>
-            <rect x={34} y={8} width={2} height={12} fill={LAPIS_LIGHT} />
-            <rect x={32} y={5} width={6} height={4} fill={LAPIS} />
-            <rect x={34} y={5} width={2} height={2} fill="#FFFFFF" />
-            <FloatingHand cx={35} cy={19} />
-          </g>
-        </g>
-      )
-
-    case 'navigator':
-      return (
-        <g>
-          {/* Compass / pointer badge */}
-          <FloatingHand cx={-4} cy={16} className="mascot-hand-idle" />
-          <g className="mascot-hand-wave">
-            <rect x={31} y={6} width={9} height={9} fill={BODY_DARK} />
-            <rect x={32} y={7} width={7} height={7} fill={PAPER} />
-            <rect x={35} y={8} width={2} height={3} fill={PINK} />
-            <rect x={34} y={10} width={2} height={3} fill={LAPIS} />
-            <FloatingHand cx={35} cy={17} />
-          </g>
-        </g>
-      )
-
-    case 'gift':
-      return (
-        <g>
-          {/* Pixel gift box held by two hovering hands */}
-          <g className="mascot-hand-wave">
-            <rect x={30} y={10} width={11} height={10} fill={PINK} />
-            <rect x={29} y={9} width={13} height={3} fill={PINK_LIGHT} />
-            <rect x={34} y={9} width={3} height={11} fill={LAPIS} />
-            <rect x={32} y={7} width={3} height={2} fill={LAPIS_LIGHT} />
-            <rect x={36} y={7} width={3} height={2} fill={LAPIS_LIGHT} />
-            <FloatingHand cx={31} cy={21} />
-            <FloatingHand cx={40} cy={21} />
-          </g>
-        </g>
-      )
-
-    case 'billing':
-      return (
-        <g>
-          {/* Crisp Pro card held by floating hands */}
-          <FloatingHand cx={-4} cy={19} className="mascot-hand-idle" />
-          <g className="mascot-hand-idle">
-            <rect x={30} y={10} width={12} height={8} fill={BODY_DARK} />
-            <rect x={30} y={12} width={12} height={2} fill={LAPIS} />
-            <rect x={32} y={15} width={4} height={1} fill={PINK} />
-            <rect x={38} y={15} width={2} height={1} fill={SAGE} />
-            <FloatingHand cx={35} cy={20} />
-          </g>
-        </g>
-      )
-
-    case 'typing':
-      return (
-        <g>
-          {/* Tiny retro pixel keyboard beneath mascot + rapidly tapping floating hands */}
-          <rect x={4} y={28} width={24} height={5} fill={BODY_DARK} />
-          <rect x={5} y={29} width={22} height={3} fill="#2B2C32" />
-          <rect x={6} y={30} width={3} height={1} fill={PINK_LIGHT} />
-          <rect x={10} y={30} width={3} height={1} fill={LAPIS_LIGHT} />
-          <rect x={14} y={30} width={4} height={1} fill={PINK} />
-          <rect x={19} y={30} width={3} height={1} fill={LAPIS_LIGHT} />
-          <rect x={23} y={30} width={3} height={1} fill={SAGE} />
-          <FloatingHand cx={7} cy={26} className="mascot-type-left" />
-          <FloatingHand cx={25} cy={26} className="mascot-type-right" />
-        </g>
-      )
-
-    case 'radar':
-      return (
-        <g>
-          {/* Pixel radar dish + pulsing live ping arcs */}
-          <FloatingHand cx={-4} cy={19} className="mascot-hand-idle" />
-          <g>
-            <rect x={33} y={12} width={2} height={8} fill={BODY_DARK} />
-            <rect x={31} y={7} width={6} height={5} fill={LAPIS} />
-            <rect x={32} y={8} width={4} height={3} fill={PAPER} />
-            <rect x={33} y={9} width={2} height={1} fill={SAGE} />
-            <g className="mascot-radar-pulse">
-              <rect x={37} y={3} width={2} height={2} fill={SAGE} />
-              <rect x={39} y={5} width={2} height={2} fill={SAGE} />
-              <rect x={38} y={0} width={2} height={1} fill={LAPIS_LIGHT} />
-              <rect x={41} y={3} width={1} height={3} fill={LAPIS_LIGHT} />
+          {scaleSmall ? (
+            <rect x={33} y={qy + 2} width={2} height={2} fill={PINK} />
+          ) : (
+            <g>
+              <rect x={32} y={qy} width={4} height={1} fill={PINK} />
+              <rect x={31} y={qy + 1} width={2} height={1} fill={PINK} />
+              <rect x={35} y={qy + 1} width={2} height={2} fill={PINK} />
+              <rect x={33} y={qy + 3} width={2} height={2} fill={PINK} />
+              <rect x={33} y={qy + 6} width={2} height={2} fill={PINK_LIGHT} />
             </g>
-            <FloatingHand cx={34} cy={21} className="mascot-hand-idle" />
-          </g>
+          )}
         </g>
       )
+    }
 
-    case 'megaphone':
+    case 'umbrella': {
+      const r = fxStep % 4
+      const canopyY = -10 + (r === 1 || r === 3 ? 1 : 0)
       return (
         <g>
-          {/* Pixel megaphone held by floating hand + broadcast wave ticks */}
-          <FloatingHand cx={-4} cy={14} className="mascot-hand-wave" />
-          <g className="mascot-hand-idle">
-            <rect x={31} y={12} width={3} height={4} fill={BODY_DARK} />
-            <rect x={34} y={10} width={3} height={8} fill={PINK} />
-            <rect x={37} y={8} width={3} height={12} fill={PINK_LIGHT} />
-            <rect x={32} y={16} width={2} height={4} fill={BODY_DARK} />
-            <g className="mascot-megaphone-wave">
-              <rect x={41} y={9} width={2} height={2} fill={TOPAZ} />
-              <rect x={42} y={13} width={2} height={2} fill={LAPIS_LIGHT} />
-              <rect x={41} y={17} width={2} height={2} fill={SAGE} />
-            </g>
-            <FloatingHand cx={33} cy={21} />
-          </g>
+          {/* 4-phase diagonal pixel rain streaks */}
+          <rect x={-6 + r} y={-8 + r * 5} width={1} height={3} fill={LAPIS_LIGHT} />
+          <rect x={37 - r} y={-6 + ((r + 2) % 4) * 5} width={1} height={3} fill={LAPIS_LIGHT} />
+          <rect x={-8 + ((r + 1) % 4)} y={6 + r * 4} width={1} height={3} fill={LAPIS} />
+          <rect x={39 - ((r + 2) % 4)} y={4 + ((r + 1) % 4) * 4} width={1} height={3} fill={LAPIS} />
+          {/* Canopy rain splash ticks */}
+          {r === 1 && (
+            <>
+              <rect x={9} y={canopyY - 2} width={1} height={1} fill={LAPIS_LIGHT} />
+              <rect x={11} y={canopyY - 2} width={1} height={1} fill={LAPIS_LIGHT} />
+            </>
+          )}
+          {r === 3 && (
+            <>
+              <rect x={21} y={canopyY - 2} width={1} height={1} fill={LAPIS_LIGHT} />
+              <rect x={23} y={canopyY - 2} width={1} height={1} fill={LAPIS_LIGHT} />
+            </>
+          )}
+          {/* Pixel Umbrella */}
+          <rect x={8} y={canopyY} width={18} height={2} fill={LAPIS} />
+          <rect x={5} y={canopyY + 2} width={24} height={2} fill={LAPIS} />
+          <rect x={3} y={canopyY + 4} width={28} height={2} fill={LAPIS_LIGHT} />
+          <rect x={11} y={canopyY} width={4} height={6} fill={PINK} />
+          <rect x={19} y={canopyY} width={4} height={6} fill={PINK} />
+          <rect x={16} y={canopyY - 2} width={2} height={2} fill={BODY_DARK} />
+          {/* Handle + hovering grip hand */}
+          <rect x={33} y={canopyY + 6} width={1} height={22} fill={BODY_DARK} />
+          <rect x={31} y={canopyY + 28} width={3} height={1} fill={BODY_DARK} />
+          <rect x={31} y={canopyY + 27} width={1} height={1} fill={BODY_DARK} />
+          <FloatingHand cx={33} cy={canopyY + 23} />
+          <FloatingHand cx={-4} cy={20 + (r % 2)} />
         </g>
       )
+    }
+
+    case 'typing': {
+      const leftTap = fxStep === 0 || fxStep === 2 || fxStep === 4
+      const rightTap = fxStep === 1 || fxStep === 3 || fxStep === 4
+      const enterHit = fxStep === 4 || fxStep === 5
+      return (
+        <g>
+          {/* Crisp pixel keyboard below body */}
+          <rect x={3} y={29} width={26} height={5} fill={BODY_DARK} />
+          <rect x={4} y={30} width={24} height={3} fill="#2A2B32" />
+          <rect x={5} y={31} width={3} height={1} fill={fxStep === 0 ? PINK_LIGHT : '#4A4B54'} />
+          <rect x={9} y={31} width={3} height={1} fill={fxStep === 1 ? LAPIS_LIGHT : '#4A4B54'} />
+          <rect x={13} y={31} width={5} height={1} fill={fxStep === 2 ? PINK : '#4A4B54'} />
+          <rect x={19} y={31} width={3} height={1} fill={fxStep === 3 ? LAPIS_LIGHT : '#4A4B54'} />
+          <rect x={23} y={31} width={4} height={1} fill={enterHit ? SAGE : '#4A4B54'} />
+          <FloatingHand cx={7} cy={leftTap ? 28 : 25} />
+          <FloatingHand cx={25} cy={rightTap ? 28 : 25} />
+        </g>
+      )
+    }
+
+    case 'radar': {
+      const locked = fxStep === 4
+      return (
+        <g>
+          <FloatingHand cx={-4} cy={19 + by} />
+          {/* Radar dish */}
+          <rect x={33} y={13} width={2} height={7} fill={BODY_DARK} />
+          <rect x={31} y={8} width={6} height={5} fill={LAPIS} />
+          <rect x={32} y={9} width={4} height={3} fill={PAPER} />
+          <rect x={33} y={10} width={2} height={1} fill={locked ? SAGE : PINK} />
+          {/* Expanding pixel pulse arcs */}
+          {fxStep >= 1 && <rect x={37} y={5} width={2} height={2} fill={SAGE} />}
+          {fxStep >= 2 && (
+            <>
+              <rect x={39} y={3} width={2} height={2} fill={SAGE} />
+              <rect x={39} y={7} width={2} height={2} fill={LAPIS_LIGHT} />
+            </>
+          )}
+          {fxStep >= 3 && (
+            <>
+              <rect x={41} y={1} width={1} height={3} fill={LAPIS_LIGHT} />
+              <rect x={42} y={5} width={1} height={3} fill={SAGE} />
+            </>
+          )}
+          <FloatingHand cx={34} cy={21} />
+        </g>
+      )
+    }
+
+    case 'megaphone': {
+      const thrustX = fxStep >= 1 ? 1 : 0
+      return (
+        <g>
+          <FloatingHand cx={-4} cy={fxStep >= 1 ? 12 : 16} />
+          {/* Pixel megaphone */}
+          <rect x={31 + thrustX} y={12} width={3} height={4} fill={BODY_DARK} />
+          <rect x={34 + thrustX} y={10} width={3} height={8} fill={PINK} />
+          <rect x={37 + thrustX} y={8} width={3} height={12} fill={PINK_LIGHT} />
+          <rect x={32 + thrustX} y={16} width={2} height={4} fill={BODY_DARK} />
+          {/* Staggered pixel sound waves */}
+          {fxStep >= 1 && <rect x={41} y={13} width={2} height={2} fill={TOPAZ} />}
+          {fxStep >= 2 && (
+            <>
+              <rect x={41} y={9} width={2} height={2} fill={LAPIS_LIGHT} />
+              <rect x={41} y={17} width={2} height={2} fill={LAPIS_LIGHT} />
+            </>
+          )}
+          {fxStep >= 3 && (
+            <>
+              <rect x={43} y={7} width={1} height={3} fill={SAGE} />
+              <rect x={43} y={18} width={1} height={3} fill={SAGE} />
+            </>
+          )}
+          <FloatingHand cx={33 + thrustX} cy={21} />
+        </g>
+      )
+    }
+
+    case 'mechanic': {
+      const tilt = fxStep === 1 ? -1 : fxStep === 2 ? 1 : 0
+      return (
+        <g>
+          <FloatingHand cx={-4} cy={19} />
+          <rect x={34 + tilt} y={9} width={2} height={11} fill={LAPIS_LIGHT} />
+          <rect x={32 + tilt} y={5} width={6} height={4} fill={LAPIS} />
+          <rect x={34 + tilt} y={5} width={2} height={2} fill={PAPER} />
+          <FloatingHand cx={35 + tilt} cy={20} />
+        </g>
+      )
+    }
+
+    case 'host': {
+      return (
+        <g>
+          <FloatingHand cx={-4} cy={18 + by} />
+          <rect x={31} y={6 + by} width={10} height={12} fill={BODY_DARK} />
+          <rect x={32} y={7 + by} width={8} height={10} fill={TOPAZ} />
+          <rect x={34} y={9 + by} width={4} height={4} fill={BODY_DARK} />
+          <rect x={35} y={10 + by} width={2} height={2} fill={PINK} />
+          <rect x={33} y={14 + by} width={6} height={1} fill={BODY_DARK} />
+          {/* Sweeping white pixel glint */}
+          {fxStep === 1 && <rect x={32} y={7 + by} width={2} height={2} fill="#FFFFFF" />}
+          {fxStep === 2 && <rect x={35} y={10 + by} width={2} height={2} fill="#FFFFFF" />}
+          {fxStep === 3 && <rect x={38} y={14 + by} width={2} height={2} fill="#FFFFFF" />}
+          <FloatingHand cx={35} cy={19 + by} />
+        </g>
+      )
+    }
+
+    case 'librarian': {
+      const flip = fxStep === 1 || fxStep === 2
+      return (
+        <g>
+          <rect x={28} y={12} width={13} height={10} fill={BODY_DARK} />
+          <rect x={29} y={13} width={5} height={8} fill={PAPER} />
+          <rect x={35} y={13} width={5} height={8} fill={PAPER} />
+          <rect x={30} y={15} width={3} height={1} fill={LAPIS} />
+          <rect x={30} y={17} width={3} height={1} fill={PINK} />
+          <rect x={36} y={15} width={3} height={1} fill={BODY_DARK} />
+          <rect x={36} y={17} width={2} height={1} fill={SAGE} />
+          {flip && <rect x={34} y={10} width={2} height={11} fill="#FFFFFF" />}
+          <FloatingHand cx={29} cy={23} />
+          <FloatingHand cx={39} cy={23} />
+        </g>
+      )
+    }
+
+    case 'navigator': {
+      // Compass needle positions: W / N / E / N-locked
+      const nx = fxStep === 0 ? 34 : fxStep === 2 ? 36 : 35
+      return (
+        <g>
+          <FloatingHand cx={-4} cy={17 + by} />
+          <rect x={31} y={6} width={9} height={9} fill={BODY_DARK} />
+          <rect x={32} y={7} width={7} height={7} fill={PAPER} />
+          <rect x={nx} y={8} width={2} height={3} fill={fxStep === 3 ? SAGE : PINK} />
+          <rect x={35} y={11} width={2} height={2} fill={LAPIS} />
+          <FloatingHand cx={35} cy={18} />
+        </g>
+      )
+    }
+
+    case 'gift': {
+      const lidLift = fxStep === 2 ? -3 : fxStep === 3 ? -2 : fxStep === 1 ? -1 : 0
+      return (
+        <g>
+          <rect x={30} y={11} width={11} height={9} fill={PINK} />
+          <rect x={34} y={11} width={3} height={9} fill={LAPIS} />
+          {/* Popping gift lid */}
+          <rect x={29} y={9 + lidLift} width={13} height={3} fill={PINK_LIGHT} />
+          <rect x={34} y={9 + lidLift} width={3} height={3} fill={LAPIS} />
+          <rect x={32} y={7 + lidLift} width={3} height={2} fill={LAPIS_LIGHT} />
+          <rect x={36} y={7 + lidLift} width={3} height={2} fill={LAPIS_LIGHT} />
+          <FloatingHand cx={31} cy={21} />
+          <FloatingHand cx={40} cy={21} />
+        </g>
+      )
+    }
+
+    case 'billing': {
+      return (
+        <g>
+          <FloatingHand cx={-4} cy={19} />
+          <rect x={30} y={10} width={12} height={8} fill={BODY_DARK} />
+          <rect x={30} y={12} width={12} height={2} fill={LAPIS} />
+          <rect x={32} y={15} width={4} height={1} fill={PINK} />
+          <rect x={38} y={15} width={2} height={1} fill={SAGE} />
+          {fxStep === 1 && <rect x={31} y={10} width={2} height={8} fill="#FFFFFF" opacity={0.35} />}
+          {fxStep === 2 && <rect x={35} y={10} width={2} height={8} fill="#FFFFFF" opacity={0.35} />}
+          {fxStep === 3 && <rect x={39} y={10} width={2} height={8} fill="#FFFFFF" opacity={0.35} />}
+          <FloatingHand cx={35} cy={20} />
+        </g>
+      )
+    }
 
     default:
       return null
   }
-}
-
-function moodNeedsProps(mood: MascotMood, showHands?: boolean): boolean {
-  if (showHands === false) return false
-  return [
-    'thinking',
-    'umbrella',
-    'hello',
-    'success',
-    'host',
-    'librarian',
-    'mechanic',
-    'navigator',
-    'gift',
-    'billing',
-    'typing',
-    'radar',
-    'megaphone',
-  ].includes(mood)
 }
 
 export interface FeedbacksMascotProps {
@@ -626,8 +1022,12 @@ export function FeedbacksMascot({
   label,
   pro = false,
 }: FeedbacksMascotProps) {
+  const containerRef = React.useRef<HTMLSpanElement | null>(null)
   const [hovered, setHovered] = React.useState(false)
   const [cycleIndex, setCycleIndex] = React.useState<number | null>(null)
+  const [inView, setInView] = React.useState(true)
+  const [reducedMotion, setReducedMotion] = React.useState(false)
+  const [tick, setTick] = React.useState(0)
 
   const activeMood: MascotMood = cycleIndex !== null
     ? INTERACTIVE_CYCLE[cycleIndex % INTERACTIVE_CYCLE.length]
@@ -635,8 +1035,88 @@ export function FeedbacksMascot({
       ? hoverMood
       : mood
 
-  const withProps = moodNeedsProps(activeMood, showHands)
-  const viewBox = withProps ? '-10 -14 54 48' : '0 0 32 32'
+  const sceneDef = SCENES[activeMood] || SCENES.idle
+  const timeline = EXPANDED_SCENES[activeMood] || EXPANDED_SCENES.idle
+
+  // Reset tick cleanly when mood changes so anticipation starts from beat 0
+  React.useEffect(() => {
+    setTick(0)
+  }, [activeMood])
+
+  // Respect prefers-reduced-motion
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => setReducedMotion(mq.matches)
+    sync()
+    mq.addEventListener?.('change', sync)
+    return () => mq.removeEventListener?.('change', sync)
+  }, [])
+
+  // Pause 12 FPS loop when scrolled offscreen
+  React.useEffect(() => {
+    const el = containerRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(
+      (entries) => {
+        setInView(entries.some((entry) => entry.isIntersecting))
+      },
+      { rootMargin: '64px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
+  // 12 FPS integer-pixel sequencer paused on hidden tab / offscreen / reduced-motion
+  React.useEffect(() => {
+    if (reducedMotion || !inView) return
+    let hidden = typeof document !== 'undefined' && document.hidden
+    const onVis = () => {
+      hidden = document.hidden
+    }
+    document.addEventListener('visibilitychange', onVis)
+    const id = window.setInterval(() => {
+      if (hidden) return
+      setTick((current) => (current + 1) % timeline.length)
+    }, Math.round(1000 / FPS))
+
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [inView, reducedMotion, timeline.length])
+
+  const frame: FrameState = reducedMotion ? sceneDef.still : timeline[tick % timeline.length]
+  const allowRoom = showHands !== false && Boolean(sceneDef.hasProps)
+  const viewBox = allowRoom ? '-10 -12 56 49' : '-2 -4 36 40'
+
+  const sq: SquashLevel = frame.sq ?? 0
+  const bx = frame.bx ?? 0
+  const by = frame.by ?? 0
+  const body = BODY_SHAPES[sq]
+  const rimFill = pro ? TOPAZ : PINK
+
+  // Ground shadow shrinks proportionally as the mascot jumps higher
+  const shadowShrink = Math.min(5, Math.ceil(Math.max(0, -by) / 1.4))
+  const shadowExtra = sq === 2 ? 2 : sq === 1 ? 1 : 0
+  const shadowW = Math.max(6, 18 + shadowExtra * 2 - shadowShrink * 2)
+  const shadowX = 16 + bx - Math.floor(shadowW / 2)
+  const shadowOpacity = Math.max(0.08, 0.22 - Math.max(0, -by) * 0.02)
+
+  // Center Y of the inner circle shifts down slightly during squash
+  const baseFaceY = sq === 2 ? 17 : sq === 1 ? 15 : sq === -2 ? 12 : sq === -1 ? 13 : 14
+  const fx = frame.fx ?? 0
+  const fy = frame.fy ?? 0
+
+  const barW = frame.barW ?? 13
+  const barH = frame.barH ?? 4
+  const barX = 4 + fx + (frame.barDx ?? 0)
+  const barY = baseFaceY + fy + (frame.barDy ?? 0)
+
+  const d1X = 19 + fx + (frame.d1Dx ?? 0)
+  const d1Y = baseFaceY + fy + (frame.d1Dy ?? 0)
+  const d2X = 24 + fx + (frame.d2Dx ?? 0)
+  const d2Y = baseFaceY + fy + (frame.d2Dy ?? 0)
 
   const handleClick = interactive
     ? () => {
@@ -652,6 +1132,7 @@ export function FeedbacksMascot({
 
   return (
     <span
+      ref={containerRef}
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
@@ -669,26 +1150,33 @@ export function FeedbacksMascot({
         viewBox={viewBox}
         width={size}
         height={size}
-        shapeRendering="crispEdges"
-        className={cn(
-          'h-full w-full overflow-visible',
-          activeMood !== 'loading' && activeMood !== 'loading-ring' && 'mascot-float',
-        )}
+        className={cn('px h-full w-full overflow-visible', size < 32 && 'px--aa')}
       >
-        {/* Outer Flamingo Pink pixel rim */}
-        <g>
-          {CIRCLE_ROWS.map((row) => (
+        {/* Dynamic ground shadow anchoring bounce height & squash */}
+        {size >= 28 ? (
+          <rect
+            x={shadowX}
+            y={33}
+            width={shadowW}
+            height={1}
+            fill="#000000"
+            opacity={shadowOpacity}
+          />
+        ) : null}
+
+        {/* Circular dark badge + Flamingo Pink rim (with volume-preserving squash & stretch) */}
+        <g transform={bx || by ? `translate(${bx} ${by})` : undefined}>
+          {body.outer.map((row) => (
             <rect
-              key={`r-${row.y}`}
+              key={`o-${row.y}`}
               x={row.x}
               y={row.y}
               width={row.w}
               height={1}
-              fill={pro ? TOPAZ : PINK}
+              fill={rimFill}
             />
           ))}
-          {/* Inner dark pixel body */}
-          {INNER_ROWS.map((row) => (
+          {body.inner.map((row) => (
             <rect
               key={`i-${row.y}`}
               x={row.x}
@@ -698,31 +1186,76 @@ export function FeedbacksMascot({
               fill={BODY_DARK}
             />
           ))}
-          {/* Subtle top inner bevel */}
-          <rect x={11} y={3} width={10} height={1} fill="#2A2B30" />
+          {/* Subtle top inner rim highlight */}
+          {body.inner[0] ? (
+            <rect
+              x={body.inner[0].x}
+              y={body.inner[0].y}
+              width={body.inner[0].w}
+              height={1}
+              fill={BODY_HIGHLIGHT}
+            />
+          ) : null}
+
+          {/* Pure logo face: STRICTLY 1 pill bar + 2 dots (no eyebrows, pupils, cheeks, or extra shapes) */}
+          {typeof frame.orbit === 'number' ? (
+            <OrbitalLogoFace step={frame.orbit} />
+          ) : (
+            <g>
+              <PixelLogoBar
+                x={barX}
+                y={barY}
+                w={barW}
+                h={barH}
+                tilt={frame.barTilt ?? 0}
+                curve={frame.barCurve ?? 0}
+                fill={frame.barColor ?? PINK}
+              />
+              <PixelLogoDot
+                x={d1X}
+                y={d1Y}
+                h={frame.d1H ?? 4}
+                fill={frame.d1Color ?? PINK}
+              />
+              <PixelLogoDot
+                x={d2X}
+                y={d2Y}
+                h={frame.d2H ?? 4}
+                fill={frame.d2Color ?? PINK}
+              />
+            </g>
+          )}
         </g>
 
-        <g key={activeMood} className="mascot-face-transition">
-          <MascotFace mood={activeMood} />
-        </g>
-        {withProps ? <MascotPropsAndHands mood={activeMood} /> : null}
+        {/* Optional detached floating pixel hands, props, and burst FX */}
+        {allowRoom ? (
+          <g>
+            {frame.hL ? <FloatingHand cx={frame.hL[0]} cy={frame.hL[1]} /> : null}
+            {frame.hR ? <FloatingHand cx={frame.hR[0]} cy={frame.hR[1]} /> : null}
+            {sceneDef.propKind ? (
+              <SceneProps propKind={sceneDef.propKind} fxStep={frame.fxStep ?? 0} by={by} />
+            ) : null}
+            <BurstFx burst={frame.burst} />
+          </g>
+        ) : null}
       </svg>
     </span>
   )
 }
 
 const SHOWCASE_MOODS: ReadonlyArray<{ mood: MascotMood; label: string; caption: string }> = [
-  { mood: 'idle', label: 'IDLE', caption: 'Logo at rest' },
-  { mood: 'hello', label: 'HELLO!', caption: 'Waving hi' },
-  { mood: 'happy', label: 'HAPPY', caption: 'Zero bugs' },
-  { mood: 'thinking', label: 'THINKING', caption: 'Clustering MRR' },
-  { mood: 'typing', label: 'MCP CODE', caption: 'Typing specs' },
-  { mood: 'radar', label: 'RADAR', caption: 'Verifying live' },
-  { mood: 'megaphone', label: 'CHANGELOG', caption: 'Announcing' },
-  { mood: 'loading', label: 'LOADING', caption: 'Orbital morph' },
-  { mood: 'umbrella', label: 'RAINY DAY', caption: 'Bug shelter' },
-  { mood: 'wink', label: 'WINK', caption: 'PR merged' },
-  { mood: 'success', label: 'SHIPPED!', caption: 'Loop closed' },
+  { mood: 'idle', label: 'IDLE', caption: 'Blink & glance' },
+  { mood: 'hello', label: 'HELLO!', caption: 'Hop & wave' },
+  { mood: 'happy', label: 'HAPPY', caption: 'Double bounce' },
+  { mood: 'thinking', label: 'THINKING', caption: 'Dot cadence' },
+  { mood: 'typing', label: 'MCP CODE', caption: 'Keyboard tap' },
+  { mood: 'radar', label: 'RADAR', caption: 'Signal sweep' },
+  { mood: 'megaphone', label: 'CHANGELOG', caption: 'Wave shout' },
+  { mood: 'loading', label: 'LOADING', caption: '12fps orbit' },
+  { mood: 'umbrella', label: 'RAINY DAY', caption: 'Rain & splash' },
+  { mood: 'wink', label: 'WINK', caption: 'Cheeky dash' },
+  { mood: 'wow', label: 'WOW', caption: 'Squash & pop' },
+  { mood: 'success', label: 'SHIPPED!', caption: 'Victory jump' },
 ]
 
 export function MascotPlaygroundStrip({ className }: { className?: string }) {
@@ -736,7 +1269,7 @@ export function MascotPlaygroundStrip({ className }: { className?: string }) {
         const idx = SHOWCASE_MOODS.findIndex((item) => item.mood === current)
         return SHOWCASE_MOODS[(idx + 1) % SHOWCASE_MOODS.length].mood
       })
-    }, 2600)
+    }, 3200)
     return () => window.clearInterval(timer)
   }, [autoPlay])
 
@@ -747,17 +1280,17 @@ export function MascotPlaygroundStrip({ className }: { className?: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-raised px-4 py-2.5">
         <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
           <span className="h-2 w-2 bg-flamingo" />
-          <span>LIVING LOGO MASCOT</span>
+          <span>LIVING LOGO MASCOT · 12 FPS PIXEL ENGINE</span>
         </div>
         <span className="font-mono text-[11px] text-lapis">
           {active.label} · {active.caption}
         </span>
       </div>
-      <div className="grid items-center gap-5 p-5 sm:grid-cols-[120px_minmax(0,1fr)]">
+      <div className="grid items-center gap-5 p-5 sm:grid-cols-[128px_minmax(0,1fr)]">
         <div className="flex flex-col items-center justify-center border border-border bg-surface-soft p-4">
           <FeedbacksMascot
             mood={selected}
-            size={84}
+            size={88}
             interactive
             label={`feedbacks.dev mascot ${active.label}`}
           />
@@ -767,7 +1300,7 @@ export function MascotPlaygroundStrip({ className }: { className?: string }) {
         </div>
         <div className="space-y-3">
           <p className="text-sm leading-6 text-muted-foreground">
-            One bar and two dots that wake up across your product: morphing into a spinner while syncing, holding a tiny umbrella when bugs rain down, and celebrating when your AI agent closes the loop.
+            Strictly our logo&apos;s pill bar and two dots, brought to life at 12 FPS with squash-and-stretch physics, glancing blinks, orbital loading, and live telemetry reactions.
           </p>
           <div className="flex flex-wrap gap-1.5">
             {SHOWCASE_MOODS.map((item) => {

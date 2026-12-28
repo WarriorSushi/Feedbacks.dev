@@ -3,12 +3,16 @@
 import * as React from 'react'
 import { usePathname } from 'next/navigation'
 
-type FaviconFrame = 'idle' | 'wink' | 'hello' | 'spin0' | 'spin1' | 'spin2' | 'spin3'
+type FaviconFrame = 'idle' | 'blink' | 'wink' | 'glance' | 'spin0' | 'spin1' | 'spin2' | 'spin3'
 
+/**
+ * Pure feedbacks.dev logo mark in 32x32 favicon canvas:
+ * Dark circular badge + Flamingo Pink rim + strictly 1 pill bar & 2 dots.
+ */
 function drawFaviconFrame(ctx: CanvasRenderingContext2D, frame: FaviconFrame) {
   ctx.clearRect(0, 0, 32, 32)
 
-  // Crisp pixel circle rim (#F386A1) + dark charcoal fill (#1C1D20)
+  // Crisp circle rim (#F386A1) + dark charcoal fill (#1C1D20)
   ctx.fillStyle = '#F386A1'
   ctx.beginPath()
   ctx.arc(16, 16, 15, 0, Math.PI * 2)
@@ -22,47 +26,53 @@ function drawFaviconFrame(ctx: CanvasRenderingContext2D, frame: FaviconFrame) {
   ctx.fillStyle = '#F386A1'
 
   if (frame === 'idle') {
-    // Pill bar + 2 dots
-    ctx.fillRect(6, 14, 11, 4)
-    ctx.fillRect(19, 14, 3, 4)
-    ctx.fillRect(24, 14, 3, 4)
+    // Exact logo: pill bar + 2 dots
+    ctx.fillRect(5, 14, 12, 4)
+    ctx.fillRect(19, 14, 4, 4)
+    ctx.fillRect(24, 14, 4, 4)
     return
   }
 
-  if (frame === 'hello') {
-    ctx.fillRect(10, 11, 3, 4)
-    ctx.fillRect(19, 11, 3, 4)
-    ctx.fillStyle = '#FFFFFF'
-    ctx.fillRect(11, 12, 1, 1)
-    ctx.fillRect(20, 12, 1, 1)
-    ctx.fillStyle = '#F386A1'
-    ctx.fillRect(10, 18, 2, 2)
-    ctx.fillRect(12, 19, 8, 2)
-    ctx.fillRect(20, 18, 2, 2)
+  if (frame === 'blink') {
+    // Both dots flatten into crisp 1px blink dashes
+    ctx.fillRect(5, 14, 12, 3)
+    ctx.fillRect(19, 15, 4, 2)
+    ctx.fillRect(24, 15, 4, 2)
     return
   }
 
   if (frame === 'wink') {
-    ctx.fillRect(10, 11, 3, 4)
-    ctx.fillStyle = '#FFFFFF'
-    ctx.fillRect(11, 12, 1, 1)
-    ctx.fillStyle = '#F386A1'
-    ctx.fillRect(18, 13, 5, 2)
-    ctx.fillRect(12, 19, 7, 2)
-    ctx.fillRect(19, 18, 2, 2)
+    // Left dot open, right dot winks flat
+    ctx.fillRect(5, 14, 12, 4)
+    ctx.fillRect(19, 13, 4, 4)
+    ctx.fillRect(24, 15, 4, 2)
     return
   }
 
-  // Orbital loading frames (spin0..spin3)
+  if (frame === 'glance') {
+    // Subtle glance right
+    ctx.fillRect(7, 14, 11, 4)
+    ctx.fillRect(20, 14, 4, 4)
+    ctx.fillRect(25, 14, 3, 4)
+    return
+  }
+
+  // Orbital chasing bar + 2 dots (spin0..spin3)
   const step = Number(frame.slice(4)) || 0
   const baseAngle = (step * Math.PI) / 2
-  for (let i = 0; i < 4; i++) {
-    const a = baseAngle + i * 0.85
-    const x = Math.round(16 + Math.cos(a) * 7) - 1
-    const y = Math.round(16 + Math.sin(a) * 7) - 1
-    ctx.fillStyle = i === 0 ? '#FAB2C4' : '#F386A1'
+  for (let i = 0; i < 3; i++) {
+    const a = baseAngle + i * 0.35
+    const x = Math.round(16 + Math.cos(a) * 7.5) - 1
+    const y = Math.round(16 + Math.sin(a) * 7.5) - 1
+    ctx.fillStyle = '#F386A1'
     ctx.fillRect(x, y, 3, 3)
   }
+  const d1a = baseAngle + 2.2
+  const d2a = baseAngle + 3.0
+  ctx.fillStyle = '#F386A1'
+  ctx.fillRect(Math.round(16 + Math.cos(d1a) * 7.5) - 1, Math.round(16 + Math.sin(d1a) * 7.5) - 1, 3, 3)
+  ctx.fillStyle = '#FAB2C4'
+  ctx.fillRect(Math.round(16 + Math.cos(d2a) * 7.5) - 1, Math.round(16 + Math.sin(d2a) * 7.5) - 1, 3, 3)
 }
 
 export function AnimatedFavicon() {
@@ -97,36 +107,36 @@ export function AnimatedFavicon() {
     linkRef.current.href = dataUrl
   }, [])
 
-  // Brief orbital spin on route change
+  // Brief orbital spin + settle blink on route change
   React.useEffect(() => {
     if (typeof window === 'undefined') return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       applyFrame('idle')
       return
     }
-    const frames: FaviconFrame[] = ['spin0', 'spin1', 'spin2', 'spin3', 'hello', 'idle']
+    const frames: FaviconFrame[] = ['spin0', 'spin1', 'spin2', 'spin3', 'blink', 'idle']
     const timers: number[] = []
     frames.forEach((frame, index) => {
-      timers.push(window.setTimeout(() => applyFrame(frame), index * 120))
+      timers.push(window.setTimeout(() => applyFrame(frame), index * 95))
     })
     return () => timers.forEach((t) => window.clearTimeout(t))
   }, [pathname, applyFrame])
 
-  // Subtle playful periodic wink while tab is visible
+  // Calm periodic wink/blink while tab is visible
   React.useEffect(() => {
     if (typeof window === 'undefined') return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
-    let winkTimeout: number | undefined
+    let resetTimer: number | undefined
     const interval = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return
       applyFrame('wink')
-      winkTimeout = window.setTimeout(() => applyFrame('idle'), 1400)
-    }, 15_000)
+      resetTimer = window.setTimeout(() => applyFrame('idle'), 900)
+    }, 14_000)
 
     return () => {
       window.clearInterval(interval)
-      if (winkTimeout) window.clearTimeout(winkTimeout)
+      if (resetTimer) window.clearTimeout(resetTimer)
     }
   }, [applyFrame])
 
