@@ -4,15 +4,24 @@ import * as React from 'react'
 import { Bug, Camera, Compass, MessageSquareText, MousePointerClick, Sparkles, Star, Terminal } from 'lucide-react'
 import type { SavedWidgetConfig } from '@feedbacks/shared'
 import { cn } from '@/lib/utils'
-import { FeedbacksMascot } from '@/components/feedbacks-mascot'
 
 interface WidgetFormPreviewProps {
   config: SavedWidgetConfig
+  showPoweredBy?: boolean
   className?: string
 }
 
 function colorOrDefault(value: string | undefined, fallback: string) {
   return value && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : fallback
+}
+
+function isLightHex(hex: string): boolean {
+  const clean = hex.replace('#', '')
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean
+  if (full.length !== 6) return false
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255)
+  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) > 0.45
 }
 
 function PreviewHeaderArt({ config }: { config: SavedWidgetConfig }) {
@@ -26,10 +35,6 @@ function PreviewHeaderArt({ config }: { config: SavedWidgetConfig }) {
         <img src={config.headerArtUrl} alt="" className="h-8 w-8 object-contain" />
       </div>
     )
-  }
-
-  if (art === 'mascot') {
-    return <FeedbacksMascot mood="hello" showHands={false} size={40} className="shrink-0" />
   }
 
   const iconClass = 'h-5 w-5'
@@ -48,7 +53,15 @@ function PreviewHeaderArt({ config }: { config: SavedWidgetConfig }) {
   )
 }
 
-function PreviewForm({ config, compact = false }: { config: SavedWidgetConfig; compact?: boolean }) {
+function PreviewForm({
+  config,
+  showPoweredBy = true,
+  compact = false,
+}: {
+  config: SavedWidgetConfig
+  showPoweredBy?: boolean
+  compact?: boolean
+}) {
   const primary = colorOrDefault(config.primaryColor, '#F386A1')
   const title = config.formTitle || 'Send Feedback'
   const placeholder = config.messagePlaceholder || "What's on your mind?"
@@ -58,6 +71,7 @@ function PreviewForm({ config, compact = false }: { config: SavedWidgetConfig; c
   const isSharp = preset === 'sharp' || preset === 'dark'
   const corner = isSharp ? 'rounded-none' : preset === 'minimal' ? 'rounded-md' : 'rounded-xl'
   const inputCorner = isSharp ? 'rounded-none' : preset === 'minimal' ? 'rounded' : 'rounded-lg'
+  const submitFg = isLightHex(primary) ? '#111827' : '#ffffff'
 
   return (
     <div
@@ -94,9 +108,9 @@ function PreviewForm({ config, compact = false }: { config: SavedWidgetConfig; c
                 className={cn(
                   'border px-2.5 py-2 text-center text-xs font-medium',
                   inputCorner,
-                  index === 1 ? 'text-white' : isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-300' : 'border-zinc-200 bg-zinc-50 text-zinc-600',
+                  index === 1 ? '' : isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-300' : 'border-zinc-200 bg-zinc-50 text-zinc-600',
                 )}
-                style={index === 1 ? { backgroundColor: primary, borderColor: primary } : undefined}
+                style={index === 1 ? { backgroundColor: primary, borderColor: primary, color: submitFg } : undefined}
               >
                 {type}
               </div>
@@ -109,7 +123,7 @@ function PreviewForm({ config, compact = false }: { config: SavedWidgetConfig; c
             {config.messageLabel || 'Your feedback'} *
           </label>
           <div className={cn(
-            'mt-1.5 min-h-[86px] border px-3 py-2.5 text-sm leading-6',
+            'mt-1.5 min-h-[80px] border px-3 py-2.5 text-sm leading-6',
             inputCorner,
             isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-400' : 'border-zinc-200 bg-zinc-50 text-zinc-500',
           )}>
@@ -184,46 +198,109 @@ function PreviewForm({ config, compact = false }: { config: SavedWidgetConfig; c
 
         <button
           type="button"
-          className={cn('h-10 w-full text-sm font-semibold text-white', inputCorner)}
-          style={{ backgroundColor: primary }}
+          className={cn('h-10 w-full text-sm font-semibold', inputCorner)}
+          style={{ backgroundColor: primary, color: submitFg }}
         >
           {config.submitButtonText || 'Send Feedback'}
         </button>
+
+        {showPoweredBy && (
+          <div className="pt-1 text-center">
+            <span
+              className={cn(
+                'inline-flex items-center gap-1 rounded border px-2.5 py-1 text-[11px]',
+                isDark
+                  ? 'border-zinc-700 bg-zinc-900 text-zinc-400'
+                  : 'border-zinc-200 bg-zinc-50 text-zinc-500',
+              )}
+            >
+              <span className="font-medium">Powered by</span>
+              <span className="font-bold" style={{ color: primary }}>feedbacks.dev</span>
+            </span>
+          </div>
+        )}
       </div>
     </div>
   )
 }
 
-export function WidgetFormPreview({ config, className }: WidgetFormPreviewProps) {
+export function WidgetFormPreview({ config, showPoweredBy = true, className }: WidgetFormPreviewProps) {
   const [isFormOpen, setIsFormOpen] = React.useState(true)
   const mode = config.embedMode || 'modal'
   const primary = colorOrDefault(config.primaryColor, '#F386A1')
   const buttonText = config.buttonText || 'Feedback'
+  const buttonStyle = config.buttonStyle || 'pill'
   const position = config.position || 'bottom-right'
   const alignLauncher = position.endsWith('left') ? 'justify-start' : 'justify-end'
   const launcherIsTop = position.startsWith('top')
+  const filledFg = isLightHex(primary) ? '#111827' : '#ffffff'
 
   React.useEffect(() => {
     setIsFormOpen(true)
   }, [mode])
 
+  const launcherProps = (() => {
+    switch (buttonStyle) {
+      case 'rounded':
+        return {
+          className: 'inline-flex items-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold shadow-sm transition-transform active:scale-[0.98]',
+          style: { backgroundColor: primary, color: filledFg } as React.CSSProperties,
+        }
+      case 'sharp':
+        return {
+          className: 'inline-flex items-center gap-2 rounded-none border-[1.5px] border-[#1E1E1E] px-4 py-2 text-sm font-semibold shadow-[3px_3px_0_#1E1E1E] transition-transform active:scale-[0.98]',
+          style: { backgroundColor: primary, color: filledFg } as React.CSSProperties,
+        }
+      case 'outline':
+        return {
+          className: 'inline-flex items-center gap-2 rounded-[10px] border-[1.5px] bg-white px-4 py-2 text-sm font-semibold shadow-sm transition-transform active:scale-[0.98] dark:bg-zinc-950',
+          style: { borderColor: primary, color: primary } as React.CSSProperties,
+        }
+      case 'soft':
+        return {
+          className: 'inline-flex items-center gap-2 rounded-[10px] border px-4 py-2 text-sm font-semibold transition-transform active:scale-[0.98]',
+          style: { backgroundColor: `${primary}22`, borderColor: `${primary}48`, color: primary } as React.CSSProperties,
+        }
+      case 'edge-tab':
+        return {
+          className: 'inline-flex items-center gap-1.5 rounded-t-md px-3.5 py-1.5 text-xs font-semibold shadow-sm transition-transform active:scale-[0.98]',
+          style: { backgroundColor: primary, color: filledFg } as React.CSSProperties,
+        }
+      case 'icon':
+        return {
+          className: 'inline-flex h-11 w-11 items-center justify-center rounded-full shadow-md transition-transform active:scale-[0.96]',
+          style: { backgroundColor: primary, color: filledFg } as React.CSSProperties,
+        }
+      default:
+        return {
+          className: 'inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold shadow-sm transition-transform active:scale-[0.98]',
+          style: { backgroundColor: primary, color: filledFg } as React.CSSProperties,
+        }
+    }
+  })()
+
   const launcher = (
     <button
       type="button"
       aria-pressed={isFormOpen}
+      aria-label={buttonText}
+      title={buttonStyle === 'icon' ? buttonText : undefined}
       onClick={() => setIsFormOpen((open) => !open)}
-      className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-white shadow-sm transition-transform active:scale-[0.98]"
-      style={{ backgroundColor: primary }}
+      className={launcherProps.className}
+      style={launcherProps.style}
     >
       <MessageSquareText className="h-4 w-4" />
-      {buttonText}
+      {buttonStyle !== 'icon' ? <span>{buttonText}</span> : null}
+      {buttonStyle === 'edge-tab' ? (
+        <span className="ml-0.5 rounded bg-black/15 px-1 font-mono text-[9px] uppercase">Edge</span>
+      ) : null}
     </button>
   )
 
   return (
     <div className={cn('widget-theme-preview border border-border bg-surface-soft p-4', className)}>
       {mode === 'inline' ? (
-        <PreviewForm config={config} />
+        <PreviewForm config={config} showPoweredBy={showPoweredBy} />
       ) : (
         <div className="space-y-4">
           {mode === 'trigger' && (
@@ -245,7 +322,7 @@ export function WidgetFormPreview({ config, className }: WidgetFormPreviewProps)
           )}
 
           {isFormOpen ? (
-            <PreviewForm config={config} compact />
+            <PreviewForm config={config} showPoweredBy={showPoweredBy} compact />
           ) : (
             <div className="border border-dashed border-border bg-background/70 px-4 py-8 text-center text-xs text-muted-foreground">
               Click the launcher to preview the form.

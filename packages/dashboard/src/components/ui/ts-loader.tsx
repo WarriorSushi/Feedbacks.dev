@@ -1,8 +1,7 @@
 import { cn } from '@/lib/utils'
-import { FeedbacksMascot } from '@/components/feedbacks-mascot'
 
 /**
- * Living Logo Orbital Spinner: morphs the feedbacks.dev bar + two dots into a crisp pixel loader.
+ * TypeSafe Console partial-ring SVG spinner (clean 16px-24px async indicator).
  */
 export function TsSpinner({
   className,
@@ -12,8 +11,28 @@ export function TsSpinner({
   label?: string
 }) {
   return (
-    <span role="status" aria-label={label} className={cn('inline-flex items-center justify-center', className)}>
-      <FeedbacksMascot mood="loading" showHands={false} size={22} className="h-full w-full" />
+    <span role="status" aria-label={label} className="inline-flex items-center justify-center">
+      <svg
+        className={cn('h-5 w-5 animate-spin text-muted-foreground', className)}
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+      >
+        <circle
+          cx="12"
+          cy="12"
+          r="9"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeOpacity="0.18"
+        />
+        <path
+          d="M21 12a9 9 0 0 0-9-9"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="square"
+        />
+      </svg>
     </span>
   )
 }

@@ -26,7 +26,8 @@ import {
   extractMobileContext,
   formatCustomFieldLabel,
 } from '../../src/lib/signals-engine.ts'
-import { FORM_TEMPLATES } from '../../../shared/src/form-templates.ts'
+import { FORM_TEMPLATES, WIDGET_BUTTON_STYLES, WIDGET_HEADER_ART_OPTIONS } from '../../../shared/src/form-templates.ts'
+import { sanitizeSavedWidgetConfig } from '../../../shared/src/widget-install.ts'
 import {
   generateProjectApiKey,
   getPublicProjectLookup,
@@ -425,7 +426,29 @@ test('Remote MCP exposes list_form_templates and configure_feedback_form with st
   const configureForm = MCP_TOOLS.find((t) => t.name === 'configure_feedback_form')
   assert.ok(listTemplates, 'Missing list_form_templates tool')
   assert.ok(configureForm, 'Missing configure_feedback_form tool')
-  assert.ok(FORM_TEMPLATES.length >= 7, 'Expected at least 7 curated form templates')
+  assert.ok(FORM_TEMPLATES.length >= 12, 'Expected at least 12 curated form templates')
+  assert.equal(WIDGET_BUTTON_STYLES.length, 7, 'Expected 7 trigger button styles')
+  assert.ok(
+    WIDGET_HEADER_ART_OPTIONS.every((o) => o.id !== ('mascot' as string)),
+    'Form header artwork should not include the feedbacks.dev mascot',
+  )
+  assert.ok(
+    FORM_TEMPLATES.every((t) => t.config.headerArt !== ('mascot' as string)),
+    'No curated form template should default to mascot header art',
+  )
+  assert.equal(
+    sanitizeSavedWidgetConfig({ headerArt: 'mascot' as unknown as 'none' }).headerArt,
+    'none',
+    'Legacy mascot headerArt values must normalize cleanly to none',
+  )
+  assert.equal(
+    sanitizeSavedWidgetConfig({ buttonStyle: 'edge-tab' }).buttonStyle,
+    'edge-tab',
+    'buttonStyle must persist through config sanitization',
+  )
+
+  const bootstrapSource = read('../../src/app/api/widget/bootstrap/route.ts')
+  assert.match(bootstrapSource, /showPoweredBy:\s*!billing\.entitlements\.customBranding/)
 
   const analyticsScopes = API_KEY_PRESETS.find((p) => p.id === 'analytics')!.scopes
   const analyticsNames = getAuthorizedTools(analyticsScopes).map((t) => t.name)

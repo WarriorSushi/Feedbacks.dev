@@ -93,6 +93,7 @@ const PUBLIC_WIDGET_CONFIG_KEYS = new Set([
   'attachmentMaxMB', 'allowedAttachmentMimes', 'requireCaptcha', 'captchaProvider', 'turnstileSiteKey',
   'hcaptchaSiteKey', 'formTitle', 'formSubtitle', 'messageLabel', 'messagePlaceholder', 'emailLabel',
   'submitButtonText', 'cancelButtonText', 'successTitle', 'successDescription', 'showPoweredBy', 'openOnKey', 'openAfterMs',
+  'templateId', 'stylePreset', 'buttonStyle', 'headerArt', 'headerArtUrl', 'customFields',
 ])
 
 function isHttpUrl(value: unknown): value is string {
@@ -116,7 +117,7 @@ function isPublicWidgetConfig(value: unknown): value is PublicWidgetConfig {
     || !['modal', 'inline', 'trigger'].includes(config.embedMode as string)
     || !['bottom-right', 'bottom-left', 'top-right', 'top-left'].includes(config.position as string)) return false
 
-  const stringFields = ['target', 'buttonText', 'primaryColor', 'backgroundColor', 'captchaProvider', 'turnstileSiteKey', 'hcaptchaSiteKey', 'formTitle', 'formSubtitle', 'messageLabel', 'messagePlaceholder', 'emailLabel', 'submitButtonText', 'cancelButtonText', 'successTitle', 'successDescription', 'openOnKey']
+  const stringFields = ['target', 'buttonText', 'primaryColor', 'backgroundColor', 'captchaProvider', 'turnstileSiteKey', 'hcaptchaSiteKey', 'formTitle', 'formSubtitle', 'messageLabel', 'messagePlaceholder', 'emailLabel', 'submitButtonText', 'cancelButtonText', 'successTitle', 'successDescription', 'openOnKey', 'templateId', 'stylePreset', 'buttonStyle', 'headerArt', 'headerArtUrl']
   const booleanFields = ['debug', 'requireEmail', 'enableType', 'enableRating', 'enableScreenshot', 'screenshotRequired', 'enableAttachment', 'requireCaptcha', 'showPoweredBy']
   const numberFields = ['scale', 'modalWidth', 'attachmentMaxMB', 'openAfterMs']
   if (stringFields.some((field) => config[field] !== undefined && typeof config[field] !== 'string')) return false
@@ -131,6 +132,7 @@ function isPublicWidgetConfig(value: unknown): value is PublicWidgetConfig {
   if (typeof config.modalWidth === 'number' && (!Number.isInteger(config.modalWidth) || config.modalWidth < 320 || config.modalWidth > 960)) return false
   if (typeof config.attachmentMaxMB === 'number' && (!Number.isInteger(config.attachmentMaxMB) || config.attachmentMaxMB < 1 || config.attachmentMaxMB > 50)) return false
   if (typeof config.openAfterMs === 'number' && (!Number.isInteger(config.openAfterMs) || config.openAfterMs < 0 || config.openAfterMs > 600_000)) return false
+  if (config.customFields !== undefined && !Array.isArray(config.customFields)) return false
   return true
 }
 

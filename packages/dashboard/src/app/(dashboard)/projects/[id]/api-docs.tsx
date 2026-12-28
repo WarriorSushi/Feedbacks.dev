@@ -30,7 +30,6 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { CopyButton } from '@/components/copy-button'
 import { CodeSnippet } from '@/components/code-snippet'
-import { FeedbacksMascot } from '@/components/feedbacks-mascot'
 import { RightDrawer } from '@/components/ui/right-drawer'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import { toast } from '@/hooks/use-toast'
@@ -107,14 +106,14 @@ const PLAYGROUND_TOOLS = [
   {
     name: 'list_form_templates',
     label: 'list_form_templates (Form Design)',
-    description: 'List all 7 curated form templates, style presets, and header artwork options',
+    description: 'List all 12 curated form templates, style presets, button styles, and header artwork options',
     defaultArgs: '{}',
   },
   {
     name: 'configure_feedback_form',
     label: 'configure_feedback_form (AI Form Setup)',
-    description: 'Remotely apply a form template, header artwork, colors, and custom fields',
-    defaultArgs: JSON.stringify({ template_id: 'bug-flight-recorder', style_preset: 'sharp', header_art: 'mascot' }, null, 2),
+    description: 'Remotely apply a form template, button style, header artwork, colors, and custom fields',
+    defaultArgs: JSON.stringify({ template_id: 'bug-flight-recorder', style_preset: 'sharp', button_style: 'sharp', header_art: 'bug-radar' }, null, 2),
   },
 ] as const
 
@@ -417,14 +416,9 @@ curl -X POST ${remoteMcpUrl} \\
         </div>
         <div className="flex flex-col gap-4 bg-card p-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-3.5">
-            <FeedbacksMascot
-              mood="typing"
-              hoverMood="success"
-              interactive
-              size={56}
-              className="shrink-0"
-              label="Mascot typing on a pixel keyboard for MCP"
-            />
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center border border-border bg-surface-raised">
+              <Terminal className="h-5 w-5 text-lapis" />
+            </span>
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="default">Streamable HTTP MCP</Badge>

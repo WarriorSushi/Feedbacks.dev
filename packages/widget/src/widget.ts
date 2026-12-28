@@ -50,11 +50,10 @@ const STAR_SVG = `<svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4
 const CHAT_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`;
 const CHECK_SVG = `<svg viewBox="0 0 24 24"><polyline points="6 12 10 16 18 8"/></svg>`;
 const ART_PATHS: Record<string, string> = {
-  mascot: `<circle cx="12" cy="12" r="10.5" fill="#1C1D20" stroke="#F386A1" stroke-width="2"/><rect x="4.5" y="10.5" width="8" height="3" rx="1.5" fill="#F386A1" stroke="none"/><circle cx="15" cy="12" r="1.5" fill="#F386A1" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="#F386A1" stroke="none"/>`,
   terminal: `<rect x="3" y="4" width="18" height="16"/><path d="M7 9l3 3-3 3m3 0h4"/>`,
-  'bug-radar': `<circle cx="12" cy="12" r="9" stroke="#F386A1"/><circle cx="12" cy="12" r="4" stroke="#F386A1"/><path d="M12 3v4m0 10v4M3 12h4m10 0h4" stroke="#F386A1"/>`,
+  'bug-radar': `<g stroke="#F386A1"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v4m0 10v4M3 12h4m10 0h4"/></g>`,
   spark: `<path fill="#346BCB" stroke="none" d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12z"/>`,
-  roadmap: `<rect x="3" y="5" width="10" height="4" stroke="#09AEA1"/><rect x="7" y="11" width="12" height="4" stroke="#09AEA1"/><rect x="11" y="17" width="10" height="3" stroke="#09AEA1"/>`,
+  roadmap: `<g stroke="#09AEA1"><rect x="3" y="5" width="10" height="4"/><rect x="7" y="11" width="12" height="4"/><rect x="11" y="17" width="10" height="3"/></g>`,
 };
 
 const CATEGORY_META: Record<CategoryType, { icon: string; label: string }> = {
@@ -417,12 +416,14 @@ class FeedbacksWidget {
   private _fb_rl(): void {
     this._fb_ln = document.createElement('button');
     const pos = this.cfg.position || 'bottom-right';
-    this._fb_ln.className = `fb-launcher fb-pos-${pos}`;
+    const bs = this.cfg.buttonStyle || 'pill';
+    this._fb_ln.className = `fb-launcher fb-pos-${pos} fb-btn-${bs}`;
     const label = this.cfg.buttonText ?? 'Feedback';
-    this._fb_ln.innerHTML = `${CHAT_SVG}<span>${escapeHtml(label)}</span>`;
+    this._fb_ln.innerHTML = bs === 'icon' ? CHAT_SVG : `${CHAT_SVG}<span>${escapeHtml(label)}</span>`;
     this._fb_ln.setAttribute('aria-label', label);
+    if (bs === 'icon') this._fb_ln.title = label;
     this._fb_ln.dataset.feedbacksCaptureExclude = 'true';
-    if (this.cfg.primaryColor) {
+    if (this.cfg.primaryColor && bs !== 'outline' && bs !== 'soft') {
       this._fb_ln.style.color = isLightColor(this.cfg.primaryColor) ? '#111827' : '#ffffff';
     }
     this._fb_ln.addEventListener('click', () => this.open());

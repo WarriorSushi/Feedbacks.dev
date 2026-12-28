@@ -1,8 +1,16 @@
 export type WidgetStylePreset = 'sharp' | 'rounded' | 'minimal' | 'dark'
 
+export type WidgetButtonStyle =
+  | 'pill'
+  | 'rounded'
+  | 'sharp'
+  | 'outline'
+  | 'soft'
+  | 'edge-tab'
+  | 'icon'
+
 export type WidgetHeaderArt =
   | 'none'
-  | 'mascot'
   | 'terminal'
   | 'bug-radar'
   | 'spark'
@@ -10,6 +18,12 @@ export type WidgetHeaderArt =
   | 'custom'
 
 export type WidgetCustomFieldType = 'text' | 'select' | 'checkbox'
+
+export type FormTemplateCategory =
+  | 'Bugs & QA'
+  | 'Product & Growth'
+  | 'Customer & Support'
+  | 'Mobile & Docs'
 
 export interface WidgetCustomField {
   id: string
@@ -23,12 +37,14 @@ export interface WidgetCustomField {
 export interface FormTemplateDefinition {
   id: string
   name: string
+  category: FormTemplateCategory
   tagline: string
   bestFor: string
   badge: string
   config: {
     templateId: string
     stylePreset: WidgetStylePreset
+    buttonStyle: WidgetButtonStyle
     headerArt: WidgetHeaderArt
     primaryColor: string
     buttonText: string
@@ -58,30 +74,52 @@ export const WIDGET_STYLE_PRESETS: ReadonlyArray<{
   { id: 'dark', label: 'High-Contrast Dark', description: 'Deep #1E1E1E surface with warm alabaster text.' },
 ]
 
+export const WIDGET_BUTTON_STYLES: ReadonlyArray<{
+  id: WidgetButtonStyle
+  label: string
+  description: string
+}> = [
+  { id: 'pill', label: 'Floating Pill', description: 'Classic rounded pill with icon and text.' },
+  { id: 'rounded', label: 'Modern Square', description: 'Clean 10px radius button for modern SaaS apps.' },
+  { id: 'sharp', label: 'Architectural Sharp', description: '0px corners with bold ink frame and offset shadow.' },
+  { id: 'outline', label: 'Crisp Outline', description: 'Clean light button with colored border and label.' },
+  { id: 'soft', label: 'Soft Tinted', description: 'Subtle tinted surface with high-legibility accent text.' },
+  { id: 'edge-tab', label: 'Docked Edge Tab', description: 'Vertical feedback tab docked cleanly to the screen edge.' },
+  { id: 'icon', label: 'Compact Icon', description: 'Minimal floating circular icon button with tooltip.' },
+]
+
 export const WIDGET_HEADER_ART_OPTIONS: ReadonlyArray<{
   id: WidgetHeaderArt
   label: string
   description: string
 }> = [
-  { id: 'mascot', label: 'Living Logo', description: 'Black & Flamingo Pink pixel badge.' },
+  { id: 'none', label: 'None (Clean Text)', description: 'Text-only compact header with zero clutter.' },
   { id: 'terminal', label: 'CLI Terminal', description: 'Developer prompt icon for technical apps.' },
-  { id: 'bug-radar', label: 'Bug Radar', description: 'Telemetry pulse badge for bug reports.' },
+  { id: 'bug-radar', label: 'Bug Radar', description: 'Telemetry target icon for bug reports.' },
   { id: 'spark', label: 'Idea Spark', description: 'Feature & roadmap highlight icon.' },
   { id: 'roadmap', label: 'Roadmap Pulse', description: 'Changelog & voting board emblem.' },
-  { id: 'custom', label: 'Custom Image URL', description: 'Your own HTTPS brand artwork or icon.' },
-  { id: 'none', label: 'None', description: 'Text-only compact header.' },
+  { id: 'custom', label: 'Custom Image URL', description: 'Your own HTTPS brand logo or icon.' },
 ]
+
+export const FORM_TEMPLATE_CATEGORIES: readonly FormTemplateCategory[] = [
+  'Bugs & QA',
+  'Product & Growth',
+  'Customer & Support',
+  'Mobile & Docs',
+] as const
 
 export const FORM_TEMPLATES: readonly FormTemplateDefinition[] = [
   {
     id: 'bug-flight-recorder',
     name: 'Bug Report + Flight-Recorder',
+    category: 'Bugs & QA',
     tagline: 'Captures console errors, failed API calls, and screenshots automatically.',
     bestFor: 'SaaS & developer apps',
     badge: 'Recommended',
     config: {
       templateId: 'bug-flight-recorder',
       stylePreset: 'sharp',
+      buttonStyle: 'sharp',
       headerArt: 'bug-radar',
       primaryColor: '#F386A1',
       buttonText: 'Report a bug',
@@ -109,12 +147,14 @@ export const FORM_TEMPLATES: readonly FormTemplateDefinition[] = [
   {
     id: 'feature-request',
     name: 'Feature Request + Deflection',
+    category: 'Product & Growth',
     tagline: 'Collects ideas while surfacing existing requests to upvote first.',
     bestFor: 'Public roadmaps & PLG',
     badge: 'Roadmap',
     config: {
       templateId: 'feature-request',
-      stylePreset: 'sharp',
+      stylePreset: 'rounded',
+      buttonStyle: 'pill',
       headerArt: 'spark',
       primaryColor: '#346BCB',
       buttonText: 'Request feature',
@@ -140,22 +180,51 @@ export const FORM_TEMPLATES: readonly FormTemplateDefinition[] = [
     },
   },
   {
+    id: 'general-feedback',
+    name: 'Clean General Feedback',
+    category: 'Product & Growth',
+    tagline: 'Minimal, distraction-free single-box form that blends into any app.',
+    bestFor: 'Every web app & dashboard',
+    badge: 'Cleanest',
+    config: {
+      templateId: 'general-feedback',
+      stylePreset: 'minimal',
+      buttonStyle: 'soft',
+      headerArt: 'none',
+      primaryColor: '#18181B',
+      buttonText: 'Feedback',
+      formTitle: 'Share feedback',
+      formSubtitle: 'Ideas, rough edges, or quick thoughts go straight to the team.',
+      messageLabel: 'Your message',
+      messagePlaceholder: 'What is working well or feeling rough right now?',
+      submitButtonText: 'Send feedback',
+      successTitle: 'Thanks for sharing',
+      successDescription: 'We read every note and use it to guide our next sprint.',
+      enableType: true,
+      enableRating: false,
+      enableScreenshot: false,
+      requireEmail: false,
+    },
+  },
+  {
     id: 'nps-pulse',
-    name: 'Quick NPS / Emoji Pulse',
-    tagline: 'Ultra-short 1-5 rating plus optional one-line reason.',
+    name: 'Quick NPS / CSAT Pulse',
+    category: 'Product & Growth',
+    tagline: 'Ultra-short 1-5 rating plus an optional one-line reason.',
     bestFor: 'Post-action check-ins',
     badge: 'Fastest',
     config: {
       templateId: 'nps-pulse',
       stylePreset: 'minimal',
-      headerArt: 'mascot',
+      buttonStyle: 'pill',
+      headerArt: 'none',
       primaryColor: '#03AA5C',
       buttonText: 'Rate experience',
       formTitle: 'How is it going so far?',
-      formSubtitle: 'Takes 10 seconds and goes straight to the founder.',
+      formSubtitle: 'Takes 10 seconds and goes straight to the product team.',
       messageLabel: 'What is one thing we could make better?',
       messagePlaceholder: 'Short and honest is best...',
-      submitButtonText: 'Send pulse',
+      submitButtonText: 'Send rating',
       successTitle: 'Appreciate it!',
       successDescription: 'Your rating helps us prioritize what to improve this week.',
       enableType: false,
@@ -167,12 +236,14 @@ export const FORM_TEMPLATES: readonly FormTemplateDefinition[] = [
   {
     id: 'onboarding-friction',
     name: 'Onboarding Friction Check',
+    category: 'Product & Growth',
     tagline: 'Catches setup drop-off before new users churn silently.',
     bestFor: 'First-run & setup pages',
     badge: 'Activation',
     config: {
       templateId: 'onboarding-friction',
       stylePreset: 'sharp',
+      buttonStyle: 'outline',
       headerArt: 'terminal',
       primaryColor: '#8B6ECD',
       buttonText: 'Stuck? Tell us',
@@ -199,15 +270,17 @@ export const FORM_TEMPLATES: readonly FormTemplateDefinition[] = [
   },
   {
     id: 'support-triage',
-    name: 'Support Triage',
-    tagline: 'Structured help request with required email and screenshot support.',
+    name: 'Support & Help Desk',
+    category: 'Customer & Support',
+    tagline: 'Structured help request with required email, urgency, and screenshot capture.',
     bestFor: 'Customer support & help',
     badge: 'Support',
     config: {
       templateId: 'support-triage',
       stylePreset: 'rounded',
-      headerArt: 'mascot',
-      primaryColor: '#346BCB',
+      buttonStyle: 'rounded',
+      headerArt: 'none',
+      primaryColor: '#2563EB',
       buttonText: 'Need help?',
       formTitle: 'Contact support',
       formSubtitle: 'Share the details below and we will follow up by email.',
@@ -231,14 +304,92 @@ export const FORM_TEMPLATES: readonly FormTemplateDefinition[] = [
     },
   },
   {
+    id: 'docs-helpful',
+    name: 'Docs & Guide Feedback',
+    category: 'Mobile & Docs',
+    tagline: 'Docked edge tab built for API docs, help centers, and developer portals.',
+    bestFor: 'Documentation sites',
+    badge: 'Docs',
+    config: {
+      templateId: 'docs-helpful',
+      stylePreset: 'minimal',
+      buttonStyle: 'edge-tab',
+      headerArt: 'terminal',
+      primaryColor: '#0F766E',
+      buttonText: 'Docs feedback',
+      formTitle: 'Was this page helpful?',
+      formSubtitle: 'Flag outdated snippets, broken links, or missing examples on this page.',
+      messageLabel: 'What was missing or unclear?',
+      messagePlaceholder: 'e.g. Example failed on Next.js 15, missing auth header...',
+      submitButtonText: 'Improve this page',
+      successTitle: 'Docs note saved',
+      successDescription: 'We automatically captured the current page URL for our docs team.',
+      enableType: false,
+      enableRating: true,
+      enableScreenshot: false,
+      requireEmail: false,
+      customFields: [
+        {
+          id: 'docs_issue',
+          label: 'Issue type',
+          type: 'select',
+          options: ['Missing example', 'Outdated step', 'Typo / broken link', 'Worked great'],
+        },
+      ],
+    },
+  },
+  {
+    id: 'churn-exit',
+    name: 'Cancellation / Exit Survey',
+    category: 'Customer & Support',
+    tagline: 'Captures honest churn reasons and win-back conditions in one screen.',
+    bestFor: 'Billing & downgrade flows',
+    badge: 'Retention',
+    config: {
+      templateId: 'churn-exit',
+      stylePreset: 'rounded',
+      buttonStyle: 'outline',
+      headerArt: 'none',
+      primaryColor: '#DC2626',
+      buttonText: 'Share reason',
+      formTitle: 'Before you go, what missed the mark?',
+      formSubtitle: 'Your honest answer goes straight to the founders so we can fix what matters.',
+      messageLabel: 'What made you decide to pause or leave?',
+      messagePlaceholder: 'Missing integration, pricing, switched tools, or project wrapped up...',
+      submitButtonText: 'Submit response',
+      successTitle: 'Thank you for your honesty',
+      successDescription: 'We appreciate the time you spent with us and will act on your note.',
+      enableType: false,
+      enableRating: true,
+      enableScreenshot: false,
+      requireEmail: false,
+      customFields: [
+        {
+          id: 'reason',
+          label: 'Primary reason',
+          type: 'select',
+          options: ['Missing feature', 'Too expensive', 'Found another tool', 'Hard to set up', 'No longer needed'],
+          required: true,
+        },
+        {
+          id: 'winback',
+          label: 'Notify me if you ship what I needed',
+          type: 'checkbox',
+        },
+      ],
+    },
+  },
+  {
     id: 'beta-tester',
-    name: 'Beta Tester Capture',
-    tagline: 'High-signal feedback form built for early access cohorts.',
+    name: 'Beta & Early Access Notes',
+    category: 'Bugs & QA',
+    tagline: 'High-contrast dark capture form tuned for early access and preview builds.',
     bestFor: 'Beta launches & TestFlight',
     badge: 'Beta',
     config: {
       templateId: 'beta-tester',
       stylePreset: 'dark',
+      buttonStyle: 'sharp',
       headerArt: 'terminal',
       primaryColor: '#F386A1',
       buttonText: 'Beta feedback',
@@ -264,14 +415,57 @@ export const FORM_TEMPLATES: readonly FormTemplateDefinition[] = [
     },
   },
   {
+    id: 'mobile-crash',
+    name: 'Mobile App Crash & UX Report',
+    category: 'Mobile & Docs',
+    tagline: 'Built for iOS, Android, React Native, and Flutter sheets with compact icon trigger.',
+    bestFor: 'iOS, Android & Expo apps',
+    badge: 'Mobile',
+    config: {
+      templateId: 'mobile-crash',
+      stylePreset: 'dark',
+      buttonStyle: 'icon',
+      headerArt: 'bug-radar',
+      primaryColor: '#EA580C',
+      buttonText: 'Report issue',
+      formTitle: 'Report an app issue',
+      formSubtitle: 'Device model, OS, and app build are captured automatically.',
+      messageLabel: 'What went wrong?',
+      messagePlaceholder: 'Describe what you tapped right before the glitch or freeze...',
+      submitButtonText: 'Send report',
+      successTitle: 'Report received',
+      successDescription: 'Our mobile team received your device and build diagnostics.',
+      enableType: true,
+      enableRating: false,
+      enableScreenshot: true,
+      requireEmail: false,
+      customFields: [
+        {
+          id: 'screen',
+          label: 'Screen or flow',
+          type: 'text',
+          placeholder: 'e.g. Login, Camera upload, Checkout',
+        },
+        {
+          id: 'frequency',
+          label: 'How often does this happen?',
+          type: 'select',
+          options: ['Every time', 'Sometimes', 'Just happened once'],
+        },
+      ],
+    },
+  },
+  {
     id: 'changelog-reaction',
-    name: 'Changelog Reaction',
-    tagline: 'Measures immediate reaction right after shipping a feature.',
-    bestFor: 'What’s New & launch pages',
+    name: 'Release / What’s New Reaction',
+    category: 'Product & Growth',
+    tagline: 'Measures immediate reaction right after shipping a feature or redesign.',
+    bestFor: 'Changelog & launch pages',
     badge: 'Launch',
     config: {
       templateId: 'changelog-reaction',
       stylePreset: 'sharp',
+      buttonStyle: 'soft',
       headerArt: 'roadmap',
       primaryColor: '#09AEA1',
       buttonText: 'Share reaction',
@@ -286,6 +480,48 @@ export const FORM_TEMPLATES: readonly FormTemplateDefinition[] = [
       enableRating: true,
       enableScreenshot: false,
       requireEmail: false,
+    },
+  },
+  {
+    id: 'enterprise-inquiry',
+    name: 'Pricing & Team Inquiry',
+    category: 'Customer & Support',
+    tagline: 'Captures warm team upgrades, custom limits, and security review requests.',
+    bestFor: 'Pricing & enterprise pages',
+    badge: 'Sales',
+    config: {
+      templateId: 'enterprise-inquiry',
+      stylePreset: 'rounded',
+      buttonStyle: 'rounded',
+      headerArt: 'spark',
+      primaryColor: '#4F46E5',
+      buttonText: 'Talk to us',
+      formTitle: 'Questions about plans or teams?',
+      formSubtitle: 'Tell us about your team and we will follow up with the right setup.',
+      messageLabel: 'What are you looking to solve?',
+      messagePlaceholder: 'Custom limits, SSO/security review, annual billing, or onboarding...',
+      submitButtonText: 'Request follow-up',
+      successTitle: 'Inquiry received',
+      successDescription: 'We will get back to your work email shortly.',
+      enableType: false,
+      enableRating: false,
+      enableScreenshot: false,
+      requireEmail: true,
+      customFields: [
+        {
+          id: 'company',
+          label: 'Company name',
+          type: 'text',
+          placeholder: 'e.g. Acme Inc.',
+          required: true,
+        },
+        {
+          id: 'team_size',
+          label: 'Team size',
+          type: 'select',
+          options: ['1-10', '11-50', '51-200', '200+'],
+        },
+      ],
     },
   },
 ] as const

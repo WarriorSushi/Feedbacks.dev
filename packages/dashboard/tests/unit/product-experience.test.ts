@@ -68,7 +68,6 @@ test('hosted widget and on-demand capture assets are cross-origin compatible and
 
 test('mascot moments stay contextual across marketing, docs, account, rewards, and guided onboarding', () => {
   const mascot = read('../../src/components/mascot-spotlight.tsx')
-  const livingMascot = read('../../src/components/feedbacks-mascot.tsx')
   const earlyAccess = read('../../src/app/early-access/page.tsx')
   const programme = read('../../src/app/(dashboard)/early-adopter/page.tsx')
   const docs = read('../../src/app/docs/[[...slug]]/page.tsx')
@@ -81,8 +80,7 @@ test('mascot moments stay contextual across marketing, docs, account, rewards, a
   for (const variant of ['early-adopter', 'docs', 'settings', 'tour', 'pro-for-free', 'billing']) {
     assert.match(mascot, new RegExp(variant))
   }
-  assert.match(mascot, /FeedbacksMascot/)
-  assert.match(livingMascot, /MascotPlaygroundStrip/)
+  assert.match(mascot, /mascots-dashboard/)
   assert.match(earlyAccess, /variant="early-adopter"/)
   assert.match(programme, /variant="early-adopter"/)
   assert.match(docs, /src=\{getDocsMascot\(page\.slug\)\}/)
@@ -92,8 +90,6 @@ test('mascot moments stay contextual across marketing, docs, account, rewards, a
   assert.match(tour, /getTourMascotVariant/)
   assert.match(tour, /target\.includes\('theme'\)/)
   assert.match(tour, /target\.includes\('install'\)/)
-  assert.match(css, /mascot-spotlight-idle/)
-  assert.match(css, /prefers-reduced-motion: reduce[\s\S]*mascot-spotlight-image/)
   assert.doesNotMatch(css, /\.windows98\s*\{/)
 })
 

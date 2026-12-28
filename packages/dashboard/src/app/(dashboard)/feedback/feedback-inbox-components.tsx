@@ -29,7 +29,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RightDrawer } from "@/components/ui/right-drawer";
-import { FeedbacksMascot } from "@/components/feedbacks-mascot";
 import { isFeedbackUnread } from "@/lib/feedback-read-state";
 import {
   extractCustomFields,
@@ -660,13 +659,9 @@ export function FeedbackInboxEmptyState({
 
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center">
-      <FeedbacksMascot
-        mood="umbrella"
-        hoverMood="hello"
-        interactive
-        size={72}
-        label="Empty inbox mascot holding an umbrella"
-      />
+      <div className="flex h-11 w-11 items-center justify-center border border-border bg-surface-raised">
+        <Inbox className="h-5 w-5 text-muted-foreground" />
+      </div>
       <p className="mt-4 text-sm font-medium">
         {hasProjects
           ? "Your inbox is empty"

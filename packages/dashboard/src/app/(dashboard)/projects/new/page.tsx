@@ -14,11 +14,10 @@ import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
 import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-errors'
 import { getGuidedTutorial, withTutorialContext } from '@/lib/guided-tutorials'
 import { FORM_TEMPLATES } from '@feedbacks/shared'
-import { FeedbacksMascot } from '@/components/feedbacks-mascot'
 
 type TargetPlatform = 'web' | 'mobile' | 'both'
 
-const QUICK_TEMPLATES = FORM_TEMPLATES.slice(0, 4)
+const QUICK_TEMPLATES = FORM_TEMPLATES.slice(0, 6)
 
 export default function NewProjectPage() {
   const [name, setName] = React.useState('')
@@ -107,19 +106,16 @@ export default function NewProjectPage() {
       </Link>
 
       <Card className="mt-6">
-        <CardHeader className="flex-row items-center justify-between gap-4">
-          <div>
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-lapis">
-              New project
-            </p>
-            <h1 className="mt-2 font-display text-2xl font-medium tracking-[-0.03em] sm:text-3xl">
-              Name your app or website
-            </h1>
-            <p className="mt-1.5 max-w-md text-sm leading-6 text-muted-foreground">
-              One name is enough. Pick a platform &amp; starting form template, or let your AI agent customize it via MCP right after.
-            </p>
-          </div>
-          <FeedbacksMascot mood="hello" interactive size={64} className="hidden sm:inline-flex" />
+        <CardHeader>
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-lapis">
+            New project
+          </p>
+          <h1 className="mt-2 font-display text-2xl font-medium tracking-[-0.03em] sm:text-3xl">
+            Name your app or website
+          </h1>
+          <p className="mt-1.5 max-w-md text-sm leading-6 text-muted-foreground">
+            One name is enough. Pick a platform &amp; starting form template, or let your AI agent customize it via MCP right after.
+          </p>
         </CardHeader>
 
         <CardContent>

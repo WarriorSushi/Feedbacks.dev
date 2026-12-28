@@ -24,7 +24,6 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { RightDrawer } from '@/components/ui/right-drawer'
-import { FeedbacksMascot } from '@/components/feedbacks-mascot'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import { toast } from '@/hooks/use-toast'
 import {
@@ -366,13 +365,9 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
       ) : filtered.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <FeedbacksMascot
-              mood="thinking"
-              hoverMood="wow"
-              interactive
-              size={72}
-              label="Thinking mascot waiting for signals"
-            />
+            <span className="inline-flex h-12 w-12 items-center justify-center border border-border bg-surface-raised">
+              <Sparkles className="h-5 w-5 text-muted-foreground" />
+            </span>
             <div>
               <p className="text-sm font-semibold">No signals in this view yet</p>
               <p className="mt-1 text-xs text-muted-foreground">

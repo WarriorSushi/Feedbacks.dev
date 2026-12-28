@@ -1,4 +1,5 @@
 import type {
+  WidgetButtonStyle,
   WidgetCustomField,
   WidgetCustomFieldType,
   WidgetHeaderArt,
@@ -57,6 +58,7 @@ export interface SavedWidgetConfig {
   openAfterMs?: number
   templateId?: string
   stylePreset?: WidgetStylePreset
+  buttonStyle?: WidgetButtonStyle
   headerArt?: WidgetHeaderArt
   headerArtUrl?: string
   customFields?: WidgetCustomField[]
@@ -168,54 +170,14 @@ const EMBED_MODES: readonly EmbedMode[] = ['modal', 'inline', 'trigger']
 const POSITIONS: readonly WidgetPosition[] = ['bottom-right', 'bottom-left', 'top-right', 'top-left']
 const CAPTCHA_PROVIDERS: readonly CaptchaProvider[] = ['turnstile', 'hcaptcha']
 const STYLE_PRESETS: readonly WidgetStylePreset[] = ['sharp', 'rounded', 'minimal', 'dark']
-const HEADER_ARTS: readonly WidgetHeaderArt[] = ['none', 'mascot', 'terminal', 'bug-radar', 'spark', 'roadmap', 'custom']
+const BUTTON_STYLES: readonly WidgetButtonStyle[] = ['pill', 'rounded', 'sharp', 'outline', 'soft', 'edge-tab', 'icon']
+const HEADER_ARTS: readonly WidgetHeaderArt[] = ['none', 'terminal', 'bug-radar', 'spark', 'roadmap', 'custom']
 const CUSTOM_FIELD_TYPES: readonly WidgetCustomFieldType[] = ['text', 'select', 'checkbox']
 const REMOTE_CONFIG_CACHE_PREFIX = 'feedbacks:widget-config:'
 const FEEDBACK_MODULE_CACHE_PREFIX = 'feedbacks:feedback-enabled:'
-const PUBLIC_WIDGET_CONFIG_KEYS = new Set<keyof PublicWidgetConfig>([
-  'configVersion',
-  'apiUrl',
-  'updatesApiUrl',
-  'updatesEventsApiUrl',
-  'embedMode',
-  'position',
-  'target',
-  'buttonText',
-  'primaryColor',
-  'backgroundColor',
-  'scale',
-  'modalWidth',
-  'debug',
-  'requireEmail',
-  'enableType',
-  'enableRating',
-  'enableScreenshot',
-  'screenshotRequired',
-  'enableAttachment',
-  'attachmentMaxMB',
-  'allowedAttachmentMimes',
-  'requireCaptcha',
-  'captchaProvider',
-  'turnstileSiteKey',
-  'hcaptchaSiteKey',
-  'formTitle',
-  'formSubtitle',
-  'messageLabel',
-  'messagePlaceholder',
-  'emailLabel',
-  'submitButtonText',
-  'cancelButtonText',
-  'successTitle',
-  'successDescription',
-  'showPoweredBy',
-  'openOnKey',
-  'openAfterMs',
-  'templateId',
-  'stylePreset',
-  'headerArt',
-  'headerArtUrl',
-  'customFields',
-])
+const PUBLIC_WIDGET_CONFIG_KEYS = new Set(
+  'configVersion apiUrl updatesApiUrl updatesEventsApiUrl embedMode position target buttonText primaryColor backgroundColor scale modalWidth debug requireEmail enableType enableRating enableScreenshot screenshotRequired enableAttachment attachmentMaxMB allowedAttachmentMimes requireCaptcha captchaProvider turnstileSiteKey hcaptchaSiteKey formTitle formSubtitle messageLabel messagePlaceholder emailLabel submitButtonText cancelButtonText successTitle successDescription showPoweredBy openOnKey openAfterMs templateId stylePreset buttonStyle headerArt headerArtUrl customFields'.split(' ') as Array<keyof PublicWidgetConfig>,
+)
 
 function sanitizeSuffix(projectKey: string): string {
   const suffix = projectKey.replace(/[^a-z0-9]+/gi, '').toLowerCase().slice(-10)
@@ -309,7 +271,12 @@ function normalizeStylePreset(value?: string): WidgetStylePreset | undefined {
   return STYLE_PRESETS.includes(value as WidgetStylePreset) ? (value as WidgetStylePreset) : undefined
 }
 
+function normalizeButtonStyle(value?: string): WidgetButtonStyle | undefined {
+  return BUTTON_STYLES.includes(value as WidgetButtonStyle) ? (value as WidgetButtonStyle) : undefined
+}
+
 function normalizeHeaderArt(value?: string): WidgetHeaderArt | undefined {
+  if (value === 'mascot') return 'none'
   return HEADER_ARTS.includes(value as WidgetHeaderArt) ? (value as WidgetHeaderArt) : undefined
 }
 
@@ -405,6 +372,7 @@ export function sanitizeSavedWidgetConfig(
     openAfterMs: clampNumber(input.openAfterMs, 0, 600000, { round: true }),
     templateId: sanitizeText(input.templateId, 48),
     stylePreset: normalizeStylePreset(input.stylePreset),
+    buttonStyle: normalizeButtonStyle(input.buttonStyle),
     headerArt: normalizeHeaderArt(input.headerArt),
     headerArtUrl: sanitizeUrl(input.headerArtUrl),
     customFields: sanitizeCustomFields(input.customFields),

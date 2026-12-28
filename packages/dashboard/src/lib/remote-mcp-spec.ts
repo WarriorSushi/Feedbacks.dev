@@ -312,20 +312,21 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: 'list_form_templates',
-    description: 'List all curated feedback form templates, visual style presets (sharp, rounded, minimal, dark), header artwork options, and custom field schemas.',
+    description: 'List all 12 curated feedback form templates, visual style presets (sharp, rounded, minimal, dark), trigger button styles (pill, rounded, sharp, outline, soft, edge-tab, icon), header artwork options, and custom field schemas.',
     requiredScopes: ['project:read', 'setup:read'],
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
     name: 'configure_feedback_form',
-    description: 'Remotely apply a form template, visual style preset, header artwork, custom copy, colors, and up to 3 custom fields to this project without replacing the installed widget script.',
+    description: 'Remotely apply a form template, visual style preset, trigger button style, header artwork, custom copy, colors, and up to 3 custom fields to this project without replacing the installed widget script.',
     requiredScopes: ['project:write', 'setup:read'],
     inputSchema: {
       type: 'object',
       properties: {
         template_id: { type: 'string', description: 'Optional curated template ID from list_form_templates' },
         style_preset: { type: 'string', enum: ['sharp', 'rounded', 'minimal', 'dark'] },
-        header_art: { type: 'string', enum: ['none', 'mascot', 'terminal', 'bug-radar', 'spark', 'roadmap', 'custom'] },
+        button_style: { type: 'string', enum: ['pill', 'rounded', 'sharp', 'outline', 'soft', 'edge-tab', 'icon'] },
+        header_art: { type: 'string', enum: ['none', 'terminal', 'bug-radar', 'spark', 'roadmap', 'custom'] },
         header_art_url: { type: 'string', description: 'HTTPS image URL when header_art is custom' },
         primary_color: { type: 'string', description: 'Hex color like #F386A1 or #346BCB' },
         button_text: { type: 'string' },

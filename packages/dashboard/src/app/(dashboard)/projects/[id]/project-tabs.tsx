@@ -142,6 +142,7 @@ function ProjectTabsInner({ project, billingSummary, initialTab, updatesView, up
         <CustomizeTab
           project={project}
           projectKey={publishableKey}
+          canRemoveBranding={Boolean(billingSummary?.entitlements.customBranding)}
         />
       )}
       {activeTab === 'integrations' && <IntegrationsTab project={project} initialBillingSummary={billingSummary} />}

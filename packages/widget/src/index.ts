@@ -26,26 +26,14 @@ function autoInit(): void {
         derivedApiUrl = undefined;
       }
     }
-    const keys: Array<[string, string]> = [
-      ['project', 'project'], ['configVersion', 'config-version'], ['embedMode', 'embed-mode'],
-      ['target', 'target'], ['position', 'position'], ['buttonText', 'button-text'],
-      ['color', 'color'], ['bg', 'bg'], ['scale', 'scale'], ['modalWidth', 'modal-width'],
-      ['enableUpdates', 'enable-updates'], ['updatesApiUrl', 'updates-api-url'],
-      ['updatesEventsApiUrl', 'updates-events-api-url'], ['debug', 'debug'],
-      ['requireEmail', 'require-email'], ['requireCaptcha', 'require-captcha'],
-      ['captchaProvider', 'captcha-provider'], ['turnstileSiteKey', 'turnstile-sitekey'],
-      ['hcaptchaSiteKey', 'hcaptcha-sitekey'], ['enableType', 'enable-type'],
-      ['enableRating', 'enable-rating'], ['enableScreenshot', 'enable-screenshot'],
-      ['screenshotRequired', 'screenshot-required'], ['enableAttachment', 'enable-attachment'],
-      ['attachmentMaxMB', 'attachment-maxmb'], ['attachmentMimes', 'attachment-mimes'],
-      ['formTitle', 'form-title'], ['formSubtitle', 'form-subtitle'],
-      ['messageLabel', 'message-label'], ['messagePlaceholder', 'message-placeholder'],
-      ['emailLabel', 'email-label'], ['submitText', 'submit-text'], ['cancelText', 'cancel-text'],
-      ['successTitle', 'success-title'], ['successDescription', 'success-description'],
-      ['openKey', 'open-key'], ['openAfter', 'open-after'],
-    ];
+    const kebabOverrides: Record<string, string> = {
+      turnstileSiteKey: 'turnstile-sitekey',
+      hcaptchaSiteKey: 'hcaptcha-sitekey',
+      attachmentMaxMB: 'attachment-maxmb',
+    };
+    const keys = 'project configVersion embedMode target position buttonText color bg scale modalWidth enableUpdates updatesApiUrl updatesEventsApiUrl debug requireEmail requireCaptcha captchaProvider turnstileSiteKey hcaptchaSiteKey enableType enableRating enableScreenshot screenshotRequired enableAttachment attachmentMaxMB attachmentMimes formTitle formSubtitle messageLabel messagePlaceholder emailLabel submitText cancelText successTitle successDescription openKey openAfter'.split(' ');
     const attrs: Record<string, string | undefined> = { apiUrl: attr('api-url') || derivedApiUrl };
-    for (const [k, a] of keys) attrs[k] = attr(a);
+    for (const k of keys) attrs[k] = attr(kebabOverrides[k] || k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`));
     const has = (a: string) => script.hasAttribute(`data-${a}`);
     const config = parseWidgetDataAttributes(attrs, {
       debug: has('debug'),

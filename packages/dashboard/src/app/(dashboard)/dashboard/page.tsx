@@ -2,8 +2,8 @@ import { createServerSupabase } from '@/lib/supabase-server'
 import { cookies } from 'next/headers'
 import { getCurrentUserBillingSummary, getHistoryCutoff } from '@/lib/billing'
 import { Button } from '@/components/ui/button'
+import Image from 'next/image'
 import { DashboardRefresher } from '@/components/dashboard-refresher'
-import { FeedbacksMascot } from '@/components/feedbacks-mascot'
 import { isFeedbackUnread } from '@/lib/feedback-read-state'
 import { cn, formatRelativeTime, truncate, getStatusColor } from '@/lib/utils'
 import type { Feedback } from '@/lib/types'
@@ -46,7 +46,7 @@ function HeroPulseGraphic() {
       className="hidden flex-col items-center justify-center gap-3 border-l border-border bg-surface-soft/75 p-6 lg:flex"
     >
       <div className="flex items-center gap-3">
-        <FeedbacksMascot mood="idle" hoverMood="hello" interactive size={44} />
+        <Image src="/new_logo_feedbacks.dev.svg" alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
         <div className="border border-border bg-card px-2.5 py-1.5 font-mono">
           <p className="text-[9px] uppercase tracking-[0.08em] text-muted-foreground">REMOTE MCP</p>
           <p className="text-[10px] font-bold text-live">● 23 TOOLS LIVE</p>

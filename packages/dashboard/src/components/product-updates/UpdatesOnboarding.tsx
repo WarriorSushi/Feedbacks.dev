@@ -7,7 +7,6 @@ import { generateInstallSnippets } from "@feedbacks/shared";
 import { ArrowRight, Bot, CheckCircle2, Code2, Copy, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { FeedbacksMascot } from "@/components/feedbacks-mascot";
 import { toast } from "@/hooks/use-toast";
 
 type ModuleState = { feedback: boolean; updates: boolean };
@@ -162,28 +161,18 @@ export function UpdatesOnboarding({
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <section className="flex flex-col gap-4 rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-primary">
-            Updates for your users
-          </p>
-          <h1 className="text-2xl font-semibold tracking-[-0.035em]">
-            Show what changed inside your product
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Publish a focused “What’s new” popup for your users. This is where you
-            announce improvements to your product, not changes to the
-            feedbacks.dev website.
-          </p>
-        </div>
-        <FeedbacksMascot
-          mood="megaphone"
-          hoverMood="happy"
-          interactive
-          size={62}
-          className="shrink-0"
-          label="Changelog megaphone mascot"
-        />
+      <section className="rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
+        <p className="text-xs font-semibold text-primary">
+          Updates for your users
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.035em]">
+          Show what changed inside your product
+        </h1>
+        <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+          Publish a focused “What’s new” popup for your users. This is where you
+          announce improvements to your product, not changes to the
+          feedbacks.dev website.
+        </p>
       </section>
 
       <section className="space-y-5 rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">

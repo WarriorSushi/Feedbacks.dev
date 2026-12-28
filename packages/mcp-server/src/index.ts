@@ -499,7 +499,8 @@ server.tool(
   {
     template_id: z.string().optional(),
     style_preset: z.enum(['sharp', 'rounded', 'minimal', 'dark']).optional(),
-    header_art: z.enum(['none', 'mascot', 'terminal', 'bug-radar', 'spark', 'roadmap', 'custom']).optional(),
+    button_style: z.enum(['pill', 'rounded', 'sharp', 'outline', 'soft', 'edge-tab', 'icon']).optional(),
+    header_art: z.enum(['none', 'terminal', 'bug-radar', 'spark', 'roadmap', 'custom']).optional(),
     header_art_url: z.string().optional(),
     primary_color: z.string().optional(),
     button_text: z.string().optional(),

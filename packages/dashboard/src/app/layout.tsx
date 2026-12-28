@@ -6,7 +6,6 @@ import { cookies } from 'next/headers'
 import './globals.css'
 import { ThemeProvider } from '@/components/theme-provider'
 import { PublicThemeControl } from '@/components/public-theme-control'
-import { AnimatedFavicon } from '@/components/animated-favicon'
 import { Toaster } from '@/components/toaster'
 import { SITE_ORIGIN } from '@/lib/site'
 import { SpeedInsights } from '@vercel/speed-insights/next'
@@ -108,7 +107,6 @@ export default async function RootLayout({
           nonce={nonce}
         >
           {children}
-          <AnimatedFavicon />
           <PublicThemeControl />
           <Toaster />
           <Suspense>

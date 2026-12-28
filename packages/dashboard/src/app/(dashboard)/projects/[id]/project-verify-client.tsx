@@ -27,7 +27,6 @@ import {
 import { WidgetPreviewSurface } from './widget-preview-surface'
 import { SetupProgress } from './project-flow-nav'
 import { PageHeader } from '@/components/ui/workspace-shell'
-import { FeedbacksMascot } from '@/components/feedbacks-mascot'
 
 interface ProjectVerifyClientProps {
   appOrigin: string
@@ -294,14 +293,8 @@ export function ProjectVerifyClient({
     <div className="mx-auto max-w-6xl space-y-6" data-tour="verify-surface">
       {verifiedFeedback && !customizationNoticeDismissed ? (
         <div className="relative flex flex-col gap-4 rounded-lg border border-primary/35 bg-card px-5 py-4 pr-12 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between" role="status">
-          <div className="flex min-w-0 items-start gap-3.5">
-            <FeedbacksMascot
-              mood="success"
-              interactive
-              size={58}
-              className="shrink-0"
-              label="Celebrating mascot"
-            />
+          <div className="flex min-w-0 items-start gap-3">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
             <div>
               <p className="font-semibold text-foreground">Test feedback arrived from your product. Make the form yours.</p>
               <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
@@ -391,24 +384,6 @@ export function ProjectVerifyClient({
           </div>
 
           <aside className="border-t bg-surface-inset/55 p-5 lg:border-l lg:border-t-0">
-            <div className="mb-4 flex items-center gap-3 border-b border-border/70 pb-4">
-              <FeedbacksMascot
-                mood={verifiedFeedback ? 'success' : 'radar'}
-                hoverMood={verifiedFeedback ? 'happy' : 'thinking'}
-                interactive
-                size={54}
-                className="shrink-0"
-                label={verifiedFeedback ? 'Verification succeeded mascot' : 'Radar scanning mascot'}
-              />
-              <div className="min-w-0">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-lapis">
-                  {verifiedFeedback ? 'SIGNAL VERIFIED' : 'FLIGHT-RECORDER RADAR'}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {verifiedFeedback ? 'Live telemetry pipeline confirmed.' : 'Listening for your test ping...'}
-                </p>
-              </div>
-            </div>
             <div className="flex items-start gap-2.5">
               {embedStatus.state === 'connected'
                 ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />

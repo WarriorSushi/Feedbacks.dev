@@ -13,6 +13,7 @@ import { closeFeedbackLoop } from '@/lib/closed-loop'
 import { getProjectPublishableKey } from '@/lib/project-api-keys'
 import {
   FORM_TEMPLATES,
+  WIDGET_BUTTON_STYLES,
   WIDGET_HEADER_ART_OPTIONS,
   WIDGET_STYLE_PRESETS,
   generateInstallSnippets,
@@ -1020,14 +1021,17 @@ export async function executeMcpTool(
           templates: FORM_TEMPLATES.map((t) => ({
             id: t.id,
             name: t.name,
+            category: t.category,
             tagline: t.tagline,
             best_for: t.bestFor,
             style_preset: t.config.stylePreset,
+            button_style: t.config.buttonStyle,
             header_art: t.config.headerArt,
             primary_color: t.config.primaryColor,
             custom_fields: t.config.customFields || [],
           })),
           style_presets: WIDGET_STYLE_PRESETS,
+          button_styles: WIDGET_BUTTON_STYLES,
           header_art_options: WIDGET_HEADER_ART_OPTIONS,
         }
         break
@@ -1040,6 +1044,7 @@ export async function executeMcpTool(
           ...currentConfig,
           ...(template ? template.config : {}),
           ...(typeof rawArgs.style_preset === 'string' ? { stylePreset: rawArgs.style_preset as SavedWidgetConfig['stylePreset'] } : {}),
+          ...(typeof rawArgs.button_style === 'string' ? { buttonStyle: rawArgs.button_style as SavedWidgetConfig['buttonStyle'] } : {}),
           ...(typeof rawArgs.header_art === 'string' ? { headerArt: rawArgs.header_art as SavedWidgetConfig['headerArt'] } : {}),
           ...(typeof rawArgs.header_art_url === 'string' ? { headerArtUrl: rawArgs.header_art_url } : {}),
           ...(typeof rawArgs.primary_color === 'string' ? { primaryColor: rawArgs.primary_color } : {}),

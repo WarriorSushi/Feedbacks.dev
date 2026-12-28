@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { FORM_TEMPLATES } from '@feedbacks/shared'
@@ -23,7 +24,6 @@ import {
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { FeedbacksMascot, type MascotMood } from '@/components/feedbacks-mascot'
 import { formatMrr } from '@/lib/signals-engine'
 import {
   dispatchApplyFormTemplate,
@@ -45,7 +45,6 @@ interface ConsoleContextRailProps {
 type RailContext = {
   eyebrow: string
   title: string
-  mood: MascotMood
   summary: string
   promptTitle: string
   promptCode: string
@@ -93,7 +92,7 @@ export function ConsoleContextRail({
     if (isFormPage) {
       const selectedTemplate = FORM_TEMPLATES.find((t) => t.id === formSelection?.templateId)
       const stylePreset = formSelection?.stylePreset || 'sharp'
-      const headerArt = formSelection?.headerArt || 'mascot'
+      const headerArt = formSelection?.headerArt || 'none'
       const customFields = formSelection?.customFields || []
       const fieldList = customFields.length > 0
         ? customFields.map((f) => `${f.id} (${f.type}${f.required ? ', required' : ''})`).join(', ')
@@ -102,7 +101,6 @@ export function ConsoleContextRail({
       return {
         eyebrow: 'FORM DESIGN COPILOT',
         title: selectedTemplate ? `Template: ${selectedTemplate.name}` : 'Design with your AI agent',
-        mood: 'mechanic',
         summary: 'Pick a curated template below or copy a scoped MCP prompt so your coding agent applies this exact form remotely.',
         promptTitle: 'AI MCP Form Prompt',
         copyLabel: 'Copy AI MCP Form Prompt',
@@ -118,7 +116,6 @@ export function ConsoleContextRail({
       return {
         eyebrow: 'LIVE VERIFICATION',
         title: 'Listening for your first ping',
-        mood: 'radar',
         summary: 'Open your app, send one test submission, and verify that Flight-Recorder errors, mobile context, and customer MRR arrive.',
         promptTitle: 'AI Verify Prompt',
         promptCode: `Verify feedbacks.dev in "${safeName}":\n1. Confirm the single shared embed is mounted in the root shell.\n2. Send one test feedback item and check ${appOrigin}${verifyHref}.`,
@@ -133,7 +130,6 @@ export function ConsoleContextRail({
       return {
         eyebrow: 'INSTALL ASSISTANT',
         title: 'Hand setup to your agent',
-        mood: 'navigator',
         summary: 'Works for Web (HTML, React, Next.js, Vue) and Mobile (React Native, Flutter, SwiftUI, Jetpack Compose) with zero manual wiring.',
         promptTitle: 'AI Install + Verify Prompt',
         promptCode: `Add feedbacks.dev to "${safeName}".\n1. Install the snippet or mobile helper from ${appOrigin}${installHref}.\n2. Wire Feedbacks.identify({ userId, email, plan, mrr }).\n3. Trigger one test submission and verify it arrives.`,
@@ -148,7 +144,6 @@ export function ConsoleContextRail({
       return {
         eyebrow: 'AGENT TRIAGE COPILOT',
         title: 'Turn feedback into PRs',
-        mood: 'umbrella',
         summary: 'Pull MRR-ranked signals, mobile telemetry, custom fields, and Flight-Recorder errors straight into Claude Code, Cursor, or Antigravity.',
         promptTitle: 'Fix Top Bug Prompt',
         promptCode: `Using feedbacks.dev MCP (${mcpUrl}):\n1. Call list_top_signals and list_actionable_bugs.\n2. Call get_agent_fix_packet on the #1 highest-MRR bug.\n3. Implement the fix, run tests, then call mark_shipped_and_notify.`,
@@ -169,7 +164,6 @@ export function ConsoleContextRail({
       return {
         eyebrow: 'REMOTE MCP · 23 TOOLS',
         title: 'Quick Client Config',
-        mood: 'typing',
         summary: 'Every scoped key is SHA-256 hashed at rest and supports least-privilege presets for chatbots, coding agents, and analytics.',
         promptTitle: `${mcpClient.toUpperCase()} Config`,
         promptCode: clientSnippet,
@@ -184,7 +178,6 @@ export function ConsoleContextRail({
       return {
         eyebrow: 'IN-APP CHANGELOG',
         title: 'Announce without a 2nd script',
-        mood: 'megaphone',
         summary: 'Published release notes stream through your existing shared embed. Draft updates manually or let your coding agent write them after shipping.',
         promptTitle: 'Auto-Draft Release Note Prompt',
         promptCode: `Using feedbacks.dev MCP (${mcpUrl}):\nReview shipped feedback from this week via list_feedback(status: "closed") and call draft_release_note with a crisp What's New update.`,
@@ -199,7 +192,6 @@ export function ConsoleContextRail({
       return {
         eyebrow: 'CLOSED-LOOP SHIPPING',
         title: 'Auto-ship & notify users',
-        mood: 'host',
         summary: 'Connect your own GitHub or Linear webhook secret so closing an issue automatically drafts a Changelog note and notifies voters.',
         promptTitle: 'Auto-Draft Release Note Prompt',
         promptCode: `Using feedbacks.dev MCP (${mcpUrl}):\nReview shipped feedback from this week via list_feedback(status: "closed") and call draft_release_note with a crisp What's New update.`,
@@ -213,7 +205,6 @@ export function ConsoleContextRail({
     return {
       eyebrow: 'QUICKSTART COPILOT',
       title: 'Connect your AI coding agent',
-      mood: 'hello',
       summary: 'Offload widget installation, form templates, bug triage, and changelog drafting to Claude Code, Cursor, or Antigravity.',
       promptTitle: 'Claude Code / Cursor MCP',
       promptCode: `claude mcp add --transport http feedbacks \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer fb_live_YOUR_KEY"`,
@@ -267,10 +258,16 @@ export function ConsoleContextRail({
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
-        {/* Mascot + Contextual Summary */}
+        {/* Contextual Summary */}
         <div className="border border-border bg-card p-4 shadow-[var(--shadow-card)]">
-          <div className="flex items-start gap-3.5">
-            <FeedbacksMascot mood={context.mood} interactive size={54} className="shrink-0" />
+          <div className="flex items-start gap-3">
+            <Image
+              src="/new_logo_feedbacks.dev.svg"
+              alt=""
+              width={32}
+              height={32}
+              className="mt-0.5 h-8 w-8 shrink-0"
+            />
             <div className="min-w-0">
               <h2 className="text-sm font-medium tracking-[-0.015em] text-foreground">
                 {context.title}

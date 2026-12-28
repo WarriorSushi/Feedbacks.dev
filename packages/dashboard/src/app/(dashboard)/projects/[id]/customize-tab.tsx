@@ -3,7 +3,9 @@
 import * as React from 'react'
 import {
   FEEDBACKS_CONFIG_UPDATE_EVENT,
+  FORM_TEMPLATE_CATEGORIES,
   FORM_TEMPLATES,
+  WIDGET_BUTTON_STYLES,
   WIDGET_HEADER_ART_OPTIONS,
   WIDGET_STYLE_PRESETS,
   buildRuntimeWidgetConfig,
@@ -11,12 +13,15 @@ import {
   getDefaultWidgetTarget,
   getWidgetModeLabel,
   type EmbedMode,
+  type FormTemplateCategory,
   type FormTemplateDefinition,
+  type WidgetButtonStyle,
   type WidgetCustomField,
   type WidgetCustomFieldType,
   type WidgetHeaderArt,
   type WidgetStylePreset,
 } from '@feedbacks/shared'
+import Link from 'next/link'
 import type { Project, WidgetConfig } from '@/lib/types'
 import { publicEnv } from '@/lib/public-env'
 import { Button } from '@/components/ui/button'
@@ -41,6 +46,7 @@ import {
 interface CustomizeTabProps {
   project: Project
   projectKey: string
+  canRemoveBranding?: boolean
 }
 
 const TRACKED_WIDGET_FIELDS: Array<[keyof WidgetConfig, string]> = [
@@ -48,6 +54,7 @@ const TRACKED_WIDGET_FIELDS: Array<[keyof WidgetConfig, string]> = [
   ['target', 'Placement target'],
   ['primaryColor', 'Primary color'],
   ['buttonText', 'Button text'],
+  ['buttonStyle', 'Button style'],
   ['position', 'Launcher position'],
   ['formTitle', 'Form title'],
   ['messagePlaceholder', 'Message placeholder'],
@@ -80,9 +87,11 @@ function triggerMarkupForSelector(selector: string): string {
 export function CustomizeTab({
   project,
   projectKey,
+  canRemoveBranding = false,
 }: CustomizeTabProps) {
   const appOrigin = publicEnv.NEXT_PUBLIC_APP_ORIGIN
   const previewProjectKey = projectKey
+  const [templateCategory, setTemplateCategory] = React.useState<'All' | FormTemplateCategory>('All')
   const [saving, setSaving] = React.useState(false)
   const [saveError, setSaveError] = React.useState('')
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({})
@@ -284,7 +293,7 @@ export function CustomizeTab({
       projectName: project.name,
       templateId: config.templateId || null,
       stylePreset: config.stylePreset || 'sharp',
-      headerArt: config.headerArt || 'mascot',
+      headerArt: config.headerArt || 'none',
       customFields: config.customFields || [],
     })
   }, [config.customFields, config.headerArt, config.stylePreset, config.templateId, project.id, project.name])
@@ -504,15 +513,39 @@ export function CustomizeTab({
                 Curated Form Templates
               </CardTitle>
               <CardDescription className="mt-1">
-                One-click templates with pre-tuned copy, artwork, and custom fields. Everything updates remotely without changing your snippet.
+                One-click templates with pre-tuned copy, button styles, and custom fields. Everything updates remotely without changing your snippet.
               </CardDescription>
             </div>
-            <Badge variant="outline">7 templates · AI MCP ready</Badge>
+            <Badge variant="outline">{FORM_TEMPLATES.length} templates · AI MCP ready</Badge>
+          </div>
+          <div className="flex flex-wrap gap-1.5 pt-2" role="tablist" aria-label="Filter form templates">
+            {(['All', ...FORM_TEMPLATE_CATEGORIES] as const).map((cat) => {
+              const active = templateCategory === cat
+              const count = cat === 'All'
+                ? FORM_TEMPLATES.length
+                : FORM_TEMPLATES.filter((t) => t.category === cat).length
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTemplateCategory(cat)}
+                  className={`border px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                    active
+                      ? 'border-foreground bg-foreground text-background'
+                      : 'border-border bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground'
+                  }`}
+                >
+                  {cat} ({count})
+                </button>
+              )
+            })}
           </div>
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {FORM_TEMPLATES.map((template) => {
+            {FORM_TEMPLATES.filter((t) => templateCategory === 'All' || t.category === templateCategory).map((template) => {
               const isSelected = config.templateId === template.id
               return (
                 <button
@@ -539,7 +572,12 @@ export function CustomizeTab({
                     <p className="mt-2 text-xs font-semibold text-foreground">{template.name}</p>
                     <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{template.tagline}</p>
                   </div>
-                  <p className="mt-2.5 font-mono text-[10px] text-lapis">{template.bestFor}</p>
+                  <div className="mt-2.5 flex items-center justify-between gap-2 font-mono text-[10px]">
+                    <span className="text-lapis">{template.bestFor}</span>
+                    <span className="border border-border/70 px-1.5 py-0.5 uppercase text-muted-foreground">
+                      {template.config.buttonStyle}
+                    </span>
+                  </div>
                 </button>
               )
             })}
@@ -708,6 +746,52 @@ export function CustomizeTab({
                         <option value="top-right">Top right</option>
                         <option value="top-left">Top left</option>
                       </select>
+                    </div>
+                    <div className="space-y-2 sm:col-span-2">
+                      <Label>Launcher button style</Label>
+                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                        {WIDGET_BUTTON_STYLES.map((styleOpt) => {
+                          const active = (config.buttonStyle || 'pill') === styleOpt.id
+                          return (
+                            <button
+                              key={styleOpt.id}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => updateConfig('buttonStyle', styleOpt.id as WidgetButtonStyle)}
+                              className={`flex flex-col justify-between border p-2.5 text-left transition-colors ${
+                                active
+                                  ? 'border-foreground bg-flamingo/15 dark:bg-rose/15'
+                                  : 'border-border bg-background hover:border-lapis/40 hover:bg-surface-raised'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-semibold text-foreground">{styleOpt.label}</span>
+                                <span
+                                  className={`h-3.5 w-6 border ${
+                                    styleOpt.id === 'pill'
+                                      ? 'rounded-full border-transparent bg-primary'
+                                      : styleOpt.id === 'rounded'
+                                        ? 'rounded border-transparent bg-primary'
+                                        : styleOpt.id === 'sharp'
+                                          ? 'rounded-none border-foreground bg-primary shadow-[1.5px_1.5px_0_currentColor]'
+                                          : styleOpt.id === 'outline'
+                                            ? 'rounded border-primary bg-background'
+                                            : styleOpt.id === 'soft'
+                                              ? 'rounded border-primary/40 bg-primary/20'
+                                              : styleOpt.id === 'edge-tab'
+                                                ? 'rounded-r-none rounded-l border-transparent bg-primary'
+                                                : 'w-3.5 rounded-full border-transparent bg-primary'
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                              </div>
+                              <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
+                                {styleOpt.description}
+                              </p>
+                            </button>
+                          )
+                        })}
+                      </div>
                     </div>
                   </>
                 )}
@@ -1012,7 +1096,27 @@ export function CustomizeTab({
               <Badge variant="outline">{draftModeLabel}</Badge>
             </div>
 
-            <WidgetFormPreview config={config} />
+            <WidgetFormPreview config={config} showPoweredBy={!canRemoveBranding} />
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border border-border bg-surface-raised/50 px-3 py-2.5 text-xs">
+              <div className="min-w-0">
+                <p className="font-medium text-foreground">
+                  {canRemoveBranding ? 'Custom branding enabled (Pro)' : 'Powered by feedbacks.dev badge active'}
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {canRemoveBranding
+                    ? 'The Powered by feedbacks.dev footer is automatically removed on your Pro plan.'
+                    : 'Free plan shows "Powered by feedbacks.dev" at the bottom of your form.'}
+                </p>
+              </div>
+              {!canRemoveBranding && (
+                <Link href="/billing" className="shrink-0">
+                  <Button variant="outline" size="sm" className="h-7 text-xs">
+                    Upgrade to remove
+                  </Button>
+                </Link>
+              )}
+            </div>
           </CardContent>
         </Card>
       </div>
