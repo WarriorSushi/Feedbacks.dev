@@ -1,11 +1,12 @@
 'use client'
 
 import * as React from 'react'
-import { Check, Copy, GitMerge, KeyRound, Loader2, Trash2 } from 'lucide-react'
+import { Check, ChevronRight, Copy, GitMerge, KeyRound, Loader2, Settings2, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { RightDrawer } from '@/components/ui/right-drawer'
 import { toast } from '@/hooks/use-toast'
 
 type Provider = 'github' | 'linear'
@@ -23,6 +24,7 @@ export function ClosedLoopSecretsCard({ projectId }: { projectId: string }) {
   const [secretInput, setSecretInput] = React.useState<Record<Provider, string>>({ github: '', linear: '' })
   const [revealedSecret, setRevealedSecret] = React.useState<{ provider: Provider; value: string } | null>(null)
   const [copiedUrl, setCopiedUrl] = React.useState<string | null>(null)
+  const [activeProvider, setActiveProvider] = React.useState<Provider | null>(null)
 
   const load = React.useCallback(async () => {
     setLoading(true)
@@ -140,100 +142,39 @@ export function ClosedLoopSecretsCard({ projectId }: { projectId: string }) {
             <Loader2 className="h-4 w-4 animate-spin" /> Loading project webhook endpoints...
           </div>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2">
             {providers.map(({ id, title, steps }) => {
               const info = status?.[id]
-              const isBusy = busy === id
-              const url = info?.webhookUrl || `https://app.feedbacks.dev/api/webhooks/${id}/${projectId}`
               return (
-                <div key={id} className="space-y-3 border border-border bg-surface-raised/40 p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-foreground">{title}</p>
-                    <Badge variant={info?.configured ? 'default' : 'secondary'}>
-                      {info?.configured ? 'Configured' : 'Not configured'}
-                    </Badge>
-                  </div>
-                  <p className="text-xs leading-5 text-muted-foreground">{steps}</p>
-
-                  <div className="space-y-1">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
-                      Project Webhook URL
-                    </p>
-                    <div className="flex items-center gap-2 border border-border bg-surface-code px-2.5 py-1.5 text-surface-code-foreground">
-                      <code className="min-w-0 flex-1 truncate font-mono text-[11px]">{url}</code>
-                      <button
-                        type="button"
-                        onClick={() => void copyText(url, `url-${id}`)}
-                        className="inline-flex h-6 shrink-0 items-center gap-1 border border-white/15 bg-white/10 px-2 text-[11px] text-white hover:bg-white/20"
-                      >
-                        {copiedUrl === `url-${id}` ? <Check className="h-3 w-3 text-live" /> : <Copy className="h-3 w-3" />}
-                        {copiedUrl === `url-${id}` ? 'Copied' : 'Copy'}
-                      </button>
+                <div
+                  key={id}
+                  className="flex flex-col justify-between gap-3 border border-border bg-surface-raised/40 p-4 transition-colors hover:border-foreground/30"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-foreground">{title}</p>
+                      <Badge variant={info?.configured ? 'default' : 'secondary'}>
+                        {info?.configured ? 'Configured' : 'Not configured'}
+                      </Badge>
                     </div>
+                    <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">{steps}</p>
                   </div>
 
-                  {revealedSecret?.provider === id && (
-                    <div className="space-y-1 border border-lapis/40 bg-lapis-soft/50 p-2.5">
-                      <p className="font-mono text-[10px] font-semibold uppercase text-lapis">
-                        Copy signing secret now (shown once)
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <code className="min-w-0 flex-1 break-all font-mono text-[11px] text-foreground">
-                          {revealedSecret.value}
-                        </code>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void copyText(revealedSecret.value, `sec-${id}`)}
-                          className="h-7 shrink-0 text-xs"
-                        >
-                          {copiedUrl === `sec-${id}` ? 'Copied' : 'Copy'}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap gap-2">
-                    <Input
-                      type="password"
-                      value={secretInput[id]}
-                      onChange={(e) => setSecretInput((prev) => ({ ...prev, [id]: e.target.value }))}
-                      placeholder={info?.configured ? `Replace secret (${info.hint || 'configured'})` : 'Paste your signing secret (16+ chars)'}
-                      className="h-9 min-w-[180px] flex-1 text-xs"
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={isBusy || secretInput[id].trim().length < 16}
-                      onClick={() => void saveSecret(id, false)}
-                    >
-                      {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save secret'}
-                    </Button>
+                  <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-3">
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {info?.configured ? info.hint || 'Encrypted secret active' : 'HMAC-SHA256 verified'}
+                    </span>
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      disabled={isBusy}
-                      onClick={() => void saveSecret(id, true)}
+                      onClick={() => setActiveProvider(id)}
                       className="gap-1.5"
                     >
-                      <KeyRound className="h-3.5 w-3.5" />
-                      Generate
+                      <Settings2 className="h-3.5 w-3.5" />
+                      {info?.configured ? 'Configure' : 'Set up'}
+                      <ChevronRight className="h-3.5 w-3.5 opacity-70" />
                     </Button>
-                    {info?.configured && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        disabled={isBusy}
-                        onClick={() => void removeSecret(id)}
-                        className="text-destructive hover:text-destructive"
-                        aria-label={`Disable ${title}`}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
                   </div>
                 </div>
               )
@@ -241,6 +182,136 @@ export function ClosedLoopSecretsCard({ projectId }: { projectId: string }) {
           </div>
         )}
       </CardContent>
+
+      {(() => {
+        const current = activeProvider ? providers.find((p) => p.id === activeProvider) || null : null
+        const info = current ? status?.[current.id] : null
+        const isBusy = current ? busy === current.id : false
+        const url = current
+          ? info?.webhookUrl || `https://app.feedbacks.dev/api/webhooks/${current.id}/${projectId}`
+          : ''
+
+        return (
+          <RightDrawer
+            open={current !== null}
+            onClose={() => setActiveProvider(null)}
+            size="md"
+            eyebrow="Closed-Loop Auto-Ship · AES-256-GCM"
+            title={current?.title || 'Closed-Loop Webhook'}
+            description="When a linked issue closes, feedbacks.dev marks the signal Shipped, drafts a Changelog note, and notifies requesters."
+            footer={
+              <div className="flex items-center justify-between gap-2">
+                {current && info?.configured ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={isBusy}
+                    onClick={() => void removeSecret(current.id)}
+                    className="gap-1.5 text-destructive hover:text-destructive"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Disable webhook
+                  </Button>
+                ) : (
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    Per-project encrypted secret
+                  </span>
+                )}
+                <Button type="button" size="sm" variant="outline" onClick={() => setActiveProvider(null)}>
+                  Done
+                </Button>
+              </div>
+            }
+          >
+            {current && (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between gap-2 border border-border bg-surface-raised/50 px-3 py-2.5">
+                  <span className="text-xs font-medium text-foreground">Status</span>
+                  <Badge variant={info?.configured ? 'default' : 'secondary'}>
+                    {info?.configured ? `Configured (${info.hint || 'active'})` : 'Not configured'}
+                  </Badge>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
+                    1. Copy Project Webhook URL
+                  </p>
+                  <div className="flex items-center gap-2 border border-border bg-surface-code px-2.5 py-2 text-surface-code-foreground">
+                    <code className="min-w-0 flex-1 truncate font-mono text-[11px]">{url}</code>
+                    <button
+                      type="button"
+                      onClick={() => void copyText(url, `url-${current.id}`)}
+                      className="inline-flex h-6 shrink-0 items-center gap-1 border border-white/15 bg-white/10 px-2 text-[11px] text-white hover:bg-white/20"
+                    >
+                      {copiedUrl === `url-${current.id}` ? <Check className="h-3 w-3 text-live" /> : <Copy className="h-3 w-3" />}
+                      {copiedUrl === `url-${current.id}` ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <p className="text-xs leading-5 text-muted-foreground">{current.steps}</p>
+                </div>
+
+                {revealedSecret?.provider === current.id && (
+                  <div className="space-y-1.5 border border-lapis/40 bg-lapis-soft/50 p-3">
+                    <p className="font-mono text-[10px] font-semibold uppercase text-lapis">
+                      Copy signing secret now (shown once)
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <code className="min-w-0 flex-1 break-all font-mono text-[11px] text-foreground">
+                        {revealedSecret.value}
+                      </code>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void copyText(revealedSecret.value, `sec-${current.id}`)}
+                        className="h-7 shrink-0 text-xs"
+                      >
+                        {copiedUrl === `sec-${current.id}` ? 'Copied' : 'Copy'}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
+                    2. Set or Generate Signing Secret
+                  </p>
+                  <Input
+                    type="password"
+                    value={secretInput[current.id]}
+                    onChange={(e) => setSecretInput((prev) => ({ ...prev, [current.id]: e.target.value }))}
+                    placeholder={info?.configured ? `Replace secret (${info.hint || 'configured'})` : 'Paste your signing secret (16+ chars)'}
+                    className="h-9 text-xs"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isBusy || secretInput[current.id].trim().length < 16}
+                      onClick={() => void saveSecret(current.id, false)}
+                    >
+                      {isBusy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                      Save custom secret
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isBusy}
+                      onClick={() => void saveSecret(current.id, true)}
+                      className="gap-1.5"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      Generate secret
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </RightDrawer>
+        )
+      })()}
     </Card>
   )
 }

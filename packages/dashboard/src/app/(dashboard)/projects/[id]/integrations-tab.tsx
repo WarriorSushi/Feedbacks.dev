@@ -28,14 +28,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { toast } from '@/hooks/use-toast'
 import { PageHeader } from '@/components/ui/workspace-shell'
+import { RightDrawer } from '@/components/ui/right-drawer'
 import { FormErrorSummary } from '@/components/ui/field-error'
 import {
+  ChevronRight,
   Github,
   Loader2,
   Mail,
   MessageSquareMore,
   Plus,
   RefreshCw,
+  Settings2,
   ShieldCheck,
   Trash2,
   Webhook,
@@ -158,6 +161,7 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
   const [saveError, setSaveError] = React.useState('')
   const [testingKey, setTestingKey] = React.useState<string | null>(null)
   const [resendingId, setResendingId] = React.useState<string | null>(null)
+  const [activeChannelKind, setActiveChannelKind] = React.useState<WebhookKind | null>(null)
   const [featureLocked, setFeatureLocked] = React.useState(initialBillingSummary?.entitlements.webhooks === false)
   const [lockReason, setLockReason] = React.useState(() => webhooksLockReason(initialBillingSummary))
   const endpointLimit = billingSummary?.entitlements.webhookEndpointLimit ?? null
@@ -462,209 +466,344 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
         </Card>
       )}
 
-      {!featureLocked && SECTION_META.map((section) => {
-        const endpoints = getEndpoints(config, section.kind)
-        const Icon = section.icon
+      {!featureLocked && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {SECTION_META.map((section) => {
+            const endpoints = getEndpoints(config, section.kind)
+            const Icon = section.icon
+            const enabledCount = endpoints.filter((ep) => ep.enabled).length
+            const sectionStates = endpoints.map((ep) => endpointHealth.get(endpointKey(section.kind, ep)))
+            const hasFailing = sectionStates.some((s) => s?.health === 'failing')
+            const hasAttention = sectionStates.some((s) => s?.health === 'attention')
+            const hasHealthy = sectionStates.some((s) => s?.health === 'healthy')
+            const healthBadge = hasFailing
+              ? { label: 'Failing', variant: 'destructive' as const }
+              : hasAttention
+                ? { label: 'Needs attention', variant: 'destructive' as const }
+                : hasHealthy
+                  ? { label: 'Healthy', variant: 'secondary' as const }
+                  : null
+
+            return (
+              <div
+                key={section.kind}
+                data-webhook-kind={section.kind}
+                data-tour="integration-endpoint"
+                className="flex flex-col justify-between gap-4 border border-border bg-card p-5 transition-colors hover:border-foreground/30"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-surface-raised">
+                        <Icon className="h-4 w-4 text-primary" />
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-semibold text-foreground">{section.title}</h3>
+                        <p className="font-mono text-[11px] text-muted-foreground">
+                          {endpoints.length > 0
+                            ? `${enabledCount}/${endpoints.length} active`
+                            : 'Not connected'}
+                        </p>
+                      </div>
+                    </div>
+                    {healthBadge ? (
+                      <Badge variant={healthBadge.variant} className="text-[11px]">
+                        {healthBadge.label}
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-[11px]">
+                        {endpoints.length > 0 ? 'Configured' : 'Available'}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs leading-relaxed text-muted-foreground">{section.description}</p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setActiveChannelKind(section.kind)}
+                    className="gap-1.5"
+                  >
+                    <Settings2 className="h-3.5 w-3.5" />
+                    {endpoints.length > 0 ? 'Configure' : 'Set up'}
+                    <ChevronRight className="h-3.5 w-3.5 opacity-70" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      addEndpoint(section.kind)
+                      setActiveChannelKind(section.kind)
+                    }}
+                    disabled={endpointLimitReached}
+                    title={endpointLimitReached ? 'Free includes one active endpoint. Disable another endpoint or upgrade.' : undefined}
+                    className="gap-1.5 text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add endpoint
+                  </Button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Channel Configuration Slide-Over Drawer */}
+      {(() => {
+        const activeSection = activeChannelKind
+          ? SECTION_META.find((item) => item.kind === activeChannelKind) || null
+          : null
+        const activeEndpoints = activeSection ? getEndpoints(config, activeSection.kind) : []
+        const isGitHub = activeSection?.kind === 'github'
 
         return (
-          <details key={section.kind} data-webhook-kind={section.kind} data-tour="integration-endpoint" className="group overflow-hidden rounded-lg border bg-card shadow-[var(--shadow-card)]">
-            <summary className="flex cursor-pointer list-none flex-col gap-3 bg-surface-raised/55 px-5 py-4 md:flex-row md:items-center md:justify-between">
-              <div>
+          <RightDrawer
+            open={activeSection !== null}
+            onClose={() => setActiveChannelKind(null)}
+            size="lg"
+            eyebrow={`${project.name} · Outbound Routing`}
+            title={activeSection ? `${activeSection.title} Integration` : 'Integration'}
+            description={activeSection?.description}
+            headerAction={
+              activeSection ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => addEndpoint(activeSection.kind)}
+                  disabled={endpointLimitReached}
+                  title={endpointLimitReached ? 'Free includes one active endpoint. Disable another endpoint or upgrade.' : undefined}
+                  className="gap-1.5"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add
+                </Button>
+              ) : undefined
+            }
+            footer={
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  {isDirty ? 'Unsaved changes' : 'All changes saved'}
+                </span>
                 <div className="flex items-center gap-2">
-                  <Icon className="h-4 w-4 text-primary" />
-                  <CardTitle className="text-base">{section.title}</CardTitle>
-                  <span className="text-xs text-muted-foreground">{endpoints.length > 0 ? `${endpoints.length} configured` : 'Not connected'}</span>
+                  {isDirty && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={saving}
+                      onClick={() => {
+                        setConfig(savedConfig)
+                        setSaveError('')
+                      }}
+                    >
+                      Discard
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      if (isDirty) {
+                        void handleSave()
+                      } else {
+                        setActiveChannelKind(null)
+                      }
+                    }}
+                    disabled={saving}
+                  >
+                    {saving && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+                    {isDirty ? 'Save integrations' : 'Done'}
+                  </Button>
                 </div>
-                <CardDescription className="mt-1">{section.description}</CardDescription>
               </div>
+            }
+          >
+            {activeSection && (
+              <div className="space-y-4">
+                <FormErrorSummary>{saveError}</FormErrorSummary>
+                {activeEndpoints.length === 0 ? (
+                  <div className="flex flex-col items-start gap-3 border border-dashed border-border bg-surface-raised/50 p-5">
+                    <p className="text-sm text-muted-foreground">
+                      No {activeSection.title.toLowerCase()} endpoint yet. Add one to start routing feedback automatically.
+                    </p>
+                    <Button
+                      size="sm"
+                      onClick={() => addEndpoint(activeSection.kind)}
+                      disabled={endpointLimitReached}
+                      className="gap-1.5"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add {activeSection.title} endpoint
+                    </Button>
+                  </div>
+                ) : (
+                  activeEndpoints.map((endpoint, index) => {
+                    const state = endpointHealth.get(endpointKey(activeSection.kind, endpoint))
 
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={(event) => {
-                  event.preventDefault()
-                  event.currentTarget.closest('details')?.setAttribute('open', '')
-                  addEndpoint(section.kind)
-                }}
-                disabled={endpointLimitReached}
-                title={endpointLimitReached ? 'Free includes one active endpoint. Disable another endpoint or upgrade.' : undefined}
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                Add {section.title} endpoint
-              </Button>
-            </summary>
+                    return (
+                      <div key={endpoint.id} className="space-y-4 border border-border bg-surface-raised/35 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge variant="outline">Endpoint {index + 1}</Badge>
+                            <Badge
+                              variant={!endpoint.enabled || state?.health === 'idle' ? 'outline' : state?.health === 'healthy' ? 'secondary' : 'destructive'}
+                            >
+                              {!endpoint.enabled ? 'Disabled' : HEALTH_LABELS[state?.health || 'idle']}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">
+                              {formatTimestamp(state?.lastDeliveryAt || null)}
+                            </span>
+                          </div>
 
-            <div className="space-y-4 border-t p-5">
-              {endpoints.length === 0 ? (
-                <div className="border-y border-dashed bg-muted/10 p-4 text-sm text-muted-foreground">
-                  No {section.title.toLowerCase()} endpoint yet. Add one when you are ready to send feedback there.
-                </div>
-              ) : (
-                endpoints.map((endpoint, index) => {
-                  const state = endpointHealth.get(endpointKey(section.kind, endpoint))
-                  const isGitHub = section.kind === 'github'
-
-                  return (
-                    <div key={endpoint.id} className="space-y-4 border-y bg-muted/10 p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline">Endpoint {index + 1}</Badge>
-                          <Badge
-                            variant={!endpoint.enabled || state?.health === 'idle' ? 'outline' : state?.health === 'healthy' ? 'secondary' : 'destructive'}
-                          >
-                            {!endpoint.enabled ? 'Disabled' : HEALTH_LABELS[state?.health || 'idle']}
-                          </Badge>
-                          <span className="text-xs text-muted-foreground">
-                            {formatTimestamp(state?.lastDeliveryAt || null)}
-                          </span>
+                          <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                            <input
+                              type="checkbox"
+                              checked={endpoint.enabled}
+                              onChange={(e) => updateEndpoint(activeSection.kind, index, { ...endpoint, enabled: e.target.checked })}
+                              className="h-4 w-4 rounded border"
+                            />
+                            Enabled
+                          </label>
                         </div>
 
-                        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <input
-                            type="checkbox"
-                            checked={endpoint.enabled}
-                            onChange={(e) => updateEndpoint(section.kind, index, { ...endpoint, enabled: e.target.checked })}
-                            className="h-4 w-4 rounded border"
-                          />
-                          Enabled
-                        </label>
-                      </div>
+                        {isGitHub ? (
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="space-y-1.5">
+                              <label className="text-xs font-medium text-muted-foreground">Repository</label>
+                              <Input
+                                aria-label={`Repository for ${activeSection.title} endpoint ${index + 1}`}
+                                placeholder={activeSection.placeholder}
+                                value={(endpoint as GitHubEndpoint).repo}
+                                onChange={(e) => {
+                                  const repo = e.target.value
+                                  updateEndpoint(activeSection.kind, index, {
+                                    ...(endpoint as GitHubEndpoint),
+                                    repo,
+                                    url: repo ? buildGitHubEndpointUrl(repo) : '',
+                                  })
+                                }}
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <label className="text-xs font-medium text-muted-foreground">Token</label>
+                              <Input
+                                aria-label={`Token for ${activeSection.title} endpoint ${index + 1}`}
+                                type="password"
+                                placeholder={(endpoint as GitHubEndpoint).secretStored ? 'Stored securely ••••••••' : 'github_pat_...'}
+                                value={(endpoint as GitHubEndpoint).token}
+                                onChange={(e) =>
+                                  updateEndpoint(activeSection.kind, index, {
+                                    ...(endpoint as GitHubEndpoint),
+                                    token: e.target.value,
+                                  })
+                                }
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <label className="text-xs font-medium text-muted-foreground">Labels</label>
+                              <Input
+                                aria-label={`Labels for ${activeSection.title} endpoint ${index + 1}`}
+                                placeholder="feedback, triage"
+                                value={(endpoint as GitHubEndpoint).labels || ''}
+                                onChange={(e) =>
+                                  updateEndpoint(activeSection.kind, index, {
+                                    ...(endpoint as GitHubEndpoint),
+                                    labels: e.target.value,
+                                  })
+                                }
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <label className="text-xs font-medium text-muted-foreground">Issue API URL</label>
+                              <Input
+                                aria-label={`Issue API URL for ${activeSection.title} endpoint ${index + 1}`}
+                                value={endpoint.url}
+                                readOnly
+                                className="text-xs text-muted-foreground"
+                              />
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            <div className="space-y-1.5">
+                              <label className="text-xs font-medium text-muted-foreground">Webhook URL</label>
+                              <Input
+                                aria-label={`Webhook URL for ${activeSection.title} endpoint ${index + 1}`}
+                                placeholder={activeSection.placeholder}
+                                value={endpoint.url}
+                                onChange={(e) =>
+                                  updateEndpoint(activeSection.kind, index, {
+                                    ...endpoint,
+                                    url: e.target.value,
+                                  })
+                                }
+                              />
+                              {endpoint.secretStored && !endpoint.url && (
+                                <p className="text-xs text-muted-foreground">
+                                  Stored securely for {endpoint.destinationHint || activeSection.title}. Enter a new URL only to replace it.
+                                </p>
+                              )}
+                            </div>
 
-                      {isGitHub ? (
-                        <div className="grid gap-3 md:grid-cols-2">
-                          <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-muted-foreground">Repository</label>
-                            <Input
-                              aria-label={`Repository for ${section.title} endpoint ${index + 1}`}
-                              placeholder={section.placeholder}
-                              value={(endpoint as GitHubEndpoint).repo}
-                              onChange={(e) => {
-                                const repo = e.target.value
-                                updateEndpoint(section.kind, index, {
-                                  ...(endpoint as GitHubEndpoint),
-                                  repo,
-                                  url: repo ? buildGitHubEndpointUrl(repo) : '',
-                                })
-                              }}
-                            />
-                          </div>
-                          <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-muted-foreground">Token</label>
-                            <Input
-                              aria-label={`Token for ${section.title} endpoint ${index + 1}`}
-                              type="password"
-                              placeholder={(endpoint as GitHubEndpoint).secretStored ? 'Stored securely ••••••••' : 'github_pat_...'}
-                              value={(endpoint as GitHubEndpoint).token}
-                              onChange={(e) =>
-                                updateEndpoint(section.kind, index, {
-                                  ...(endpoint as GitHubEndpoint),
-                                  token: e.target.value,
-                                })
-                              }
-                            />
-                          </div>
-                          <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-muted-foreground">Labels</label>
-                            <Input
-                              aria-label={`Labels for ${section.title} endpoint ${index + 1}`}
-                              placeholder="feedback, triage"
-                              value={(endpoint as GitHubEndpoint).labels || ''}
-                              onChange={(e) =>
-                                updateEndpoint(section.kind, index, {
-                                  ...(endpoint as GitHubEndpoint),
-                                  labels: e.target.value,
-                                })
-                              }
-                            />
-                          </div>
-                          <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-muted-foreground">Issue API URL</label>
-                            <Input aria-label={`Issue API URL for ${section.title} endpoint ${index + 1}`} value={endpoint.url} readOnly className="text-xs text-muted-foreground" />
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="space-y-3">
-                          <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-muted-foreground">Webhook URL</label>
-                            <Input
-                              aria-label={`Webhook URL for ${section.title} endpoint ${index + 1}`}
-                              placeholder={section.placeholder}
-                              value={endpoint.url}
-                              onChange={(e) =>
-                                updateEndpoint(section.kind, index, {
-                                  ...endpoint,
-                                  url: e.target.value,
-                                })
-                              }
-                            />
-                            {endpoint.secretStored && !endpoint.url && (
-                              <p className="text-xs text-muted-foreground">
-                                Stored securely for {endpoint.destinationHint || section.title}. Enter a new URL only to replace it.
-                              </p>
-                            )}
-                          </div>
-
-                          {section.kind === 'generic' && (
-                            <div className="border-y bg-background/60 p-3">
-                              <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_1.2fr] md:items-start">
-                                <div>
-                                  <label className="text-xs font-medium text-muted-foreground">
-                                    Signing secret
-                                  </label>
-                                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                                    Optional. Adds timestamp and HMAC headers so your receiver can reject forged or stale deliveries.
-                                  </p>
-                                </div>
+                            {activeSection.kind === 'generic' && (
+                              <div className="space-y-2 border-y border-border/60 bg-background/60 p-3">
+                                <label className="block text-xs font-medium text-muted-foreground">
+                                  Signing secret
+                                </label>
+                                <p className="text-xs leading-5 text-muted-foreground">
+                                  Optional. Adds timestamp and HMAC headers so your receiver can reject forged or stale deliveries.
+                                </p>
                                 <Input
-                                  aria-label={`Signing secret for ${section.title} endpoint ${index + 1}`}
+                                  aria-label={`Signing secret for ${activeSection.title} endpoint ${index + 1}`}
                                   type="password"
                                   placeholder={endpoint.secretStored ? 'Stored securely (optional)' : 'whsec_...'}
                                   value={endpoint.signingSecret || ''}
                                   onChange={(e) =>
-                                    updateEndpoint(section.kind, index, {
+                                    updateEndpoint(activeSection.kind, index, {
                                       ...endpoint,
                                       signingSecret: e.target.value,
                                     })
                                   }
                                 />
                               </div>
-                            </div>
-                          )}
+                            )}
+                          </div>
+                        )}
+
+                        <IntegrationEndpointRulesEditor
+                          endpoint={endpoint}
+                          onChange={(nextEndpoint) => updateEndpoint(activeSection.kind, index, nextEndpoint)}
+                        />
+
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleTest(activeSection.kind, endpoint)}
+                            disabled={testingKey === endpointKey(activeSection.kind, endpoint)}
+                          >
+                            {testingKey === endpointKey(activeSection.kind, endpoint) ? (
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            ) : (
+                              <ShieldCheck className="mr-2 h-4 w-4" />
+                            )}
+                            Send test
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => removeEndpoint(activeSection.kind, index)}>
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Remove
+                          </Button>
                         </div>
-                      )}
-
-                      <IntegrationEndpointRulesEditor
-                        endpoint={endpoint}
-                        onChange={(nextEndpoint) => updateEndpoint(section.kind, index, nextEndpoint)}
-                      />
-
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleTest(section.kind, endpoint)}
-                          disabled={testingKey === endpointKey(section.kind, endpoint)}
-                        >
-                          {testingKey === endpointKey(section.kind, endpoint) ? (
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          ) : (
-                            <ShieldCheck className="mr-2 h-4 w-4" />
-                          )}
-                          Send test
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => removeEndpoint(section.kind, index)}>
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          Remove
-                        </Button>
                       </div>
-                    </div>
-                  )
-                })
-              )}
-            </div>
-          </details>
+                    )
+                  })
+                )}
+              </div>
+            )}
+          </RightDrawer>
         )
-      })}
+      })()}
 
       <ClosedLoopSecretsCard projectId={project.id} />
 

@@ -129,6 +129,7 @@ export function FeedbackInboxClient({
   const [bulkLoading, setBulkLoading] = React.useState(false)
   const bulkRequestInFlightRef = React.useRef(false)
   const [activeRowId, setActiveRowId] = React.useState<string | null>(initialFeedbacks[0]?.id ?? null)
+  const [inspectorOpen, setInspectorOpen] = React.useState(false)
   const [copiedFixSpecId, setCopiedFixSpecId] = React.useState<string | null>(null)
   const [quickUpdatingId, setQuickUpdatingId] = React.useState<string | null>(null)
   const hasLoadedRef = React.useRef(true)
@@ -377,13 +378,17 @@ export function FeedbackInboxClient({
 
       if (event.key === 'Enter' && activeRowId) {
         event.preventDefault()
-        router.push(`/feedback/${activeRowId}?returnTo=${encodeURIComponent(returnTo)}`)
+        if (inspectorOpen) {
+          router.push(`/feedback/${activeRowId}?returnTo=${encodeURIComponent(returnTo)}`)
+        } else {
+          setInspectorOpen(true)
+        }
       }
     }
 
     window.addEventListener('keydown', handleShortcut)
     return () => window.removeEventListener('keydown', handleShortcut)
-  }, [activeFeedback, activeRowId, feedbacks, handleCopyAgentFixSpec, handleQuickStatusChange, returnTo, router])
+  }, [activeFeedback, activeRowId, feedbacks, handleCopyAgentFixSpec, handleQuickStatusChange, inspectorOpen, returnTo, router])
 
   const fetchFeedback = React.useCallback(async (signal?: AbortSignal) => {
     const requestId = ++latestFetchRef.current
@@ -810,8 +815,7 @@ export function FeedbackInboxClient({
         )}
       </div>
 
-      {/* ─── Main Split-Pane Triage Workbench ─────────────── */}
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1.05fr)_440px]">
+      {/* ─── Full-Width Scannable Inbox + Slide-Over Right Inspector Drawer ── */}
       <section
         data-tour="inbox-list"
         aria-busy={loading || refreshing}
@@ -855,7 +859,7 @@ export function FeedbackInboxClient({
                 </span>
               </div>
               <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline">
-                [j/k] move · [c] copy fix spec · [s] ship
+                Click row to inspect · [j/k] move · [c] fix spec · [s] ship
               </span>
             </div>
 
@@ -866,7 +870,10 @@ export function FeedbackInboxClient({
                 selected={selected.has(fb.id)}
                 active={activeFeedback?.id === fb.id}
                 onToggle={() => toggleSelect(fb.id)}
-                onSelectActive={() => setActiveRowId(fb.id)}
+                onSelectActive={() => {
+                  setActiveRowId(fb.id)
+                  setInspectorOpen(true)
+                }}
                 returnTo={returnTo}
                 tourTarget={index === 0}
               />
@@ -877,13 +884,14 @@ export function FeedbackInboxClient({
 
       <FeedbackTriagePreviewPane
         feedback={activeFeedback}
+        open={inspectorOpen && Boolean(activeFeedback)}
+        onClose={() => setInspectorOpen(false)}
         returnTo={returnTo}
         copiedFixSpec={Boolean(activeFeedback && copiedFixSpecId === activeFeedback.id)}
         updatingStatus={Boolean(activeFeedback && quickUpdatingId === activeFeedback.id)}
         onCopyFixSpec={(fb) => void handleCopyAgentFixSpec(fb)}
         onQuickStatus={(fb, nextStatus) => void handleQuickStatusChange(fb, nextStatus)}
       />
-      </div>
 
       {/* ─── Pagination ──────────────────────────────────── */}
       {totalPages > 1 && (

@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RightDrawer } from "@/components/ui/right-drawer";
 import { FeedbacksMascot } from "@/components/feedbacks-mascot";
 import { isFeedbackUnread } from "@/lib/feedback-read-state";
 import {
@@ -324,6 +325,8 @@ export function FeedbackInboxRow({
 
 export function FeedbackTriagePreviewPane({
   feedback,
+  open,
+  onClose,
   returnTo,
   copiedFixSpec,
   updatingStatus,
@@ -331,28 +334,15 @@ export function FeedbackTriagePreviewPane({
   onQuickStatus,
 }: {
   feedback: Feedback | null;
+  open: boolean;
+  onClose: () => void;
   returnTo: string;
   copiedFixSpec: boolean;
   updatingStatus: boolean;
   onCopyFixSpec: (fb: Feedback) => void;
   onQuickStatus: (fb: Feedback, nextStatus: FeedbackStatus) => void;
 }) {
-  if (!feedback) {
-    return (
-      <aside
-        aria-label="Feedback inspector"
-        className="v3-os-window hidden h-fit flex-col lg:sticky lg:top-14 lg:flex"
-      >
-        <div className="v3-os-titlebar">
-          <span>TRIAGE_INSPECTOR</span>
-          <span className="text-paper/70">IDLE</span>
-        </div>
-        <div className="p-6 text-center font-mono text-xs text-muted-foreground">
-          Select an item or press <kbd className="border border-border px-1 py-0.5 text-foreground">j</kbd> / <kbd className="border border-border px-1 py-0.5 text-foreground">k</kbd> to inspect telemetry, MRR context, and Agent Fix Specs.
-        </div>
-      </aside>
-    );
-  }
+  if (!feedback) return null;
 
   const telemetry =
     feedback.telemetry || sanitizeTelemetryPayload(feedback.metadata?.telemetry);
@@ -379,78 +369,81 @@ export function FeedbackTriagePreviewPane({
       : null);
 
   return (
-    <aside
-      aria-label="Feedback inspector"
-      className="v3-os-window hidden h-fit flex-col lg:sticky lg:top-14 lg:flex"
-    >
-      <div className="v3-os-titlebar">
-        <span className="flex items-center gap-2 truncate">
-          <Terminal className="h-3.5 w-3.5 shrink-0" />
-          TRIAGE // {(feedback.type || "feedback").toUpperCase()}
-        </span>
+    <RightDrawer
+      open={open}
+      onClose={onClose}
+      size="md"
+      eyebrow={`TRIAGE // ${(feedback.type || "feedback").toUpperCase()}`}
+      title={truncate(feedback.message.split("\n")[0] || feedback.message, 64)}
+      headerAction={
         <Link
           href={`/feedback/${feedback.id}?returnTo=${encodeURIComponent(returnTo)}`}
-          className="inline-flex shrink-0 items-center gap-1 border border-[#F386A1] px-2 py-0.5 text-[10px] font-bold text-[#F386A1] transition-colors hover:bg-flamingo hover:text-ink"
+          className="inline-flex h-8 shrink-0 items-center gap-1 border border-border bg-background px-2.5 font-mono text-[11px] font-medium text-foreground transition-colors hover:border-lapis/50 hover:bg-lapis-soft hover:text-lapis"
         >
-          OPEN
-          <ExternalLink className="h-2.5 w-2.5" />
+          Full view
+          <ExternalLink className="h-3 w-3" />
         </Link>
-      </div>
-
-      <div className="space-y-4 bg-card p-4 text-card-foreground">
-        {/* Quick Keyboard-Backed Triage Actions */}
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-border/30 pb-3">
-          <Button
-            type="button"
-            size="sm"
-            variant="default"
-            onClick={() => onCopyFixSpec(feedback)}
-            className="h-8 gap-1.5 font-mono text-[11px]"
-          >
-            {copiedFixSpec ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-live" />
-                COPIED [c]
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5" />
-                FIX SPEC [c]
-              </>
+      }
+      footer={
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <span className="font-mono text-[10px] text-muted-foreground">
+            [j/k] move · [c] spec · [s] ship · [esc] close
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {feedback.status === "new" && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={updatingStatus}
+                onClick={() => onQuickStatus(feedback, "reviewed")}
+                className="h-8 gap-1.5 font-mono text-[11px]"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Review [r]
+              </Button>
             )}
-          </Button>
-          {feedback.status !== "closed" && (
+            {feedback.status !== "closed" && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={updatingStatus}
+                onClick={() => onQuickStatus(feedback, "closed")}
+                className="h-8 gap-1.5 font-mono text-[11px]"
+              >
+                {updatingStatus ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Rocket className="h-3.5 w-3.5 text-live" />
+                )}
+                Ship [s]
+              </Button>
+            )}
             <Button
               type="button"
               size="sm"
-              variant="outline"
-              disabled={updatingStatus}
-              onClick={() => onQuickStatus(feedback, "closed")}
+              variant="default"
+              onClick={() => onCopyFixSpec(feedback)}
               className="h-8 gap-1.5 font-mono text-[11px]"
             >
-              {updatingStatus ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              {copiedFixSpec ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-live" />
+                  Copied [c]
+                </>
               ) : (
-                <Rocket className="h-3.5 w-3.5 text-live" />
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  Fix Spec [c]
+                </>
               )}
-              SHIP [s]
             </Button>
-          )}
-          {feedback.status === "new" && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={updatingStatus}
-              onClick={() => onQuickStatus(feedback, "reviewed")}
-              className="h-8 gap-1.5 font-mono text-[11px]"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              REVIEW [r]
-            </Button>
-          )}
+          </div>
         </div>
-
+      }
+    >
+      <div className="space-y-4">
         {/* Status & Customer MRR Strip */}
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline">
@@ -476,35 +469,35 @@ export function FeedbackTriagePreviewPane({
         </div>
 
         {/* Full User Message */}
-        <div className="border border-border/40 bg-surface-soft p-3.5">
+        <div className="border border-border bg-surface-soft p-4">
           <p className="whitespace-pre-wrap text-sm leading-6 text-foreground">
             {feedback.message}
           </p>
         </div>
 
         {/* Context Metadata */}
-        <div className="space-y-1.5 font-mono text-[11px] text-muted-foreground">
+        <div className="space-y-1.5 border border-border bg-surface-raised/50 p-3 font-mono text-[11px] text-muted-foreground">
           {feedback.email && (
             <p className="truncate">
-              <span className="text-foreground font-semibold">USER:</span>{" "}
+              <span className="font-semibold text-foreground">USER:</span>{" "}
               {feedback.email}
             </p>
           )}
           {feedback.url && (
             <p className="truncate">
-              <span className="text-foreground font-semibold">PAGE:</span>{" "}
+              <span className="font-semibold text-foreground">PAGE:</span>{" "}
               {feedback.url}
             </p>
           )}
           <p>
-            <span className="text-foreground font-semibold">TIME:</span>{" "}
+            <span className="font-semibold text-foreground">TIME:</span>{" "}
             {formatRelativeTime(feedback.created_at)}
           </p>
         </div>
 
         {/* Mobile Telemetry & Custom Fields Cards */}
         {mobileContext && (
-          <div className="space-y-1.5 border border-border bg-surface-raised p-2.5 font-mono text-[11px]">
+          <div className="space-y-1.5 border border-border bg-surface-raised p-3 font-mono text-[11px]">
             <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-lapis">
               <Smartphone className="h-3 w-3" />
               Mobile Context ({(mobileContext.platform || "mobile").toUpperCase()})
@@ -542,7 +535,7 @@ export function FeedbackTriagePreviewPane({
         )}
 
         {customFieldEntries.length > 0 && (
-          <div className="space-y-1.5 border border-border bg-surface-raised p-2.5 font-mono text-[11px]">
+          <div className="space-y-1.5 border border-border bg-surface-raised p-3 font-mono text-[11px]">
             <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
               <ListChecks className="h-3 w-3 text-lapis" />
               Custom Fields ({customFieldEntries.length})
@@ -563,18 +556,19 @@ export function FeedbackTriagePreviewPane({
         )}
 
         {/* Flight-Recorder Telemetry Readout */}
-        <div className="space-y-2.5 border-t border-border/30 pt-3">
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+        <div className="space-y-2.5 border-t border-border pt-3">
+          <p className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+            <Terminal className="h-3 w-3 text-lapis" />
             Flight-Recorder Telemetry
           </p>
 
           {failedRequests.length > 0 && (
-            <div className="space-y-1 border border-destructive/50 bg-destructive/5 p-2.5 font-mono text-[11px]">
+            <div className="space-y-1 border border-destructive/50 bg-destructive/5 p-3 font-mono text-[11px]">
               <p className="flex items-center gap-1 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">
                 <Globe className="h-3 w-3" />
                 Failed HTTP ({failedRequests.length})
               </p>
-              {failedRequests.slice(0, 3).map((req, idx) => (
+              {failedRequests.slice(0, 5).map((req, idx) => (
                 <div
                   key={`${req.timestamp}-${idx}`}
                   className="flex items-center justify-between gap-2"
@@ -591,15 +585,15 @@ export function FeedbackTriagePreviewPane({
           )}
 
           {consoleErrors.length > 0 && (
-            <div className="space-y-1 border border-destructive bg-destructive/5 p-2.5 font-mono text-[11px]">
+            <div className="space-y-1 border border-destructive bg-destructive/5 p-3 font-mono text-[11px]">
               <p className="flex items-center gap-1 text-[10px] font-bold uppercase text-destructive">
                 <AlertCircle className="h-3 w-3" />
                 Console Errors ({consoleErrors.length})
               </p>
-              {consoleErrors.slice(0, 3).map((err, idx) => (
+              {consoleErrors.slice(0, 5).map((err, idx) => (
                 <p
                   key={`${err.timestamp}-${idx}`}
-                  className="line-clamp-2 break-all text-foreground"
+                  className="line-clamp-3 break-all text-foreground"
                 >
                   {err.message}
                 </p>
@@ -616,12 +610,7 @@ export function FeedbackTriagePreviewPane({
           )}
         </div>
       </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface-raised px-3.5 py-2 font-mono text-[10px] text-muted-foreground">
-        <span>[j/k] move · [c] spec · [s] ship · [↵] full</span>
-        <span className="font-semibold text-foreground">⌘K</span>
-      </div>
-    </aside>
+    </RightDrawer>
   );
 }
 

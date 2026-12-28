@@ -31,6 +31,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { CopyButton } from '@/components/copy-button'
 import { CodeSnippet } from '@/components/code-snippet'
 import { FeedbacksMascot } from '@/components/feedbacks-mascot'
+import { RightDrawer } from '@/components/ui/right-drawer'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import { toast } from '@/hooks/use-toast'
 import { formatRelativeTime } from '@/lib/utils'
@@ -149,6 +150,7 @@ export function ApiDocs({
   const [revokingId, setRevokingId] = React.useState<string | null>(null)
 
   // Live MCP Playground state
+  const [showPlayground, setShowPlayground] = React.useState(false)
   const [selectedTool, setSelectedTool] = React.useState<string>(PLAYGROUND_TOOLS[0].name)
   const [playgroundKeyId, setPlaygroundKeyId] = React.useState<string>('playground-full')
   const [toolArgs, setToolArgs] = React.useState<string>(PLAYGROUND_TOOLS[0].defaultArgs)
@@ -388,10 +390,16 @@ curl -X POST ${remoteMcpUrl} \\
         title="Remote MCP & API Hub"
         description="Connect ChatGPT, Claude, Cursor, or your customer support chatbots directly over Streamable HTTP using named, least-privilege API keys."
         action={
-          <Button size="sm" onClick={() => setShowCreateForm((v) => !v)} className="gap-1.5">
-            <Plus className="h-4 w-4" />
-            New scoped key
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setShowPlayground(true)} className="gap-1.5">
+              <Terminal className="h-4 w-4" />
+              MCP Playground
+            </Button>
+            <Button size="sm" onClick={() => setShowCreateForm(true)} className="gap-1.5">
+              <Plus className="h-4 w-4" />
+              New scoped key
+            </Button>
+          </div>
         }
       />
 
@@ -428,9 +436,15 @@ curl -X POST ${remoteMcpUrl} \\
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 border border-border bg-surface-raised px-3 py-2">
-            <code className="truncate font-mono text-xs font-semibold sm:text-sm">{remoteMcpUrl}</code>
-            <CopyButton value={remoteMcpUrl} variant="ghost" size="sm" />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 border border-border bg-surface-raised px-3 py-2">
+              <code className="truncate font-mono text-xs font-semibold sm:text-sm">{remoteMcpUrl}</code>
+              <CopyButton value={remoteMcpUrl} variant="ghost" size="sm" />
+            </div>
+            <Button size="sm" variant="outline" onClick={() => setShowPlayground(true)} className="gap-1.5">
+              <Play className="h-3.5 w-3.5" />
+              Test live
+            </Button>
           </div>
         </div>
       </div>
@@ -460,124 +474,128 @@ curl -X POST ${remoteMcpUrl} \\
         </Card>
       )}
 
-      {/* Create Scoped Key Drawer / Form */}
-      {showCreateForm && (
-        <Card className="border-primary/30">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">Create a named, scoped MCP / API key</CardTitle>
-            <CardDescription>
-              Issue separate keys per chatbot or coding agent so you can restrict permissions and revoke individually.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleCreateKey} className="space-y-5">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="mcp-key-name">Key name</Label>
-                  <Input
-                    id="mcp-key-name"
-                    placeholder="e.g. Docs Support Chatbot or Claude Code"
-                    value={newKeyName}
-                    onChange={(e) => setNewKeyName(e.target.value)}
-                    maxLength={80}
-                    required
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="mcp-key-rate">Rate limit (requests / minute)</Label>
-                  <Input
-                    id="mcp-key-rate"
-                    type="number"
-                    min={10}
-                    max={600}
-                    value={rateLimit}
-                    onChange={(e) => setRateLimit(Number(e.target.value) || 60)}
-                  />
-                </div>
-              </div>
+      {/* Create Scoped Key Slide-Over Drawer */}
+      <RightDrawer
+        open={showCreateForm}
+        onClose={() => setShowCreateForm(false)}
+        size="lg"
+        eyebrow={`${project.name} · Remote MCP`}
+        title="Create scoped MCP / API key"
+        description="Issue separate keys per chatbot or coding agent so you can restrict permissions and revoke individually."
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setShowCreateForm(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="create-scoped-key-form"
+              size="sm"
+              disabled={creating}
+              className="gap-1.5"
+            >
+              {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5" />}
+              Generate scoped key
+            </Button>
+          </div>
+        }
+      >
+        <form id="create-scoped-key-form" onSubmit={handleCreateKey} className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="mcp-key-name">Key name</Label>
+              <Input
+                id="mcp-key-name"
+                placeholder="e.g. Docs Support Chatbot or Claude Code"
+                value={newKeyName}
+                onChange={(e) => setNewKeyName(e.target.value)}
+                maxLength={80}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="mcp-key-rate">Rate limit (requests / minute)</Label>
+              <Input
+                id="mcp-key-rate"
+                type="number"
+                min={10}
+                max={600}
+                value={rateLimit}
+                onChange={(e) => setRateLimit(Number(e.target.value) || 60)}
+              />
+            </div>
+          </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="mcp-key-desc">Description (optional)</Label>
-                <Input
-                  id="mcp-key-desc"
-                  placeholder="Where is this key used?"
-                  value={newKeyDesc}
-                  onChange={(e) => setNewKeyDesc(e.target.value)}
-                  maxLength={240}
-                />
-              </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="mcp-key-desc">Description (optional)</Label>
+            <Input
+              id="mcp-key-desc"
+              placeholder="Where is this key used?"
+              value={newKeyDesc}
+              onChange={(e) => setNewKeyDesc(e.target.value)}
+              maxLength={240}
+            />
+          </div>
 
-              <div className="space-y-2">
-                <Label>Role preset</Label>
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                  {API_KEY_PRESETS.map((preset) => {
-                    const active = selectedPreset === preset.id
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => handleSelectPreset(preset.id)}
-                        className={`border p-3 text-left transition-colors ${
-                          active
-                            ? 'border-lapis bg-lapis-soft text-foreground'
-                            : 'border-border hover:border-lapis/40 hover:bg-surface-raised'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-foreground">{preset.label}</span>
-                          {active && <Check className="h-3.5 w-3.5 text-primary" />}
-                        </div>
-                        <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
-                          {preset.recommendedFor}
-                        </p>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
+          <div className="space-y-2">
+            <Label>Role preset</Label>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {API_KEY_PRESETS.map((preset) => {
+                const active = selectedPreset === preset.id
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleSelectPreset(preset.id)}
+                    className={`border p-3 text-left transition-colors ${
+                      active
+                        ? 'border-lapis bg-lapis-soft text-foreground'
+                        : 'border-border hover:border-lapis/40 hover:bg-surface-raised'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-foreground">{preset.label}</span>
+                      {active && <Check className="h-3.5 w-3.5 text-primary" />}
+                    </div>
+                    <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
+                      {preset.recommendedFor}
+                    </p>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
 
-              <div className="space-y-2">
-                <Label>Granular permissions ({selectedScopes.length} selected)</Label>
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {PROJECT_API_SCOPES.map((scope) => {
-                    const checked = selectedScopes.includes(scope)
-                    const meta = SCOPE_DESCRIPTIONS[scope]
-                    return (
-                      <label
-                        key={scope}
-                        className={`flex cursor-pointer items-start gap-2.5 border p-2.5 text-xs transition-colors ${
-                          checked ? 'border-border bg-flamingo/20' : 'border-border/50 hover:bg-surface-raised'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleScope(scope)}
-                          className="mt-0.5 border-border"
-                        />
-                        <span className="min-w-0">
-                          <span className="block font-mono font-medium text-foreground">{scope}</span>
-                          <span className="block text-[11px] text-muted-foreground">{meta.label}</span>
-                        </span>
-                      </label>
-                    )
-                  })}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 border-t pt-4">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setShowCreateForm(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" size="sm" disabled={creating} className="gap-1.5">
-                  {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5" />}
-                  Generate scoped key
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
+          <div className="space-y-2">
+            <Label>Granular permissions ({selectedScopes.length} selected)</Label>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {PROJECT_API_SCOPES.map((scope) => {
+                const checked = selectedScopes.includes(scope)
+                const meta = SCOPE_DESCRIPTIONS[scope]
+                return (
+                  <label
+                    key={scope}
+                    className={`flex cursor-pointer items-start gap-2.5 border p-2.5 text-xs transition-colors ${
+                      checked ? 'border-border bg-flamingo/20' : 'border-border/50 hover:bg-surface-raised'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleScope(scope)}
+                      className="mt-0.5 border-border"
+                    />
+                    <span className="min-w-0">
+                      <span className="block font-mono font-medium text-foreground">{scope}</span>
+                      <span className="block text-[11px] text-muted-foreground">{meta.label}</span>
+                    </span>
+                  </label>
+                )
+              })}
+            </div>
+          </div>
+        </form>
+      </RightDrawer>
 
       {/* Active Keys Table */}
       <Card>
@@ -705,97 +723,106 @@ curl -X POST ${remoteMcpUrl} \\
         </CardContent>
       </Card>
 
-      {/* Live Interactive MCP Playground */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Terminal className="h-4 w-4 text-primary" />
-            Live MCP Playground
-          </CardTitle>
-          <CardDescription>
-            Test how chatbots and AI coding agents see your live project data right now - no terminal required.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
-            <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">Select MCP tool</Label>
-              <div className="space-y-1">
-                {PLAYGROUND_TOOLS.map((tool) => {
-                  const active = selectedTool === tool.name
-                  return (
-                    <button
-                      key={tool.name}
-                      type="button"
-                      onClick={() => {
-                        setSelectedTool(tool.name)
-                        setToolArgs(tool.defaultArgs)
-                      }}
-                      className={`w-full border px-3 py-2 text-left transition-colors ${
-                        active
-                          ? 'border-border bg-flamingo text-ink'
-                          : 'border-transparent hover:border-border/40 hover:bg-surface-raised text-muted-foreground'
-                      }`}
-                    >
-                      <p className="font-mono text-xs font-medium">{tool.label}</p>
-                      <p className="mt-0.5 text-[11px] leading-4 opacity-80">{tool.description}</p>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Label htmlFor="mcp-playground-args" className="font-mono text-xs">
-                    tools/call → {selectedTool}
-                  </Label>
-                  <select
-                    aria-label="Run playground as key"
-                    value={playgroundKeyId}
-                    onChange={(e) => setPlaygroundKeyId(e.target.value)}
-                    className="h-8 border border-border bg-background px-2 font-mono text-[11px] text-foreground focus:outline-none focus:ring-2 focus:ring-flamingo"
-                  >
-                    <option value="playground-full">Key: Owner Full Access</option>
-                    {activeKeys.map((k) => (
-                      <option key={k.id} value={k.id}>
-                        Key: {k.name} (••••{k.key_last_four})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <Button size="sm" onClick={() => void handleRunPlayground()} disabled={runningTool} className="gap-1.5">
-                  {runningTool ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
-                  Run tool
-                </Button>
-              </div>
-              <Textarea
-                id="mcp-playground-args"
-                value={toolArgs}
-                onChange={(e) => setToolArgs(e.target.value)}
-                rows={4}
-                className="font-mono text-xs"
-                placeholder="{}"
-              />
-
-              {toolOutput && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className={toolOutput.isError ? 'font-medium text-destructive' : 'font-medium text-live'}>
-                      {toolOutput.isError ? 'Tool returned error' : '200 OK'} · {toolOutput.durationMs}ms
-                    </span>
-                    <CopyButton value={toolOutput.payload} variant="ghost" size="sm" />
-                  </div>
-                  <pre className="max-h-80 overflow-auto border border-border bg-surface-raised p-3 font-mono text-xs leading-5">
-                    {toolOutput.payload}
-                  </pre>
-                </div>
-              )}
+      {/* Live Interactive MCP Playground Slide-Over Drawer */}
+      <RightDrawer
+        open={showPlayground}
+        onClose={() => setShowPlayground(false)}
+        size="lg"
+        eyebrow={`${project.name} · Streamable HTTP`}
+        title="Live MCP Playground"
+        description="Test how chatbots and AI coding agents read and mutate your live project data without leaving the console."
+        footer={
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] text-muted-foreground truncate">
+              tools/call · {selectedTool}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setShowPlayground(false)}>
+                Close
+              </Button>
+              <Button size="sm" onClick={() => void handleRunPlayground()} disabled={runningTool} className="gap-1.5">
+                {runningTool ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                Run tool
+              </Button>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        }
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="mcp-playground-tool" className="text-xs text-muted-foreground">
+              MCP tool ({PLAYGROUND_TOOLS.length} quick presets)
+            </Label>
+            <select
+              id="mcp-playground-tool"
+              value={selectedTool}
+              onChange={(e) => {
+                const found = PLAYGROUND_TOOLS.find((tool) => tool.name === e.target.value)
+                setSelectedTool(e.target.value)
+                if (found) setToolArgs(found.defaultArgs)
+              }}
+              className="h-9 w-full border border-border bg-background px-2.5 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-flamingo"
+            >
+              {PLAYGROUND_TOOLS.map((tool) => (
+                <option key={tool.name} value={tool.name}>
+                  {tool.label}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-muted-foreground">
+              {PLAYGROUND_TOOLS.find((tool) => tool.name === selectedTool)?.description}
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="mcp-playground-key" className="text-xs text-muted-foreground">
+              Execute as key
+            </Label>
+            <select
+              id="mcp-playground-key"
+              aria-label="Run playground as key"
+              value={playgroundKeyId}
+              onChange={(e) => setPlaygroundKeyId(e.target.value)}
+              className="h-9 w-full border border-border bg-background px-2.5 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-flamingo"
+            >
+              <option value="playground-full">Key: Owner Full Access</option>
+              {activeKeys.map((k) => (
+                <option key={k.id} value={k.id}>
+                  Key: {k.name} (••••{k.key_last_four})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="mcp-playground-args" className="font-mono text-xs">
+              JSON arguments
+            </Label>
+            <Textarea
+              id="mcp-playground-args"
+              value={toolArgs}
+              onChange={(e) => setToolArgs(e.target.value)}
+              rows={5}
+              className="font-mono text-xs"
+              placeholder="{}"
+            />
+          </div>
+
+          {toolOutput && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className={toolOutput.isError ? 'font-medium text-destructive' : 'font-medium text-live'}>
+                  {toolOutput.isError ? 'Tool returned error' : '200 OK'} · {toolOutput.durationMs}ms
+                </span>
+                <CopyButton value={toolOutput.payload} variant="ghost" size="sm" />
+              </div>
+              <pre className="max-h-96 overflow-auto border border-border bg-surface-raised p-3 font-mono text-xs leading-5">
+                {toolOutput.payload}
+              </pre>
+            </div>
+          )}
+        </div>
+      </RightDrawer>
 
       {/* Recent MCP Audit Log */}
       <Card>

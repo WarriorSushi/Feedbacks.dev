@@ -1,0 +1,161 @@
+'use client'
+
+import * as React from 'react'
+import { createPortal } from 'react-dom'
+import { X } from 'lucide-react'
+import { cn } from '@/lib/utils'
+
+export type RightDrawerSize = 'sm' | 'md' | 'lg'
+
+const WIDTH_CLASSES: Record<RightDrawerSize, string> = {
+  sm: 'w-full sm:w-[400px]',
+  md: 'w-full sm:w-[480px]',
+  lg: 'w-full sm:w-[560px]',
+}
+
+export interface RightDrawerProps {
+  open: boolean
+  onClose: () => void
+  title: string
+  eyebrow?: string
+  description?: string
+  headerAction?: React.ReactNode
+  footer?: React.ReactNode
+  size?: RightDrawerSize
+  disableScrimClose?: boolean
+  children: React.ReactNode
+  className?: string
+}
+
+/**
+ * Shared Supabase/Linear-style right slide-over sheet primitive.
+ * Keeps center canvases calm and wide while secondary creation, editing,
+ * configuration, and record-inspection flows open smoothly on the right.
+ */
+export function RightDrawer({
+  open,
+  onClose,
+  title,
+  eyebrow,
+  description,
+  headerAction,
+  footer,
+  size = 'md',
+  disableScrimClose = false,
+  children,
+  className,
+}: RightDrawerProps) {
+  const [mounted, setMounted] = React.useState(false)
+  const titleId = React.useId()
+  const descId = React.useId()
+  const panelRef = React.useRef<HTMLDivElement | null>(null)
+  const previousFocusRef = React.useRef<HTMLElement | null>(null)
+
+  React.useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  React.useEffect(() => {
+    if (!open) return
+    previousFocusRef.current = document.activeElement as HTMLElement | null
+
+    const frame = window.requestAnimationFrame(() => {
+      const panel = panelRef.current
+      if (!panel) return
+      const firstFocusable = panel.querySelector<HTMLElement>(
+        'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      )
+      ;(firstFocusable || panel).focus()
+    })
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      document.removeEventListener('keydown', handleKeyDown)
+      previousFocusRef.current?.focus?.()
+    }
+  }, [open, onClose])
+
+  if (!open || !mounted) return null
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex justify-end">
+      {/* Semi-transparent scrim */}
+      <div
+        aria-hidden="true"
+        onClick={disableScrimClose ? undefined : onClose}
+        className="animate-fade-in fixed inset-0 bg-black/45 backdrop-blur-[1px]"
+      />
+
+      {/* Slide-over drawer shell */}
+      <aside
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={description ? descId : undefined}
+        tabIndex={-1}
+        className={cn(
+          'animate-drawer-in relative z-10 flex h-dvh max-w-[96vw] flex-col border-l border-border bg-card text-card-foreground shadow-[var(--shadow-float)] focus:outline-none',
+          WIDTH_CLASSES[size],
+          className,
+        )}
+      >
+        {/* Pinned Header */}
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border bg-surface-raised/70 px-5 py-4">
+          <div className="min-w-0 flex-1">
+            {eyebrow ? (
+              <p className="mb-1 inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                <span aria-hidden="true" className="h-1.5 w-1.5 bg-flamingo" />
+                {eyebrow}
+              </p>
+            ) : null}
+            <h2
+              id={titleId}
+              className="truncate font-display text-base font-semibold tracking-[-0.02em] text-foreground"
+            >
+              {title}
+            </h2>
+            {description ? (
+              <p id={descId} className="mt-1 text-xs leading-5 text-muted-foreground">
+                {description}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {headerAction}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={`Close ${title}`}
+              className="flex h-8 w-8 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-surface-soft hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </header>
+
+        {/* Scrollable Body */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+          {children}
+        </div>
+
+        {/* Pinned Footer */}
+        {footer ? (
+          <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-surface-raised/60 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+            {footer}
+          </footer>
+        ) : null}
+      </aside>
+    </div>,
+    document.body,
+  )
+}
