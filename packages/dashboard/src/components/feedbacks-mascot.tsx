@@ -205,12 +205,12 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
     ],
   },
 
-  // Logo -> anticipation -> hop while bar drops to smiling mouth -> 3-beat wave -> morph back to logo
+  // Logo -> immediate anticipation -> hop while bar drops to smiling mouth -> 3-beat wave -> morph back to logo -> rest
   hello: {
     hasProps: true,
     still: { pose: 'face', barCurve: 1, hR: [35, 11] },
     steps: [
-      [8, { pose: 'logo', hR: [35, 19] }],
+      [2, { pose: 'logo', hR: [35, 19] }],
       [2, { pose: 'logo', sq: 1, hR: [35, 21] }],
       [1, { pose: 'morph1', by: -2, sq: -1, hR: [36, 13] }],
       [1, { pose: 'morph2', by: -4, sq: -1, hR: [37, 9] }],
@@ -225,16 +225,16 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
       [2, { pose: 'face', barCurve: 1, fx: 0, hR: [37, 9] }],
       ...morphOut({ hR: [35, 16] }),
       [2, { pose: 'logo', sq: 1, hR: [35, 19] }],
-      [8, { pose: 'logo', hR: [35, 19] }],
+      [10, { pose: 'logo', hR: [35, 19] }],
     ],
   },
 
-  // Logo -> morph to smiling face -> joyful double-bounce with sparkles -> morph back to logo
+  // Logo -> morph to smiling face -> joyful double-bounce with sparkles -> morph back to logo -> rest
   happy: {
     hasProps: true,
     still: { pose: 'face', by: -2, barCurve: 1, burst: 'sparkle1' },
     steps: [
-      [8, { pose: 'logo' }],
+      [2, { pose: 'logo' }],
       [2, { pose: 'logo', sq: 1 }],
       ...morphIn({ by: -1 }),
       [3, { pose: 'face', by: -4, sq: -1, barCurve: 1, d1Dy: -1, burst: 'sparkle1' }],
@@ -246,15 +246,15 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
       [2, { pose: 'face', barCurve: 1, d1H: 1, d2H: 1 }],
       ...morphOut(),
       [2, { pose: 'logo', sq: 1 }],
-      [6, { pose: 'logo' }],
+      [10, { pose: 'logo' }],
     ],
   },
 
-  // Logo -> morph to face -> cheeky right-dot wink + tilted smile bar -> pop open -> morph back to logo
+  // Logo -> immediate morph to face -> cheeky right-dot wink + tilted smile bar -> pop open -> morph back to logo -> rest
   wink: {
     still: { pose: 'face', bx: 1, barTilt: 1, barCurve: 1, d2H: 1 },
     steps: [
-      [10, { pose: 'logo' }],
+      [2, { pose: 'logo' }],
       ...morphIn(),
       [3, { pose: 'face', fx: 1 }],
       [2, { pose: 'face', bx: 1, sq: 1, fx: 1 }],
@@ -263,17 +263,17 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
       [3, { pose: 'face' }],
       ...morphOut(),
       [2, { pose: 'logo', sq: 1 }],
-      [8, { pose: 'logo' }],
+      [10, { pose: 'logo' }],
     ],
   },
 
-  // Logo -> morph to face -> eyes shift up-right & mouth bar tilts + pixel '?' -> morph back to logo
+  // Logo -> morph to face -> eyes shift up-right & mouth bar tilts + pixel '?' -> morph back to logo -> rest
   thinking: {
     hasProps: true,
     propKind: 'thinking',
     still: { pose: 'face', bx: -1, fx: 2, fy: -1, barW: 9, barTilt: -1, fxStep: 2 },
     steps: [
-      [8, { pose: 'logo', fxStep: 0 }],
+      [2, { pose: 'logo', fxStep: 0 }],
       ...morphIn({ bx: -1, fxStep: 1 }),
       [5, { pose: 'face', bx: -1, fx: 2, fy: -1, barW: 9, barTilt: -1, fxStep: 2 }],
       [5, { pose: 'face', bx: -1, fx: 2, fy: -1, barW: 8, barTilt: -1, d1Dy: -1, fxStep: 3 }],
@@ -281,7 +281,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
       [2, { pose: 'face', bx: -1, fx: 2, fy: -1, barW: 9, d1H: 1, d2H: 1, fxStep: 2 }],
       [3, { pose: 'face', bx: 0, fx: 0, barW: 11, fxStep: 1 }],
       ...morphOut({ fxStep: 0 }),
-      [6, { pose: 'logo', fxStep: 0 }],
+      [10, { pose: 'logo', fxStep: 0 }],
     ],
   },
 
@@ -327,7 +327,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
     hasProps: true,
     still: { pose: 'face', by: -4, sq: -2, barW: 6, barH: 5, d1H: 5, d2H: 5, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, burst: 'shock' },
     steps: [
-      [8, { pose: 'logo' }],
+      [2, { pose: 'logo' }],
       [2, { pose: 'logo', sq: 1 }],
       [1, { pose: 'morph2', by: -3, sq: -1 }],
       [3, { pose: 'face', by: -6, sq: -2, barW: 6, barH: 5, d1H: 5, d2H: 5, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, burst: 'shock' }],
@@ -336,7 +336,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
       [2, { pose: 'face', by: 0, sq: -1 }],
       [2, { pose: 'face', d1H: 1, d2H: 1 }],
       ...morphOut(),
-      [8, { pose: 'logo' }],
+      [10, { pose: 'logo' }],
     ],
   },
 
@@ -345,7 +345,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
     hasProps: true,
     still: { pose: 'face', by: -5, sq: -1, barCurve: 1, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, hL: [-5, 6], hR: [36, 6], burst: 'sparkle2' },
     steps: [
-      [6, { pose: 'logo', hL: [-4, 19], hR: [35, 19] }],
+      [2, { pose: 'logo', hL: [-4, 19], hR: [35, 19] }],
       [2, { pose: 'logo', sq: 2, hL: [-5, 22], hR: [36, 22] }],
       [1, { pose: 'morph1', by: -3, sq: -1, hL: [-5, 11], hR: [36, 11] }],
       [1, { pose: 'morph2', by: -5, sq: -2, hL: [-5, 7], hR: [36, 7], burst: 'sparkle1' }],
@@ -356,7 +356,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
       [2, { pose: 'face', by: 0, sq: 1, barCurve: 1, hL: [-4, 16], hR: [35, 16] }],
       [2, { pose: 'face', barCurve: 1, d1H: 1, d2H: 1, hL: [-4, 18], hR: [35, 18] }],
       ...morphOut({ hL: [-4, 19], hR: [35, 19] }),
-      [6, { pose: 'logo', hL: [-4, 19], hR: [35, 19] }],
+      [10, { pose: 'logo', hL: [-4, 19], hR: [35, 19] }],
     ],
   },
 
@@ -366,17 +366,16 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
     propKind: 'umbrella',
     still: { pose: 'face', fy: -1, barCurve: 1, fxStep: 1 },
     steps: [
-      [3, { pose: 'logo', fxStep: 0 }],
-      [3, { pose: 'logo', fxStep: 1 }],
-      ...morphIn({ fxStep: 2 }),
-      [3, { pose: 'face', fy: -1, fx: 1, barCurve: 1, fxStep: 3 }],
-      [3, { pose: 'face', fy: -1, fx: 1, sq: 1, barCurve: 1, fxStep: 0 }],
-      [2, { pose: 'face', fy: -1, fx: 0, d1H: 1, d2H: 1, fxStep: 1 }],
-      [3, { pose: 'face', fy: -1, fx: -1, barCurve: 1, fxStep: 2 }],
-      [3, { pose: 'face', fy: -1, fx: 0, barCurve: 1, fxStep: 3 }],
-      ...morphOut({ fxStep: 0 }),
-      [3, { pose: 'logo', fxStep: 1 }],
-      [3, { pose: 'logo', fxStep: 2 }],
+      [2, { pose: 'logo', fxStep: 0 }],
+      ...morphIn({ fxStep: 1 }),
+      [3, { pose: 'face', fy: -1, fx: 1, barCurve: 1, fxStep: 2 }],
+      [3, { pose: 'face', fy: -1, fx: 1, sq: 1, barCurve: 1, fxStep: 3 }],
+      [2, { pose: 'face', fy: -1, fx: 0, d1H: 1, d2H: 1, fxStep: 0 }],
+      [3, { pose: 'face', fy: -1, fx: -1, barCurve: 1, fxStep: 1 }],
+      [3, { pose: 'face', fy: -1, fx: 0, barCurve: 1, fxStep: 2 }],
+      ...morphOut({ fxStep: 3 }),
+      [4, { pose: 'logo', fxStep: 0 }],
+      [4, { pose: 'logo', fxStep: 1 }],
     ],
   },
 
@@ -386,7 +385,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
     propKind: 'typing',
     still: { pose: 'face', sq: 1, barW: 10, fxStep: 1 },
     steps: [
-      [4, { pose: 'logo', fxStep: 2 }],
+      [2, { pose: 'logo', fxStep: 2 }],
       ...morphIn({ fxStep: 0 }),
       [2, { pose: 'face', sq: 1, fx: -2, barW: 10, fxStep: 0 }],
       [2, { pose: 'face', sq: 1, fx: -1, barW: 9, fxStep: 1 }],
@@ -397,7 +396,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
       [2, { pose: 'face', sq: 2, fy: 1, fx: 0, barW: 11, fxStep: 4 }],
       [3, { pose: 'face', by: -2, sq: -1, barCurve: 1, d1Color: SAGE, d2Color: SAGE, fxStep: 5, burst: 'lock' }],
       ...morphOut({ fxStep: 2 }),
-      [6, { pose: 'logo', fxStep: 2 }],
+      [8, { pose: 'logo', fxStep: 2 }],
     ],
   },
 
@@ -407,7 +406,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
     propKind: 'radar',
     still: { pose: 'face', fx: 1, fxStep: 2 },
     steps: [
-      [5, { pose: 'logo', fxStep: 0 }],
+      [2, { pose: 'logo', fxStep: 0 }],
       ...morphIn({ fxStep: 1 }),
       [3, { pose: 'face', fx: -1, fxStep: 1 }],
       [3, { pose: 'face', fx: 0, fxStep: 2 }],
@@ -416,7 +415,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
       [3, { pose: 'face', by: -2, sq: -1, fx: 2, barCurve: 1, d1Color: SAGE, d2Color: SAGE, fxStep: 4, burst: 'lock' }],
       [3, { pose: 'face', sq: 1, fx: 1, barCurve: 1, d1Color: SAGE, d2Color: SAGE, fxStep: 2 }],
       ...morphOut({ fxStep: 0 }),
-      [5, { pose: 'logo', fxStep: 0 }],
+      [8, { pose: 'logo', fxStep: 0 }],
     ],
   },
 
@@ -426,7 +425,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
     propKind: 'megaphone',
     still: { pose: 'face', bx: 1, barW: 13, barH: 5, fxStep: 2 },
     steps: [
-      [6, { pose: 'logo', fxStep: 0 }],
+      [2, { pose: 'logo', fxStep: 0 }],
       ...morphIn({ fxStep: 0 }),
       [2, { pose: 'face', bx: -1, sq: 1, barW: 8, fxStep: 0 }],
       [2, { pose: 'face', bx: 2, by: -1, sq: -1, barW: 13, barH: 5, fxStep: 1 }],
@@ -435,7 +434,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
       [2, { pose: 'face', bx: 1, sq: 1, barCurve: 1, fxStep: 2 }],
       [2, { pose: 'face', bx: 0, d1H: 1, d2H: 1, fxStep: 0 }],
       ...morphOut({ fxStep: 0 }),
-      [6, { pose: 'logo', fxStep: 0 }],
+      [8, { pose: 'logo', fxStep: 0 }],
     ],
   },
 
@@ -445,7 +444,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
     propKind: 'mechanic',
     still: { pose: 'face', fx: 1, fxStep: 1 },
     steps: [
-      [6, { pose: 'logo', fxStep: 0 }],
+      [2, { pose: 'logo', fxStep: 0 }],
       ...morphIn({ fxStep: 0 }),
       [2, { pose: 'face', sq: 1, fx: 1, fxStep: 1 }],
       [3, { pose: 'face', fx: 2, barTilt: 1, fxStep: 2, burst: 'sparkle1' }],
@@ -454,7 +453,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
       [2, { pose: 'face', by: -2, sq: -1, barCurve: 1, fxStep: 0 }],
       [2, { pose: 'face', sq: 1, barCurve: 1, d1H: 1, d2H: 1, fxStep: 0 }],
       ...morphOut({ fxStep: 0 }),
-      [6, { pose: 'logo', fxStep: 0 }],
+      [8, { pose: 'logo', fxStep: 0 }],
     ],
   },
 
@@ -464,7 +463,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
     propKind: 'host',
     still: { pose: 'face', barCurve: 1, fxStep: 1 },
     steps: [
-      [6, { pose: 'logo', fxStep: 0 }],
+      [2, { pose: 'logo', fxStep: 0 }],
       ...morphIn({ fxStep: 0 }),
       [2, { pose: 'face', by: -2, sq: -1, barCurve: 1, fxStep: 1 }],
       [2, { pose: 'face', by: 0, sq: 1, barCurve: 1, fxStep: 2 }],
@@ -472,7 +471,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
       [5, { pose: 'face', barCurve: 1, d2H: 1, barTilt: 1, fxStep: 0 }],
       [2, { pose: 'face', barCurve: 1, fxStep: 0 }],
       ...morphOut({ fxStep: 0 }),
-      [6, { pose: 'logo', fxStep: 0 }],
+      [8, { pose: 'logo', fxStep: 0 }],
     ],
   },
 
@@ -482,7 +481,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
     propKind: 'librarian',
     still: { pose: 'face', fx: 1, fy: 1, fxStep: 0 },
     steps: [
-      [6, { pose: 'logo', fxStep: 0 }],
+      [2, { pose: 'logo', fxStep: 0 }],
       ...morphIn({ fxStep: 0 }),
       [4, { pose: 'face', fx: -1, fy: 1, fxStep: 0 }],
       [4, { pose: 'face', fx: 1, fy: 1, fxStep: 0 }],
@@ -491,7 +490,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
       [2, { pose: 'face', sq: 1, fx: 0, fy: 1, fxStep: 2 }],
       [3, { pose: 'face', fx: -1, fy: 1, fxStep: 3 }],
       ...morphOut({ fxStep: 0 }),
-      [6, { pose: 'logo', fxStep: 0 }],
+      [8, { pose: 'logo', fxStep: 0 }],
     ],
   },
 
@@ -501,7 +500,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
     propKind: 'navigator',
     still: { pose: 'face', fx: 1, fxStep: 3 },
     steps: [
-      [6, { pose: 'logo', fxStep: 0 }],
+      [2, { pose: 'logo', fxStep: 0 }],
       ...morphIn({ fxStep: 0 }),
       [3, { pose: 'face', fx: -1, fxStep: 0 }],
       [3, { pose: 'face', fx: 0, fxStep: 1 }],
@@ -509,7 +508,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
       [3, { pose: 'face', by: -2, sq: -1, fx: 1, barCurve: 1, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, fxStep: 3, burst: 'lock' }],
       [3, { pose: 'face', by: 0, sq: 1, fx: 1, barCurve: 1, fxStep: 3 }],
       ...morphOut({ fxStep: 3 }),
-      [6, { pose: 'logo', fxStep: 3 }],
+      [8, { pose: 'logo', fxStep: 3 }],
     ],
   },
 
@@ -519,7 +518,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
     propKind: 'gift',
     still: { pose: 'face', barCurve: 1, fxStep: 2, burst: 'sparkle1' },
     steps: [
-      [6, { pose: 'logo', fxStep: 0 }],
+      [2, { pose: 'logo', fxStep: 0 }],
       ...morphIn({ fxStep: 0 }),
       [2, { pose: 'face', sq: 1, fxStep: 1 }],
       [3, { pose: 'face', by: -3, sq: -1, barCurve: 1, d1Dy: -1, d2Dy: -1, fxStep: 2, burst: 'sparkle2' }],
@@ -527,7 +526,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
       [2, { pose: 'face', by: 0, sq: 2, barCurve: 1, fxStep: 1 }],
       [2, { pose: 'face', d1H: 1, d2H: 1, fxStep: 0 }],
       ...morphOut({ fxStep: 0 }),
-      [6, { pose: 'logo', fxStep: 0 }],
+      [8, { pose: 'logo', fxStep: 0 }],
     ],
   },
 
@@ -537,7 +536,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
     propKind: 'billing',
     still: { pose: 'face', barCurve: 1, fxStep: 1 },
     steps: [
-      [6, { pose: 'logo', fxStep: 0 }],
+      [2, { pose: 'logo', fxStep: 0 }],
       ...morphIn({ fxStep: 0 }),
       [2, { pose: 'face', fx: 1, fxStep: 1 }],
       [2, { pose: 'face', fx: 1, fxStep: 2 }],
@@ -545,7 +544,7 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
       [4, { pose: 'face', fx: 1, barCurve: 1, d2H: 1, fxStep: 0 }],
       [2, { pose: 'face', sq: 1, fxStep: 0 }],
       ...morphOut({ fxStep: 0 }),
-      [6, { pose: 'logo', fxStep: 0 }],
+      [8, { pose: 'logo', fxStep: 0 }],
     ],
   },
 }
