@@ -1,11 +1,13 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { generateInstallSnippets } from "@feedbacks/shared";
-import { Bot, CheckCircle2, Code2, Copy, RefreshCw } from "lucide-react";
+import { ArrowRight, Bot, CheckCircle2, Code2, Copy, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { FeedbacksMascot } from "@/components/feedbacks-mascot";
 import { toast } from "@/hooks/use-toast";
 
 type ModuleState = { feedback: boolean; updates: boolean };
@@ -160,18 +162,28 @@ export function UpdatesOnboarding({
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <section className="rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
-        <p className="text-xs font-semibold text-primary">
-          Updates for your users
-        </p>
-        <h1 className="text-2xl font-semibold tracking-[-0.035em]">
-          Show what changed inside your product
-        </h1>
-        <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-          Publish a focused “What’s new” popup for your users. This is where you
-          announce improvements to your product, not changes to the
-          feedbacks.dev website.
-        </p>
+      <section className="flex flex-col gap-4 rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-primary">
+            Updates for your users
+          </p>
+          <h1 className="text-2xl font-semibold tracking-[-0.035em]">
+            Show what changed inside your product
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+            Publish a focused “What’s new” popup for your users. This is where you
+            announce improvements to your product, not changes to the
+            feedbacks.dev website.
+          </p>
+        </div>
+        <FeedbacksMascot
+          mood="megaphone"
+          hoverMood="happy"
+          interactive
+          size={62}
+          className="shrink-0"
+          label="Changelog megaphone mascot"
+        />
       </section>
 
       <section className="space-y-5 rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
@@ -207,51 +219,68 @@ export function UpdatesOnboarding({
 
       {modules.updates && (
         <section className="space-y-5 rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
-          <Step title="Install the shared embed" />
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Installation method">
-            {(["AI assistant", "Script tag", "React", "Vue"] as Method[]).map(
-              (item) => (
-                <Button
-                  key={item}
-                  variant={method === item ? "secondary" : "outline"}
-                  size="sm"
-                  aria-pressed={method === item}
-                  onClick={() => {
-                    setMethod(item);
-                    record("updates_install_method_selected");
-                  }}
-                >
-                  {item === "AI assistant" && (
-                    <Bot className="mr-1.5 h-3.5 w-3.5" />
-                  )}
-                  {item}
-                </Button>
-              ),
-            )}
-          </div>
-          <InstallInstructions
-            method={method}
-            projectKey={projectKey}
-            choice={choice}
-          />
-          <div className="border-t pt-5">
-            <Step title="Verify the connection" />
-            <p className="mt-2 text-sm text-muted-foreground">
-              {polling
-                ? "Checking for your embed for up to one minute…"
-                : currentEmbedState === "stale"
-                  ? "The last connection is stale. Load the page with the embed again, then check."
-                  : "Add the embed to your app and load that page once. We will detect it automatically."}
+          <div className="space-y-2">
+            <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-lapis">
+              ONE SHARED EMBED
             </p>
-            <Button
-              className="mt-3"
-              variant="outline"
-              onClick={() => void checkConnection()}
-            >
-              <RefreshCw className="mr-2 h-4 w-4" />
-              Check connection
-            </Button>
+            <Step title="Already installed the feedbacks.dev widget? No second script needed." />
+            <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
+              {polling
+                ? "Checking for your shared embed for up to one minute..."
+                : currentEmbedState === "stale"
+                  ? "Your last embed ping is stale. Load any page where the widget is installed, then check connection."
+                  : "Release notes run through the exact same script you installed in Install & SDKs. Load your app once so we can confirm the connection."}
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5 pt-2">
+              <Button
+                variant="default"
+                onClick={() => void checkConnection()}
+              >
+                <RefreshCw className="mr-2 h-4 w-4" />
+                Check connection
+              </Button>
+              <Button variant="outline" asChild>
+                <Link href={`/projects/${projectId}/install`}>
+                  Open Install &amp; SDKs
+                  <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            </div>
           </div>
+
+          <details className="border-t border-border pt-4">
+            <summary className="cursor-pointer select-none font-mono text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground transition-colors hover:text-foreground">
+              Haven&apos;t installed the shared embed yet? Show one-line snippet
+            </summary>
+            <div className="mt-4 space-y-4">
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Installation method">
+                {(["AI assistant", "Script tag", "React", "Vue"] as Method[]).map(
+                  (item) => (
+                    <Button
+                      key={item}
+                      variant={method === item ? "secondary" : "outline"}
+                      size="sm"
+                      aria-pressed={method === item}
+                      onClick={() => {
+                        setMethod(item);
+                        record("updates_install_method_selected");
+                      }}
+                    >
+                      {item === "AI assistant" && (
+                        <Bot className="mr-1.5 h-3.5 w-3.5" />
+                      )}
+                      {item}
+                    </Button>
+                  ),
+                )}
+              </div>
+              <InstallInstructions
+                method={method}
+                projectKey={projectKey}
+                choice={choice}
+              />
+            </div>
+          </details>
         </section>
       )}
     </div>

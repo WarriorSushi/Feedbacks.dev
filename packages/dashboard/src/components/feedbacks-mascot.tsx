@@ -20,6 +20,9 @@ export type MascotMood =
   | 'navigator'
   | 'gift'
   | 'billing'
+  | 'typing'
+  | 'radar'
+  | 'megaphone'
 
 const INTERACTIVE_CYCLE: MascotMood[] = [
   'idle',
@@ -27,6 +30,9 @@ const INTERACTIVE_CYCLE: MascotMood[] = [
   'wink',
   'happy',
   'thinking',
+  'typing',
+  'radar',
+  'megaphone',
   'umbrella',
   'loading',
   'wow',
@@ -214,6 +220,7 @@ function MascotFace({ mood }: { mood: MascotMood }) {
       )
 
     case 'mechanic':
+    case 'typing':
       return (
         <g className="mascot-face-mechanic">
           {/* Determined brows */}
@@ -227,6 +234,37 @@ function MascotFace({ mood }: { mood: MascotMood }) {
           {/* Focused smirk */}
           <rect x={12} y={19} width={7} height={2} fill={PINK} />
           <rect x={19} y={18} width={2} height={2} fill={PINK} />
+        </g>
+      )
+
+    case 'radar':
+      return (
+        <g className="mascot-face-radar">
+          {/* Alert scanning eyes */}
+          <rect x={9} y={11} width={4} height={4} fill={PINK} />
+          <rect x={11} y={12} width={1} height={2} fill="#FFFFFF" />
+          <rect x={19} y={11} width={4} height={4} fill={PINK} />
+          <rect x={21} y={12} width={1} height={2} fill="#FFFFFF" />
+          {/* Steady radar mouth */}
+          <rect x={12} y={19} width={8} height={2} fill={PINK} />
+          <rect x={14} y={19} width={4} height={1} fill={PINK_LIGHT} />
+        </g>
+      )
+
+    case 'megaphone':
+      return (
+        <g className="mascot-face-megaphone">
+          {/* Excited eyes */}
+          <rect x={10} y={11} width={3} height={4} fill={PINK} />
+          <rect x={11} y={12} width={1} height={1} fill="#FFFFFF" />
+          <rect x={18} y={13} width={2} height={1} fill={PINK} />
+          <rect x={19} y={12} width={3} height={1} fill={PINK} />
+          <rect x={21} y={13} width={2} height={1} fill={PINK} />
+          {/* Cheeks + cheering open mouth */}
+          <rect x={7} y={16} width={2} height={2} fill={BLUSH} />
+          <rect x={23} y={16} width={2} height={2} fill={BLUSH} />
+          <rect x={12} y={18} width={8} height={4} fill={PINK_DEEP} />
+          <rect x={13} y={20} width={6} height={2} fill={PINK_LIGHT} />
         </g>
       )
 
@@ -486,6 +524,63 @@ function MascotPropsAndHands({ mood }: { mood: MascotMood }) {
         </g>
       )
 
+    case 'typing':
+      return (
+        <g>
+          {/* Tiny retro pixel keyboard beneath mascot + rapidly tapping floating hands */}
+          <rect x={4} y={28} width={24} height={5} fill={BODY_DARK} />
+          <rect x={5} y={29} width={22} height={3} fill="#2B2C32" />
+          <rect x={6} y={30} width={3} height={1} fill={PINK_LIGHT} />
+          <rect x={10} y={30} width={3} height={1} fill={LAPIS_LIGHT} />
+          <rect x={14} y={30} width={4} height={1} fill={PINK} />
+          <rect x={19} y={30} width={3} height={1} fill={LAPIS_LIGHT} />
+          <rect x={23} y={30} width={3} height={1} fill={SAGE} />
+          <FloatingHand cx={7} cy={26} className="mascot-type-left" />
+          <FloatingHand cx={25} cy={26} className="mascot-type-right" />
+        </g>
+      )
+
+    case 'radar':
+      return (
+        <g>
+          {/* Pixel radar dish + pulsing live ping arcs */}
+          <FloatingHand cx={-4} cy={19} className="mascot-hand-idle" />
+          <g>
+            <rect x={33} y={12} width={2} height={8} fill={BODY_DARK} />
+            <rect x={31} y={7} width={6} height={5} fill={LAPIS} />
+            <rect x={32} y={8} width={4} height={3} fill={PAPER} />
+            <rect x={33} y={9} width={2} height={1} fill={SAGE} />
+            <g className="mascot-radar-pulse">
+              <rect x={37} y={3} width={2} height={2} fill={SAGE} />
+              <rect x={39} y={5} width={2} height={2} fill={SAGE} />
+              <rect x={38} y={0} width={2} height={1} fill={LAPIS_LIGHT} />
+              <rect x={41} y={3} width={1} height={3} fill={LAPIS_LIGHT} />
+            </g>
+            <FloatingHand cx={34} cy={21} className="mascot-hand-idle" />
+          </g>
+        </g>
+      )
+
+    case 'megaphone':
+      return (
+        <g>
+          {/* Pixel megaphone held by floating hand + broadcast wave ticks */}
+          <FloatingHand cx={-4} cy={14} className="mascot-hand-wave" />
+          <g className="mascot-hand-idle">
+            <rect x={31} y={12} width={3} height={4} fill={BODY_DARK} />
+            <rect x={34} y={10} width={3} height={8} fill={PINK} />
+            <rect x={37} y={8} width={3} height={12} fill={PINK_LIGHT} />
+            <rect x={32} y={16} width={2} height={4} fill={BODY_DARK} />
+            <g className="mascot-megaphone-wave">
+              <rect x={41} y={9} width={2} height={2} fill={TOPAZ} />
+              <rect x={42} y={13} width={2} height={2} fill={LAPIS_LIGHT} />
+              <rect x={41} y={17} width={2} height={2} fill={SAGE} />
+            </g>
+            <FloatingHand cx={33} cy={21} />
+          </g>
+        </g>
+      )
+
     default:
       return null
   }
@@ -493,7 +588,21 @@ function MascotPropsAndHands({ mood }: { mood: MascotMood }) {
 
 function moodNeedsProps(mood: MascotMood, showHands?: boolean): boolean {
   if (showHands === false) return false
-  return ['thinking', 'umbrella', 'hello', 'success', 'host', 'librarian', 'mechanic', 'navigator', 'gift', 'billing'].includes(mood)
+  return [
+    'thinking',
+    'umbrella',
+    'hello',
+    'success',
+    'host',
+    'librarian',
+    'mechanic',
+    'navigator',
+    'gift',
+    'billing',
+    'typing',
+    'radar',
+    'megaphone',
+  ].includes(mood)
 }
 
 export interface FeedbacksMascotProps {
@@ -593,7 +702,9 @@ export function FeedbacksMascot({
           <rect x={11} y={3} width={10} height={1} fill="#2A2B30" />
         </g>
 
-        <MascotFace mood={activeMood} />
+        <g key={activeMood} className="mascot-face-transition">
+          <MascotFace mood={activeMood} />
+        </g>
         {withProps ? <MascotPropsAndHands mood={activeMood} /> : null}
       </svg>
     </span>
@@ -605,6 +716,9 @@ const SHOWCASE_MOODS: ReadonlyArray<{ mood: MascotMood; label: string; caption: 
   { mood: 'hello', label: 'HELLO!', caption: 'Waving hi' },
   { mood: 'happy', label: 'HAPPY', caption: 'Zero bugs' },
   { mood: 'thinking', label: 'THINKING', caption: 'Clustering MRR' },
+  { mood: 'typing', label: 'MCP CODE', caption: 'Typing specs' },
+  { mood: 'radar', label: 'RADAR', caption: 'Verifying live' },
+  { mood: 'megaphone', label: 'CHANGELOG', caption: 'Announcing' },
   { mood: 'loading', label: 'LOADING', caption: 'Orbital morph' },
   { mood: 'umbrella', label: 'RAINY DAY', caption: 'Bug shelter' },
   { mood: 'wink', label: 'WINK', caption: 'PR merged' },

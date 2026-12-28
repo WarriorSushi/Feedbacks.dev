@@ -22,7 +22,11 @@ import {
   clusterFeedbackDeterministic,
   computeImpactScore,
   computeTextSimilarity,
+  extractCustomFields,
+  extractMobileContext,
+  formatCustomFieldLabel,
 } from '../../src/lib/signals-engine.ts'
+import { FORM_TEMPLATES } from '../../../shared/src/form-templates.ts'
 import {
   generateProjectApiKey,
   getPublicProjectLookup,
@@ -315,4 +319,140 @@ test('Trigram + keyword clustering groups inflected/typo reports accurately and 
   assert.match(packet.markdownSpec, /Acme Cloud/)
   assert.match(packet.markdownSpec, /MegaCorp/)
   assert.match(packet.markdownSpec, /mark_shipped_and_notify/)
+})
+
+test('extractMobileContext, extractCustomFields, and buildAgentFixPacket surface mobile & custom field telemetry', () => {
+  const mobile = extractMobileContext({
+    mobile: {
+      platform: 'iOS',
+      device: 'iPhone 16 Pro',
+      os_version: '18.2',
+      app_version: '2.4.0',
+      build_number: '412',
+      screen: 'CheckoutScreen',
+      locale: 'en_US',
+    },
+  })
+  assert.deepEqual(mobile, {
+    platform: 'ios',
+    device: 'iPhone 16 Pro',
+    os_version: '18.2',
+    app_version: '2.4.0',
+    build_number: '412',
+    screen: 'CheckoutScreen',
+    locale: 'en_US',
+  })
+  assert.equal(extractMobileContext({}), null)
+  assert.equal(extractMobileContext({ mobile: [] }), null)
+
+  const customFields = extractCustomFields({
+    custom_fields: {
+      order_id: 'ORD-9921',
+      blocking_release: true,
+      empty_val: '   ',
+      repro_area: 'Apple Pay Sheet',
+    },
+  })
+  assert.deepEqual(customFields, {
+    order_id: 'ORD-9921',
+    blocking_release: true,
+    repro_area: 'Apple Pay Sheet',
+  })
+  assert.equal(formatCustomFieldLabel('blocking_release'), 'Blocking release')
+  assert.equal(formatCustomFieldLabel('feature-area'), 'Feature area')
+  assert.equal(extractCustomFields(null), null)
+
+  const item: Feedback = {
+    id: '11111111-2222-4333-8444-555555555555',
+    project_id: '00000000-0000-0000-0000-000000000001',
+    message: 'Apple Pay cancel freezes checkout screen',
+    email: 'ios@acme.example',
+    url: null,
+    user_agent: 'AcmeApp/2.4.0 (iOS 18.2)',
+    type: 'bug',
+    rating: 2,
+    priority: 'critical',
+    status: 'new',
+    tags: ['mobile', 'checkout'],
+    screenshot_url: null,
+    screenshot_path: null,
+    attachments: null,
+    metadata: {
+      channel: 'mobile',
+      mobile: {
+        platform: 'ios',
+        device: 'iPhone 16 Pro',
+        os_version: '18.2',
+        app_version: '2.4.0',
+        build_number: '412',
+        screen: 'CheckoutScreen',
+      },
+      custom_fields: {
+        order_id: 'ORD-9921',
+        blocking_release: true,
+      },
+    },
+    is_archived: false,
+    is_public: false,
+    vote_count: 3,
+    agent_name: null,
+    agent_session_id: null,
+    structured_data: null,
+    telemetry: null,
+    customer_mrr_cents: 49_900,
+    customer_plan: 'pro',
+    customer_company: 'Northstar Mobile',
+    resolved_at: null,
+    read_at: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }
+
+  const packet = buildAgentFixPacket({ projectName: 'Acme iOS', items: [item, item] })
+  assert.equal(packet.mobileContexts.length, 1, 'duplicate mobile contexts should be deduplicated')
+  assert.equal(packet.mobileContexts[0].device, 'iPhone 16 Pro')
+  assert.equal(packet.customFieldResponses.length, 2)
+  assert.match(packet.markdownSpec, /## Mobile Device & App Context/)
+  assert.match(packet.markdownSpec, /IOS · iPhone 16 Pro · OS 18\.2 · App v2\.4\.0 \(412\) · Screen: CheckoutScreen/)
+  assert.match(packet.markdownSpec, /## Custom Field Responses/)
+  assert.match(packet.markdownSpec, /\*\*Order id:\*\* ORD-9921/)
+  assert.match(packet.markdownSpec, /\*\*Blocking release:\*\* Yes/)
+})
+
+test('Remote MCP exposes list_form_templates and configure_feedback_form with strict scopes', () => {
+  assert.ok(MCP_TOOLS.length >= 23, `Expected >= 23 tools, got ${MCP_TOOLS.length}`)
+  const listTemplates = MCP_TOOLS.find((t) => t.name === 'list_form_templates')
+  const configureForm = MCP_TOOLS.find((t) => t.name === 'configure_feedback_form')
+  assert.ok(listTemplates, 'Missing list_form_templates tool')
+  assert.ok(configureForm, 'Missing configure_feedback_form tool')
+  assert.ok(FORM_TEMPLATES.length >= 7, 'Expected at least 7 curated form templates')
+
+  const analyticsScopes = API_KEY_PRESETS.find((p) => p.id === 'analytics')!.scopes
+  const analyticsNames = getAuthorizedTools(analyticsScopes).map((t) => t.name)
+  assert.ok(!analyticsNames.includes('configure_feedback_form'), 'Read-only analytics preset must not mutate form config')
+
+  const implSource = read('../../src/lib/remote-mcp.ts')
+  assert.match(implSource, /case 'list_form_templates':/)
+  assert.match(implSource, /case 'configure_feedback_form':/)
+})
+
+test('Per-project closed-loop GitHub and Linear webhooks verify project-scoped HMAC secrets and isolate projects', () => {
+  const githubProjectRoute = read('../../src/app/api/webhooks/github/[projectId]/route.ts')
+  const linearProjectRoute = read('../../src/app/api/webhooks/linear/[projectId]/route.ts')
+
+  for (const [name, src, header, verifyFn] of [
+    ['github/[projectId]', githubProjectRoute, 'x-hub-signature-256', 'verifyGitHubWebhookSignature'],
+    ['linear/[projectId]', linearProjectRoute, 'linear-signature', 'verifyLinearWebhookSignature'],
+  ] as const) {
+    assert.match(src, /UUID_RE\.test\(projectId\)/, `${name} must validate projectId UUID`)
+    assert.match(src, /loadClosedLoopWebhookSecret\(admin,\s*projectId/, `${name} must load encrypted per-project secret`)
+    assert.match(src, /status:\s*404/, `${name} must fail closed with 404 when secret is absent`)
+    assert.match(src, /readRequestBodyWithLimit/, `${name} must use bounded body reader`)
+    assert.match(src, new RegExp(header), `${name} must read ${header}`)
+    assert.match(src, new RegExp(verifyFn), `${name} must verify HMAC signature`)
+    assert.match(src, /status:\s*401/, `${name} must reject invalid HMAC signatures with 401`)
+    assert.match(src, /\.filter\(\(sig\)\s*=>\s*sig\.project_id === projectId\)/, `${name} must isolate matched signals to projectId`)
+    assert.match(src, /closeFeedbackLoop/, `${name} must run closeFeedbackLoop on matched signals`)
+  }
+  assert.match(githubProjectRoute, /eventName\?\.toLowerCase\(\) === 'ping'/, 'GitHub per-project webhook should handle ping events')
 })

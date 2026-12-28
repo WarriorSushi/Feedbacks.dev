@@ -16,6 +16,7 @@ import {
   Loader2,
   MessageSquare,
   Rocket,
+  Smartphone,
   Smile,
   Sparkles,
   Terminal,
@@ -23,9 +24,16 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
+import { FeedbacksMascot } from '@/components/feedbacks-mascot'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import { toast } from '@/hooks/use-toast'
-import { formatMrr } from '@/lib/signals-engine'
+import {
+  buildAgentFixPacket,
+  extractCustomFields,
+  extractMobileContext,
+  formatMrr,
+} from '@/lib/signals-engine'
+import { publishConsoleTriageSelection } from '@/lib/console-context-bridge'
 import { formatRelativeTime } from '@/lib/utils'
 import type { Feedback, FeedbackSignal } from '@/lib/types'
 
@@ -219,6 +227,55 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
     ? signals
     : signals.filter((s) => s.category === filterCategory)
 
+  const activeSignalForRail = React.useMemo(
+    () => filtered.find((s) => s.id === expandedId) || filtered[0] || null,
+    [expandedId, filtered],
+  )
+
+  React.useEffect(() => {
+    if (!activeSignalForRail) {
+      publishConsoleTriageSelection(null)
+      return
+    }
+    const errorCount = activeSignalForRail.linked_items.reduce(
+      (sum, f) => sum + (f.telemetry?.consoleErrors?.length || 0) + (f.telemetry?.failedRequests?.length || 0),
+      0,
+    )
+    const firstMobile = activeSignalForRail.linked_items
+      .map((item) => extractMobileContext(item.metadata))
+      .find((m) => Boolean(m))
+    const customFieldCount = activeSignalForRail.linked_items.reduce((sum, item) => {
+      const cf = extractCustomFields(item.metadata)
+      return sum + (cf ? Object.keys(cf).length : 0)
+    }, 0)
+    const spec =
+      activeSignalForRail.fix_spec_markdown ||
+      buildAgentFixPacket({
+        projectName,
+        signal: activeSignalForRail,
+        items: activeSignalForRail.linked_items,
+      }).markdownSpec
+
+    publishConsoleTriageSelection({
+      source: 'signal',
+      id: activeSignalForRail.id,
+      title: activeSignalForRail.title,
+      category: activeSignalForRail.category,
+      status: activeSignalForRail.status,
+      mrrCents: activeSignalForRail.total_mrr_cents || 0,
+      errorCount,
+      mobileSummary: firstMobile
+        ? [firstMobile.platform?.toUpperCase(), firstMobile.device].filter(Boolean).join(' · ')
+        : null,
+      customFieldCount,
+      reportCount: activeSignalForRail.feedback_count,
+      voteCount: activeSignalForRail.vote_count,
+      fixSpecMarkdown: spec,
+    })
+  }, [activeSignalForRail, projectName])
+
+  React.useEffect(() => () => publishConsoleTriageSelection(null), [])
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -304,7 +361,13 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
       ) : filtered.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <Sparkles className="h-8 w-8 text-muted-foreground/60" />
+            <FeedbacksMascot
+              mood="thinking"
+              hoverMood="wow"
+              interactive
+              size={72}
+              label="Thinking mascot waiting for signals"
+            />
             <div>
               <p className="text-sm font-semibold">No signals in this view yet</p>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -504,7 +567,9 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                         Linked user reports ({signal.linked_items.length})
                       </p>
                       <div className="space-y-2">
-                        {signal.linked_items.map((item) => (
+                        {signal.linked_items.map((item) => {
+                          const itemMobile = extractMobileContext(item.metadata)
+                          return (
                           <div
                             key={item.id}
                             className="flex flex-col gap-1.5 border border-border/50 bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
@@ -519,6 +584,12 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                                     {formatMrr(item.customer_mrr_cents)}/mo
                                   </span>
                                 )}
+                                {itemMobile && (
+                                  <Badge variant="outline" className="gap-1 text-[10px] text-lapis">
+                                    <Smartphone className="h-2.5 w-2.5" />
+                                    {[itemMobile.platform?.toUpperCase(), itemMobile.device].filter(Boolean).join(' · ')}
+                                  </Badge>
+                                )}
                                 {item.email && <span>{item.email}</span>}
                                 <span>{formatRelativeTime(item.created_at)}</span>
                               </div>
@@ -530,7 +601,8 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                               </Button>
                             </Link>
                           </div>
-                        ))}
+                          )
+                        })}
                       </div>
                     </div>
 

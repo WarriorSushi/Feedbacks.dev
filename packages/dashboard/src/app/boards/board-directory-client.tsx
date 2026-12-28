@@ -50,16 +50,19 @@ interface BoardDirectoryClientProps {
   variant?: 'public' | 'dashboard'
 }
 
-function formatActivity(date: string | null, fallback: string) {
-  const target = new Date(date || fallback).getTime()
-  const diff = Date.now() - target
+function formatActivity(date: string | null, fallback: string, hydrated: boolean) {
+  const source = new Date(date || fallback)
+  if (!hydrated) {
+    return `Updated ${source.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`
+  }
+  const diff = Date.now() - source.getTime()
   const days = Math.floor(diff / (1000 * 60 * 60 * 24))
 
   if (days <= 0) return 'Updated today'
   if (days === 1) return 'Updated yesterday'
   if (days < 7) return `Updated ${days} days ago`
   if (days < 30) return `Updated ${Math.floor(days / 7)} week${days >= 14 ? 's' : ''} ago`
-  return `Updated ${new Date(date || fallback).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+  return `Updated ${source.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`
 }
 
 function getBoardHealthLabel(entry: BoardDirectoryEntry) {
@@ -278,8 +281,8 @@ export function BoardDirectoryClient({
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   {getBoardHealthLabel(entry)}
                 </p>
-                <p className="mt-1 text-xs text-foreground/68">
-                  {formatActivity(entry.recentActivityAt, entry.updatedAt)}
+                <p className="mt-1 text-xs text-foreground/68" suppressHydrationWarning>
+                  {formatActivity(entry.recentActivityAt, entry.updatedAt, ready)}
                 </p>
               </div>
             </div>

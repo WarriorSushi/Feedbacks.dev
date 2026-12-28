@@ -154,7 +154,7 @@ export const DOCS_PAGES: DocsPage[] = [
   },
   "customer": {
     "userId": "usr_123",
-    "email": "founder@acme.io",
+    "email": "USER_EMAIL",
     "plan": "pro",
     "mrr": 99
   }

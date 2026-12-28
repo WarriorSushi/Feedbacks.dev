@@ -2,8 +2,27 @@
 
 import * as React from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { MessageSquareText, PanelRight, PanelRightClose, Search } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
+
+function resolveTopbarSection(pathname: string): { label: string; hideProject?: boolean } | null {
+  if (pathname === '/projects/new') return { label: 'New project', hideProject: true }
+  if (pathname === '/projects') return { label: 'Projects', hideProject: true }
+  if (pathname === '/settings' || pathname.startsWith('/settings/')) return { label: 'Settings', hideProject: true }
+  if (pathname === '/billing' || pathname.startsWith('/billing/')) return { label: 'Billing', hideProject: true }
+  if (pathname === '/invites' || pathname.startsWith('/invites/')) return { label: 'Pro for free', hideProject: true }
+  if (pathname === '/feedback' || pathname.startsWith('/feedback/')) return { label: 'Inbox' }
+  if (pathname === '/signals' || pathname.startsWith('/signals/')) return { label: 'AI Signals' }
+  if (pathname.includes('/feedback-form')) return { label: 'Form & templates' }
+  if (pathname.includes('/install')) return { label: 'Install & SDKs' }
+  if (pathname.includes('/verify')) return { label: 'Verify' }
+  if (pathname.includes('/board')) return { label: 'Public board' }
+  if (pathname.includes('/release-notes') || pathname.includes('/updates')) return { label: 'Changelog' }
+  if (pathname.includes('/api')) return { label: 'Remote MCP & API' }
+  if (pathname.includes('/integrations')) return { label: 'Integrations' }
+  return null
+}
 
 export function DashboardTopbar({
   projectName,
@@ -16,6 +35,10 @@ export function DashboardTopbar({
   contextRailOpen?: boolean
   onToggleContextRail?: () => void
 }) {
+  const pathname = usePathname()
+  const section = resolveTopbarSection(pathname)
+  const showProject = Boolean(projectName && !section?.hideProject)
+
   const openPalette = () => {
     window.dispatchEvent(new CustomEvent('feedbacks:open-command-palette'))
   }
@@ -38,15 +61,21 @@ export function DashboardTopbar({
         <Link href="/dashboard" className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground">
           Console
         </Link>
-        {projectName ? (
+        {showProject ? (
           <>
             <span className="text-muted-foreground/45">/</span>
             <Link
               href={projectId ? `/projects/${projectId}` : '/projects'}
-              className="max-w-[220px] truncate font-medium text-foreground transition-colors hover:text-lapis"
+              className="max-w-[200px] truncate font-medium text-foreground transition-colors hover:text-lapis"
             >
               {projectName}
             </Link>
+          </>
+        ) : null}
+        {section ? (
+          <>
+            <span className="text-muted-foreground/45">/</span>
+            <span className="truncate font-medium text-foreground">{section.label}</span>
           </>
         ) : null}
       </div>

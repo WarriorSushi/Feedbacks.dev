@@ -15,10 +15,12 @@ import {
   Globe,
   Inbox,
   Lightbulb,
+  ListChecks,
   Loader2,
   MessageSquare,
   Rocket,
   Search,
+  Smartphone,
   Smile,
   Star,
   Terminal,
@@ -26,8 +28,15 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FeedbacksMascot } from "@/components/feedbacks-mascot";
 import { isFeedbackUnread } from "@/lib/feedback-read-state";
-import { formatMrr, sanitizeTelemetryPayload } from "@/lib/signals-engine";
+import {
+  extractCustomFields,
+  extractMobileContext,
+  formatCustomFieldLabel,
+  formatMrr,
+  sanitizeTelemetryPayload,
+} from "@/lib/signals-engine";
 import type { Feedback, FeedbackStatus, FeedbackType } from "@/lib/types";
 import {
   cn,
@@ -111,6 +120,9 @@ export function FeedbackInboxRow({
       ? Math.round(fb.metadata.customer_mrr_usd * 100)
       : 0);
   const telemetry = fb.telemetry || sanitizeTelemetryPayload(fb.metadata?.telemetry);
+  const mobileContext = extractMobileContext(fb.metadata);
+  const customFields = extractCustomFields(fb.metadata);
+  const customFieldCount = customFields ? Object.keys(customFields).length : 0;
   const errorCount =
     (telemetry?.consoleErrors?.length || 0) +
     (telemetry?.failedRequests?.length || 0);
@@ -221,6 +233,25 @@ export function FeedbackInboxRow({
                 <span className="text-muted-foreground/40">/</span>
               </>
             )}
+            {mobileContext && (
+              <>
+                <span className="inline-flex items-center gap-1 font-semibold text-lapis">
+                  <Smartphone className="h-2.5 w-2.5" />
+                  {(mobileContext.platform || "mobile").toUpperCase()}
+                  {mobileContext.device ? ` · ${truncate(mobileContext.device, 18)}` : ""}
+                </span>
+                <span className="text-muted-foreground/40">/</span>
+              </>
+            )}
+            {customFieldCount > 0 && (
+              <>
+                <span className="inline-flex items-center gap-1 text-foreground/80">
+                  <ListChecks className="h-2.5 w-2.5 text-lapis" />
+                  {customFieldCount} {customFieldCount === 1 ? "FIELD" : "FIELDS"}
+                </span>
+                <span className="text-muted-foreground/40">/</span>
+              </>
+            )}
             {(fb.priority === "high" || fb.priority === "critical") && (
               <>
                 <span
@@ -325,6 +356,9 @@ export function FeedbackTriagePreviewPane({
 
   const telemetry =
     feedback.telemetry || sanitizeTelemetryPayload(feedback.metadata?.telemetry);
+  const mobileContext = extractMobileContext(feedback.metadata);
+  const customFields = extractCustomFields(feedback.metadata);
+  const customFieldEntries = Object.entries(customFields || {});
   const consoleErrors = telemetry?.consoleErrors || [];
   const failedRequests = telemetry?.failedRequests || [];
   const breadcrumbs = telemetry?.breadcrumbs || [];
@@ -468,6 +502,66 @@ export function FeedbackTriagePreviewPane({
           </p>
         </div>
 
+        {/* Mobile Telemetry & Custom Fields Cards */}
+        {mobileContext && (
+          <div className="space-y-1.5 border border-border bg-surface-raised p-2.5 font-mono text-[11px]">
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-lapis">
+              <Smartphone className="h-3 w-3" />
+              Mobile Context ({(mobileContext.platform || "mobile").toUpperCase()})
+            </p>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+              {mobileContext.device && (
+                <p className="truncate">
+                  <span className="text-muted-foreground">Device:</span>{" "}
+                  <span className="font-semibold text-foreground">{mobileContext.device}</span>
+                </p>
+              )}
+              {mobileContext.os_version && (
+                <p className="truncate">
+                  <span className="text-muted-foreground">OS:</span>{" "}
+                  <span className="font-semibold text-foreground">{mobileContext.os_version}</span>
+                </p>
+              )}
+              {(mobileContext.app_version || mobileContext.build_number) && (
+                <p className="truncate">
+                  <span className="text-muted-foreground">Build:</span>{" "}
+                  <span className="font-semibold text-foreground">
+                    {mobileContext.app_version ? `v${mobileContext.app_version}` : ""}
+                    {mobileContext.build_number ? ` (${mobileContext.build_number})` : ""}
+                  </span>
+                </p>
+              )}
+              {mobileContext.screen && (
+                <p className="truncate">
+                  <span className="text-muted-foreground">Screen:</span>{" "}
+                  <span className="font-semibold text-foreground">{mobileContext.screen}</span>
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {customFieldEntries.length > 0 && (
+          <div className="space-y-1.5 border border-border bg-surface-raised p-2.5 font-mono text-[11px]">
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+              <ListChecks className="h-3 w-3 text-lapis" />
+              Custom Fields ({customFieldEntries.length})
+            </p>
+            <div className="space-y-1">
+              {customFieldEntries.map(([key, value]) => (
+                <div key={key} className="flex items-baseline justify-between gap-2 text-[11px]">
+                  <span className="shrink-0 text-muted-foreground">
+                    {formatCustomFieldLabel(key)}:
+                  </span>
+                  <span className="truncate font-semibold text-foreground">
+                    {typeof value === "boolean" ? (value ? "Yes" : "No") : value}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Flight-Recorder Telemetry Readout */}
         <div className="space-y-2.5 border-t border-border/30 pt-3">
           <p className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
@@ -577,7 +671,13 @@ export function FeedbackInboxEmptyState({
 
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center">
-      <Inbox className="h-10 w-10 text-muted-foreground/40" />
+      <FeedbacksMascot
+        mood="umbrella"
+        hoverMood="hello"
+        interactive
+        size={72}
+        label="Empty inbox mascot holding an umbrella"
+      />
       <p className="mt-4 text-sm font-medium">
         {hasProjects
           ? "Your inbox is empty"

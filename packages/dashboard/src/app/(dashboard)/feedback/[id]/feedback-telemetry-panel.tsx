@@ -1,21 +1,39 @@
 'use client'
 
 import * as React from 'react'
-import { AlertCircle, Check, Copy, DollarSign, Footprints, Globe, Terminal } from 'lucide-react'
+import {
+  AlertCircle,
+  Check,
+  Copy,
+  DollarSign,
+  Footprints,
+  Globe,
+  ListChecks,
+  Smartphone,
+  Terminal,
+} from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/hooks/use-toast'
-import { formatMrr } from '@/lib/signals-engine'
+import {
+  formatCustomFieldLabel,
+  formatMrr,
+  type FeedbackMobileContext,
+} from '@/lib/signals-engine'
 import type { WidgetTelemetryPayload } from '@/lib/types'
 
 export function FeedbackTelemetryPanel({
   telemetry,
+  mobileContext,
+  customFields,
   customerPlan,
   customerCompany,
   customerMrrCents,
   fixSpecMarkdown,
 }: {
   telemetry: WidgetTelemetryPayload | null
+  mobileContext?: FeedbackMobileContext | null
+  customFields?: Record<string, string | boolean> | null
   customerPlan?: string | null
   customerCompany?: string | null
   customerMrrCents?: number
@@ -26,8 +44,15 @@ export function FeedbackTelemetryPanel({
   const consoleErrors = telemetry?.consoleErrors || []
   const failedRequests = telemetry?.failedRequests || []
   const breadcrumbs = telemetry?.breadcrumbs || []
+  const customFieldEntries = Object.entries(customFields || {})
   const hasCustomer = Boolean(customerCompany || customerPlan || (customerMrrCents || 0) > 0)
-  const hasTelemetry = consoleErrors.length > 0 || failedRequests.length > 0 || breadcrumbs.length > 0 || Boolean(telemetry?.viewport)
+  const hasTelemetry =
+    consoleErrors.length > 0 ||
+    failedRequests.length > 0 ||
+    breadcrumbs.length > 0 ||
+    Boolean(telemetry?.viewport) ||
+    Boolean(mobileContext) ||
+    customFieldEntries.length > 0
 
   const handleCopySpec = async () => {
     await navigator.clipboard.writeText(fixSpecMarkdown)
@@ -83,6 +108,77 @@ export function FeedbackTelemetryPanel({
 
         {hasTelemetry ? (
           <div className="space-y-3">
+            {mobileContext && (
+              <div className="space-y-1.5">
+                <p className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-lapis">
+                  <Smartphone className="h-3.5 w-3.5" />
+                  Mobile Device &amp; Build Telemetry
+                </p>
+                <div className="grid gap-2 border border-border bg-surface-raised p-3 font-mono text-[11px] sm:grid-cols-2 lg:grid-cols-3">
+                  {mobileContext.platform && (
+                    <div>
+                      <span className="block text-[10px] uppercase text-muted-foreground">Platform</span>
+                      <span className="font-semibold uppercase text-foreground">{mobileContext.platform}</span>
+                    </div>
+                  )}
+                  {mobileContext.device && (
+                    <div>
+                      <span className="block text-[10px] uppercase text-muted-foreground">Device</span>
+                      <span className="font-semibold text-foreground">{mobileContext.device}</span>
+                    </div>
+                  )}
+                  {mobileContext.os_version && (
+                    <div>
+                      <span className="block text-[10px] uppercase text-muted-foreground">OS Version</span>
+                      <span className="font-semibold text-foreground">{mobileContext.os_version}</span>
+                    </div>
+                  )}
+                  {(mobileContext.app_version || mobileContext.build_number) && (
+                    <div>
+                      <span className="block text-[10px] uppercase text-muted-foreground">App / Build</span>
+                      <span className="font-semibold text-foreground">
+                        {mobileContext.app_version ? `v${mobileContext.app_version}` : ''}
+                        {mobileContext.build_number ? ` (#${mobileContext.build_number})` : ''}
+                      </span>
+                    </div>
+                  )}
+                  {mobileContext.screen && (
+                    <div>
+                      <span className="block text-[10px] uppercase text-muted-foreground">Screen</span>
+                      <span className="font-semibold text-foreground">{mobileContext.screen}</span>
+                    </div>
+                  )}
+                  {mobileContext.locale && (
+                    <div>
+                      <span className="block text-[10px] uppercase text-muted-foreground">Locale</span>
+                      <span className="font-semibold text-foreground">{mobileContext.locale}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {customFieldEntries.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-foreground">
+                  <ListChecks className="h-3.5 w-3.5 text-lapis" />
+                  Custom Form Fields ({customFieldEntries.length})
+                </p>
+                <div className="divide-y divide-border/50 border border-border bg-surface-raised font-mono text-[11px]">
+                  {customFieldEntries.map(([key, value]) => (
+                    <div key={key} className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                        {formatCustomFieldLabel(key)}
+                      </span>
+                      <span className="break-words text-foreground">
+                        {typeof value === 'boolean' ? (value ? 'Yes' : 'No') : value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {consoleErrors.length > 0 && (
               <div className="space-y-1.5">
                 <p className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-destructive">

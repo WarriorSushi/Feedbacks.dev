@@ -73,11 +73,15 @@ export function ThemeToggle({ collapsed = false, className, landing = false, sho
       flushSync(() => setTheme(nextTheme))
     })
 
-    await transition.ready
-    document.documentElement.animate(
-      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxRadius}px at ${x}px ${y}px)`] },
-      { duration: 320, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', pseudoElement: '::view-transition-new(root)' },
-    )
+    try {
+      await transition.ready
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxRadius}px at ${x}px ${y}px)`] },
+        { duration: 280, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', pseudoElement: '::view-transition-new(root)' },
+      )
+    } catch {
+      // Ignore skipped view transitions on rapid toggles.
+    }
   }
 
   if (landing) {

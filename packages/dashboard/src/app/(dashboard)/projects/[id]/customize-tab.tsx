@@ -33,6 +33,10 @@ import { mutationVersionHeaders } from '@/lib/optimistic-concurrency'
 import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
 import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-errors'
 import { CopyButton } from '@/components/copy-button'
+import {
+  publishConsoleFormSelection,
+  subscribeApplyFormTemplate,
+} from '@/lib/console-context-bridge'
 
 interface CustomizeTabProps {
   project: Project
@@ -259,7 +263,7 @@ export function CustomizeTab({
     setSaveError('')
   }
 
-  const applyFormTemplate = (template: FormTemplateDefinition) => {
+  const applyFormTemplate = React.useCallback((template: FormTemplateDefinition) => {
     setConfig((prev) => ({
       ...prev,
       ...template.config,
@@ -272,7 +276,27 @@ export function CustomizeTab({
       title: `Applied "${template.name}" template`,
       description: 'Preview on the right, then click Save changes to publish remotely.',
     })
-  }
+  }, [])
+
+  React.useEffect(() => {
+    publishConsoleFormSelection({
+      projectId: project.id,
+      projectName: project.name,
+      templateId: config.templateId || null,
+      stylePreset: config.stylePreset || 'sharp',
+      headerArt: config.headerArt || 'mascot',
+      customFields: config.customFields || [],
+    })
+  }, [config.customFields, config.headerArt, config.stylePreset, config.templateId, project.id, project.name])
+
+  React.useEffect(() => () => publishConsoleFormSelection(null), [])
+
+  React.useEffect(() => {
+    return subscribeApplyFormTemplate((templateId) => {
+      const template = FORM_TEMPLATES.find((item) => item.id === templateId)
+      if (template) applyFormTemplate(template)
+    })
+  }, [applyFormTemplate])
 
   const addCustomField = () => {
     const existing = config.customFields || []

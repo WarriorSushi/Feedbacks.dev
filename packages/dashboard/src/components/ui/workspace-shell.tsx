@@ -19,8 +19,8 @@ export function PageHeader({
   className?: string
 }) {
   return (
-    <header className={cn('workspace-page-header flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between', className)}>
-      <div className="min-w-0">
+    <header className={cn('workspace-page-header flex flex-col gap-3 border-b border-border pb-5 lg:flex-row lg:items-end lg:justify-between', className)}>
+      <div className="min-w-0 flex-1">
         {eyebrow && (
           <p className="mb-1.5 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
             <span aria-hidden="true" className="h-1.5 w-1.5 bg-flamingo" />
@@ -37,7 +37,7 @@ export function PageHeader({
         )}
         {meta && <div className="mt-3">{meta}</div>}
       </div>
-      {action && <div className="w-full shrink-0 sm:w-auto">{action}</div>}
+      {action && <div className="w-full shrink-0 lg:w-auto">{action}</div>}
     </header>
   )
 }

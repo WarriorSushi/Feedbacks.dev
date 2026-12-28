@@ -49,7 +49,13 @@ import {
   FeedbackTriagePreviewPane,
   FeedbackTypeIcon,
 } from './feedback-inbox-components'
-import { buildAgentFixPacket, sanitizeTelemetryPayload } from '@/lib/signals-engine'
+import {
+  buildAgentFixPacket,
+  extractCustomFields,
+  extractMobileContext,
+  sanitizeTelemetryPayload,
+} from '@/lib/signals-engine'
+import { publishConsoleTriageSelection } from '@/lib/console-context-bridge'
 
 const types: FeedbackType[] = ['bug', 'idea', 'praise', 'question']
 
@@ -203,6 +209,58 @@ export function FeedbackInboxClient({
     () => feedbacks.find((fb) => fb.id === activeRowId) || feedbacks[0] || null,
     [activeRowId, feedbacks],
   )
+
+  React.useEffect(() => {
+    if (!activeFeedback) {
+      publishConsoleTriageSelection(null)
+      return
+    }
+    const resolvedTelemetry = activeFeedback.telemetry || sanitizeTelemetryPayload(activeFeedback.metadata?.telemetry)
+    const mobile = extractMobileContext(activeFeedback.metadata)
+    const customFields = extractCustomFields(activeFeedback.metadata)
+    const customerMrrCents =
+      activeFeedback.customer_mrr_cents ||
+      (typeof activeFeedback.metadata?.customer_mrr_usd === 'number'
+        ? Math.round(activeFeedback.metadata.customer_mrr_usd * 100)
+        : 0)
+    const customerPlan =
+      activeFeedback.customer_plan ||
+      (typeof activeFeedback.metadata?.customer_plan === 'string' ? activeFeedback.metadata.customer_plan : null)
+    const customerCompany =
+      activeFeedback.customer_company ||
+      (typeof activeFeedback.metadata?.customer_company === 'string' ? activeFeedback.metadata.customer_company : null)
+    const packet = buildAgentFixPacket({
+      projectName: activeFeedback.projects?.name || 'Project',
+      items: [{
+        ...activeFeedback,
+        telemetry: resolvedTelemetry,
+        customer_mrr_cents: customerMrrCents,
+        customer_plan: customerPlan,
+        customer_company: customerCompany,
+      }],
+    })
+    const mobileSummary = mobile
+      ? [mobile.platform?.toUpperCase(), mobile.device].filter(Boolean).join(' · ')
+      : null
+    publishConsoleTriageSelection({
+      source: 'feedback',
+      id: activeFeedback.id,
+      title: activeFeedback.message.split('\n')[0] || activeFeedback.message,
+      category: activeFeedback.type,
+      status: activeFeedback.status,
+      mrrCents: customerMrrCents,
+      company: customerCompany,
+      plan: customerPlan,
+      errorCount:
+        (resolvedTelemetry?.consoleErrors?.length || 0) +
+        (resolvedTelemetry?.failedRequests?.length || 0),
+      mobileSummary,
+      customFieldCount: customFields ? Object.keys(customFields).length : 0,
+      fixSpecMarkdown: packet.markdownSpec,
+    })
+  }, [activeFeedback])
+
+  React.useEffect(() => () => publishConsoleTriageSelection(null), [])
 
   const handleCopyAgentFixSpec = React.useCallback(async (fb: Feedback) => {
     const resolvedTelemetry = fb.telemetry || sanitizeTelemetryPayload(fb.metadata?.telemetry)

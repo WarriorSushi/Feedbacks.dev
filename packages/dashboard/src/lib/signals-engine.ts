@@ -252,6 +252,60 @@ export function sanitizeCustomerIdentify(raw: unknown): {
   return { externalId, email, name, company, plan, mrrCents, traits }
 }
 
+export type FeedbackMobileContext = {
+  platform?: string
+  device?: string
+  os_version?: string
+  app_version?: string
+  build_number?: string
+  locale?: string
+  screen?: string
+}
+
+export function extractMobileContext(metadata: Record<string, unknown> | null | undefined): FeedbackMobileContext | null {
+  const raw = metadata?.mobile
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const input = raw as Record<string, unknown>
+  const out: FeedbackMobileContext = {}
+  const platform = typeof input.platform === 'string' ? input.platform.trim().toLowerCase() : ''
+  if (platform) out.platform = platform.slice(0, 32)
+  for (const field of ['device', 'os_version', 'app_version', 'build_number', 'locale', 'screen'] as const) {
+    const val = typeof input[field] === 'string' ? input[field].trim().slice(0, 80) : ''
+    if (val) out[field] = val
+  }
+  return Object.keys(out).length > 0 ? out : null
+}
+
+export function extractCustomFields(
+  metadata: Record<string, unknown> | null | undefined,
+): Record<string, string | boolean> | null {
+  const raw = metadata?.custom_fields
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const out: Record<string, string | boolean> = {}
+  let count = 0
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (count >= 10) break
+    const key = k.trim().slice(0, 48)
+    if (!key) continue
+    if (typeof v === 'boolean') {
+      out[key] = v
+      count += 1
+    } else if (typeof v === 'string' && v.trim()) {
+      out[key] = v.trim().slice(0, 240)
+      count += 1
+    }
+  }
+  return count > 0 ? out : null
+}
+
+export function formatCustomFieldLabel(key: string): string {
+  return key
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\w/, (ch) => ch.toUpperCase())
+}
+
 /**
  * Generates an executable engineering fix packet for AI coding agents
  * (Claude Code, Cursor, Codex, Devin) from a feedback item or signal cluster.
@@ -268,6 +322,8 @@ export function buildAgentFixPacket(input: {
   reportCount: number
   voteCount: number
   affectedUrls: string[]
+  mobileContexts: FeedbackMobileContext[]
+  customFieldResponses: Array<{ feedbackId: string; fields: Record<string, string | boolean> }>
   consoleErrors: Array<{ level: string; message: string; source?: string; timestamp: string }>
   failedRequests: Array<{ method: string; path: string; status: number; timestamp: string }>
   breadcrumbs: Array<{ type: string; label: string; timestamp: string }>
@@ -291,6 +347,27 @@ export function buildAgentFixPacket(input: {
   const affectedUrls = Array.from(
     new Set(input.items.map((item) => item.url).filter((u): u is string => Boolean(u))),
   ).slice(0, 10)
+
+  const mobileSeen = new Set<string>()
+  const mobileContexts: FeedbackMobileContext[] = []
+  for (const item of input.items) {
+    const mobile = extractMobileContext(item.metadata)
+    if (!mobile) continue
+    const sig = JSON.stringify(mobile)
+    if (!mobileSeen.has(sig)) {
+      mobileSeen.add(sig)
+      mobileContexts.push(mobile)
+    }
+    if (mobileContexts.length >= 8) break
+  }
+
+  const customFieldResponses: Array<{ feedbackId: string; fields: Record<string, string | boolean> }> = []
+  for (const item of input.items) {
+    const fields = extractCustomFields(item.metadata)
+    if (!fields) continue
+    customFieldResponses.push({ feedbackId: item.id, fields })
+    if (customFieldResponses.length >= 8) break
+  }
 
   const consoleErrors = input.items
     .flatMap((item) => item.telemetry?.consoleErrors || [])
@@ -341,6 +418,36 @@ export function buildAgentFixPacket(input: {
     lines.push('', '## Affected Routes / URLs', ...affectedUrls.map((u) => `- ${u}`))
   }
 
+  if (mobileContexts.length > 0) {
+    lines.push(
+      '',
+      '## Mobile Device & App Context',
+      ...mobileContexts.map((m) => {
+        const parts = [
+          m.platform ? m.platform.toUpperCase() : null,
+          m.device || null,
+          m.os_version ? `OS ${m.os_version}` : null,
+          m.app_version ? `App v${m.app_version}${m.build_number ? ` (${m.build_number})` : ''}` : m.build_number ? `Build ${m.build_number}` : null,
+          m.screen ? `Screen: ${m.screen}` : null,
+          m.locale ? `Locale: ${m.locale}` : null,
+        ].filter(Boolean)
+        return `- ${parts.join(' · ')}`
+      }),
+    )
+  }
+
+  if (customFieldResponses.length > 0) {
+    lines.push(
+      '',
+      '## Custom Field Responses',
+      ...customFieldResponses.flatMap((entry) =>
+        Object.entries(entry.fields).map(([key, value]) =>
+          `- [${entry.feedbackId.slice(0, 8)}] **${formatCustomFieldLabel(key)}:** ${typeof value === 'boolean' ? (value ? 'Yes' : 'No') : value}`,
+        ),
+      ),
+    )
+  }
+
   if (consoleErrors.length > 0) {
     lines.push(
       '',
@@ -387,6 +494,8 @@ export function buildAgentFixPacket(input: {
     reportCount,
     voteCount,
     affectedUrls,
+    mobileContexts,
+    customFieldResponses,
     consoleErrors,
     failedRequests,
     breadcrumbs,

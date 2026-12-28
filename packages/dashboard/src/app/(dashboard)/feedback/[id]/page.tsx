@@ -32,7 +32,12 @@ import {
 import { FeedbackActions } from './feedback-actions'
 import { FeedbackScreenshot } from './feedback-screenshot'
 import { FeedbackTelemetryPanel } from './feedback-telemetry-panel'
-import { buildAgentFixPacket, sanitizeTelemetryPayload } from '@/lib/signals-engine'
+import {
+  buildAgentFixPacket,
+  extractCustomFields,
+  extractMobileContext,
+  sanitizeTelemetryPayload,
+} from '@/lib/signals-engine'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import {
   FeedbackActivityTimeline,
@@ -124,6 +129,8 @@ export default async function FeedbackDetailPage({
   const browserSummary = fb.user_agent ? summarizeUserAgent(fb.user_agent) : null
   const screenshotCaptureDiagnostic = readScreenshotCaptureDiagnostic(fb.metadata)
   const resolvedTelemetry = fb.telemetry || sanitizeTelemetryPayload(fb.metadata?.telemetry)
+  const mobileContext = extractMobileContext(fb.metadata)
+  const customFields = extractCustomFields(fb.metadata)
   const customerMrrCents =
     fb.customer_mrr_cents ||
     (typeof fb.metadata?.customer_mrr_usd === 'number' ? Math.round(fb.metadata.customer_mrr_usd * 100) : 0)
@@ -245,6 +252,8 @@ export default async function FeedbackDetailPage({
 
           <FeedbackTelemetryPanel
             telemetry={resolvedTelemetry}
+            mobileContext={mobileContext}
+            customFields={customFields}
             customerPlan={customerPlan}
             customerCompany={customerCompany}
             customerMrrCents={customerMrrCents}

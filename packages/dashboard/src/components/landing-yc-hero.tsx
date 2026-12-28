@@ -3,6 +3,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { Check, Copy } from 'lucide-react'
+import { FeedbacksMascot } from '@/components/feedbacks-mascot'
 
 type SignalRecord = {
   id: string
@@ -184,6 +185,20 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       {/* Upper Editorial Hero Canvas (#FEFEFE + grainy top wash) */}
       <div className="v3-hero-wash relative overflow-hidden px-5 pb-12 pt-12 sm:px-8 sm:pb-16 sm:pt-16 lg:pb-16 lg:pt-16">
         <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center text-center">
+          {/* Interactive Living Pixel Mascot Companion */}
+          <div className="mb-5 inline-flex items-center gap-2.5 border border-border bg-card/90 px-3 py-1.5 shadow-[var(--shadow-card)]">
+            <FeedbacksMascot
+              mood="hello"
+              hoverMood="wink"
+              interactive
+              size={34}
+              label="Interactive feedbacks.dev pixel mascot"
+            />
+            <span className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+              23 REMOTE MCP TOOLS · &lt;20KB WIDGET · CLICK MASCOT
+            </span>
+          </div>
+
           {/* Giant tight-tracked condensed grotesque display headline */}
           <h1 className="font-display text-[44px] font-bold leading-[0.94] tracking-[-0.045em] text-foreground sm:text-7xl lg:text-[78px]">
             From User Complaint
@@ -394,7 +409,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
                   <WindowChrome />
                 </div>
                 <div className="space-y-3 p-3.5 font-mono text-xs">
-                  <p className="font-semibold text-ink">19.9KB GZIP · 21 MCP TOOLS</p>
+                  <p className="font-semibold text-ink">19.9KB GZIP · 23 MCP TOOLS</p>
                   <button
                     type="button"
                     onClick={() => void copyText('cli', 'npx feedbacks init')}

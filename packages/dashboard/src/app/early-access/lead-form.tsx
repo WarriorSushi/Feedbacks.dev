@@ -137,7 +137,7 @@ export function LeadForm({ open }: { open: boolean }) {
       <div className="absolute left-[-9999px]" aria-hidden="true"><label htmlFor="companyWebsite">Company website</label><input id="companyWebsite" name="companyWebsite" tabIndex={-1} autoComplete="off" /></div>
 
       {captchaProvider && captchaSiteKey ? (
-        <div className="border border-border bg-background px-3 py-2">
+        <div className="border border-border/80 bg-surface-raised/50 p-2.5">
           <AuthCaptcha
             provider={captchaProvider}
             siteKey={captchaSiteKey}

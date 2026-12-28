@@ -30,6 +30,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { CopyButton } from '@/components/copy-button'
 import { CodeSnippet } from '@/components/code-snippet'
+import { FeedbacksMascot } from '@/components/feedbacks-mascot'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import { toast } from '@/hooks/use-toast'
 import { formatRelativeTime } from '@/lib/utils'
@@ -407,15 +408,25 @@ curl -X POST ${remoteMcpUrl} \\
           </span>
         </div>
         <div className="flex flex-col gap-4 bg-card p-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="default">Streamable HTTP MCP</Badge>
-              <Badge variant="outline">23 Tools · 4 Resources · 3 Prompts</Badge>
-              <Badge variant="outline">Zero local install</Badge>
+          <div className="flex items-start gap-3.5">
+            <FeedbacksMascot
+              mood="typing"
+              hoverMood="success"
+              interactive
+              size={56}
+              className="shrink-0"
+              label="Mascot typing on a pixel keyboard for MCP"
+            />
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="default">Streamable HTTP MCP</Badge>
+                <Badge variant="outline">23 Tools · 4 Resources · 3 Prompts</Badge>
+                <Badge variant="outline">Zero local install</Badge>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Point any MCP-compatible AI client or chatbot to this endpoint with a scoped Bearer key.
+              </p>
             </div>
-            <p className="text-sm text-muted-foreground">
-              Point any MCP-compatible AI client or chatbot to this endpoint with a scoped Bearer key.
-            </p>
           </div>
           <div className="flex items-center gap-2 border border-border bg-surface-raised px-3 py-2">
             <code className="truncate font-mono text-xs font-semibold sm:text-sm">{remoteMcpUrl}</code>

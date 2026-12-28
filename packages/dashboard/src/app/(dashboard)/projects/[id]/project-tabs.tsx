@@ -35,23 +35,23 @@ function SectionLoading() {
 
 const CustomizeTab = dynamic(
   () => import('./customize-tab').then((module) => module.CustomizeTab),
-  { loading: SectionLoading },
+  { ssr: false, loading: SectionLoading },
 )
 const IntegrationsTab = dynamic(
   () => import('./integrations-tab').then((module) => module.IntegrationsTab),
-  { loading: SectionLoading },
+  { ssr: false, loading: SectionLoading },
 )
 const BoardSettingsTab = dynamic(
   () => import('./board-settings').then((module) => module.BoardSettingsTab),
-  { loading: SectionLoading },
+  { ssr: false, loading: SectionLoading },
 )
 const ApiDocs = dynamic(
   () => import('./api-docs').then((module) => module.ApiDocs),
-  { loading: SectionLoading },
+  { ssr: false, loading: SectionLoading },
 )
 const ProductUpdatesTab = dynamic(
   () => import('@/components/product-updates/ProductUpdatesTab').then((module) => module.ProductUpdatesTab),
-  { loading: SectionLoading },
+  { ssr: false, loading: SectionLoading },
 )
 
 interface ProjectTabsProps {

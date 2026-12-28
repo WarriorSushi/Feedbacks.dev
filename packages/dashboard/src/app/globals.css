@@ -711,8 +711,38 @@
   50% { transform: translateY(-2px); opacity: 0.72; }
 }
 
+@keyframes mascot-face-pop {
+  from { opacity: 0.45; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes mascot-type-left {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes mascot-type-right {
+  0%, 100% { transform: translateY(-2px); }
+  50% { transform: translateY(0px); }
+}
+
+@keyframes mascot-radar-pulse {
+  0%, 100% { opacity: 0.25; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+@keyframes mascot-megaphone-wave {
+  0%, 100% { opacity: 0.35; transform: translateX(0px); }
+  50% { opacity: 1; transform: translateX(1.5px); }
+}
+
 .mascot-float {
   animation: mascot-float 3.2s ease-in-out infinite;
+}
+
+.mascot-face-transition {
+  transform-origin: 16px 16px;
+  animation: mascot-face-pop 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .mascot-spin-orbital {
@@ -747,6 +777,23 @@
   animation: mascot-qmark 1.8s ease-in-out infinite;
 }
 
+.mascot-type-left {
+  animation: mascot-type-left 0.38s steps(2, end) infinite;
+}
+
+.mascot-type-right {
+  animation: mascot-type-right 0.38s steps(2, end) infinite;
+}
+
+.mascot-radar-pulse {
+  transform-origin: 36px 8px;
+  animation: mascot-radar-pulse 1.5s ease-in-out infinite;
+}
+
+.mascot-megaphone-wave {
+  animation: mascot-megaphone-wave 1.2s ease-in-out infinite;
+}
+
 /* ─── Reduced Motion ──────────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
@@ -754,6 +801,7 @@
   *::before,
   *::after,
   .mascot-float,
+  .mascot-face-transition,
   .mascot-spin-orbital,
   .mascot-hand-wave,
   .mascot-hand-idle,
@@ -762,6 +810,10 @@
   .mascot-sparkle,
   .mascot-wrench-turn,
   .mascot-qmark,
+  .mascot-type-left,
+  .mascot-type-right,
+  .mascot-radar-pulse,
+  .mascot-megaphone-wave,
   .mascot-spotlight-image,
   .auth-use-case-track,
   .auth-use-case-card,
