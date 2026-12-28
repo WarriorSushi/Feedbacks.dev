@@ -691,10 +691,10 @@ export function Sidebar({
         </div>
       </nav>
 
-      {/* Secondary Links + Early Adopter Banner */}
-      <div className="mt-auto shrink-0 px-2 pb-1 pt-2">
+      {/* Secondary Links + Active Early Adopter Banner */}
+      <div className="mt-auto shrink-0 border-t border-border/70 px-2 pb-1 pt-2">
         <div className="space-y-0.5">
-          {earlyAdopterProgramme && programmeSummary ? (
+          {earlyAdopterProgramme && programmeSummary && !['removed', 'completed'].includes(earlyAdopterProgramme.status) ? (
             <Link
               href="/early-adopter"
               onClick={() => beginNavigation('/early-adopter')}

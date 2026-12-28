@@ -75,8 +75,8 @@ export function FeedbackFilterPill({
         "flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors",
         "min-h-10 flex-shrink-0 snap-start md:min-h-8",
         active
-          ? "border-border bg-flamingo text-ink shadow-[2px_2px_0_#1E1E1E]"
-          : "border-border/40 bg-surface-raised text-muted-foreground hover:border-border hover:bg-surface-selected hover:text-foreground",
+          ? "border-lapis bg-lapis-soft text-lapis"
+          : "border-border bg-background text-muted-foreground hover:border-lapis/40 hover:bg-lapis-soft hover:text-foreground",
       )}
     >
       {children}

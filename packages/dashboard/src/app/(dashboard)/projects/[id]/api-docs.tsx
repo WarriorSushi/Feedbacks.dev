@@ -496,8 +496,8 @@ curl -X POST ${remoteMcpUrl} \\
                         onClick={() => handleSelectPreset(preset.id)}
                         className={`border p-3 text-left transition-colors ${
                           active
-                            ? 'border-border bg-flamingo text-ink shadow-[2px_2px_0_#1E1E1E]'
-                            : 'border-border/50 hover:border-border hover:bg-surface-raised'
+                            ? 'border-lapis bg-lapis-soft text-foreground'
+                            : 'border-border hover:border-lapis/40 hover:bg-surface-raised'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">

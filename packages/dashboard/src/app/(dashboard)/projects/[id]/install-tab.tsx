@@ -298,7 +298,6 @@ export function FeedbacksWidgetScript() {
   return (
     <div className="space-y-6" data-tour="install-workspace">
       <PageHeader
-        eyebrow={project.name}
         title="Install feedback"
         description="Choose your stack, copy the snippet once, then verify a real test."
       />
@@ -309,28 +308,28 @@ export function FeedbacksWidgetScript() {
         dataTour="install-snippet"
         contentClassName="space-y-4"
       >
-        <div data-tour="install-platforms" className="flex flex-wrap gap-1 rounded-md border bg-surface-inset p-1" role="group" aria-label="Install platform">
+        <div data-tour="install-platforms" className="flex flex-wrap items-center gap-1 border border-border bg-surface-inset/70 p-1" role="group" aria-label="Install platform">
           {primaryTargets.map((target) => (
             <button
               key={target.id}
               type="button"
               aria-pressed={activePlatform === target.id}
               onClick={() => setActivePlatform(target.id)}
-              className={`min-h-10 rounded px-3 text-sm font-medium transition-colors ${
+              className={`min-h-9 px-3 text-xs font-medium transition-colors ${
                 activePlatform === target.id
-                  ? 'bg-surface-soft text-foreground shadow-sm ring-1 ring-border'
-                  : 'text-muted-foreground hover:bg-surface-soft/70 hover:text-foreground'
+                  ? 'border border-border bg-surface-soft text-foreground'
+                  : 'border border-transparent text-muted-foreground hover:bg-lapis-soft hover:text-lapis'
               }`}
             >
               {target.label}
-              {target.id === 'website' && <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide text-primary">Recommended</span>}
+              {target.id === 'website' && <span className="ml-1.5 bg-flamingo/30 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-foreground">Recommended</span>}
             </button>
           ))}
           <details className="group relative">
-            <summary className={`flex min-h-10 cursor-pointer list-none items-center rounded px-3 text-sm font-medium transition-colors ${
+            <summary className={`flex min-h-9 cursor-pointer list-none items-center px-3 text-xs font-medium transition-colors ${
               secondaryTargets.some((target) => target.id === activePlatform)
-                ? 'bg-surface-soft text-foreground shadow-sm ring-1 ring-border'
-                : 'text-muted-foreground hover:bg-surface-soft/70 hover:text-foreground'
+                ? 'border border-border bg-surface-soft text-foreground'
+                : 'border border-transparent text-muted-foreground hover:bg-lapis-soft hover:text-lapis'
             }`}>
               Other
             </summary>

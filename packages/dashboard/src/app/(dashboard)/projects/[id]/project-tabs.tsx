@@ -22,8 +22,15 @@ import { mutationVersionHeaders } from '@/lib/optimistic-concurrency'
 import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
 import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-errors'
 
+import { TsSpinner } from '@/components/ui/ts-loader'
+
 function SectionLoading() {
-  return <div className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">Loading this workspace…</div>
+  return (
+    <div className="flex items-center gap-3 border border-border bg-card p-6 text-sm text-muted-foreground">
+      <TsSpinner className="h-4 w-4" />
+      <span>Loading workspace...</span>
+    </div>
+  )
 }
 
 const CustomizeTab = dynamic(

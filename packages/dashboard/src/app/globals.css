@@ -13,8 +13,8 @@
     --surface-inset: 0.962 0.006 95;      /* #F3F3ED */
     --surface-overlay: 1 0 0;             /* #FFFFFF */
     --surface-selected: 0.946 0.022 256;  /* soft lapis hover/active wash */
-    --surface-code: 0.978 0.006 95;       /* clean light code surface */
-    --surface-code-foreground: 0.16 0 0;
+    --surface-code: 0.165 0 0;            /* #171717 crisp dark terminal surface */
+    --surface-code-foreground: 0.976 0.006 95; /* #F8F8F2 high-contrast code ink */
     --card: 1 0 0;                        /* #FFFFFF */
     --card-foreground: 0 0 0;
     --popover: 1 0 0;
@@ -36,11 +36,18 @@
     --lapis-soft: 0.946 0.024 256;
     --radius: 0rem;                       /* architectural 0px corners */
 
-    /* Brand & Retro-OS Accents */
+    /* Brand & Full TypeSafe Color Palette */
     --brand: 0.722 0.132 358;             /* Flamingo Pink #F386A1 */
     --brand-subtle: 0.945 0.036 358;
     --v3-flamingo: #F386A1;
     --v3-rose: #DB6A86;
+    --v3-magenta: #D45BB6;
+    --v3-purple: #8B6ECD;
+    --v3-teal: #09AEA1;
+    --v3-tangerine: #F3A65E;
+    --v3-topaz: #F2CA2C;
+    --v3-sage: #406728;
+    --v3-vermillion: #E74836;
     --v3-ink: #1E1E1E;
     --v3-paper: #FEFEFE;
     --v3-live: #03AA5C;
@@ -59,8 +66,8 @@
     --surface-inset: 0.185 0 0;           /* #141414 */
     --surface-overlay: 0.25 0 0;
     --surface-selected: 0.30 0.048 256;   /* soft lapis dark wash */
-    --surface-code: 0.175 0 0;
-    --surface-code-foreground: 0.96 0.006 95;
+    --surface-code: 0.135 0 0;
+    --surface-code-foreground: 0.976 0.006 95;
     --card: 0.235 0 0;                    /* #1E1E1E */
     --card-foreground: 0.976 0.006 95;
     --popover: 0.252 0 0;

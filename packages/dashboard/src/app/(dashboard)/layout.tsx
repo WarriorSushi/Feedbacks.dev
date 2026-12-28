@@ -12,6 +12,7 @@ import { FeedbacksWidgetScript } from '@/components/feedbacks-widget-script'
 import { CommandPalette } from '@/components/command-palette'
 import { DashboardTopbar } from '@/components/dashboard-topbar'
 import { ConsoleAnnouncementBar } from '@/components/console-announcement-bar'
+import { ConsoleFloatingFeedbackButton } from '@/components/console-floating-feedback-button'
 import { getCurrentUserBillingSummary } from '@/lib/billing'
 
 export default async function DashboardLayout({
@@ -111,7 +112,7 @@ export default async function DashboardLayout({
     : null
 
   return (
-    <div className="dashboard-shell flex h-dvh flex-col bg-background">
+    <div className="dashboard-shell flex h-dvh flex-col overflow-hidden bg-background">
       <ConsoleAnnouncementBar projectId={currentProjectId || projects?.[0]?.id} />
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <Sidebar
@@ -141,12 +142,13 @@ export default async function DashboardLayout({
               projects?.find((project) => project.id === (currentProjectId || projects?.[0]?.id))?.name
             }
           />
-          <div className="workspace-route-enter mx-auto w-full max-w-[1360px] px-4 py-5 sm:px-6 md:px-8 md:py-6">
+          <div className="workspace-route-enter mx-auto w-full max-w-[1360px] px-4 py-5 pb-16 sm:px-6 md:px-8 md:py-6">
             {children}
             <FeedbacksWidgetScript />
           </div>
         </main>
       </div>
+      <ConsoleFloatingFeedbackButton />
       <ProductTour
         initialOpen={requiredEarlyAdopterOnboarding || shouldOfferStandardOnboarding}
         required={requiredEarlyAdopterOnboarding}

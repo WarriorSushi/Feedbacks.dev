@@ -21,16 +21,11 @@ export function SetupProgress({
     <nav
       aria-label="Setup steps"
       data-tour="setup-progress"
-      className="flex min-h-12 flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3"
     >
-      <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          First connection
-        </p>
-        <p className="mt-0.5 text-sm font-medium text-foreground">
-          Step {activeIndex + 1} of {steps.length}
-        </p>
-      </div>
+      <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+        Setup · Step {activeIndex + 1} of {steps.length}
+      </p>
       <CompactSteps
         steps={steps.map(({ label, href }) => ({ label, href }))}
         activeIndex={activeIndex}

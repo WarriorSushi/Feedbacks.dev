@@ -25,11 +25,11 @@ export function ConsoleAnnouncementBar({ projectId }: { projectId?: string }) {
     <div
       role="region"
       aria-label="Announcement"
-      className="relative flex min-h-9 w-full shrink-0 items-center justify-center border-b border-border bg-flamingo/30 px-10 py-1.5 text-center text-xs text-foreground dark:bg-rose/25"
+      className="relative flex w-full flex-none items-center justify-center border-b border-border bg-flamingo/30 px-10 py-2 text-center text-xs text-foreground dark:bg-rose/25"
     >
-      <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 leading-snug">
+      <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 leading-4">
         <span className="font-medium">Remote MCP (21 tools) &amp; Flight-Recorder Widget are live.</span>
-        <span className="text-foreground/75">
+        <span className="hidden text-foreground/75 sm:inline">
           Test live tool calls in the Playground or connect Claude Code &amp; Cursor.
         </span>
         <Link

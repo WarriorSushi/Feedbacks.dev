@@ -49,43 +49,109 @@ function SignalSchematicGraphic() {
   return (
     <div
       aria-hidden="true"
-      className="relative hidden h-full min-h-[196px] overflow-hidden border-l border-border bg-grid-pattern p-5 xl:flex xl:flex-col xl:justify-between"
+      className="relative hidden h-full min-h-[214px] overflow-hidden border-l border-border bg-grid-pattern p-5 xl:flex xl:flex-col xl:justify-between"
     >
       <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
-        <span>PIPELINE // V2.2</span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-flamingo" />
+          <span className="h-2 w-2 rounded-full bg-lapis" />
+          <span className="h-2 w-2 rounded-full bg-teal" />
+          <span className="h-2 w-2 rounded-full bg-topaz" />
+        </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-live" />
-          LIVE
+          2026 // V2.2
         </span>
       </div>
 
-      <div className="my-3 grid grid-cols-2 gap-3 font-mono text-[10px]">
-        <div className="border border-border bg-background/95 p-2.5">
-          <p className="text-[9px] uppercase text-muted-foreground">CAPTURE</p>
-          <p className="mt-1 text-xs font-bold text-foreground">FLIGHT-REC</p>
-          <p className="mt-1 text-[10px] text-muted-foreground">&lt;20KB · MRR</p>
-        </div>
-        <div className="border border-border bg-background/95 p-2.5">
-          <p className="text-[9px] uppercase text-muted-foreground">CLUSTER</p>
-          <p className="mt-1 text-xs font-bold text-foreground">SIGNALS</p>
-          <p className="mt-1 text-[10px] text-rose">RANK BY $/MO</p>
-        </div>
-        <div className="col-span-2 flex items-center justify-between border border-border bg-background/95 px-2.5 py-2">
+      {/* Dotted TypeSafe-style technical blueprint illustration */}
+      <div className="my-2.5 space-y-2.5 font-mono text-[10px]">
+        <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="text-[9px] uppercase text-muted-foreground">TRANSPORT</p>
-            <p className="text-[11px] font-bold text-foreground">REMOTE MCP /api/mcp</p>
+            <p className="text-[11px] font-bold tracking-[0.04em] text-foreground">SIGNAL</p>
+            <p className="text-[9.5px] text-muted-foreground">REVENUE-WEIGHTED CLUSTER</p>
           </div>
-          <span className="border border-border bg-flamingo/25 px-1.5 py-0.5 text-[10px] font-bold text-foreground">
+          <span className="border border-border bg-flamingo/25 px-1.5 py-0.5 text-[9.5px] font-bold text-foreground">
+            $6.8K/MO
+          </span>
+        </div>
+
+        {/* Barcode / Telemetry Calibration Strip */}
+        <svg viewBox="0 0 240 44" className="h-11 w-full" fill="none">
+          <rect x="0.5" y="0.5" width="239" height="43" stroke="currentColor" strokeOpacity="0.16" />
+          {/* Pulse / Signal trace */}
+          <path
+            d="M10 28 H54 L64 12 L74 34 L84 18 L94 28 H142"
+            stroke="#346BCB"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="64" cy="12" r="3" fill="#F386A1" stroke="#1E1E1E" strokeWidth="1" />
+          <circle cx="142" cy="28" r="3" fill="#03AA5C" />
+          {/* Right matrix grid (TypeSafe dot-matrix motif) */}
+          {[0, 1, 2, 3, 4].map((col) =>
+            [0, 1, 2].map((row) => (
+              <circle
+                key={`${col}-${row}`}
+                cx={166 + col * 14}
+                cy={12 + row * 10}
+                r="3.2"
+                fill={(col + row) % 3 === 0 ? '#F386A1' : (col + row) % 4 === 0 ? '#8B6ECD' : 'currentColor'}
+                fillOpacity={(col + row) % 3 === 0 ? 0.85 : (col + row) % 4 === 0 ? 0.65 : 0.14}
+              />
+            )),
+          )}
+        </svg>
+
+        <div className="flex items-center justify-between border border-border bg-background/90 px-2.5 py-1.5">
+          <span className="text-[10px] font-bold text-foreground">REMOTE MCP · /api/mcp</span>
+          <span className="bg-[#1E1E1E] px-1.5 py-0.5 text-[9px] font-bold text-[#F8F8F2] dark:bg-[#F8F8F2] dark:text-[#000]">
             21 TOOLS
           </span>
         </div>
       </div>
 
       <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.06em] text-muted-foreground">
-        <span>WIDGET -&gt; SIGNAL -&gt; DIFF</span>
-        <span>CLOSED LOOP</span>
+        <span>FLIGHT-REC + MRR // MCP</span>
+        <span className="text-teal">100% READY</span>
       </div>
     </div>
+  )
+}
+
+function FlightRecorderArt() {
+  return (
+    <svg viewBox="0 0 180 64" className="h-14 w-auto text-foreground" fill="none" aria-hidden="true">
+      {/* Minimalist TypeSafe-style technical line-art */}
+      <rect x="14" y="10" width="94" height="44" stroke="currentColor" strokeWidth="1.25" strokeOpacity="0.7" />
+      <line x1="14" y1="20" x2="108" y2="20" stroke="currentColor" strokeWidth="1" strokeOpacity="0.45" />
+      <circle cx="21" cy="15" r="1.8" fill="#F386A1" />
+      <circle cx="28" cy="15" r="1.8" fill="#F2CA2C" />
+      <circle cx="35" cy="15" r="1.8" fill="#03AA5C" />
+      <path d="M24 38 H42 L48 28 L55 44 L62 33 L68 38 H96" stroke="#346BCB" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M108 32 H126" stroke="currentColor" strokeWidth="1.2" strokeDasharray="3 3" strokeOpacity="0.55" />
+      <rect x="128" y="18" width="38" height="28" stroke="#DB6A86" strokeWidth="1.25" fill="#F386A1" fillOpacity="0.14" />
+      <line x1="135" y1="28" x2="159" y2="28" stroke="currentColor" strokeWidth="1.2" strokeOpacity="0.75" />
+      <line x1="135" y1="35" x2="151" y2="35" stroke="#8B6ECD" strokeWidth="1.2" />
+    </svg>
+  )
+}
+
+function ClosedLoopArt() {
+  return (
+    <svg viewBox="0 0 180 64" className="h-14 w-auto text-foreground" fill="none" aria-hidden="true">
+      {/* Minimalist signal-to-shipped arc illustration (inspired by Wikirace hops) */}
+      <ellipse cx="34" cy="48" rx="16" ry="5" stroke="currentColor" strokeWidth="1.2" strokeOpacity="0.5" />
+      <ellipse cx="90" cy="48" rx="14" ry="4.5" stroke="#8B6ECD" strokeWidth="1.2" strokeOpacity="0.65" />
+      <ellipse cx="146" cy="48" rx="16" ry="5" stroke="#03AA5C" strokeWidth="1.25" />
+      <path d="M34 45 C44 10, 80 10, 90 45" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeOpacity="0.8" />
+      <path d="M90 45 C100 14, 136 14, 146 45" stroke="#346BCB" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="34" cy="45" r="3" fill="#F386A1" />
+      <circle cx="90" cy="45" r="3" fill="#8B6ECD" />
+      <circle cx="146" cy="45" r="3.5" fill="#03AA5C" />
+      <path d="M140 16 L146 10 L152 16" stroke="#F3A65E" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   )
 }
 
@@ -320,21 +386,29 @@ export default async function DashboardPage({
 
   const workflows = [
     {
+      badge: 'MCP',
+      badgeClass: 'bg-foreground text-background',
       title: 'Remote MCP & Playground',
       description: 'Create least-privilege keys for Claude Code, Cursor, or support bots and execute all 21 tools live in the browser.',
       href: projectApiHref,
     },
     {
+      badge: 'SDK',
+      badgeClass: 'bg-teal/20 text-foreground border border-teal/40',
       title: 'Flight-Recorder widget',
       description: 'Install one <20KB script to capture console errors, failed XHR/fetch routes, breadcrumbs, and Feedbacks.identify() MRR.',
       href: projectInstallHref,
     },
     {
+      badge: 'MRR',
+      badgeClass: 'bg-flamingo/30 text-foreground border border-rose/40',
       title: 'MRR-ranked AI signals',
       description: 'Cluster duplicate bug reports and feature requests by paying revenue and copy 1-click Agent Fix Specs.',
       href: '/signals',
     },
     {
+      badge: 'LOOP',
+      badgeClass: 'bg-purple/20 text-foreground border border-purple/40',
       title: 'Closed-loop changelog',
       description: 'Link GitHub or Linear issues so closing a ticket auto-ships linked signals, drafts release notes, and notifies voters.',
       href: projectReleasesHref,
@@ -486,21 +560,58 @@ export default async function DashboardPage({
               <Link
                 key={wf.title}
                 href={wf.href}
-                className="group flex flex-col justify-between border border-transparent bg-surface-soft/60 p-4 transition-colors hover:border-border hover:bg-surface-raised"
+                className="group flex flex-col justify-between border border-transparent bg-surface-soft/75 p-4 transition-colors hover:border-border hover:bg-surface-raised"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-medium text-foreground group-hover:text-lapis">
-                      {wf.title}
-                    </h3>
+                    <div className="flex items-center gap-2">
+                      <span className={cn('px-1.5 py-0.5 font-mono text-[10px] font-bold', wf.badgeClass)}>
+                        {wf.badge}
+                      </span>
+                      <h3 className="text-sm font-medium text-foreground group-hover:text-lapis">
+                        {wf.title}
+                      </h3>
+                    </div>
                     <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:text-lapis group-hover:opacity-100" />
                   </div>
-                  <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+                  <p className="mt-2 text-xs leading-5 text-muted-foreground">
                     {wf.description}
                   </p>
                 </div>
               </Link>
             ))}
+          </div>
+
+          {/* Bespoke TypeSafe-style Line-Art Showcase Cards */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Link
+              href={feedbackHref}
+              className="group flex flex-col justify-between gap-3 border border-border/70 bg-surface-soft/65 p-5 transition-colors hover:border-lapis/40 hover:bg-surface-raised"
+            >
+              <FlightRecorderArt />
+              <div>
+                <h3 className="text-sm font-medium text-foreground group-hover:text-lapis">
+                  Flight-Recorder Trace
+                </h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Inspect console errors, failed APIs &amp; user MRR in split-pane triage
+                </p>
+              </div>
+            </Link>
+            <Link
+              href="/signals"
+              className="group flex flex-col justify-between gap-3 border border-border/70 bg-surface-soft/65 p-5 transition-colors hover:border-lapis/40 hover:bg-surface-raised"
+            >
+              <ClosedLoopArt />
+              <div>
+                <h3 className="text-sm font-medium text-foreground group-hover:text-lapis">
+                  Closed-Loop Auto-Ship
+                </h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Turn MRR clusters into Agent Fix Specs &amp; auto-drafted release notes
+                </p>
+              </div>
+            </Link>
           </div>
         </section>
 

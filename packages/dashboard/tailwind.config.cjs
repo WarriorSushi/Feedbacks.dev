@@ -28,6 +28,12 @@ module.exports = {
         foreground: 'oklch(var(--foreground) / <alpha-value>)',
         flamingo: '#F386A1',
         rose: '#DB6A86',
+        magenta: '#D45BB6',
+        purple: '#8B6ECD',
+        teal: '#09AEA1',
+        cyan: '#62B8AF',
+        tangerine: '#F3A65E',
+        topaz: '#F2CA2C',
         lapis: {
           DEFAULT: 'oklch(var(--lapis) / <alpha-value>)',
           soft: 'oklch(var(--lapis-soft) / <alpha-value>)',
