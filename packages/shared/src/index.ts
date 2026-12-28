@@ -2,6 +2,7 @@ import type { WidgetSubmissionContext } from './widget-install'
 import type { FeedbacksIdentifyPayload, WidgetTelemetryPayload } from './mcp'
 
 export * from './widget-install'
+export * from './form-templates'
 export * from './plans'
 export * from './product-updates'
 export * from './mcp'
@@ -9,6 +10,16 @@ export * from './mcp'
 export type FeedbackType = 'bug' | 'idea' | 'praise' | 'question'
 export type FeedbackStatus = 'new' | 'reviewed' | 'planned' | 'in_progress' | 'closed'
 export type FeedbackPriority = 'low' | 'medium' | 'high' | 'critical'
+
+export interface MobileContextPayload {
+  platform?: 'ios' | 'android'
+  device?: string
+  os_version?: string
+  app_version?: string
+  build_number?: string
+  locale?: string
+  screen?: string
+}
 
 export interface FeedbackSubmission {
   apiKey: string
@@ -30,6 +41,8 @@ export interface FeedbackSubmission {
   screenshotCaptureRenderer?: string
   telemetry?: WidgetTelemetryPayload
   customer?: FeedbacksIdentifyPayload
+  customFields?: Record<string, string | boolean>
+  mobile?: MobileContextPayload
 }
 
 export type FeedbackData = FeedbackSubmission

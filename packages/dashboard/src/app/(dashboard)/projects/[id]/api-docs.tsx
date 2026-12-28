@@ -102,6 +102,18 @@ const PLAYGROUND_TOOLS = [
     description: 'List recent feedback with optional status/type/MRR filters',
     defaultArgs: JSON.stringify({ limit: 10 }, null, 2),
   },
+  {
+    name: 'list_form_templates',
+    label: 'list_form_templates (Form Design)',
+    description: 'List all 7 curated form templates, style presets, and header artwork options',
+    defaultArgs: '{}',
+  },
+  {
+    name: 'configure_feedback_form',
+    label: 'configure_feedback_form (AI Form Setup)',
+    description: 'Remotely apply a form template, header artwork, colors, and custom fields',
+    defaultArgs: JSON.stringify({ template_id: 'bug-flight-recorder', style_preset: 'sharp', header_art: 'mascot' }, null, 2),
+  },
 ] as const
 
 export function ApiDocs({
@@ -391,14 +403,14 @@ curl -X POST ${remoteMcpUrl} \\
           </span>
           <span className="inline-flex items-center gap-1.5 text-live">
             <span className="h-2 w-2 bg-live" />
-            21 TOOLS READY
+            23 TOOLS READY
           </span>
         </div>
         <div className="flex flex-col gap-4 bg-card p-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="default">Streamable HTTP MCP</Badge>
-              <Badge variant="outline">21 Tools · 4 Resources · 3 Prompts</Badge>
+              <Badge variant="outline">23 Tools · 4 Resources · 3 Prompts</Badge>
               <Badge variant="outline">Zero local install</Badge>
             </div>
             <p className="text-sm text-muted-foreground">

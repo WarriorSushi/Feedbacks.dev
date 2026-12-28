@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Check, Loader2, ArrowLeft, ArrowRight } from 'lucide-react'
+import { Check, Loader2, ArrowLeft, ArrowRight, Globe, Smartphone, Layers, Sparkles } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { DEFAULT_PROJECT_ICON, PROJECT_ICONS } from '@/lib/project-icons'
@@ -13,11 +13,19 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
 import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-errors'
 import { getGuidedTutorial, withTutorialContext } from '@/lib/guided-tutorials'
+import { FORM_TEMPLATES } from '@feedbacks/shared'
+import { FeedbacksMascot } from '@/components/feedbacks-mascot'
+
+type TargetPlatform = 'web' | 'mobile' | 'both'
+
+const QUICK_TEMPLATES = FORM_TEMPLATES.slice(0, 4)
 
 export default function NewProjectPage() {
   const [name, setName] = React.useState('')
   const [domain, setDomain] = React.useState('')
   const [icon, setIcon] = React.useState<string>(DEFAULT_PROJECT_ICON)
+  const [platform, setPlatform] = React.useState<TargetPlatform>('web')
+  const [templateId, setTemplateId] = React.useState<string>('bug-flight-recorder')
   const [loading, setLoading] = React.useState(false)
   const [error, setError] = React.useState('')
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({})
@@ -46,6 +54,7 @@ export default function NewProjectPage() {
           name: name.trim(),
           domain: domain.trim() || null,
           icon,
+          templateId,
           createPrivateKey: false,
           creationRequestId: creationRequestId.current || undefined,
         }),
@@ -73,13 +82,14 @@ export default function NewProjectPage() {
       const currentSearch = new URLSearchParams(window.location.search)
       const guidedTutorial = getGuidedTutorial(currentSearch.get('guidedTour'))
       const requestedStep = Number.parseInt(currentSearch.get('tourStep') || '', 10)
+      const installQuery = platform === 'mobile' ? '?created=1&platform=mobile' : '?created=1'
       router.push(guidedTutorial
         ? withTutorialContext(
             `/projects/${payload.id}/feedback-form`,
             guidedTutorial.id,
             Number.isInteger(requestedStep) ? requestedStep : 0,
           )
-        : `/projects/${payload.id}/install?created=1`)
+        : `/projects/${payload.id}/install${installQuery}`)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The project could not be created. Check your connection and try again.')
     } finally {
@@ -88,7 +98,7 @@ export default function NewProjectPage() {
   }
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-2xl">
       <Link
         href="/projects"
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -97,14 +107,23 @@ export default function NewProjectPage() {
       </Link>
 
       <Card className="mt-6">
-      <CardHeader>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">New project</p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-[-0.035em]">Name your app or website</h1>
-        <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">One name is enough. The recommended install snippet comes next.</p>
-      </CardHeader>
+        <CardHeader className="flex-row items-center justify-between gap-4">
+          <div>
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-lapis">
+              New project
+            </p>
+            <h1 className="mt-2 font-display text-2xl font-medium tracking-[-0.03em] sm:text-3xl">
+              Name your app or website
+            </h1>
+            <p className="mt-1.5 max-w-md text-sm leading-6 text-muted-foreground">
+              One name is enough. Pick a platform &amp; starting form template, or let your AI agent customize it via MCP right after.
+            </p>
+          </div>
+          <FeedbacksMascot mood="hello" interactive size={64} className="hidden sm:inline-flex" />
+        </CardHeader>
 
-      <CardContent>
-      <form data-tour="project-create-form" onSubmit={handleSubmit} className="space-y-5">
+        <CardContent>
+          <form data-tour="project-create-form" onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-2">
               <Label htmlFor="name">App or website name</Label>
               <Input
@@ -125,11 +144,84 @@ export default function NewProjectPage() {
               <FieldError id="project-name-error">{fieldErrors.name}</FieldError>
             </div>
 
-            <details className="overflow-hidden rounded-lg border bg-[oklch(var(--surface-raised))] px-4">
+            {/* Target Platform Picker */}
+            <div className="space-y-2">
+              <Label>Where are you shipping?</Label>
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                {[
+                  { id: 'web' as const, label: 'Web app / site', desc: '<20KB script, React, Next, Vue', icon: Globe },
+                  { id: 'mobile' as const, label: 'Mobile (iOS / Android)', desc: 'Expo, Flutter, Swift, Kotlin', icon: Smartphone },
+                  { id: 'both' as const, label: 'Web + Mobile', desc: 'Unified inbox & signals', icon: Layers },
+                ].map(({ id, label, desc, icon: Icon }) => {
+                  const selected = platform === id
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setPlatform(id)}
+                      aria-pressed={selected}
+                      className={cn(
+                        'border p-3 text-left transition-colors',
+                        selected
+                          ? 'border-foreground bg-lapis-soft/70 text-foreground'
+                          : 'border-border bg-background text-muted-foreground hover:border-lapis/40 hover:text-foreground',
+                      )}
+                    >
+                      <Icon className={cn('h-4 w-4', selected ? 'text-lapis' : 'text-muted-foreground')} />
+                      <p className="mt-2 text-xs font-semibold text-foreground">{label}</p>
+                      <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{desc}</p>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Starting Form Template */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label>Starting form template</Label>
+                <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-muted-foreground">
+                  <Sparkles className="h-3 w-3 text-flamingo" />
+                  Editable remotely anytime
+                </span>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {QUICK_TEMPLATES.map((template) => {
+                  const selected = templateId === template.id
+                  return (
+                    <button
+                      key={template.id}
+                      type="button"
+                      onClick={() => setTemplateId(template.id)}
+                      aria-pressed={selected}
+                      className={cn(
+                        'border p-3 text-left transition-colors',
+                        selected
+                          ? 'border-foreground bg-flamingo/15 dark:bg-rose/15'
+                          : 'border-border bg-background hover:border-foreground/30',
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-foreground">{template.name}</span>
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 border border-foreground/20"
+                          style={{ backgroundColor: template.config.primaryColor }}
+                        />
+                      </div>
+                      <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
+                        {template.tagline}
+                      </p>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <details className="overflow-hidden border border-border bg-surface-raised px-4">
               <summary className="cursor-pointer py-3 text-sm font-medium text-muted-foreground hover:text-foreground">
                 Add project details <span className="font-normal">· optional</span>
               </summary>
-              <div className="space-y-5 border-t py-4">
+              <div className="space-y-5 border-t border-border py-4">
                 <fieldset className="space-y-2">
                   <legend className="text-sm font-medium">Project icon</legend>
                   <div className="grid grid-cols-6 gap-2 sm:grid-cols-12">
@@ -141,9 +233,9 @@ export default function NewProjectPage() {
                           type="button"
                           onClick={() => { setIcon(option.emoji); setFieldErrors((current) => ({ ...current, icon: '' })) }}
                           className={cn(
-                            'relative flex h-10 items-center justify-center rounded-md border text-lg transition-colors',
+                            'relative flex h-10 items-center justify-center border text-lg transition-colors',
                             'hover:border-primary/40 hover:bg-primary/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                            selected && 'border-primary/50 bg-primary/[0.09]'
+                            selected && 'border-primary/50 bg-primary/[0.09]',
                           )}
                           aria-label={`${option.label} icon`}
                           aria-pressed={selected}
@@ -151,7 +243,7 @@ export default function NewProjectPage() {
                         >
                           <span aria-hidden="true">{option.emoji}</span>
                           {selected && (
-                            <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                            <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center bg-primary text-primary-foreground">
                               <Check className="h-2.5 w-2.5" />
                             </span>
                           )}
@@ -179,9 +271,10 @@ export default function NewProjectPage() {
                 </div>
               </div>
             </details>
+
             <FormErrorSummary>{error}</FormErrorSummary>
             {limitMessage && (
-              <div className="rounded-lg border border-primary/30 bg-primary/[0.04] p-4">
+              <div className="border border-primary/30 bg-primary/[0.04] p-4">
                 <p className="text-sm font-medium text-foreground">Free plan project limit reached</p>
                 <p className="mt-1 text-sm text-muted-foreground">{limitMessage}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -194,14 +287,17 @@ export default function NewProjectPage() {
                 </div>
               </div>
             )}
+
             <Button data-tour="project-create-submit" type="submit" size="lg" className="h-12 w-full gap-2" disabled={loading || !name.trim()}>
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Create project and get the snippet
+              {platform === 'mobile' ? 'Create project and get Mobile SDKs' : 'Create project and get the snippet'}
               {!loading && <ArrowRight className="h-4 w-4" />}
             </Button>
-            <p className="text-center text-xs leading-5 text-muted-foreground">Next: copy the snippet and verify one test.</p>
-      </form>
-      </CardContent>
+            <p className="text-center text-xs leading-5 text-muted-foreground">
+              Next: paste into your app or hand the 1-click prompt to Claude Code / Cursor / Antigravity.
+            </p>
+          </form>
+        </CardContent>
       </Card>
     </div>
   )

@@ -87,6 +87,8 @@ export async function POST(request: NextRequest) {
     let fields: Record<string, string> = {}
     let rawTelemetry: unknown = null
     let rawCustomer: unknown = null
+    let rawCustomFields: unknown = null
+    let rawMobile: unknown = null
     let screenshotFile: File | null = null
     let attachmentFile: File | null = null
 
@@ -109,6 +111,10 @@ export async function POST(request: NextRequest) {
           try { rawTelemetry = JSON.parse(String(value)) } catch { rawTelemetry = null }
         } else if (key === 'customer') {
           try { rawCustomer = JSON.parse(String(value)) } catch { rawCustomer = null }
+        } else if (key === 'customFields') {
+          try { rawCustomFields = JSON.parse(String(value)) } catch { rawCustomFields = null }
+        } else if (key === 'mobile') {
+          try { rawMobile = JSON.parse(String(value)) } catch { rawMobile = null }
         } else {
           fields[key] = String(value)
         }
@@ -121,11 +127,38 @@ export async function POST(request: NextRequest) {
       const obj = parsed as Record<string, unknown>
       rawTelemetry = obj.telemetry ?? null
       rawCustomer = obj.customer ?? null
+      rawCustomFields = obj.customFields ?? null
+      rawMobile = obj.mobile ?? null
       fields = obj as Record<string, string>
     }
 
     const telemetry = sanitizeTelemetryPayload(rawTelemetry)
     const customer = sanitizeCustomerIdentify(rawCustomer)
+    const customFields: Record<string, string | boolean> | null = (() => {
+      if (!rawCustomFields || typeof rawCustomFields !== 'object' || Array.isArray(rawCustomFields)) return null
+      const out: Record<string, string | boolean> = {}
+      let count = 0
+      for (const [k, v] of Object.entries(rawCustomFields as Record<string, unknown>)) {
+        if (count >= 5) break
+        const key = k.replace(/[^a-z0-9_-]/gi, '').slice(0, 32)
+        if (!key) continue
+        if (typeof v === 'boolean') { out[key] = v; count += 1 }
+        else if (typeof v === 'string' && v.trim()) { out[key] = v.trim().slice(0, 200); count += 1 }
+      }
+      return count > 0 ? out : null
+    })()
+    const mobileContext: Record<string, string> | null = (() => {
+      if (!rawMobile || typeof rawMobile !== 'object' || Array.isArray(rawMobile)) return null
+      const m = rawMobile as Record<string, unknown>
+      const out: Record<string, string> = {}
+      const platform = typeof m.platform === 'string' ? m.platform.trim().toLowerCase() : ''
+      if (platform === 'ios' || platform === 'android') out.platform = platform
+      for (const field of ['device', 'os_version', 'app_version', 'build_number', 'locale', 'screen'] as const) {
+        const val = typeof m[field] === 'string' ? m[field].trim().slice(0, 80) : ''
+        if (val) out[field] = val
+      }
+      return Object.keys(out).length > 0 ? out : null
+    })()
 
     // Honeypot check
     if (fields.hp) {
@@ -442,6 +475,8 @@ export async function POST(request: NextRequest) {
         ...(submissionContext ? { submission_context: submissionContext } : {}),
         ...(screenshotCaptureDiagnostic ? { screenshot_capture: screenshotCaptureDiagnostic } : {}),
         ...(telemetry ? { telemetry } : {}),
+        ...(customFields ? { custom_fields: customFields } : {}),
+        ...(mobileContext ? { channel: 'mobile', mobile: mobileContext } : {}),
         ...(customer
           ? {
               customer_plan: customer.plan,

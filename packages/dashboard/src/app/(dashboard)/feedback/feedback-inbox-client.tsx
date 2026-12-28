@@ -667,8 +667,8 @@ export function FeedbackInboxClient({
             </div>
           </form>
 
-          <div className="flex min-w-0 items-center gap-2">
-          <div data-tour="inbox-filters" className="scroll-fade-x -mx-4 flex min-w-0 snap-x items-center gap-1.5 overflow-x-auto px-4 pb-1 scrollbar-thin md:mx-0 md:px-0">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <div data-tour="inbox-filters" className="flex min-w-0 flex-wrap items-center gap-1.5">
           <FeedbackFilterPill
             active={!status && read === 'all'}
             onClick={() => updateParams({ status: '', read: '' })}
@@ -759,7 +759,7 @@ export function FeedbackInboxClient({
         aria-busy={loading || refreshing}
         className="relative overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]"
       >
-        {refreshing ? (
+        {refreshing && feedbacks.length > 0 ? (
           <div className="absolute right-3 top-2.5 z-10 inline-flex items-center gap-1.5 border border-border bg-background/95 px-2 py-1 font-mono text-[11px] font-medium text-muted-foreground" role="status">
             <Loader2 className="h-3 w-3 animate-spin" />
             Updating results

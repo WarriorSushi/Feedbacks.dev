@@ -63,13 +63,12 @@ export async function BoardDirectorySurface({
           <div className="grid min-w-0 grid-cols-3 divide-x border border-border bg-card shadow-[var(--shadow-card)]">
             {[
               ['Boards', directory.total],
-              ['Ideas and bugs', directory.totalRequests],
-              ['Team replies', directory.totalReplies],
+              ['Requests', directory.totalRequests],
+              ['Replies', directory.totalReplies],
             ].map(([label, value]) => (
-              <div key={label} className="min-w-0 px-2.5 py-3 sm:px-5 sm:py-4">
-                <p className="truncate font-mono text-[10px] font-semibold uppercase text-muted-foreground sm:text-[11px] sm:tracking-[0.14em]">
-                  <span className="sm:hidden">{String(label).replace('Ideas and bugs', 'Requests').replace('Team replies', 'Replies')}</span>
-                  <span className="hidden sm:inline">{label}</span>
+              <div key={label} className="min-w-0 px-3 py-3 sm:px-5 sm:py-4">
+                <p className="whitespace-nowrap font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-[11px]">
+                  {label}
                 </p>
                 <p className="mt-1 font-display text-lg font-bold tracking-tight text-foreground sm:mt-2 sm:text-2xl">
                   {value}

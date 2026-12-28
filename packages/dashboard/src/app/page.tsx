@@ -13,6 +13,7 @@ import { LandingScrollHeader } from '@/components/landing-scroll-header'
 import { LandingRetroPreloader } from '@/components/landing-retro-preloader'
 import { LandingYcHero } from '@/components/landing-yc-hero'
 import { LandingCannyCalculator } from '@/components/landing-canny-calculator'
+import { MascotPlaygroundStrip } from '@/components/feedbacks-mascot'
 import { PrivacyChoicesButton } from '@/components/privacy-choices-button'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { CodeSnippet } from '@/components/code-snippet'
@@ -206,6 +207,8 @@ export default function LandingPage() {
                 </article>
               ))}
             </div>
+
+            <MascotPlaygroundStrip className="mt-8" />
           </div>
         </section>
 

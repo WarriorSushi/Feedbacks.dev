@@ -62,7 +62,7 @@ function HeroPulseGraphic() {
         )}
         <rect x="116" y="10" width="94" height="32" stroke="currentColor" strokeOpacity="0.18" fill="none" />
         <text x="124" y="24" fill="currentColor" fillOpacity="0.55" fontFamily="monospace" fontSize="8">MCP STATUS</text>
-        <text x="124" y="36" fill="#03AA5C" fontFamily="monospace" fontSize="9" fontWeight="700">● 21 TOOLS LIVE</text>
+        <text x="124" y="36" fill="#03AA5C" fontFamily="monospace" fontSize="9" fontWeight="700">● 23 TOOLS LIVE</text>
 
         <line x1="10" y1="84" x2="210" y2="84" stroke="currentColor" strokeOpacity="0.14" strokeDasharray="3 3" />
         <path

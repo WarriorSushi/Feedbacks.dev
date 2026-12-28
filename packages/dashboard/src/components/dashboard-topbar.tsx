@@ -2,23 +2,40 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { Search } from 'lucide-react'
+import { MessageSquareText, PanelRight, PanelRightClose, Search } from 'lucide-react'
+import { ThemeToggle } from '@/components/theme-toggle'
 
 export function DashboardTopbar({
   projectName,
   projectId,
+  contextRailOpen = false,
+  onToggleContextRail,
 }: {
   projectName?: string
   projectId?: string
+  contextRailOpen?: boolean
+  onToggleContextRail?: () => void
 }) {
   const openPalette = () => {
     window.dispatchEvent(new CustomEvent('feedbacks:open-command-palette'))
   }
 
+  const openFeedbackWidget = () => {
+    const trigger = document.getElementById('feedbacks-dev-account-feedback')
+    if (trigger) {
+      trigger.click()
+      return
+    }
+    const api = (window as Window & { Feedbacks?: { open?: () => void } }).Feedbacks
+    if (typeof api?.open === 'function') {
+      api.open()
+    }
+  }
+
   return (
-    <div className="sticky top-0 z-20 hidden h-11 shrink-0 items-center justify-between border-b border-border bg-background/95 px-6 backdrop-blur-sm md:flex">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Link href="/dashboard" className="font-medium text-muted-foreground transition-colors hover:text-foreground">
+    <div className="sticky top-0 z-20 hidden h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/95 px-5 backdrop-blur-sm md:flex">
+      <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+        <Link href="/dashboard" className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground">
           Console
         </Link>
         {projectName ? (
@@ -26,7 +43,7 @@ export function DashboardTopbar({
             <span className="text-muted-foreground/45">/</span>
             <Link
               href={projectId ? `/projects/${projectId}` : '/projects'}
-              className="max-w-[240px] truncate font-medium text-foreground transition-colors hover:text-lapis"
+              className="max-w-[220px] truncate font-medium text-foreground transition-colors hover:text-lapis"
             >
               {projectName}
             </Link>
@@ -34,26 +51,52 @@ export function DashboardTopbar({
         ) : null}
       </div>
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex shrink-0 items-center gap-2">
         <button
           type="button"
           onClick={openPalette}
-          className="inline-flex h-8 items-center gap-2.5 border border-border bg-surface-raised px-3 text-xs text-muted-foreground transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-foreground"
+          className="inline-flex h-8 items-center gap-2 border border-border bg-surface-raised px-2.5 text-xs text-muted-foreground transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-foreground"
         >
           <Search className="h-3.5 w-3.5" />
-          <span>Jump to signals, inbox, MCP...</span>
+          <span className="hidden lg:inline">Jump to inbox, signals, MCP...</span>
           <kbd className="border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
             ⌘K
           </kbd>
         </button>
 
+        {/* 1-click Light / Dark / System Theme Toggle always accessible */}
+        <ThemeToggle className="h-8" />
+
         <Link
           href={projectId ? `/projects/${projectId}/api` : '/signals'}
-          className="inline-flex h-8 items-center gap-1.5 border border-border bg-background px-2.5 font-mono text-[11px] text-foreground transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-lapis"
+          className="hidden h-8 items-center gap-1.5 border border-border bg-background px-2.5 font-mono text-[11px] text-foreground transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-lapis lg:inline-flex"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-live" />
-          <span>MCP · 21 tools</span>
+          <span>MCP · 23</span>
         </Link>
+
+        <button
+          type="button"
+          onClick={openFeedbackWidget}
+          title="Send product feedback to feedbacks.dev"
+          className="inline-flex h-8 items-center gap-1.5 border border-[#346BCB]/40 bg-[#346BCB]/10 px-2.5 text-xs font-medium text-lapis transition-colors hover:bg-[#346BCB] hover:text-white"
+        >
+          <MessageSquareText className="h-3.5 w-3.5" />
+          <span className="hidden xl:inline">Feedback</span>
+        </button>
+
+        {onToggleContextRail ? (
+          <button
+            type="button"
+            onClick={onToggleContextRail}
+            aria-pressed={contextRailOpen}
+            aria-label={contextRailOpen ? 'Hide right context panel' : 'Show right context panel'}
+            title={contextRailOpen ? 'Hide AI & Context panel' : 'Show AI & Context panel'}
+            className="inline-flex h-8 w-8 items-center justify-center border border-border bg-background text-muted-foreground transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-foreground"
+          >
+            {contextRailOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRight className="h-4 w-4" />}
+          </button>
+        ) : null}
       </div>
     </div>
   )

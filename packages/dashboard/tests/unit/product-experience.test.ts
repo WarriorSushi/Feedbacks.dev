@@ -68,6 +68,7 @@ test('hosted widget and on-demand capture assets are cross-origin compatible and
 
 test('mascot moments stay contextual across marketing, docs, account, rewards, and guided onboarding', () => {
   const mascot = read('../../src/components/mascot-spotlight.tsx')
+  const livingMascot = read('../../src/components/feedbacks-mascot.tsx')
   const earlyAccess = read('../../src/app/early-access/page.tsx')
   const programme = read('../../src/app/(dashboard)/early-adopter/page.tsx')
   const docs = read('../../src/app/docs/[[...slug]]/page.tsx')
@@ -77,17 +78,11 @@ test('mascot moments stay contextual across marketing, docs, account, rewards, a
   const tour = read('../../src/components/product-tour.tsx')
   const css = read('../../src/app/globals.css')
 
-  for (const asset of [
-    'early-adopter-host.png',
-    'docs-librarian.png',
-    'settings-mechanic.png',
-    'tour-navigator.png',
-    'pro-for-free-gift.png',
-    'billing-concierge.png',
-  ]) {
-    assert.match(mascot, new RegExp(asset.replace('.', '\\.')))
-    assert.equal(existsSync(fileURLToPath(new URL(`../../public/mascots-dashboard/${asset}`, import.meta.url))), true)
+  for (const variant of ['early-adopter', 'docs', 'settings', 'tour', 'pro-for-free', 'billing']) {
+    assert.match(mascot, new RegExp(variant))
   }
+  assert.match(mascot, /FeedbacksMascot/)
+  assert.match(livingMascot, /MascotPlaygroundStrip/)
   assert.match(earlyAccess, /variant="early-adopter"/)
   assert.match(programme, /variant="early-adopter"/)
   assert.match(docs, /src=\{getDocsMascot\(page\.slug\)\}/)
@@ -358,21 +353,19 @@ test('dense dashboard forms use clear tonal sections instead of one flat canvas'
 test('sidebar exposes dashboard, signals, inbox, and selected-project destinations', () => {
   const sidebar = read('../../src/components/sidebar.tsx')
 
-  assert.match(sidebar, /label: 'Dashboard'/)
-  assert.match(sidebar, /label: 'Product signals', icon: Sparkles/)
-  assert.match(sidebar, /label: 'Feedback inbox', icon: Inbox/)
-  assert.match(sidebar, /label: 'Project overview', icon: LayoutDashboard/)
+  assert.match(sidebar, /label: 'Home'/)
+  assert.match(sidebar, /label: 'AI Signals', icon: Sparkles/)
+  assert.match(sidebar, /label: 'Inbox', icon: Inbox/)
+  assert.match(sidebar, /label: 'Project settings', icon: LayoutDashboard/)
   assert.match(sidebar, /projectTab: 'home'/)
   assert.match(sidebar, /projectTab === 'home'/)
-  assert.match(sidebar, /label: 'Triage & AI Signals'/)
-  assert.match(sidebar, /label: 'Public & Changelog'/)
-  assert.match(sidebar, /label: 'Widget & SDK'/)
-  assert.match(sidebar, /label: 'MCP & Integrations'/)
+  assert.match(sidebar, /label: 'Core'/)
+  assert.match(sidebar, /label: 'Collect & Ship'/)
+  assert.match(sidebar, /label: 'Connect'/)
   assert.match(sidebar, /label: 'Public board'/)
   assert.match(sidebar, /label: 'Remote MCP & API'/)
-  assert.match(sidebar, /label: 'Customize form', icon: ClipboardPenLine/)
-  assert.match(sidebar, /label: 'Install & SDK', icon: Code2/)
-  assert.ok(sidebar.indexOf("label: 'Install & SDK'") < sidebar.indexOf("label: 'Customize form'"))
+  assert.match(sidebar, /label: 'Form & templates', icon: ClipboardPenLine/)
+  assert.match(sidebar, /label: 'Install & SDKs', icon: Code2/)
   assert.match(sidebar, /collapsedNavGroups/)
   assert.match(sidebar, /group\.items\.length > 1/)
   assert.match(sidebar, /aria-expanded=\{!groupCollapsed\}/)

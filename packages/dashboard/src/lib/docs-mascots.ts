@@ -4,6 +4,7 @@ export const DOCS_MASCOT_BY_SLUG = {
   'concepts/projects': '/mascot-context-investigator-v1.png',
   'install/website': '/mascots-v2/install-mechanic.png',
   'install/frameworks': '/mascot-install-agent-scene-v2.png',
+  'install/mobile': '/mascots-dashboard/tour-navigator.png',
   'install/customize': '/mascot-feedback-press-v1.png',
   'install/product-updates': '/mascots-v2/loop-courier.png',
   'install/verify': '/mascots-v2/context-detective.png',

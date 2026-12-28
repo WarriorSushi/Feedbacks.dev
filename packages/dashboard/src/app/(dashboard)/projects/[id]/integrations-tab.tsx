@@ -41,6 +41,7 @@ import {
   Webhook,
 } from 'lucide-react'
 import { IntegrationDeliveryHistory, IntegrationEndpointRulesEditor } from './integration-operations-ui'
+import { ClosedLoopSecretsCard } from './closed-loop-secrets-card'
 
 interface IntegrationsTabProps {
   project: Project
@@ -664,6 +665,8 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
           </details>
         )
       })}
+
+      <ClosedLoopSecretsCard projectId={project.id} />
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed bg-surface-raised/35 p-4 text-sm text-muted-foreground">
             <div className="flex items-center gap-2">

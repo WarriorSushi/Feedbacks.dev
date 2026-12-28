@@ -134,6 +134,42 @@ export const DOCS_PAGES: DocsPage[] = [
     ],
   },
   {
+    slug: 'install/mobile', category: 'Install', title: 'Mobile apps (iOS & Android)',
+    description: 'Drop lightweight native feedback sheets and structured device telemetry into React Native / Expo, Flutter, SwiftUI, and Jetpack Compose apps.',
+    blocks: [
+      { type: 'heading', id: 'mobile-overview', title: 'Safe publishable-key submissions' },
+      { type: 'paragraph', text: 'Mobile apps submit directly to POST https://app.feedbacks.dev/api/feedback using your browser-safe publishable project key (never embed a private fb_live_ key inside an iOS or Android binary). Attach structured mobile metadata and customer MRR/plan in JSON or multipart FormData with screenshots.' },
+      { type: 'code', label: 'Mobile JSON payload', language: 'json', code: `{
+  "apiKey": "YOUR_PUBLISHABLE_PROJECT_KEY",
+  "message": "Checkout button does not respond after Apple Pay cancel",
+  "type": "bug",
+  "rating": 3,
+  "mobile": {
+    "platform": "ios",
+    "device": "iPhone 16 Pro",
+    "os_version": "18.2",
+    "app_version": "2.4.0",
+    "build_number": "412",
+    "screen": "CheckoutScreen"
+  },
+  "customer": {
+    "userId": "usr_123",
+    "email": "founder@acme.io",
+    "plan": "pro",
+    "mrr": 99
+  }
+}` },
+      { type: 'heading', id: 'mobile-stacks', title: 'Supported mobile stacks' },
+      { type: 'table', columns: ['Framework', 'Included in Dashboard -> Install & SDKs'], rows: [
+        ['React Native / Expo', 'feedbacksClient.ts + <FeedbackSheet /> modal + AI Install Prompt'],
+        ['Flutter', 'feedbacks_client.dart + showFeedbackSheet(context) + AI Install Prompt'],
+        ['iOS (Swift / SwiftUI)', 'FeedbacksClient.swift + FeedbackSheetView + UIDevice/Bundle context'],
+        ['Android (Kotlin / Compose)', 'FeedbacksClient.kt + FeedbackBottomSheet + Build/PackageInfo context'],
+      ] },
+      { type: 'callout', tone: 'success', title: 'Offload mobile setup to your AI agent', body: 'Open Install & SDKs -> Mobile (iOS / Android), choose your framework, and copy the AI Install Prompt straight into Cursor, Claude Code, or Antigravity.' },
+    ],
+  },
+  {
     slug: 'install/customize', category: 'Install', title: 'Customize the widget',
     description: 'Change placement, fields, labels, colors, screenshots, attachments, and abuse protection.',
     blocks: [
@@ -274,21 +310,38 @@ export const DOCS_PAGES: DocsPage[] = [
     ],
   },
   {
-    slug: 'api/mcp', category: 'Developers', title: 'MCP server',
-    description: 'Give trusted AI agents project-scoped feedback tools through the Model Context Protocol.',
+    slug: 'api/mcp', category: 'Developers', title: 'Hosted Remote MCP (23 tools)',
+    description: 'Connect Claude Code, Cursor, Windsurf, Antigravity, and support chatbots over Streamable HTTP with scoped multi-keys.',
     blocks: [
-      { type: 'heading', id: 'install', title: 'Run the packaged server' },
-      { type: 'paragraph', text: 'Open the selected project API tab and copy its generated MCP configuration. The package URL and API key are project-specific. Keep the key out of prompts, repositories, and browser code.' },
-      { type: 'code', label: 'Environment', language: 'bash', code: `FEEDBACKS_API_KEY=YOUR_PROJECT_API_KEY
-FEEDBACKS_API_URL=https://app.feedbacks.dev` },
-      { type: 'heading', id: 'tools', title: 'Available tools' },
-      { type: 'list', items: ['list_projects', 'get_project_setup_packet', 'verify_widget_install', 'submit_test_feedback', 'submit_feedback', 'list_feedback', 'update_feedback_status', 'get_project_stats', 'search_feedback'] },
-      { type: 'heading', id: 'agent-routine', title: 'A safe agent routine' },
+      { type: 'heading', id: 'install', title: 'Connect in one command (Streamable HTTP)' },
+      { type: 'paragraph', text: 'Create a least-privilege scoped key (fb_live_...) in your project Remote MCP & API hub. Keys are SHA-256 hashed at rest, rate-limited per key, and revocable individually. No local daemon or npm tarball required.' },
+      { type: 'code', label: 'Claude Code CLI', language: 'bash', code: `claude mcp add --transport http feedbacks \\
+  https://app.feedbacks.dev/api/mcp \\
+  --header "Authorization: Bearer fb_live_YOUR_SCOPED_KEY"` },
+      { type: 'code', label: 'Cursor / Windsurf / Antigravity JSON', language: 'json', code: `{
+  "mcpServers": {
+    "feedbacks": {
+      "url": "https://app.feedbacks.dev/api/mcp",
+      "headers": {
+        "Authorization": "Bearer fb_live_YOUR_SCOPED_KEY"
+      }
+    }
+  }
+}` },
+      { type: 'heading', id: 'tools', title: '23 Available MCP Tools' },
+      { type: 'table', columns: ['Category', 'Tools'], rows: [
+        ['Coding Agents & Fix Specs', 'list_actionable_bugs, get_agent_fix_packet, mark_shipped_and_notify'],
+        ['AI Signals & Triage', 'list_top_signals, merge_into_signal, list_feedback, get_feedback_detail, search_feedback, triage_feedback'],
+        ['Form Design & Setup', 'list_form_templates, configure_feedback_form, get_project_setup_packet'],
+        ['Support Chatbots & Deflection', 'check_known_issues, search_public_roadmap, submit_or_upvote_feedback, get_feedback_status'],
+        ['Roadmap, Changelog & Analytics', 'get_project_overview, get_public_roadmap, get_recent_releases, draft_release_note, publish_release_note, get_weekly_digest, get_analytics_summary'],
+      ] },
+      { type: 'heading', id: 'agent-routine', title: 'Recommended vibe-coder workflow' },
       { type: 'steps', items: [
-        { title: 'Read the setup packet', body: 'Use exact generated snippets instead of inventing configuration.' },
-        { title: 'Verify before changing', body: 'Inspect the reachable page and current inbox state.' },
-        { title: 'Submit a named test', body: 'Use submit_test_feedback so verification data is recognizable.' },
-        { title: 'Update intentionally', body: 'Change status, priority, or tags only when the requested workflow action is explicit.' },
+        { title: 'Design & install via AI', body: 'Call list_form_templates and configure_feedback_form, then fetch exact Web or Mobile snippets via get_project_setup_packet.' },
+        { title: 'Prioritize by customer MRR', body: 'Call list_top_signals and list_actionable_bugs to see what impacts paying users most.' },
+        { title: 'Pull executable fix specs', body: 'Call get_agent_fix_packet to get Flight-Recorder console errors, failed HTTP calls, and user quotes.' },
+        { title: 'Close the loop automatically', body: 'After shipping a fix, call mark_shipped_and_notify or let your per-project GitHub/Linear webhook draft the What’s New note.' },
       ] },
     ],
   },

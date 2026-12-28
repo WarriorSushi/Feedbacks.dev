@@ -70,37 +70,28 @@ type NavGroup = {
 
 const primaryNavGroups: NavGroup[] = [
   {
+    label: 'Core',
     items: [
-      { href: '/dashboard', label: 'Dashboard', icon: House, exact: true, tourId: 'nav-dashboard' },
+      { href: '/dashboard', label: 'Home', icon: House, exact: true, tourId: 'nav-dashboard' },
+      { href: '/feedback', label: 'Inbox', icon: Inbox, tourId: 'nav-feedback' },
+      { href: '/signals', label: 'AI Signals', icon: Sparkles, tourId: 'nav-signals' },
     ],
   },
   {
-    label: 'Triage & AI Signals',
+    label: 'Collect & Ship',
     items: [
-      { href: '/signals', label: 'Product signals', icon: Sparkles, tourId: 'nav-signals' },
-      { href: '/feedback', label: 'Feedback inbox', icon: Inbox, tourId: 'nav-feedback' },
+      { href: '/feedback-form', label: 'Form & templates', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form' },
+      { href: '/install', label: 'Install & SDKs', icon: Code2, tourId: 'nav-install', projectTab: 'install' },
+      { href: '/board', label: 'Public board', icon: Globe, tourId: 'nav-boards', projectTab: 'board' },
+      { href: '/release-notes', label: 'Changelog', icon: Megaphone, tourId: 'nav-updates', projectTab: 'release-notes' },
     ],
   },
   {
-    label: 'MCP & Integrations',
+    label: 'Connect',
     items: [
       { href: '/api', label: 'Remote MCP & API', icon: KeyRound, tourId: 'nav-api', projectTab: 'api' },
       { href: '/integrations', label: 'Integrations', icon: Webhook, tourId: 'nav-integrations', projectTab: 'integrations' },
-    ],
-  },
-  {
-    label: 'Widget & SDK',
-    items: [
-      { href: '/install', label: 'Install & SDK', icon: Code2, tourId: 'nav-install', projectTab: 'install' },
-      { href: '/feedback-form', label: 'Customize form', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form' },
-      { href: '/project-overview', label: 'Project overview', icon: LayoutDashboard, tourId: 'nav-project-overview', projectTab: 'home' },
-    ],
-  },
-  {
-    label: 'Public & Changelog',
-    items: [
-      { href: '/board', label: 'Public board', icon: Globe, tourId: 'nav-boards', projectTab: 'board' },
-      { href: '/release-notes', label: 'Changelog', icon: Megaphone, tourId: 'nav-updates', projectTab: 'release-notes' },
+      { href: '/project-overview', label: 'Project settings', icon: LayoutDashboard, tourId: 'nav-project-overview', projectTab: 'home' },
     ],
   },
 ]
@@ -113,7 +104,6 @@ const accountMenuItems: NavItem[] = [
 const bottomNavItems: NavItem[] = [
   { href: 'https://www.feedbacks.dev/docs', label: 'Docs', icon: Library, tourId: 'nav-docs', external: true },
   { href: '/invites', label: 'Pro for free', icon: Gift, tourId: 'nav-invites' },
-  { href: '/settings', label: 'Settings', icon: Settings, tourId: 'nav-settings' },
 ]
 
 interface SidebarProps {
@@ -919,6 +909,7 @@ export function Sidebar({
             uppercase
           />
         </Link>
+        <ThemeToggle className="h-8" />
       </div>
 
       {/* Mobile overlay */}

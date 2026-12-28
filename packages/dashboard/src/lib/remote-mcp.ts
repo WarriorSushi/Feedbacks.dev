@@ -11,7 +11,16 @@ import {
 } from '@/lib/signals-engine'
 import { closeFeedbackLoop } from '@/lib/closed-loop'
 import { getProjectPublishableKey } from '@/lib/project-api-keys'
-import { generateInstallSnippets } from '@feedbacks/shared'
+import {
+  FORM_TEMPLATES,
+  WIDGET_HEADER_ART_OPTIONS,
+  WIDGET_STYLE_PRESETS,
+  generateInstallSnippets,
+  getFormTemplate,
+  mergeOwnerEditableWidgetConfig,
+  type SavedWidgetConfig,
+  type WidgetCustomField,
+} from '@feedbacks/shared'
 import type { Feedback, FeedbackPriority, FeedbackSignal, FeedbackStatus, FeedbackType } from '@/lib/types'
 import { publicEnv } from '@/lib/public-env'
 import { assertCanReceiveFeedback } from '@/lib/billing'
@@ -988,8 +997,77 @@ export async function executeMcpTool(
           publishable_key: publishableKey,
           widget_script_url: `${appOrigin}/widget/latest.js`,
           remote_mcp_url: `${appOrigin}/api/mcp`,
+          mobile_rest_endpoint: `${appOrigin}/api/feedback`,
           snippets,
           identify_example: `window.Feedbacks?.identify({ userId: user.id, email: user.email, company: org.name, plan: org.plan, mrr: org.mrrDollars });`,
+          mobile_example: {
+            endpoint: `${appOrigin}/api/feedback`,
+            method: 'POST',
+            body: {
+              apiKey: publishableKey,
+              message: 'Checkout button unresponsive on iPhone',
+              type: 'bug',
+              mobile: { platform: 'ios', device: 'iPhone 16 Pro', os_version: '18.2', app_version: '2.4.0', build_number: '412' },
+              customer: { userId: 'usr_123', email: 'user@company.com', plan: 'pro', mrr: 99 },
+            },
+          },
+        }
+        break
+      }
+
+      case 'list_form_templates': {
+        result = {
+          templates: FORM_TEMPLATES.map((t) => ({
+            id: t.id,
+            name: t.name,
+            tagline: t.tagline,
+            best_for: t.bestFor,
+            style_preset: t.config.stylePreset,
+            header_art: t.config.headerArt,
+            primary_color: t.config.primaryColor,
+            custom_fields: t.config.customFields || [],
+          })),
+          style_presets: WIDGET_STYLE_PRESETS,
+          header_art_options: WIDGET_HEADER_ART_OPTIONS,
+        }
+        break
+      }
+
+      case 'configure_feedback_form': {
+        const template = typeof rawArgs.template_id === 'string' ? getFormTemplate(rawArgs.template_id) : undefined
+        const currentConfig = (ctx.project.settings?.widget_config || {}) as SavedWidgetConfig
+        const patch: SavedWidgetConfig = {
+          ...currentConfig,
+          ...(template ? template.config : {}),
+          ...(typeof rawArgs.style_preset === 'string' ? { stylePreset: rawArgs.style_preset as SavedWidgetConfig['stylePreset'] } : {}),
+          ...(typeof rawArgs.header_art === 'string' ? { headerArt: rawArgs.header_art as SavedWidgetConfig['headerArt'] } : {}),
+          ...(typeof rawArgs.header_art_url === 'string' ? { headerArtUrl: rawArgs.header_art_url } : {}),
+          ...(typeof rawArgs.primary_color === 'string' ? { primaryColor: rawArgs.primary_color } : {}),
+          ...(typeof rawArgs.button_text === 'string' ? { buttonText: rawArgs.button_text } : {}),
+          ...(typeof rawArgs.form_title === 'string' ? { formTitle: rawArgs.form_title } : {}),
+          ...(typeof rawArgs.form_subtitle === 'string' ? { formSubtitle: rawArgs.form_subtitle } : {}),
+          ...(typeof rawArgs.message_placeholder === 'string' ? { messagePlaceholder: rawArgs.message_placeholder } : {}),
+          ...(typeof rawArgs.enable_screenshot === 'boolean' ? { enableScreenshot: rawArgs.enable_screenshot } : {}),
+          ...(typeof rawArgs.enable_rating === 'boolean' ? { enableRating: rawArgs.enable_rating } : {}),
+          ...(typeof rawArgs.enable_type === 'boolean' ? { enableType: rawArgs.enable_type } : {}),
+          ...(typeof rawArgs.require_email === 'boolean' ? { requireEmail: rawArgs.require_email } : {}),
+          ...(Array.isArray(rawArgs.custom_fields) ? { customFields: rawArgs.custom_fields as WidgetCustomField[] } : {}),
+        }
+        const mergedConfig = mergeOwnerEditableWidgetConfig(currentConfig, patch)
+        const nextSettings = { ...(ctx.project.settings || {}), widget_config: mergedConfig }
+        const { error: updateErr } = await admin
+          .from('projects')
+          .update({ settings: nextSettings, updated_at: new Date().toISOString() })
+          .eq('id', projectId)
+        if (updateErr) throw new Error('Failed to save feedback form configuration')
+
+        const publishableKey = getProjectPublishableKey(projectId)
+        const appOrigin = publicEnv.NEXT_PUBLIC_APP_ORIGIN
+        result = {
+          updated: true,
+          template_applied: template?.id || null,
+          widget_config: mergedConfig,
+          snippets: generateInstallSnippets({ projectKey: publishableKey, savedConfig: mergedConfig, appOrigin }),
         }
         break
       }

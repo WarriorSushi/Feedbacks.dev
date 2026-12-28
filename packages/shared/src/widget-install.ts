@@ -1,3 +1,10 @@
+import type {
+  WidgetCustomField,
+  WidgetCustomFieldType,
+  WidgetHeaderArt,
+  WidgetStylePreset,
+} from './form-templates'
+
 export type EmbedMode = 'modal' | 'inline' | 'trigger'
 export type WidgetPosition = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left'
 export type CaptchaProvider = 'turnstile' | 'hcaptcha'
@@ -48,6 +55,11 @@ export interface SavedWidgetConfig {
   showPoweredBy?: boolean
   openOnKey?: string
   openAfterMs?: number
+  templateId?: string
+  stylePreset?: WidgetStylePreset
+  headerArt?: WidgetHeaderArt
+  headerArtUrl?: string
+  customFields?: WidgetCustomField[]
 }
 
 export interface WidgetConfig extends SavedWidgetConfig {
@@ -155,6 +167,9 @@ const MIME_TYPE_RE = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i
 const EMBED_MODES: readonly EmbedMode[] = ['modal', 'inline', 'trigger']
 const POSITIONS: readonly WidgetPosition[] = ['bottom-right', 'bottom-left', 'top-right', 'top-left']
 const CAPTCHA_PROVIDERS: readonly CaptchaProvider[] = ['turnstile', 'hcaptcha']
+const STYLE_PRESETS: readonly WidgetStylePreset[] = ['sharp', 'rounded', 'minimal', 'dark']
+const HEADER_ARTS: readonly WidgetHeaderArt[] = ['none', 'mascot', 'terminal', 'bug-radar', 'spark', 'roadmap', 'custom']
+const CUSTOM_FIELD_TYPES: readonly WidgetCustomFieldType[] = ['text', 'select', 'checkbox']
 const REMOTE_CONFIG_CACHE_PREFIX = 'feedbacks:widget-config:'
 const FEEDBACK_MODULE_CACHE_PREFIX = 'feedbacks:feedback-enabled:'
 const PUBLIC_WIDGET_CONFIG_KEYS = new Set<keyof PublicWidgetConfig>([
@@ -195,6 +210,11 @@ const PUBLIC_WIDGET_CONFIG_KEYS = new Set<keyof PublicWidgetConfig>([
   'showPoweredBy',
   'openOnKey',
   'openAfterMs',
+  'templateId',
+  'stylePreset',
+  'headerArt',
+  'headerArtUrl',
+  'customFields',
 ])
 
 function sanitizeSuffix(projectKey: string): string {
@@ -285,6 +305,49 @@ function normalizeCaptchaProvider(value?: string): CaptchaProvider | undefined {
   return CAPTCHA_PROVIDERS.includes(value as CaptchaProvider) ? (value as CaptchaProvider) : undefined
 }
 
+function normalizeStylePreset(value?: string): WidgetStylePreset | undefined {
+  return STYLE_PRESETS.includes(value as WidgetStylePreset) ? (value as WidgetStylePreset) : undefined
+}
+
+function normalizeHeaderArt(value?: string): WidgetHeaderArt | undefined {
+  return HEADER_ARTS.includes(value as WidgetHeaderArt) ? (value as WidgetHeaderArt) : undefined
+}
+
+function sanitizeCustomFields(value: unknown): WidgetCustomField[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const out: WidgetCustomField[] = []
+  const seen = new Set<string>()
+  for (const raw of value) {
+    if (out.length >= 3) break
+    if (!raw || typeof raw !== 'object') continue
+    const item = raw as Record<string, unknown>
+    const label = sanitizeText(item.label, 60)
+    if (!label) continue
+    const rawId = sanitizeText(item.id, 32)?.replace(/[^a-z0-9_-]/gi, '').toLowerCase()
+    const id = rawId || `field_${out.length + 1}`
+    if (seen.has(id)) continue
+    seen.add(id)
+    const type: WidgetCustomFieldType = CUSTOM_FIELD_TYPES.includes(item.type as WidgetCustomFieldType)
+      ? (item.type as WidgetCustomFieldType)
+      : 'text'
+    const field: WidgetCustomField = { id, label, type }
+    const placeholder = sanitizeText(item.placeholder, 100)
+    if (placeholder) field.placeholder = placeholder
+    if (typeof item.required === 'boolean') field.required = item.required
+    if (type === 'select' && Array.isArray(item.options)) {
+      const options = item.options
+        .filter((o): o is string => typeof o === 'string')
+        .map((o) => o.trim().slice(0, 60))
+        .filter(Boolean)
+        .slice(0, 8)
+      if (options.length > 0) field.options = options
+      else field.type = 'text'
+    }
+    out.push(field)
+  }
+  return out.length > 0 ? out : undefined
+}
+
 export function sanitizeSavedWidgetConfig(
   input: SavedWidgetConfig | null | undefined,
   options: { projectKey?: string; appOrigin?: string } = {},
@@ -340,6 +403,15 @@ export function sanitizeSavedWidgetConfig(
     showPoweredBy: sanitizeBoolean(input.showPoweredBy),
     openOnKey: sanitizeText(input.openOnKey, 32),
     openAfterMs: clampNumber(input.openAfterMs, 0, 600000, { round: true }),
+    templateId: sanitizeText(input.templateId, 48),
+    stylePreset: normalizeStylePreset(input.stylePreset),
+    headerArt: normalizeHeaderArt(input.headerArt),
+    headerArtUrl: sanitizeUrl(input.headerArtUrl),
+    customFields: sanitizeCustomFields(input.customFields),
+  }
+
+  if (sanitized.headerArt !== 'custom') {
+    delete sanitized.headerArtUrl
   }
 
   if (!sanitized.requireCaptcha) {

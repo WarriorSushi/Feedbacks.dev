@@ -229,18 +229,111 @@ export async function saveIntegrationSecret(
   return destinationHint
 }
 
+const CLOSED_LOOP_ENDPOINT_IDS = {
+  github: 'closed_loop_github',
+  linear: 'closed_loop_linear',
+} as const
+
+export type ClosedLoopProvider = keyof typeof CLOSED_LOOP_ENDPOINT_IDS
+
 export async function removeStaleIntegrationSecrets(
   admin: SupabaseClient<Database>,
   projectId: string,
   activeEndpointIds: string[],
 ) {
-  let query = admin
+  const protectedIds = [...activeEndpointIds, CLOSED_LOOP_ENDPOINT_IDS.github, CLOSED_LOOP_ENDPOINT_IDS.linear]
+  const query = admin
     .from('project_integration_secrets')
     .delete()
     .eq('project_id', projectId)
+    .not('endpoint_id', 'in', `(${protectedIds.join(',')})`)
 
-  if (activeEndpointIds.length > 0) query = query.not('endpoint_id', 'in', `(${activeEndpointIds.join(',')})`)
   const { error } = await query
+  if (error) throw new Error(error.message)
+}
+
+export async function saveClosedLoopWebhookSecret(
+  admin: SupabaseClient<Database>,
+  projectId: string,
+  provider: ClosedLoopProvider,
+  signingSecret: string,
+): Promise<{ lastFour: string }> {
+  const clean = signingSecret.trim()
+  if (clean.length < 16 || clean.length > 256) {
+    throw new Error('Webhook signing secret must be 16 to 256 characters.')
+  }
+  const encrypted = encryptSecret({ signingSecret: clean })
+  const lastFour = clean.slice(-4)
+  const { error } = await admin
+    .from('project_integration_secrets')
+    .upsert({
+      project_id: projectId,
+      endpoint_id: CLOSED_LOOP_ENDPOINT_IDS[provider],
+      kind: provider === 'github' ? 'github' : 'generic',
+      ...encrypted,
+      destination_hint: `${provider} ••••${lastFour}`,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'project_id,endpoint_id' })
+
+  if (error) throw new Error(error.message)
+  return { lastFour }
+}
+
+export async function loadClosedLoopWebhookSecret(
+  admin: SupabaseClient<Database>,
+  projectId: string,
+  provider: ClosedLoopProvider,
+): Promise<string | null> {
+  const { data, error } = await admin
+    .from('project_integration_secrets')
+    .select('endpoint_id, kind, ciphertext, initialization_vector, auth_tag, key_version, destination_hint')
+    .eq('project_id', projectId)
+    .eq('endpoint_id', CLOSED_LOOP_ENDPOINT_IDS[provider])
+    .maybeSingle()
+
+  if (error || !data) return null
+  try {
+    const decrypted = decryptSecret(data as StoredIntegrationSecret)
+    return decrypted.signingSecret || null
+  } catch {
+    return null
+  }
+}
+
+export async function getClosedLoopSecretStatuses(
+  admin: SupabaseClient<Database>,
+  projectId: string,
+): Promise<Record<ClosedLoopProvider, { configured: boolean; hint: string | null }>> {
+  const { data } = await admin
+    .from('project_integration_secrets')
+    .select('endpoint_id, destination_hint')
+    .eq('project_id', projectId)
+    .in('endpoint_id', [CLOSED_LOOP_ENDPOINT_IDS.github, CLOSED_LOOP_ENDPOINT_IDS.linear])
+
+  const map = new Map((data || []).map((row) => [row.endpoint_id, row.destination_hint]))
+  return {
+    github: {
+      configured: map.has(CLOSED_LOOP_ENDPOINT_IDS.github),
+      hint: map.get(CLOSED_LOOP_ENDPOINT_IDS.github) || null,
+    },
+    linear: {
+      configured: map.has(CLOSED_LOOP_ENDPOINT_IDS.linear),
+      hint: map.get(CLOSED_LOOP_ENDPOINT_IDS.linear) || null,
+    },
+  }
+}
+
+export async function deleteClosedLoopWebhookSecret(
+  admin: SupabaseClient<Database>,
+  projectId: string,
+  provider: ClosedLoopProvider,
+): Promise<void> {
+  const { error } = await admin
+    .from('project_integration_secrets')
+    .delete()
+    .eq('project_id', projectId)
+    .eq('endpoint_id', CLOSED_LOOP_ENDPOINT_IDS[provider])
+
   if (error) throw new Error(error.message)
 }
 

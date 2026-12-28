@@ -13,6 +13,7 @@ import { readJsonBody } from '@/lib/api-request'
 import { normalizeProjectDomain } from '@/lib/project-input'
 import { recordMarketingConversion } from '@/lib/marketing'
 import { createProjectWithAtomicQuota } from '@/lib/atomic-quota-writes'
+import { getFormTemplate, sanitizeSavedWidgetConfig } from '@feedbacks/shared'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const SAFE_PROJECT_SELECT = 'id,owner_user_id,name,api_key_last_four,domain,webhooks,settings,environment,test_namespace,expires_at,quarantined_at,plan_frozen_at,plan_freeze_reason,created_at,updated_at'
@@ -47,6 +48,7 @@ export async function POST(request: NextRequest) {
       name?: string
       domain?: string
       icon?: string
+      templateId?: string
       createPrivateKey?: boolean
       creationRequestId?: string
     }>(request)
@@ -107,6 +109,12 @@ export async function POST(request: NextRequest) {
     const rawApiKey = createPrivateKey ? generateProjectApiKey() : null
     const apiKeyHash = rawApiKey ? await hashProjectApiKey(rawApiKey) : null
 
+    const chosenTemplate = getFormTemplate(body.templateId)
+    const initialSettings: Record<string, unknown> = {
+      icon,
+      ...(chosenTemplate ? { widget_config: sanitizeSavedWidgetConfig(chosenTemplate.config) } : {}),
+    }
+
     const now = new Date().toISOString()
     const project = {
       id: crypto.randomUUID(),
@@ -118,7 +126,7 @@ export async function POST(request: NextRequest) {
       api_key_last_four: rawApiKey ? getProjectApiKeyLastFour(rawApiKey) : null,
       domain,
       webhooks: {},
-      settings: { icon },
+      settings: initialSettings,
       created_at: now,
       updated_at: now,
       environment: isE2ERequest ? 'e2e' : 'production',

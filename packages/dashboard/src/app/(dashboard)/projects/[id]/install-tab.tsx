@@ -17,7 +17,8 @@ import { Button } from '@/components/ui/button'
 import { CodeSnippet } from '@/components/code-snippet'
 import { Badge } from '@/components/ui/badge'
 import { PageHeader, SectionPanel } from '@/components/ui/workspace-shell'
-import { ArrowRight, Bot, CheckCircle2, KeyRound, Loader2, RefreshCw, XCircle } from 'lucide-react'
+import { ArrowRight, Bot, CheckCircle2, KeyRound, Loader2, RefreshCw, Smartphone, XCircle } from 'lucide-react'
+import { buildMobileStackGuides, type MobileStackId } from '@/lib/mobile-snippets'
 
 interface InstallTabProps {
   project: Project
@@ -44,7 +45,14 @@ export function InstallTab({
   const [setupPacketError, setSetupPacketError] = React.useState<string | null>(null)
   const [setupTokens, setSetupTokens] = React.useState<SetupTokenStatus[]>([])
   const [activePlatform, setActivePlatform] = React.useState<InstallPlatform>('website')
+  const [activeMobileStack, setActiveMobileStack] = React.useState<MobileStackId>('react-native')
   const [hasCopiedSnippet, setHasCopiedSnippet] = React.useState(false)
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return
+    const p = new URLSearchParams(window.location.search).get('platform')
+    if (p === 'mobile') setActivePlatform('mobile')
+  }, [])
   const appOrigin = publicEnv.NEXT_PUBLIC_APP_ORIGIN
   const savedConfig = React.useMemo(
     () => project.settings?.widget_config || {},
@@ -282,18 +290,23 @@ export function FeedbacksWidgetScript() {
     },
     {
       id: 'mobile',
-      label: 'Mobile app',
-      title: 'Native mobile guidance',
-      body: 'The browser script does not run inside native iOS, Android, React Native, or Flutter screens.',
+      label: 'Mobile (iOS / Android)',
+      title: 'Native Mobile App SDKs & Sheets',
+      body: 'Drop-in lightweight clients + native feedback sheets for React Native / Expo, Flutter, iOS (SwiftUI), and Android (Jetpack Compose) using your publishable project key.',
       code: null,
       language: 'text',
-      placement: 'Use a WebView only for web content. For native screens, use the REST API or wait for a native SDK.',
-      expected: 'No browser widget appears in native UI unless the app is rendering web content in a WebView.',
+      placement: 'Copy the client helper & sheet into your mobile repo, or paste the 1-click AI Install Prompt into Cursor / Claude Code / Antigravity.',
+      expected: 'Submissions arrive in your inbox with platform, device model, OS version, app version/build, and customer MRR attached.',
     },
   ]
+  const mobileGuides = React.useMemo(
+    () => buildMobileStackGuides(projectKey, feedbackApiUrl),
+    [feedbackApiUrl, projectKey],
+  )
+  const selectedMobileGuide = mobileGuides.find((g) => g.id === activeMobileStack) || mobileGuides[0]
   const selectedTarget = installTargets.find((target) => target.id === activePlatform) || installTargets[0]
-  const primaryTargets = installTargets.filter((target) => ['website', 'react', 'next', 'vue'].includes(target.id))
-  const secondaryTargets = installTargets.filter((target) => !['website', 'react', 'next', 'vue'].includes(target.id))
+  const primaryTargets = installTargets.filter((target) => ['website', 'react', 'next', 'vue', 'mobile'].includes(target.id))
+  const secondaryTargets = installTargets.filter((target) => !['website', 'react', 'next', 'vue', 'mobile'].includes(target.id))
 
   return (
     <div className="space-y-6" data-tour="install-workspace">
@@ -351,7 +364,44 @@ export function FeedbacksWidgetScript() {
           </details>
         </div>
 
-        {selectedTarget.code ? (
+        {selectedTarget.id === 'mobile' ? (
+          <div data-tour="install-code" className="space-y-4">
+            <div className="flex flex-wrap items-center gap-1.5 border border-border bg-surface-soft p-1.5" role="group" aria-label="Mobile framework">
+              {mobileGuides.map((guide) => (
+                <button
+                  key={guide.id}
+                  type="button"
+                  aria-pressed={activeMobileStack === guide.id}
+                  onClick={() => setActiveMobileStack(guide.id)}
+                  className={`inline-flex min-h-8 items-center gap-1.5 px-3 text-xs font-medium transition-colors ${
+                    activeMobileStack === guide.id
+                      ? 'border border-foreground bg-foreground text-background'
+                      : 'border border-transparent text-muted-foreground hover:bg-lapis-soft hover:text-foreground'
+                  }`}
+                >
+                  <Smartphone className="h-3.5 w-3.5" />
+                  {guide.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs leading-5 text-muted-foreground">{selectedMobileGuide.subtitle}</p>
+            <CodeSnippet
+              tabs={[
+                { label: selectedMobileGuide.clientFile, code: selectedMobileGuide.clientCode, language: selectedMobileGuide.clientLanguage },
+                { label: selectedMobileGuide.sheetFile, code: selectedMobileGuide.sheetCode, language: selectedMobileGuide.sheetLanguage },
+                { label: 'AI Install Prompt', code: selectedMobileGuide.aiPrompt, language: 'text' },
+              ]}
+              onCopied={() => {
+                setHasCopiedSnippet(true)
+                void fetch(`/api/projects/${project.id}/activation`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ event: 'install_code_copied' }),
+                }).catch(() => undefined)
+              }}
+            />
+          </div>
+        ) : selectedTarget.code ? (
           <div data-tour="install-code" className="space-y-4">
             {selectedTarget.packageCommand && (
               <div>

@@ -116,7 +116,7 @@ export default function TermsPage() {
           <h2>12. Contact</h2>
           <p>
             For billing, account, privacy, or support questions, contact us at{' '}
-            <a href="mailto:pashaseenainc@gmail.com" className="underline">pashaseenainc@gmail.com</a>.
+            <span className="font-mono text-sm">pashaseenainc [at] gmail [dot] com</span>.
           </p>
         </div>
       </div>

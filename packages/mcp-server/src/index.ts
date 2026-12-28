@@ -484,6 +484,46 @@ server.tool(
   }),
 )
 
+server.tool(
+  'list_form_templates',
+  'List curated feedback form templates, visual style presets, header artwork options, and custom field schemas',
+  {},
+  async () => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('list_form_templates', {}) }],
+  }),
+)
+
+server.tool(
+  'configure_feedback_form',
+  'Remotely apply a curated form template, visual style preset, header artwork, custom copy, colors, and custom fields',
+  {
+    template_id: z.string().optional(),
+    style_preset: z.enum(['sharp', 'rounded', 'minimal', 'dark']).optional(),
+    header_art: z.enum(['none', 'mascot', 'terminal', 'bug-radar', 'spark', 'roadmap', 'custom']).optional(),
+    header_art_url: z.string().optional(),
+    primary_color: z.string().optional(),
+    button_text: z.string().optional(),
+    form_title: z.string().optional(),
+    form_subtitle: z.string().optional(),
+    message_placeholder: z.string().optional(),
+    enable_screenshot: z.boolean().optional(),
+    enable_rating: z.boolean().optional(),
+    enable_type: z.boolean().optional(),
+    require_email: z.boolean().optional(),
+    custom_fields: z.array(z.object({
+      id: z.string().optional(),
+      label: z.string(),
+      type: z.enum(['text', 'select', 'checkbox']),
+      placeholder: z.string().optional(),
+      options: z.array(z.string()).optional(),
+      required: z.boolean().optional(),
+    })).max(3).optional(),
+  },
+  async (params) => ({
+    content: [{ type: 'text' as const, text: await remoteMcpCall('configure_feedback_form', params) }],
+  }),
+)
+
 async function main() {
   const transport = new StdioServerTransport()
   await server.connect(transport)

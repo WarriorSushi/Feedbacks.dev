@@ -1,0 +1,246 @@
+'use client'
+
+import * as React from 'react'
+import { Check, Copy, GitMerge, KeyRound, Loader2, Trash2 } from 'lucide-react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { toast } from '@/hooks/use-toast'
+
+type Provider = 'github' | 'linear'
+
+interface ProviderState {
+  configured: boolean
+  hint: string | null
+  webhookUrl: string
+}
+
+export function ClosedLoopSecretsCard({ projectId }: { projectId: string }) {
+  const [status, setStatus] = React.useState<Record<Provider, ProviderState> | null>(null)
+  const [loading, setLoading] = React.useState(true)
+  const [busy, setBusy] = React.useState<Provider | null>(null)
+  const [secretInput, setSecretInput] = React.useState<Record<Provider, string>>({ github: '', linear: '' })
+  const [revealedSecret, setRevealedSecret] = React.useState<{ provider: Provider; value: string } | null>(null)
+  const [copiedUrl, setCopiedUrl] = React.useState<string | null>(null)
+
+  const load = React.useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/projects/${projectId}/closed-loop-secrets`, { cache: 'no-store' })
+      if (!res.ok) return
+      const data = await res.json() as Record<Provider, ProviderState>
+      setStatus(data)
+    } finally {
+      setLoading(false)
+    }
+  }, [projectId])
+
+  React.useEffect(() => {
+    void load()
+  }, [load])
+
+  const saveSecret = async (provider: Provider, generate: boolean) => {
+    setBusy(provider)
+    try {
+      const res = await fetch(`/api/projects/${projectId}/closed-loop-secrets`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(generate ? { provider, generate: true } : { provider, secret: secretInput[provider] }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to save webhook secret')
+      if (data.generatedSecret) {
+        setRevealedSecret({ provider, value: data.generatedSecret })
+      }
+      setSecretInput((prev) => ({ ...prev, [provider]: '' }))
+      await load()
+      toast({
+        title: `${provider === 'github' ? 'GitHub' : 'Linear'} closed-loop secret saved`,
+        description: data.generatedSecret
+          ? 'Copy the generated signing secret below and paste it into your repo or Linear webhook settings.'
+          : 'Your custom webhook signing secret is now stored encrypted at rest.',
+      })
+    } catch (err) {
+      toast({
+        title: 'Could not save secret',
+        description: err instanceof Error ? err.message : 'Try again.',
+        variant: 'destructive',
+      })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const removeSecret = async (provider: Provider) => {
+    setBusy(provider)
+    try {
+      const res = await fetch(`/api/projects/${projectId}/closed-loop-secrets`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider }),
+      })
+      if (!res.ok) throw new Error('Failed to remove secret')
+      if (revealedSecret?.provider === provider) setRevealedSecret(null)
+      await load()
+      toast({ title: `${provider === 'github' ? 'GitHub' : 'Linear'} closed-loop webhook disabled` })
+    } catch (err) {
+      toast({
+        title: 'Could not remove secret',
+        description: err instanceof Error ? err.message : 'Try again.',
+        variant: 'destructive',
+      })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const copyText = async (value: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopiedUrl(key)
+      window.setTimeout(() => setCopiedUrl((curr) => (curr === key ? null : curr)), 1600)
+    } catch {
+      // Clipboard unavailable.
+    }
+  }
+
+  const providers: Array<{ id: Provider; title: string; steps: string }> = [
+    {
+      id: 'github',
+      title: 'GitHub Issues Auto-Ship',
+      steps: 'In your GitHub repo -> Settings -> Webhooks -> Add webhook -> Payload URL below, Content type application/json, subscribe to "Issues", and paste the secret.',
+    },
+    {
+      id: 'linear',
+      title: 'Linear Auto-Ship',
+      steps: 'In your Linear workspace -> Settings -> API -> Webhooks -> New webhook -> URL below, enable "Issues", and paste the Linear signing secret here.',
+    },
+  ]
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <GitMerge className="h-4 w-4 text-lapis" />
+              Two-Way Closed-Loop Auto-Ship (Bring Your Own GitHub / Linear)
+            </CardTitle>
+            <CardDescription className="mt-1">
+              Connect your own GitHub repo or Linear team with a per-project signing secret. Closing a linked issue automatically marks the signal Shipped, drafts a Changelog note, and notifies requesters.
+            </CardDescription>
+          </div>
+          <Badge variant="outline">AES-256-GCM encrypted</Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {loading && !status ? (
+          <div className="flex items-center gap-2 py-4 text-xs text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading project webhook endpoints...
+          </div>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {providers.map(({ id, title, steps }) => {
+              const info = status?.[id]
+              const isBusy = busy === id
+              const url = info?.webhookUrl || `https://app.feedbacks.dev/api/webhooks/${id}/${projectId}`
+              return (
+                <div key={id} className="space-y-3 border border-border bg-surface-raised/40 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-foreground">{title}</p>
+                    <Badge variant={info?.configured ? 'default' : 'secondary'}>
+                      {info?.configured ? 'Configured' : 'Not configured'}
+                    </Badge>
+                  </div>
+                  <p className="text-xs leading-5 text-muted-foreground">{steps}</p>
+
+                  <div className="space-y-1">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
+                      Project Webhook URL
+                    </p>
+                    <div className="flex items-center gap-2 border border-border bg-surface-code px-2.5 py-1.5 text-surface-code-foreground">
+                      <code className="min-w-0 flex-1 truncate font-mono text-[11px]">{url}</code>
+                      <button
+                        type="button"
+                        onClick={() => void copyText(url, `url-${id}`)}
+                        className="inline-flex h-6 shrink-0 items-center gap-1 border border-white/15 bg-white/10 px-2 text-[11px] text-white hover:bg-white/20"
+                      >
+                        {copiedUrl === `url-${id}` ? <Check className="h-3 w-3 text-live" /> : <Copy className="h-3 w-3" />}
+                        {copiedUrl === `url-${id}` ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {revealedSecret?.provider === id && (
+                    <div className="space-y-1 border border-lapis/40 bg-lapis-soft/50 p-2.5">
+                      <p className="font-mono text-[10px] font-semibold uppercase text-lapis">
+                        Copy signing secret now (shown once)
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <code className="min-w-0 flex-1 break-all font-mono text-[11px] text-foreground">
+                          {revealedSecret.value}
+                        </code>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void copyText(revealedSecret.value, `sec-${id}`)}
+                          className="h-7 shrink-0 text-xs"
+                        >
+                          {copiedUrl === `sec-${id}` ? 'Copied' : 'Copy'}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      type="password"
+                      value={secretInput[id]}
+                      onChange={(e) => setSecretInput((prev) => ({ ...prev, [id]: e.target.value }))}
+                      placeholder={info?.configured ? `Replace secret (${info.hint || 'configured'})` : 'Paste your signing secret (16+ chars)'}
+                      className="h-9 min-w-[180px] flex-1 text-xs"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isBusy || secretInput[id].trim().length < 16}
+                      onClick={() => void saveSecret(id, false)}
+                    >
+                      {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save secret'}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isBusy}
+                      onClick={() => void saveSecret(id, true)}
+                      className="gap-1.5"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      Generate
+                    </Button>
+                    {info?.configured && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={isBusy}
+                        onClick={() => void removeSecret(id)}
+                        className="text-destructive hover:text-destructive"
+                        aria-label={`Disable ${title}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

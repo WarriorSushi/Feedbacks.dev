@@ -10,10 +10,10 @@ import { ProActivationCelebration } from '@/components/pro-activation-celebratio
 import { getProActivationKey, hasActivePro } from '@/lib/pro-activation'
 import { FeedbacksWidgetScript } from '@/components/feedbacks-widget-script'
 import { CommandPalette } from '@/components/command-palette'
-import { DashboardTopbar } from '@/components/dashboard-topbar'
 import { ConsoleAnnouncementBar } from '@/components/console-announcement-bar'
-import { ConsoleFloatingFeedbackButton } from '@/components/console-floating-feedback-button'
+import { ConsoleWorkspaceShell } from '@/components/console-workspace-shell'
 import { getCurrentUserBillingSummary } from '@/lib/billing'
+import { publicEnv } from '@/lib/public-env'
 
 export default async function DashboardLayout({
   children,
@@ -135,20 +135,18 @@ export default async function DashboardLayout({
             feedbackOpen: isEarlyAdopterFeedbackOpen(effectiveEarlyAdopterMembership),
           } : null}
         />
-        <main className="min-h-0 flex-1 overflow-y-auto bg-surface-canvas pb-[env(safe-area-inset-bottom,0px)]">
-          <DashboardTopbar
-            projectId={currentProjectId || projects?.[0]?.id}
-            projectName={
-              projects?.find((project) => project.id === (currentProjectId || projects?.[0]?.id))?.name
-            }
-          />
-          <div className="workspace-route-enter mx-auto w-full max-w-[1280px] px-4 py-6 pb-20 sm:px-6 md:px-8 md:py-7">
-            {children}
-            <FeedbacksWidgetScript />
-          </div>
-        </main>
+        <ConsoleWorkspaceShell
+          projectId={currentProjectId || projects?.[0]?.id}
+          projectName={
+            projects?.find((project) => project.id === (currentProjectId || projects?.[0]?.id))?.name
+          }
+          boardSlug={boardSlugs[currentProjectId || projects?.[0]?.id || '']}
+          appOrigin={publicEnv.NEXT_PUBLIC_APP_ORIGIN}
+        >
+          {children}
+          <FeedbacksWidgetScript />
+        </ConsoleWorkspaceShell>
       </div>
-      <ConsoleFloatingFeedbackButton />
       <ProductTour
         initialOpen={requiredEarlyAdopterOnboarding || shouldOfferStandardOnboarding}
         required={requiredEarlyAdopterOnboarding}

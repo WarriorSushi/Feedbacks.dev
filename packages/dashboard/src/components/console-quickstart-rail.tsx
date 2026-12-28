@@ -34,9 +34,9 @@ export function ConsoleQuickstartRail({
     `  ${mcpUrl} \\`,
     `  --header "Authorization: Bearer fb_live_YOUR_KEY"`,
     '',
-    '# Tools available (21):',
+    '# Tools available (23):',
     '# list_top_signals, get_agent_fix_packet,',
-    '# check_known_issues, mark_shipped_and_notify',
+    '# configure_feedback_form, mark_shipped_and_notify',
   ].join('\n')
 
   const handleCopy = async () => {
@@ -51,7 +51,7 @@ export function ConsoleQuickstartRail({
 
   return (
     <aside className="space-y-5">
-      {/* Elevated Quickstart Card */}
+      {/* Elevated Quickstart Card with non-overlapping header Copy bar */}
       <div className="border border-border bg-card shadow-[var(--shadow-card)]">
         <div className="flex items-baseline justify-between gap-2 border-b border-border px-5 py-4">
           <h2 className="text-base font-medium tracking-[-0.02em] text-foreground">Quickstart</h2>
@@ -65,20 +65,23 @@ export function ConsoleQuickstartRail({
         </div>
 
         <div className="p-4">
-          <div className="relative overflow-hidden border border-border bg-surface-code text-surface-code-foreground">
-            <pre className="max-h-[210px] overflow-y-auto p-3.5 pb-12 font-mono text-[11px] leading-[1.6] text-surface-code-foreground whitespace-pre-wrap break-words">
-              {agentPrompt}
-            </pre>
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-end bg-gradient-to-t from-[#171717] via-[#171717]/90 to-transparent p-2.5">
+          <div className="overflow-hidden border border-border bg-surface-code text-surface-code-foreground">
+            <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#222224] px-3 py-2">
+              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-300">
+                REMOTE MCP · 23 TOOLS
+              </span>
               <button
                 type="button"
                 onClick={() => void handleCopy()}
-                className="pointer-events-auto inline-flex h-7 items-center gap-1.5 border border-white/15 bg-white px-2.5 text-[11px] font-medium text-black transition-all hover:bg-flamingo hover:border-flamingo active:scale-[0.97]"
+                className="inline-flex h-6 items-center gap-1.5 border border-white/15 bg-white px-2.5 text-[11px] font-medium text-black transition-all hover:border-flamingo hover:bg-flamingo active:scale-[0.97]"
               >
                 {copied ? <Check className="h-3 w-3 text-live" /> : <Copy className="h-3 w-3" />}
                 {copied ? 'Copied' : 'Copy prompt'}
               </button>
             </div>
+            <pre className="max-h-[220px] overflow-y-auto p-3.5 font-mono text-[11px] leading-[1.6] text-surface-code-foreground whitespace-pre-wrap break-words">
+              {agentPrompt}
+            </pre>
           </div>
 
           <div className="mt-3 flex items-center justify-between text-xs">
@@ -92,7 +95,7 @@ export function ConsoleQuickstartRail({
               llms.txt
             </a>
             <Link href={installHref} className="font-medium text-lapis hover:underline">
-              Widget snippet
+              Web &amp; Mobile SDK
             </Link>
           </div>
         </div>
