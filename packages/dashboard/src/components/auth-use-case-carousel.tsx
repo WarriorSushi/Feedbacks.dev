@@ -181,14 +181,14 @@ export function AuthUseCaseCarousel({
               className={cn(
                 'auth-carousel-dot relative h-1.5 overflow-hidden rounded-full',
                 activeIndex === index
-                  ? 'w-9 bg-primary/20'
-                  : 'w-3 bg-foreground/20 hover:bg-foreground/40',
+                  ? 'w-9 bg-white/25'
+                  : 'w-3 bg-white/20 hover:bg-white/40',
               )}
             >
               {activeIndex === index && (
                 <span
                   key={`${activeIndex}-${rotationEnabled}`}
-                  className="auth-carousel-dot-progress absolute inset-y-0 left-0 w-full origin-left bg-primary"
+                  className="auth-carousel-dot-progress absolute inset-y-0 left-0 w-full origin-left bg-flamingo"
                   style={{ animationPlayState: rotating ? 'running' : 'paused' }}
                 />
               )}
@@ -207,25 +207,25 @@ export function AuthUseCaseCarousel({
                 ? 'Stop automatic story rotation'
                 : 'Start automatic story rotation'}
             title={reducedMotion ? 'Motion reduced' : rotationEnabled ? 'Pause stories' : 'Play stories'}
-            className="auth-rotation-control inline-flex h-9 w-9 items-center justify-center rounded-md border bg-background/70 text-foreground disabled:cursor-default disabled:opacity-50"
+            className="auth-rotation-control inline-flex h-8 w-8 items-center justify-center border border-white/15 bg-white/5 text-white/85 transition-colors hover:bg-white/15 disabled:cursor-default disabled:opacity-50"
           >
-            {rotationEnabled && !reducedMotion ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+            {rotationEnabled && !reducedMotion ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
           </button>
           <button
             type="button"
             onClick={showPrevious}
             aria-label="Show previous use case"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-background/70 text-foreground transition-colors hover:bg-accent"
+            className="inline-flex h-8 w-8 items-center justify-center border border-white/15 bg-white/5 text-white/85 transition-colors hover:bg-white/15"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={showNext}
             aria-label="Show next use case"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-background/70 text-foreground transition-colors hover:bg-accent"
+            className="inline-flex h-8 w-8 items-center justify-center border border-white/15 bg-white/5 text-white/85 transition-colors hover:bg-white/15"
           >
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>

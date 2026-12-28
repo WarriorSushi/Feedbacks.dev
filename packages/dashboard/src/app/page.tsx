@@ -10,6 +10,7 @@ import { AuthenticatedRedirect } from './authenticated-redirect'
 import { BrandWordmark } from '@/components/brand-wordmark'
 import { LandingMobileMenu } from '@/components/landing-mobile-menu'
 import { LandingScrollHeader } from '@/components/landing-scroll-header'
+import { LandingRetroPreloader } from '@/components/landing-retro-preloader'
 import { LandingYcHero } from '@/components/landing-yc-hero'
 import { LandingCannyCalculator } from '@/components/landing-canny-calculator'
 import { PrivacyChoicesButton } from '@/components/privacy-choices-button'
@@ -170,6 +171,7 @@ export default function LandingPage() {
       </LandingScrollHeader>
 
       <main>
+        <LandingRetroPreloader />
         {/* V3 Hero + Interactive Flamingo Retro-OS Desktop */}
         <LandingYcHero authHref={authHref} />
 

@@ -1,8 +1,6 @@
 import '@/lib/env' // validate env vars at startup
 import type { Metadata } from 'next'
-import { GeistMono } from 'geist/font/mono'
-import { GeistSans } from 'geist/font/sans'
-import { Archivo, JetBrains_Mono } from 'next/font/google'
+import { Inter, Silkscreen, Space_Grotesk, Space_Mono } from 'next/font/google'
 import { headers } from 'next/headers'
 import { cookies } from 'next/headers'
 import './globals.css'
@@ -15,16 +13,30 @@ import { MarketingMeasurement } from '@/components/marketing-measurement'
 import { Suspense } from 'react'
 import { APPEARANCE_COOKIE_NAME, normalizeAppearanceTheme } from '@/lib/appearance'
 
-const archivo = Archivo({
-  weight: ['500', '600', '700'],
+const inter = Inter({
   subsets: ['latin'],
-  variable: '--font-display',
+  variable: '--font-inter',
+  display: 'swap',
 })
 
-const jetbrainsMono = JetBrains_Mono({
-  weight: ['400', '500', '600', '700'],
+const spaceGrotesk = Space_Grotesk({
   subsets: ['latin'],
-  variable: '--font-jetbrains-mono',
+  variable: '--font-space-grotesk',
+  display: 'swap',
+})
+
+const spaceMono = Space_Mono({
+  weight: ['400', '700'],
+  subsets: ['latin'],
+  variable: '--font-space-mono',
+  display: 'swap',
+})
+
+const silkscreen = Silkscreen({
+  weight: ['400', '700'],
+  subsets: ['latin'],
+  variable: '--font-pixel',
+  display: 'swap',
 })
 
 export const metadata: Metadata = {
@@ -83,7 +95,7 @@ export default async function RootLayout({
           />
         ) : null}
       </head>
-      <body className={`${GeistSans.className} ${GeistSans.variable} ${GeistMono.variable} ${archivo.variable} ${jetbrainsMono.variable}`}>
+      <body className={`${inter.className} ${inter.variable} ${spaceGrotesk.variable} ${spaceMono.variable} ${silkscreen.variable}`}>
         <ThemeProvider
           attribute="class"
           defaultTheme="light"

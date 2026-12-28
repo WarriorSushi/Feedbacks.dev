@@ -1,0 +1,59 @@
+'use client'
+
+import * as React from 'react'
+import Link from 'next/link'
+import { X } from 'lucide-react'
+
+const DISMISS_KEY = 'fb_console_announcement_v22_dismissed'
+
+export function ConsoleAnnouncementBar({ projectId }: { projectId?: string }) {
+  const [dismissed, setDismissed] = React.useState(true)
+
+  React.useEffect(() => {
+    try {
+      setDismissed(window.localStorage.getItem(DISMISS_KEY) === '1')
+    } catch {
+      setDismissed(false)
+    }
+  }, [])
+
+  if (dismissed) return null
+
+  const mcpHref = projectId ? `/projects/${encodeURIComponent(projectId)}/api` : '/signals'
+
+  return (
+    <div
+      role="region"
+      aria-label="Announcement"
+      className="relative flex min-h-9 w-full shrink-0 items-center justify-center border-b border-border bg-flamingo/30 px-10 py-1.5 text-center text-xs text-foreground dark:bg-rose/25"
+    >
+      <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 leading-snug">
+        <span className="font-medium">Remote MCP (21 tools) &amp; Flight-Recorder Widget are live.</span>
+        <span className="text-foreground/75">
+          Test live tool calls in the Playground or connect Claude Code &amp; Cursor.
+        </span>
+        <Link
+          href={mcpHref}
+          className="font-medium text-lapis underline-offset-4 hover:underline"
+        >
+          Open MCP Hub
+        </Link>
+      </p>
+      <button
+        type="button"
+        onClick={() => {
+          setDismissed(true)
+          try {
+            window.localStorage.setItem(DISMISS_KEY, '1')
+          } catch {
+            // Ignore storage errors.
+          }
+        }}
+        aria-label="Dismiss announcement"
+        className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center text-foreground/65 transition-colors hover:bg-foreground/10 hover:text-foreground"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  )
+}

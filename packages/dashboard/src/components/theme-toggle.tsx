@@ -16,12 +16,13 @@ interface ThemeToggleProps {
   collapsed?: boolean
   className?: string
   landing?: boolean
+  showLabels?: boolean
 }
 
 const APPEARANCE_OPTIONS = [
   { value: 'light', label: 'Light', icon: Sun },
   { value: 'dark', label: 'Dark', icon: Moon },
-  { value: 'system', label: 'Device', icon: Laptop },
+  { value: 'system', label: 'System', icon: Laptop },
 ] as const
 
 function getMaxRadius(x: number, y: number) {
@@ -31,7 +32,7 @@ function getMaxRadius(x: number, y: number) {
   ) + 96
 }
 
-export function ThemeToggle({ collapsed = false, className, landing = false }: ThemeToggleProps) {
+export function ThemeToggle({ collapsed = false, className, landing = false, showLabels = false }: ThemeToggleProps) {
   const { theme, resolvedTheme, setTheme } = useTheme()
   const [mounted, setMounted] = React.useState(false)
 
@@ -75,7 +76,7 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
     await transition.ready
     document.documentElement.animate(
       { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxRadius}px at ${x}px ${y}px)`] },
-      { duration: 360, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', pseudoElement: '::view-transition-new(root)' },
+      { duration: 320, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', pseudoElement: '::view-transition-new(root)' },
     )
   }
 
@@ -104,7 +105,7 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
               onClick={(e) => void changeTheme(option.value, e.currentTarget)}
               className={cn(
                 'flex h-7 w-7 items-center justify-center text-muted-foreground transition-colors',
-                selected ? 'bg-primary text-primary-foreground' : 'hover:bg-surface-selected hover:text-foreground',
+                selected ? 'bg-primary text-primary-foreground' : 'hover:bg-lapis-soft hover:text-foreground',
               )}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -124,7 +125,7 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
         title={`${currentOption.label} - click to switch`}
         onClick={(e) => void changeTheme(nextOption.value, e.currentTarget)}
         className={cn(
-          'flex h-9 w-full items-center justify-center border border-border/50 text-muted-foreground transition-colors hover:border-border hover:bg-surface-selected hover:text-foreground',
+          'flex h-8 w-full items-center justify-center border border-border text-muted-foreground transition-colors hover:bg-lapis-soft hover:text-foreground',
           className,
         )}
       >
@@ -138,7 +139,7 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
       role="radiogroup"
       aria-label="Appearance"
       className={cn(
-        'grid grid-cols-3 border border-border bg-surface-raised',
+        'inline-grid grid-cols-3 border border-border bg-background',
         className,
       )}
     >
@@ -155,13 +156,14 @@ export function ThemeToggle({ collapsed = false, className, landing = false }: T
             title={option.label}
             onClick={(e) => void changeTheme(option.value, e.currentTarget)}
             className={cn(
-              'flex h-7 items-center justify-center gap-1 border-r border-border/40 text-[11px] font-medium last:border-r-0 transition-colors',
+              'flex h-8 items-center justify-center gap-1.5 border-r border-border px-2.5 text-xs transition-colors last:border-r-0',
               selected
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:bg-surface-selected hover:text-foreground',
+                ? 'bg-lapis-soft font-semibold text-lapis'
+                : 'text-muted-foreground hover:bg-surface-raised hover:text-foreground',
             )}
           >
             <Icon className="h-3.5 w-3.5 shrink-0" />
+            {showLabels ? <span>{option.label}</span> : null}
           </button>
         )
       })}

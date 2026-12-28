@@ -4,22 +4,22 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-none text-sm font-semibold ring-offset-background transition-[background-color,color,border-color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:translate-y-px disabled:pointer-events-none disabled:opacity-50 motion-reduce:transform-none",
+  "inline-flex items-center justify-center whitespace-nowrap rounded-none text-sm font-medium ring-offset-background transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-1 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transform-none",
   {
     variants: {
       variant: {
-        default: "border border-border bg-primary text-primary-foreground shadow-[2px_2px_0_oklch(var(--border))] hover:bg-flamingo hover:text-ink dark:hover:bg-flamingo dark:hover:text-ink",
-        destructive: "border border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline: "border border-border bg-background text-foreground hover:bg-surface-selected hover:text-foreground",
-        secondary: "border border-border/50 bg-secondary text-secondary-foreground hover:border-border hover:bg-surface-selected",
-        ghost: "border border-transparent hover:bg-surface-raised hover:text-foreground",
-        link: "text-foreground underline decoration-2 underline-offset-4 hover:decoration-flamingo",
+        default: "border border-transparent bg-primary text-primary-foreground hover:opacity-85",
+        destructive: "border border-destructive/60 bg-transparent text-destructive hover:border-destructive hover:bg-destructive/10",
+        outline: "border border-border bg-transparent text-foreground hover:border-lapis/40 hover:bg-lapis-soft hover:text-foreground",
+        secondary: "border border-border bg-secondary text-secondary-foreground hover:bg-lapis-soft hover:border-lapis/30",
+        ghost: "border border-transparent text-muted-foreground hover:bg-lapis-soft hover:text-foreground",
+        link: "text-lapis underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 px-3 text-xs",
-        lg: "h-11 px-7",
-        icon: "h-10 w-10",
+        default: "h-9 px-4 py-2",
+        sm: "h-8 px-3 text-xs",
+        lg: "h-10 px-6",
+        icon: "h-9 w-9",
       },
     },
     defaultVariants: {

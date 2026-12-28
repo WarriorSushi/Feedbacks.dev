@@ -16,6 +16,7 @@ import {
   Settings,
   LogOut,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Menu,
   X,
@@ -35,6 +36,7 @@ import {
   Sparkles,
   FolderCog,
   MessageSquareText,
+  KeyRound,
 } from 'lucide-react'
 import type { Project } from '@/lib/types'
 import { createClient } from '@/lib/supabase-browser'
@@ -80,31 +82,32 @@ const primaryNavGroups: NavGroup[] = [
     ],
   },
   {
+    label: 'MCP & Integrations',
+    items: [
+      { href: '/api', label: 'Remote MCP & API', icon: KeyRound, tourId: 'nav-api', projectTab: 'api' },
+      { href: '/integrations', label: 'Integrations', icon: Webhook, tourId: 'nav-integrations', projectTab: 'integrations' },
+    ],
+  },
+  {
+    label: 'Widget & SDK',
+    items: [
+      { href: '/install', label: 'Install & SDK', icon: Code2, tourId: 'nav-install', projectTab: 'install' },
+      { href: '/feedback-form', label: 'Customize form', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form' },
+      { href: '/project-overview', label: 'Project overview', icon: LayoutDashboard, tourId: 'nav-project-overview', projectTab: 'home' },
+    ],
+  },
+  {
     label: 'Public & Changelog',
     items: [
       { href: '/board', label: 'Public board', icon: Globe, tourId: 'nav-boards', projectTab: 'board' },
       { href: '/release-notes', label: 'Changelog', icon: Megaphone, tourId: 'nav-updates', projectTab: 'release-notes' },
     ],
   },
-  {
-    label: 'Widget & SDK',
-    items: [
-      { href: '/project-overview', label: 'Project overview', icon: LayoutDashboard, tourId: 'nav-project-overview', projectTab: 'home' },
-      { href: '/install', label: 'Install & SDK', icon: Code2, tourId: 'nav-install', projectTab: 'install' },
-      { href: '/feedback-form', label: 'Customize form', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form' },
-    ],
-  },
-  {
-    label: 'MCP & Integrations',
-    items: [
-      { href: '/api', label: 'Remote MCP & API', icon: Code2, tourId: 'nav-api', projectTab: 'api' },
-      { href: '/integrations', label: 'Integrations', icon: Webhook, tourId: 'nav-integrations', projectTab: 'integrations' },
-    ],
-  },
 ]
 
 const accountMenuItems: NavItem[] = [
-  { href: '/billing',   label: 'Billing',   icon: CreditCard, tourId: 'nav-billing' },
+  { href: '/billing', label: 'Billing', icon: CreditCard, tourId: 'nav-billing' },
+  { href: '/settings', label: 'Settings', icon: Settings, tourId: 'nav-settings-menu' },
 ]
 
 const bottomNavItems: NavItem[] = [
@@ -123,6 +126,11 @@ interface SidebarProps {
     billing_status: BillingStatus
     complimentary_pro_until: string | null
     grace_ends_at: string | null
+  } | null
+  planUsage?: {
+    planLabel: string
+    feedbackThisMonth: number
+    feedbackMonthlyLimit: number | null
   } | null
   earlyAdopterProgrammeActive?: boolean
   earlyAdopterProgramme?: {
@@ -158,7 +166,16 @@ function getProgrammeSummary(programme: NonNullable<SidebarProps['earlyAdopterPr
   }
 }
 
-export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, billingAccount, earlyAdopterProgrammeActive = false, earlyAdopterProgramme = null }: SidebarProps) {
+export function Sidebar({
+  user,
+  projects,
+  currentProjectId,
+  boardSlugs = {},
+  billingAccount,
+  planUsage = null,
+  earlyAdopterProgrammeActive = false,
+  earlyAdopterProgramme = null,
+}: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -250,8 +267,6 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
     }
 
     void refreshUnreadCount()
-    // Submission events and focus/navigation handle the common cases. This slow
-    // fallback keeps counts fresh without turning every dashboard tab into a poller.
     const interval = window.setInterval(refreshWhenVisible, 60_000)
     window.addEventListener('focus', refreshWhenVisible)
     document.addEventListener('visibilitychange', refreshWhenVisible)
@@ -283,7 +298,6 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
   const displayName =
     user.user_metadata?.full_name || user.email?.split('@')[0] || 'User'
 
-  // Close dropdown on outside click
   React.useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
@@ -294,7 +308,6 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
     return () => document.removeEventListener('mousedown', handleClick)
   }, [projectOpen])
 
-  // Close mobile nav on route change
   React.useEffect(() => {
     setMobileOpen(false)
     setPendingHref(null)
@@ -403,15 +416,34 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
     })
   }, [])
 
-  /* ── Shared sidebar content (used in both mobile drawer & desktop aside) ── */
   const sidebarContent = (
     <>
-      {/* Logo row */}
-      <div className="flex h-10 shrink-0 items-center justify-between border-b-[1.2px] border-border px-2.5">
+      {/* TypeSafe Console Sidebar Header: Brand left, collapse toggle right */}
+      <div className={cn('flex h-14 shrink-0 items-center justify-between px-3', collapsed && 'justify-center px-2')}>
+        {!collapsed ? (
+          <Link
+            href="/dashboard"
+            onClick={() => beginNavigation('/dashboard')}
+            onMouseEnter={() => router.prefetch('/dashboard')}
+            onFocus={() => router.prefetch('/dashboard')}
+            className="flex items-center whitespace-nowrap transition-opacity hover:opacity-85 active:opacity-70"
+            aria-label="Go to Home"
+            title="Home"
+          >
+            <BrandWordmark
+              className="text-[14px]"
+              markClassName={cn('h-5 w-5', showProBrand && 'rounded-none')}
+              markSrc={showProBrand ? '/feedbacks.dev_pro_monthly.svg' : undefined}
+              markAnchor
+              uppercase
+              intro
+            />
+          </Link>
+        ) : null}
         <Button
           variant="ghost"
           size="icon"
-          className="h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground md:hidden"
+          className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground md:hidden"
           onClick={() => setMobileOpen(false)}
           aria-label="Close navigation menu"
         >
@@ -420,62 +452,33 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
         <Button
           variant="ghost"
           size="icon"
-          className="hidden h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground md:flex"
+          className="hidden h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground md:flex"
           onClick={() => setCollapsed(!collapsed)}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {collapsed ? <PanelLeft className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
         </Button>
-        <div
-          className={cn(
-            'ml-auto overflow-hidden transition-[width,opacity] duration-200',
-            collapsed ? 'w-0 opacity-0' : 'w-full opacity-100'
-          )}
-        >
-          <Link
-            href="/dashboard"
-            onClick={() => beginNavigation('/dashboard')}
-            onMouseEnter={() => router.prefetch('/dashboard')}
-            onFocus={() => router.prefetch('/dashboard')}
-            className="flex justify-end whitespace-nowrap font-semibold transition-opacity active:opacity-70"
-            aria-label="Go to Home"
-            title="Home"
-            tabIndex={collapsed ? -1 : 0}
-          >
-            <BrandWordmark
-              className="text-[17px]"
-              markClassName={cn('h-6 w-6', showProBrand && 'rounded-lg')}
-              markSrc={showProBrand ? '/feedbacks.dev_pro_monthly.svg' : undefined}
-              markAnchor
-              intro={!collapsed}
-            />
-          </Link>
-        </div>
       </div>
 
-      {/* Project switcher */}
+      {/* Minimal hairline Project Switcher */}
       {visibleProjects.length > 0 && !collapsed && (
-        <div data-tour="project-switcher" className="shrink-0 border-b border-border/80 p-2" ref={dropdownRef}>
+        <div data-tour="project-switcher" className="shrink-0 px-2.5 pb-2" ref={dropdownRef}>
           <button
             onClick={() => setProjectOpen(!projectOpen)}
             aria-expanded={projectOpen}
             aria-label="Switch project"
             className={cn(
-              'group flex min-h-11 w-full items-center justify-between border px-2.5 py-1.5 text-left text-[13px]',
-              'border-border bg-card shadow-[2px_2px_0_oklch(var(--border))]',
-              'transition-[background-color,border-color,box-shadow] duration-150 hover:bg-surface-selected',
-              projectOpen && 'bg-surface-selected'
+              'group flex h-9 w-full items-center justify-between border border-border bg-background px-2.5 text-left text-[13px]',
+              'transition-colors duration-150 hover:border-foreground/25 hover:bg-surface-raised',
+              projectOpen && 'border-foreground/30 bg-surface-raised'
             )}
           >
             <span className="flex min-w-0 items-center gap-2">
-              <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center border border-border bg-flamingo/35 text-[13px] leading-none">
+              <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center bg-flamingo/25 text-xs leading-none">
                 {projectIcon(currentProject)}
               </span>
-              <span className="min-w-0">
-                <span className="block font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Current project</span>
-                <span className="block truncate font-display font-bold leading-4">
-                  {currentProject?.name ?? 'Select project'}
-                </span>
+              <span className="truncate font-medium text-foreground">
+                {currentProject?.name ?? 'Select project'}
               </span>
             </span>
             {projectOpen ? (
@@ -485,7 +488,6 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
             )}
           </button>
 
-          {/* Dropdown */}
           <div
             className={cn(
               'overflow-hidden transition-[grid-template-rows] duration-200 [transition-timing-function:cubic-bezier(0.25,1,0.5,1)]',
@@ -493,7 +495,7 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
             )}
           >
             <div className="min-h-0">
-              <div className="mt-1.5 overflow-hidden rounded-lg border border-border/80 bg-popover shadow-[var(--shadow-float)]">
+              <div className="mt-1 overflow-hidden border border-border bg-popover shadow-[var(--shadow-float)]">
                 {visibleProjects.map((p) => {
                   const isSelected = p.id === resolvedCurrentProjectId
                   const destination = projectDestination(p.id)
@@ -509,39 +511,37 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
                       onMouseEnter={() => router.prefetch(destination)}
                       onFocus={() => router.prefetch(destination)}
                       className={cn(
-                        'flex min-h-11 items-center justify-between px-3 py-2 text-[13px] md:min-h-0',
-                        'transition-[background-color,color,transform] duration-100 hover:bg-accent active:scale-[0.98] active:bg-accent/80',
-                        isSelected && 'bg-accent/60'
+                        'flex min-h-9 items-center justify-between px-2.5 py-1.5 text-[13px]',
+                        'transition-colors duration-100 hover:bg-lapis-soft hover:text-lapis',
+                        isSelected && 'bg-foreground/[0.06] font-medium text-foreground'
                       )}
                     >
-                      <span className="flex items-center gap-2.5">
-                        <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center text-sm leading-none">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center text-xs leading-none">
                           {projectIcon(p)}
                         </span>
-                        <span className={cn('truncate', isSelected && 'font-medium')}>
-                          {p.name}
-                        </span>
+                        <span className="truncate">{p.name}</span>
                       </span>
                       {pendingHref === destination ? (
-                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" />
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-lapis" />
                       ) : isSelected && (
-                        <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+                        <Check className="h-3.5 w-3.5 shrink-0 text-lapis" />
                       )}
                     </Link>
                   )
                 })}
-                <div className="border-t border-border/80 p-1">
+                <div className="border-t border-border p-1">
                   <Link
                     href="/projects"
                     onClick={() => beginNavigation('/projects')}
-                    className="flex min-h-9 items-center rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+                    className="flex min-h-8 items-center px-2 text-xs text-muted-foreground transition-colors hover:bg-lapis-soft hover:text-lapis"
                   >
                     <FolderCog className="mr-2 h-3.5 w-3.5" /> Manage projects
                   </Link>
                   <Link
                     href="/projects/new"
                     onClick={() => beginNavigation('/projects/new')}
-                    className="flex min-h-9 items-center rounded-md px-2 text-xs font-medium text-primary hover:bg-accent"
+                    className="flex min-h-8 items-center px-2 text-xs font-medium text-lapis transition-colors hover:bg-lapis-soft"
                   >
                     <Plus className="mr-2 h-3.5 w-3.5" /> New project
                   </Link>
@@ -553,26 +553,26 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
       )}
 
       {visibleProjects.length === 0 && !collapsed && (
-        <div className="shrink-0 border-b border-border/80 p-2">
+        <div className="shrink-0 px-2.5 pb-2">
           <Link
             href="/projects/new"
             onClick={() => beginNavigation('/projects/new')}
             onMouseEnter={() => router.prefetch('/projects/new')}
             onFocus={() => router.prefetch('/projects/new')}
-            className="flex min-h-10 items-center gap-2 rounded-lg border border-primary/25 bg-primary/[0.06] px-3 py-1.5 text-[13px] font-medium text-primary transition-[background-color,transform] hover:bg-primary/[0.1] active:scale-[0.98] active:bg-primary/[0.14]"
+            className="flex h-9 items-center gap-2 border border-border bg-primary px-3 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-85 active:scale-[0.98]"
           >
             {pendingHref === '/projects/new' ? (
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
             ) : (
-              <Plus className="h-4 w-4 shrink-0" />
+              <Plus className="h-3.5 w-3.5 shrink-0" />
             )}
             Create first project
           </Link>
         </div>
       )}
 
-      {/* Nav scrolls when it overflows and pushes the footer down when it does not. */}
-      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-1.5">
+      {/* Primary TypeSafe Console Navigation */}
+      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-1">
         <div className="space-y-2">
           {primaryNavGroups.map((group, groupIndex) => {
             const groupLabel = group.label
@@ -580,99 +580,99 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
             const groupCanCollapse = Boolean(groupLabel && group.items.length > 1)
 
             return (
-            <div key={groupLabel || 'home'} className="space-y-px">
-              {!collapsed && group.label && (
-                <div className="mb-0.5 flex h-5 items-center gap-1 px-2.5">
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                    {group.label}
-                  </p>
-                  {groupCanCollapse ? (
-                    <button
-                      type="button"
-                      onClick={() => toggleNavGroup(group.label!)}
-                      className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground/70 transition-colors hover:bg-surface-raised hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70"
-                      aria-expanded={!groupCollapsed}
-                      aria-label={`${groupCollapsed ? 'Expand' : 'Collapse'} ${group.label}`}
-                    >
-                      <ChevronDown className={cn('h-3 w-3 transition-transform duration-150', groupCollapsed && '-rotate-90')} />
-                    </button>
-                  ) : null}
-                </div>
-              )}
-              {collapsed || !groupCollapsed ? group.items.map((item) => {
-                const projectTab = item.projectTab
-                const itemUnreadCount = item.tourId === 'nav-feedback' ? unreadCount : 0
-                const scopedHref = projectTab && currentProject
-                  ? projectTab === 'home'
-                    ? `/projects/${encodeURIComponent(currentProject.id)}`
-                    : getProjectRoute(currentProject.id, projectTab as Parameters<typeof getProjectRoute>[1])
-                  : projectTab
-                    ? `/project-required?feature=${encodeURIComponent(item.label)}`
-                  : item.href
-                const activeProjectSection = getProjectRouteSection(pathname)
-                const isActive = projectTab
-                  ? projectTab === 'home'
-                    ? Boolean(currentProject && pathname === `/projects/${encodeURIComponent(currentProject.id)}` && !searchParams.get('tab'))
-                    : activeProjectSection === projectTab
-                  : item.exact
-                    ? pathname === item.href
-                    : pathname === item.href || pathname.startsWith(item.href + '/')
-                return (
-                  <Link
-                    key={item.href}
-                    href={scopedHref}
-                    data-tour={item.tourId}
-                    title={collapsed ? item.label : undefined}
-                    aria-label={collapsed
-                      ? itemUnreadCount > 0
-                        ? `${item.label}, ${itemUnreadCount} unread`
-                        : item.label
-                      : undefined}
-                    aria-current={isActive ? 'page' : undefined}
-                    target={item.external ? '_blank' : undefined}
-                    rel={item.external ? 'noopener noreferrer' : undefined}
-                    onClick={() => { if (!item.external) beginNavigation(scopedHref) }}
-                    onMouseEnter={() => { if (!item.external) router.prefetch(scopedHref) }}
-                    onFocus={() => { if (!item.external) router.prefetch(scopedHref) }}
-                    className={cn(
-                      'group relative flex min-h-10 items-center gap-2.5 border border-transparent py-1.5 text-[13px] font-medium md:min-h-8',
-                      'transition-[background-color,color,border-color] duration-150',
-                      collapsed ? 'justify-center px-2' : 'px-3',
-                      isActive
-                        ? 'border-border bg-flamingo text-ink font-semibold shadow-[2px_2px_0_#1E1E1E] dark:shadow-[2px_2px_0_#FEFEFE]'
-                        : 'text-muted-foreground hover:border-border/40 hover:bg-surface-raised hover:text-foreground',
-                      collapsed && groupIndex > 0 && group.items[0] === item && 'mt-2',
-                    )}
-                  >
-                    {pendingHref === scopedHref ? (
-                      <Loader2 className="h-[16px] w-[16px] shrink-0 animate-spin" />
-                    ) : (
-                      <item.icon className={cn('h-[16px] w-[16px] shrink-0 transition-colors duration-150', isActive ? 'text-ink' : 'text-muted-foreground group-hover:text-foreground')} />
-                    )}
-                    {!collapsed && <span className="truncate">{item.label}</span>}
-                    {itemUnreadCount > 0 ? (
-                      <>
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            'flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-[10px] font-semibold tabular-nums text-background',
-                            collapsed ? 'absolute right-0.5 top-0.5 h-4 min-w-4 px-0.5 text-[9px]' : 'ml-auto',
-                          )}
-                        >
-                          {itemUnreadCount > 99 ? '99+' : itemUnreadCount}
-                        </span>
-                        {!collapsed ? <span className="sr-only">{itemUnreadCount} unread feedback items</span> : null}
-                      </>
+              <div key={groupLabel || 'home'} className="space-y-0.5">
+                {!collapsed && group.label && (
+                  <div className="mt-1 flex h-6 items-center justify-between px-2.5">
+                    <p className="text-[11px] font-medium text-muted-foreground/80">
+                      {group.label}
+                    </p>
+                    {groupCanCollapse ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleNavGroup(group.label!)}
+                        className="flex h-5 w-5 items-center justify-center text-muted-foreground/65 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                        aria-expanded={!groupCollapsed}
+                        aria-label={`${groupCollapsed ? 'Expand' : 'Collapse'} ${group.label}`}
+                      >
+                        <ChevronDown className={cn('h-3 w-3 transition-transform duration-150', groupCollapsed && '-rotate-90')} />
+                      </button>
                     ) : null}
-                    {!collapsed && item.external ? <ExternalLink className="ml-auto h-3 w-3 shrink-0 opacity-60" /> : null}
-                  </Link>
-                )
-              }) : null}
-            </div>
+                  </div>
+                )}
+                {collapsed || !groupCollapsed ? group.items.map((item) => {
+                  const projectTab = item.projectTab
+                  const itemUnreadCount = item.tourId === 'nav-feedback' ? unreadCount : 0
+                  const scopedHref = projectTab && currentProject
+                    ? projectTab === 'home'
+                      ? `/projects/${encodeURIComponent(currentProject.id)}`
+                      : getProjectRoute(currentProject.id, projectTab as Parameters<typeof getProjectRoute>[1])
+                    : projectTab
+                      ? `/project-required?feature=${encodeURIComponent(item.label)}`
+                    : item.href
+                  const activeProjectSection = getProjectRouteSection(pathname)
+                  const isActive = projectTab
+                    ? projectTab === 'home'
+                      ? Boolean(currentProject && pathname === `/projects/${encodeURIComponent(currentProject.id)}` && !searchParams.get('tab'))
+                      : activeProjectSection === projectTab
+                    : item.exact
+                      ? pathname === item.href
+                      : pathname === item.href || pathname.startsWith(item.href + '/')
+                  return (
+                    <Link
+                      key={item.href}
+                      href={scopedHref}
+                      data-tour={item.tourId}
+                      data-active={isActive ? 'true' : undefined}
+                      title={collapsed ? item.label : undefined}
+                      aria-label={collapsed
+                        ? itemUnreadCount > 0
+                          ? `${item.label}, ${itemUnreadCount} unread`
+                          : item.label
+                        : undefined}
+                      aria-current={isActive ? 'page' : undefined}
+                      target={item.external ? '_blank' : undefined}
+                      rel={item.external ? 'noopener noreferrer' : undefined}
+                      onClick={() => { if (!item.external) beginNavigation(scopedHref) }}
+                      onMouseEnter={() => { if (!item.external) router.prefetch(scopedHref) }}
+                      onFocus={() => { if (!item.external) router.prefetch(scopedHref) }}
+                      className={cn(
+                        'group relative flex min-h-9 items-center gap-2.5 rounded-[6px] py-1.5 text-[13.5px] md:min-h-8',
+                        'transition-colors duration-150',
+                        collapsed ? 'justify-center px-2' : 'px-2.5',
+                        isActive
+                          ? 'bg-foreground/[0.08] font-medium text-foreground dark:bg-lapis-soft dark:text-lapis'
+                          : 'text-foreground/70 hover:bg-lapis-soft hover:text-lapis',
+                        collapsed && groupIndex > 0 && group.items[0] === item && 'mt-2',
+                      )}
+                    >
+                      {pendingHref === scopedHref ? (
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-lapis" />
+                      ) : (
+                        <item.icon className={cn('h-4 w-4 shrink-0 transition-colors duration-150', isActive ? 'text-foreground dark:text-lapis' : 'text-muted-foreground group-hover:text-lapis')} />
+                      )}
+                      {!collapsed && <span className="truncate">{item.label}</span>}
+                      {itemUnreadCount > 0 ? (
+                        <>
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'flex h-4 min-w-4 items-center justify-center bg-foreground px-1 font-mono text-[10px] font-medium tabular-nums text-background',
+                              collapsed ? 'absolute right-0.5 top-0.5 text-[9px]' : 'ml-auto',
+                            )}
+                          >
+                            {itemUnreadCount > 99 ? '99+' : itemUnreadCount}
+                          </span>
+                          {!collapsed ? <span className="sr-only">{itemUnreadCount} unread feedback items</span> : null}
+                        </>
+                      ) : null}
+                      {!collapsed && item.external ? <ExternalLink className="ml-auto h-3 w-3 shrink-0 opacity-60" /> : null}
+                    </Link>
+                  )
+                }) : null}
+              </div>
             )
           })}
 
-          {/* The preview link follows the selected project instead of listing every project. */}
           {(() => {
             const slug = currentProject ? boardSlugs[currentProject.id] : undefined
             if (!slug || collapsed) return null
@@ -681,7 +681,7 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
                 href={`/p/${slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group ml-7 flex items-center gap-2 rounded-md px-3 py-1 text-[12px] text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
+                className="group ml-6 flex items-center gap-2 rounded-[6px] px-2.5 py-1 text-xs text-muted-foreground transition-colors duration-150 hover:bg-lapis-soft hover:text-lapis"
               >
                 <span className="truncate">View live board</span>
                 <ExternalLink className="ml-auto h-3 w-3 opacity-60" />
@@ -689,10 +689,10 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
             )
           })()}
         </div>
-
       </nav>
 
-      <div className="mt-auto shrink-0 border-t p-1">
+      {/* Secondary Links + Early Adopter Banner */}
+      <div className="mt-auto shrink-0 px-2 pb-1 pt-2">
         <div className="space-y-0.5">
           {earlyAdopterProgramme && programmeSummary ? (
             <Link
@@ -701,15 +701,15 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
               title={collapsed ? `Early Adopter Programme. ${programmeSummary.detail}` : undefined}
               aria-label={collapsed ? `Early Adopter Programme. ${programmeSummary.detail}` : undefined}
               className={cn(
-                'early-adopter-sidebar-item group relative mb-1 flex min-h-10 items-center gap-3 overflow-hidden rounded-lg border border-border/80 bg-card/70 py-1.5 text-[12px] transition-[background-color,border-color,transform] duration-150 hover:border-primary/30 hover:bg-surface-raised active:scale-[0.98]',
+                'early-adopter-sidebar-item group relative mb-1 flex min-h-9 items-center gap-2.5 overflow-hidden border border-border bg-card py-1.5 text-xs transition-colors hover:bg-surface-raised',
                 collapsed ? 'justify-center px-2' : 'px-2.5',
                 programmeSummary.attention && 'early-adopter-sidebar-item-attention',
               )}
             >
-              <Sparkles className={cn('relative z-[1] h-[17px] w-[17px] shrink-0', programmeSummary.attention ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground')} />
+              <Sparkles className={cn('relative z-[1] h-4 w-4 shrink-0', programmeSummary.attention ? 'text-rose' : 'text-muted-foreground group-hover:text-foreground')} />
               {!collapsed ? (
                 <span className="relative z-[1] min-w-0 leading-tight">
-                  <span className="block truncate font-semibold text-foreground">Early Adopter Programme</span>
+                  <span className="block truncate font-medium text-foreground">Early Adopter Programme</span>
                   <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{programmeSummary.detail}</span>
                 </span>
               ) : null}
@@ -731,12 +731,14 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
                   rel={item.external ? 'noopener noreferrer' : undefined}
                   onClick={() => { if (!item.external) beginNavigation(item.href) }}
                   className={cn(
-                    'group flex min-h-8 items-center gap-3 rounded-md py-1.5 text-[13px] font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98]',
-                    collapsed ? 'justify-center px-2' : 'px-3',
-                    isActive ? 'bg-surface-selected text-primary' : 'text-muted-foreground hover:bg-surface-raised hover:text-foreground',
+                    'group flex min-h-8 items-center gap-2.5 rounded-[6px] py-1.5 text-[13px] transition-colors duration-150',
+                    collapsed ? 'justify-center px-2' : 'px-2.5',
+                    isActive
+                      ? 'bg-foreground/[0.08] font-medium text-foreground dark:bg-lapis-soft dark:text-lapis'
+                      : 'text-foreground/70 hover:bg-lapis-soft hover:text-lapis',
                   )}
                 >
-                  {pendingHref === item.href ? <Loader2 className="h-[17px] w-[17px] animate-spin text-primary" /> : <item.icon className="h-[17px] w-[17px] shrink-0" />}
+                  {pendingHref === item.href ? <Loader2 className="h-4 w-4 animate-spin text-lapis" /> : <item.icon className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-lapis" />}
                   {!collapsed && <span className="truncate">{item.label}</span>}
                   {!collapsed && item.external ? <ExternalLink className="ml-auto h-3 w-3 opacity-60" /> : null}
                 </Link>
@@ -745,24 +747,51 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
         </div>
       </div>
 
-      {/* Footer stays visible at the bottom. */}
-      <div className={cn('shrink-0 p-1.5', collapsed ? 'space-y-1' : 'flex items-center gap-1.5')}>
-        <div data-tour="theme-switcher" className={cn(!collapsed && 'min-w-0 flex-1')}>
-          <ThemeToggle collapsed={collapsed} className={cn(!collapsed && 'w-full')} />
-        </div>
+      {/* TypeSafe Console Footer: Plan Quota Card + Workspace Account Popover */}
+      <div className="shrink-0 space-y-2 p-2 pb-3">
+        {!collapsed && (
+          <Link
+            href="/billing"
+            onClick={() => beginNavigation('/billing')}
+            className="block border border-border bg-card px-3 py-2.5 transition-colors hover:border-lapis/40 hover:bg-surface-raised"
+          >
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>{planUsage?.planLabel || (showProBrand ? 'Pro' : 'Free')} plan</span>
+              <span className="font-mono text-[10px] text-lapis">{showProBrand ? 'Active' : 'Upgrade'}</span>
+            </div>
+            <p className="mt-1 text-base font-medium tracking-[-0.02em] text-foreground tabular-nums">
+              {planUsage?.feedbackMonthlyLimit
+                ? `${planUsage.feedbackThisMonth} / ${planUsage.feedbackMonthlyLimit} mo`
+                : 'Unlimited'}
+            </p>
+          </Link>
+        )}
 
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
             <button
               type="button"
               className={cn(
-                'account-menu-trigger flex h-9 w-9 shrink-0 items-center justify-center rounded-none font-mono text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                collapsed && 'mx-auto',
+                'flex w-full items-center gap-2.5 rounded-[6px] p-1.5 text-left transition-colors hover:bg-foreground/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                collapsed && 'justify-center p-1',
               )}
               aria-label={`Open account menu for ${displayName}`}
               title={user.email || displayName}
             >
-              {displayName[0].toUpperCase()}
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-flamingo/30 font-logo text-xs font-semibold text-foreground dark:bg-rose/30">
+                {displayName[0].toUpperCase()}
+              </span>
+              {!collapsed ? (
+                <>
+                  <span className="min-w-0 flex-1 leading-tight">
+                    <span className="block truncate text-[13px] font-medium text-foreground">{displayName}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      {showProBrand ? 'Pro workspace' : 'Free workspace'} · {visibleProjects.length} {visibleProjects.length === 1 ? 'project' : 'projects'}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                </>
+              ) : null}
             </button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
@@ -771,25 +800,32 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
               align="start"
               sideOffset={8}
               collisionPadding={12}
-              className="z-[70] min-w-[232px] rounded-lg border bg-popover p-1.5 text-popover-foreground shadow-xl"
+              className="z-[70] w-[268px] border border-border bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-float)]"
             >
               <div className="px-2.5 py-2">
-                <p className="truncate text-sm font-semibold">{displayName}</p>
+                <p className="truncate text-sm font-medium text-foreground">{displayName}</p>
                 {user.email ? <p className="mt-0.5 truncate text-xs text-muted-foreground">{user.email}</p> : null}
               </div>
+
+              <div data-tour="theme-switcher" className="px-2 pb-2">
+                <ThemeToggle showLabels className="w-full" />
+              </div>
+
               <DropdownMenu.Separator className="my-1 h-px bg-border" />
+
               {!showProBrand ? (
                 <DropdownMenu.Item asChild>
                   <Link
                     href="/billing?intent=pro"
                     onClick={() => beginNavigation('/billing?intent=pro')}
-                    className="mb-1 flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md bg-primary px-2.5 text-[13px] font-semibold text-primary-foreground outline-none transition-colors focus:bg-primary/90"
+                    className="mb-1 flex min-h-8 cursor-pointer items-center gap-2.5 bg-primary px-2.5 text-xs font-medium text-primary-foreground outline-none transition-opacity hover:opacity-90"
                   >
-                    <Sparkles className="h-4 w-4 shrink-0" />
-                    Upgrade to Pro
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                    Upgrade to Pro ($19/mo flat)
                   </Link>
                 </DropdownMenu.Item>
               ) : null}
+
               {accountMenuItems.map((item) => (
                 <DropdownMenu.Item key={item.href} asChild>
                   <Link
@@ -798,14 +834,14 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
                     target={item.external ? '_blank' : undefined}
                     rel={item.external ? 'noopener noreferrer' : undefined}
                     onClick={() => { if (!item.external) beginNavigation(item.href) }}
-                    className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium outline-none transition-colors focus:bg-accent focus:text-accent-foreground"
+                    className="flex min-h-8 cursor-pointer items-center gap-2.5 px-2.5 text-[13px] outline-none transition-colors focus:bg-lapis-soft focus:text-lapis"
                   >
                     <item.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
                     <span className="flex-1">{item.label}</span>
-                    {item.external ? <ExternalLink className="h-3 w-3 text-muted-foreground" /> : null}
                   </Link>
                 </DropdownMenu.Item>
               ))}
+
               <DropdownMenu.Item asChild>
                 <Link
                   href="/dashboard?tour=1"
@@ -814,28 +850,31 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
                     if (pathname === '/dashboard') window.dispatchEvent(new CustomEvent('feedbacks:start-product-tour'))
                     beginNavigation('/dashboard?tour=1')
                   }}
-                  className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium outline-none transition-colors focus:bg-accent focus:text-accent-foreground"
+                  className="flex min-h-8 cursor-pointer items-center gap-2.5 px-2.5 text-[13px] outline-none transition-colors focus:bg-lapis-soft focus:text-lapis"
                 >
                   <CircleHelp className="h-4 w-4 shrink-0 text-muted-foreground" />
                   Product tour
                 </Link>
               </DropdownMenu.Item>
+
               <DropdownMenu.Item asChild>
                 <button
                   id="feedbacks-dev-account-feedback"
                   type="button"
-                  className="flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] font-medium outline-none transition-colors focus:bg-accent focus:text-accent-foreground"
+                  className="flex min-h-8 w-full cursor-pointer items-center gap-2.5 px-2.5 text-left text-[13px] outline-none transition-colors focus:bg-lapis-soft focus:text-lapis"
                 >
                   <MessageSquareText className="h-4 w-4 shrink-0 text-muted-foreground" />
                   Send feedback
                 </button>
               </DropdownMenu.Item>
+
               <DropdownMenu.Separator className="my-1 h-px bg-border" />
+
               <DropdownMenu.Item asChild>
                 <button
                   type="button"
                   onClick={() => void handleSignOut()}
-                  className="flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] font-medium text-destructive outline-none transition-colors focus:bg-destructive/10"
+                  className="flex min-h-8 w-full cursor-pointer items-center gap-2.5 px-2.5 text-left text-[13px] text-destructive outline-none transition-colors focus:bg-destructive/10"
                 >
                   <LogOut className="h-4 w-4 shrink-0" />
                   Sign out
@@ -850,13 +889,13 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
 
   return (
     <>
-      {/* ── Mobile top bar ──────────────────────────────────────────────── */}
-      <div className="flex h-14 shrink-0 items-center justify-between border-b bg-surface-sidebar px-4 md:hidden">
+      {/* Mobile top bar */}
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-surface-sidebar px-4 md:hidden">
         <Button
           ref={mobileMenuButtonRef}
           variant="ghost"
           size="icon"
-          className="h-11 w-11"
+          className="h-10 w-10"
           onClick={() => {
             setCollapsed(false)
             setMobileOpen(!mobileOpen)
@@ -865,7 +904,7 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
           aria-expanded={mobileOpen}
           aria-controls="mobile-navigation-drawer"
         >
-          {mobileOpen ? <X className="h-4.5 w-4.5" /> : <Menu className="h-4.5 w-4.5" />}
+          {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
         </Button>
         <Link
           href="/dashboard"
@@ -873,15 +912,16 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
           className="font-semibold transition-opacity active:opacity-70"
         >
           <BrandWordmark
-            className="text-[17px]"
-            markClassName={cn('h-6 w-6', showProBrand && 'rounded-lg')}
+            className="text-[15px]"
+            markClassName="h-5 w-5"
             markSrc={showProBrand ? '/feedbacks.dev_pro_monthly.svg' : undefined}
             markAnchor
+            uppercase
           />
         </Link>
       </div>
 
-      {/* ── Mobile overlay ──────────────────────────────────────────────── */}
+      {/* Mobile overlay */}
       <div
         className={cn(
           'fixed inset-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity duration-200 md:hidden',
@@ -890,7 +930,7 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
         onClick={() => setMobileOpen(false)}
       />
 
-      {/* ── Mobile drawer (fixed, slides in) ──────────────────────────── */}
+      {/* Mobile drawer */}
       {mobileOpen && (
         <aside
           ref={mobileDrawerRef}
@@ -898,23 +938,22 @@ export function Sidebar({ user, projects, currentProjectId, boardSlugs = {}, bil
           role="dialog"
           aria-modal="true"
           aria-label="Main navigation"
-          className="fixed inset-y-0 left-0 z-50 flex w-60 flex-col border-r bg-surface-sidebar md:hidden"
+          className="fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-surface-sidebar md:hidden"
         >
           {sidebarContent}
         </aside>
       )}
 
-      {/* ── Desktop sidebar (static flex child, full height from parent) ─ */}
+      {/* Desktop TypeSafe Console sidebar (256px <-> 52px) */}
       <aside
         className={cn(
-          'hidden md:flex md:flex-col md:border-r-[1.2px] md:border-border md:bg-surface-sidebar',
-          'transition-[width] duration-300 [transition-timing-function:cubic-bezier(0.25,1,0.5,1)]',
-          collapsed ? 'md:w-[60px]' : 'md:w-[236px]'
+          'hidden md:flex md:flex-col md:border-r md:border-border md:bg-surface-sidebar',
+          'transition-[width] duration-200 [transition-timing-function:cubic-bezier(0.25,1,0.5,1)]',
+          collapsed ? 'md:w-[52px]' : 'md:w-[256px]'
         )}
       >
         {sidebarContent}
       </aside>
-
     </>
   )
 }

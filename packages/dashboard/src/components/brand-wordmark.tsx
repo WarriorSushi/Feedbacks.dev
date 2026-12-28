@@ -11,6 +11,7 @@ interface BrandWordmarkProps {
   priority?: boolean
   intro?: boolean
   hideMark?: boolean
+  uppercase?: boolean
 }
 
 export function BrandWordmark({
@@ -23,9 +24,10 @@ export function BrandWordmark({
   priority = false,
   intro = false,
   hideMark = false,
+  uppercase = false,
 }: BrandWordmarkProps) {
   return (
-    <span className={cn('inline-flex items-center gap-2 font-display font-bold tracking-[-0.04em]', className)}>
+    <span className={cn('inline-flex items-center gap-2 font-logo font-bold tracking-[-0.03em]', className)}>
       {!hideMark && (
         <Image
           data-pro-brand-anchor={markAnchor ? '' : undefined}
@@ -42,8 +44,9 @@ export function BrandWordmark({
           )}
         />
       )}
-      <span className={cn('tracking-[-0.04em]', intro && 'animate-fade-in', textClassName)}>
-        feedbacks<span className={cn('text-foreground', dotClassName)}>.dev</span>
+      <span className={cn(uppercase ? 'uppercase tracking-[0.04em]' : 'tracking-[-0.03em]', intro && 'animate-fade-in', textClassName)}>
+        {uppercase ? 'FEEDBACKS' : 'feedbacks'}
+        <span className={cn('text-foreground', dotClassName)}>{uppercase ? '.DEV' : '.dev'}</span>
       </span>
     </span>
   )

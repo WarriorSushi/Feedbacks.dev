@@ -23,8 +23,8 @@ export function WorkspaceSection({
   return (
     <section
       className={cn(
-        'workspace-panel overflow-hidden rounded-lg border bg-card text-card-foreground shadow-[var(--shadow-card)]',
-        tone === 'danger' && 'border-destructive',
+        'workspace-panel overflow-hidden rounded-lg border bg-card text-card-foreground',
+        tone === 'danger' && 'border-destructive/60',
         className,
       )}
     >
@@ -35,8 +35,8 @@ export function WorkspaceSection({
         )}
       >
         <div>
-          <h3 className={cn('font-display text-base font-bold tracking-[-0.02em]', tone === 'danger' && 'text-destructive')}>{title}</h3>
-          {description && <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p>}
+          <h3 className={cn('text-sm font-medium tracking-[-0.015em]', tone === 'danger' && 'text-destructive')}>{title}</h3>
+          {description && <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">{description}</p>}
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </header>

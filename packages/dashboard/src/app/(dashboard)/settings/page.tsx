@@ -2,7 +2,6 @@
 
 import * as React from 'react'
 import { createClient } from '@/lib/supabase-browser'
-import { useTheme } from 'next-themes'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -13,9 +12,9 @@ import { AlertTriangle, Loader2, Mail } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import Link from 'next/link'
 import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
-import { persistSharedAppearance } from '@/lib/appearance'
 import { PrivacyChoicesButton } from '@/components/privacy-choices-button'
 import { MascotSpotlight } from '@/components/mascot-spotlight'
+import { ThemeToggle } from '@/components/theme-toggle'
 
 type EmailDeliveryStatus = 'ready' | 'configured' | 'unconfigured' | 'domain_unverified' | 'provider_unavailable'
 
@@ -28,7 +27,6 @@ interface AccountCapabilities {
 
 export default function SettingsPage() {
   const supabase = React.useMemo(() => createClient(), [])
-  const { theme, setTheme } = useTheme()
 
   const [email, setEmail] = React.useState('')
   const [displayName, setDisplayName] = React.useState('')
@@ -399,7 +397,7 @@ export default function SettingsPage() {
               Necessary sign-in and security cookies stay active. Optional Google, Meta, and Reddit measurement remains off unless you allow it.
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <PrivacyChoicesButton className="inline-flex h-9 items-center justify-center border border-border bg-background px-3 text-sm font-medium shadow-[var(--shadow-card)] hover:bg-flamingo hover:text-ink" />
+              <PrivacyChoicesButton className="inline-flex h-9 items-center justify-center border border-border bg-background px-3 text-sm font-medium transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-foreground" />
               <Button variant="ghost" size="sm" asChild><Link href="/privacy">Read the privacy policy</Link></Button>
             </div>
           </div>
@@ -410,31 +408,13 @@ export default function SettingsPage() {
             <h2 className="font-semibold">Appearance</h2>
             <p className="mt-1 text-sm text-muted-foreground">Choose light mode, dark mode, or follow your device preference.</p>
           </div>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Appearance">
-            {([
-              ['light', 'Light'],
-              ['dark', 'Dark'],
-              ['system', 'Device'],
-            ] as const).map(([value, label]) => (
-              <Button
-                key={value}
-                role="radio"
-                aria-checked={theme === value}
-                variant={theme === value ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => {
-                  persistSharedAppearance(value)
-                  setTheme(value)
-                }}
-              >
-                {label}
-              </Button>
-            ))}
+          <div className="flex items-center">
+            <ThemeToggle showLabels />
           </div>
         </section>
       </div>
 
-      <section className="overflow-hidden border border-destructive bg-card shadow-[var(--shadow-card)]">
+      <section className="overflow-hidden border border-destructive/50 bg-card">
         <div className="border-b border-destructive/25 bg-destructive/[0.045] px-5 py-4 sm:px-6">
           <h2 className="font-semibold">Delete account</h2>
           <p className="mt-1 text-sm text-muted-foreground">Permanently remove your account and all associated data.</p>

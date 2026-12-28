@@ -19,19 +19,19 @@ export function PageHeader({
   className?: string
 }) {
   return (
-    <header className={cn('workspace-page-header flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between', className)}>
+    <header className={cn('workspace-page-header flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between', className)}>
       <div className="min-w-0">
         {eyebrow && (
-          <p className="mb-1.5 inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            <span aria-hidden="true" className="h-2 w-2 bg-flamingo border border-ink dark:border-flamingo" />
+          <p className="mb-1.5 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+            <span aria-hidden="true" className="h-1.5 w-1.5 bg-flamingo" />
             {eyebrow}
           </p>
         )}
-        <h1 className="font-display [overflow-wrap:anywhere] text-2xl font-bold tracking-[-0.04em] text-foreground sm:text-[2rem] sm:leading-[1.02]">
+        <h1 className="font-display [overflow-wrap:anywhere] text-2xl font-medium tracking-[-0.03em] text-foreground">
           {title}
         </h1>
         {description && (
-          <p className="mt-2 max-w-[68ch] text-sm leading-6 text-muted-foreground">
+          <p className="mt-1.5 max-w-[68ch] text-sm leading-6 text-muted-foreground">
             {description}
           </p>
         )}
@@ -60,12 +60,12 @@ export function SectionPanel({
   dataTour?: string
 }) {
   return (
-    <section data-tour={dataTour} className={cn('workspace-panel overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-card)]', className)}>
+    <section data-tour={dataTour} className={cn('workspace-panel overflow-hidden rounded-lg border border-border bg-card', className)}>
       {(title || description || action) && (
-        <header className="relative flex flex-col gap-3 border-b bg-surface-raised/70 px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
+        <header className="relative flex flex-col gap-3 border-b border-border bg-surface-raised/60 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            {title && <h2 className="font-display text-sm font-bold tracking-[-0.01em] text-foreground">{title}</h2>}
-            {description && <p className="mt-1 max-w-[68ch] text-sm leading-5 text-muted-foreground">{description}</p>}
+            {title && <h2 className="text-sm font-medium tracking-[-0.015em] text-foreground">{title}</h2>}
+            {description && <p className="mt-0.5 max-w-[68ch] text-xs leading-5 text-muted-foreground">{description}</p>}
           </div>
           {action && <div className="shrink-0">{action}</div>}
         </header>
@@ -87,10 +87,10 @@ export function StatusDot({
     success: 'bg-live',
     warning: 'bg-amber-500',
     danger: 'bg-destructive',
-    info: 'bg-flamingo',
+    info: 'bg-lapis',
   }
 
-  return <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-none', tones[tone], className)} />
+  return <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', tones[tone], className)} />
 }
 
 export function CompactSteps({
@@ -111,10 +111,10 @@ export function CompactSteps({
           <>
             <span
               className={cn(
-                'flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-[10px] font-bold',
-                complete && 'border-border bg-primary text-primary-foreground',
-                current && 'border-border bg-flamingo text-ink',
-                !complete && !current && 'border-border/50 bg-surface-raised text-muted-foreground',
+                'flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-[10px] font-medium',
+                complete && 'border-primary bg-primary text-primary-foreground',
+                current && 'border-lapis/40 bg-lapis-soft text-lapis font-semibold',
+                !complete && !current && 'border-border bg-surface-raised text-muted-foreground',
               )}
             >
               {complete ? <Check className="h-3 w-3" /> : index + 1}
@@ -127,7 +127,7 @@ export function CompactSteps({
 
         return (
           <li key={step.label} className="flex min-w-0 items-center gap-1">
-            {index > 0 && <span aria-hidden="true" className="mx-1 h-px w-4 bg-border/40 sm:w-8" />}
+            {index > 0 && <span aria-hidden="true" className="mx-1 h-px w-4 bg-border sm:w-8" />}
             {step.href ? (
               <Link href={step.href} aria-current={current ? 'step' : undefined} className="flex min-w-0 items-center gap-1.5">
                 {content}

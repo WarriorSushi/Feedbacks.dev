@@ -12,6 +12,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { AuthCaptcha } from '@/components/auth-captcha'
 import { AuthUseCaseCarousel } from '@/components/auth-use-case-carousel'
+import { BrandWordmark } from '@/components/brand-wordmark'
 import { SITE_ORIGIN } from '@/lib/site'
 import { useTheme } from 'next-themes'
 import { normalizeAppearanceTheme, persistSharedAppearance } from '@/lib/appearance'
@@ -164,22 +165,25 @@ function AuthPageInner() {
 
   return (
     <main className="auth-shell relative min-h-screen overflow-hidden bg-background">
-      <div className="auth-shell-atmosphere pointer-events-none absolute inset-0" aria-hidden="true" />
-      <Link href={marketingHomeHref} className="auth-back-home group absolute left-5 top-5 z-30 inline-flex items-center gap-1.5 border border-border bg-background px-3 py-2 font-mono text-xs font-semibold text-foreground shadow-[var(--shadow-card)] transition-colors hover:bg-flamingo hover:text-ink sm:left-8 sm:top-8">
+      <Link href={marketingHomeHref} className="auth-back-home group absolute left-5 top-5 z-30 inline-flex h-8 items-center gap-1.5 border border-white/15 bg-black/70 px-3 font-mono text-xs text-white/90 backdrop-blur-sm transition-colors hover:border-flamingo hover:text-flamingo sm:left-8 sm:top-8 lg:bg-black/60">
         <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" /> Back to home
       </Link>
 
-      <div className="relative grid min-h-screen w-full lg:grid-cols-[minmax(0,1.05fr)_minmax(440px,0.95fr)]">
-        <section className="auth-story-pane hidden min-w-0 overflow-hidden border-r px-10 py-20 lg:flex lg:flex-col xl:px-16">
-          <div className="mx-auto flex w-full max-w-[720px] flex-1">
+      <div className="relative grid min-h-screen w-full lg:grid-cols-2">
+        <section className="auth-story-pane auth-shell-atmosphere hidden min-w-0 overflow-hidden border-r border-border px-10 py-20 text-white lg:flex lg:flex-col xl:px-16">
+          <div className="mx-auto flex w-full max-w-[600px] flex-1">
             <AuthUseCaseCarousel displayMode="desktop" />
           </div>
+          <div className="auth-dither-footer pointer-events-none absolute inset-x-0 bottom-0 h-32" aria-hidden="true" />
         </section>
 
         <section className="auth-form-pane relative flex min-w-0 flex-col px-5 pb-6 pt-20 sm:px-8 sm:pt-24 lg:justify-center lg:px-12 lg:py-20 xl:px-20">
-          <div className="auth-form-wrap mx-auto my-auto w-full max-w-[390px] py-8 lg:py-12">
-            <div className="mb-8">
-              <h1 className="text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">{sent ? 'Check your inbox' : 'Sign in or create an account'}</h1>
+          <div className="auth-form-wrap mx-auto my-auto w-full max-w-[380px] py-8 lg:py-12">
+            <div className="mb-7">
+              <div className="mb-5">
+                <BrandWordmark className="text-[15px]" markClassName="h-7 w-7" uppercase priority />
+              </div>
+              <h1 className="text-2xl font-medium tracking-[-0.03em] text-foreground sm:text-[1.75rem]">{sent ? 'Check your inbox' : 'Sign in or create an account'}</h1>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">{sent ? `We sent a secure sign-in link to ${email}.` : 'Use Google, GitHub, or email. New accounts start on the Free plan.'}</p>
               {invited && !sent && <p className="mt-3 border border-border bg-flamingo/20 px-3 py-2 text-xs leading-5 text-foreground">You were invited by another feedbacks.dev user. Their invite qualifies after you verify your email and genuinely activate your first project.</p>}
             </div>

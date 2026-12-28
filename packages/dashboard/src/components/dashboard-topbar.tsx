@@ -16,15 +16,17 @@ export function DashboardTopbar({
   }
 
   return (
-    <div className="sticky top-0 z-20 hidden h-10 shrink-0 items-center justify-between border-b-[1.2px] border-border bg-card px-5 md:flex">
-      <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.08em]">
-        <span className="font-bold text-foreground">FB.DEV.OS</span>
+    <div className="sticky top-0 z-20 hidden h-11 shrink-0 items-center justify-between border-b border-border bg-background/95 px-6 backdrop-blur-sm md:flex">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Link href="/dashboard" className="font-medium text-muted-foreground transition-colors hover:text-foreground">
+          Console
+        </Link>
         {projectName ? (
           <>
-            <span className="text-muted-foreground">/</span>
+            <span className="text-muted-foreground/45">/</span>
             <Link
               href={projectId ? `/projects/${projectId}` : '/projects'}
-              className="truncate max-w-[220px] font-semibold text-foreground hover:underline"
+              className="max-w-[240px] truncate font-medium text-foreground transition-colors hover:text-lapis"
             >
               {projectName}
             </Link>
@@ -32,25 +34,25 @@ export function DashboardTopbar({
         ) : null}
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5">
         <button
           type="button"
           onClick={openPalette}
-          className="inline-flex h-7 items-center gap-2 border border-border bg-background px-2.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-surface-selected hover:text-foreground"
+          className="inline-flex h-8 items-center gap-2.5 border border-border bg-surface-raised px-3 text-xs text-muted-foreground transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-foreground"
         >
-          <Search className="h-3 w-3" />
+          <Search className="h-3.5 w-3.5" />
           <span>Jump to signals, inbox, MCP...</span>
-          <kbd className="border border-border/60 bg-surface-raised px-1 py-0.5 text-[10px] font-semibold text-foreground">
+          <kbd className="border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
             ⌘K
           </kbd>
         </button>
 
         <Link
-          href={projectId ? `/projects/${projectId}?tab=api` : '/signals'}
-          className="inline-flex h-7 items-center gap-1.5 border border-border bg-ink px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-paper transition-colors hover:bg-flamingo hover:text-ink dark:bg-flamingo dark:text-ink"
+          href={projectId ? `/projects/${projectId}/api` : '/signals'}
+          className="inline-flex h-8 items-center gap-1.5 border border-border bg-background px-2.5 font-mono text-[11px] text-foreground transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-lapis"
         >
-          <span className="h-1.5 w-1.5 bg-live" />
-          <span>MCP LIVE</span>
+          <span className="h-1.5 w-1.5 rounded-full bg-live" />
+          <span>MCP · 21 tools</span>
         </Link>
       </div>
     </div>

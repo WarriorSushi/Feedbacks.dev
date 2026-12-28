@@ -11,6 +11,8 @@ import { getProActivationKey, hasActivePro } from '@/lib/pro-activation'
 import { FeedbacksWidgetScript } from '@/components/feedbacks-widget-script'
 import { CommandPalette } from '@/components/command-palette'
 import { DashboardTopbar } from '@/components/dashboard-topbar'
+import { ConsoleAnnouncementBar } from '@/components/console-announcement-bar'
+import { getCurrentUserBillingSummary } from '@/lib/billing'
 
 export default async function DashboardLayout({
   children,
@@ -29,6 +31,7 @@ export default async function DashboardLayout({
   const [
     { data: projects },
     { data: billingAccount },
+    billingSummary,
     { data: userSettings },
     earlyAdopterMembership,
     headersList,
@@ -44,6 +47,7 @@ export default async function DashboardLayout({
       .select('plan_tier, billing_status, complimentary_pro_until, grace_ends_at, current_period_start, last_event_at, updated_at')
       .eq('user_id', user.id)
       .maybeSingle(),
+    getCurrentUserBillingSummary(),
     supabase
       .from('user_settings')
       .select('preferences')
@@ -71,7 +75,7 @@ export default async function DashboardLayout({
   const currentProjectId = projects?.find((project) => project.id === pathProjectId)?.id
     || projects?.find((project) => project.id === storedProjectId)?.id
 
-  // Build project → board slug map
+  // Build project -> board slug map
   const boardSlugs: Record<string, string> = {}
   boardSettings?.forEach((b: { project_id: string; slug: string }) => {
     boardSlugs[b.project_id] = b.slug
@@ -97,39 +101,52 @@ export default async function DashboardLayout({
     && !preferences.productTourCompletedAt
     && !preferences.productTourDismissedAt
   )
+
+  const planUsage = billingSummary
+    ? {
+        planLabel: billingSummary.entitlements.label,
+        feedbackThisMonth: billingSummary.usage.feedbackThisMonth,
+        feedbackMonthlyLimit: billingSummary.entitlements.feedbackMonthlyLimit,
+      }
+    : null
+
   return (
-    <div className="dashboard-shell flex h-dvh flex-col bg-background md:flex-row">
-      <Sidebar
-        user={{
-          email: user.email,
-          user_metadata: user.user_metadata as { avatar_url?: string; full_name?: string },
-        }}
-        projects={(projects as Array<{ id: string; name: string; settings: { icon?: string } }>) || []}
-        currentProjectId={currentProjectId}
-        boardSlugs={boardSlugs}
-        billingAccount={billingAccount}
-        earlyAdopterProgrammeActive={isEarlyAdopterProgrammeActive(effectiveEarlyAdopterMembership)}
-        earlyAdopterProgramme={effectiveEarlyAdopterMembership ? {
-          status: effectiveEarlyAdopterMembership.status,
-          proMonthsEarned: effectiveEarlyAdopterMembership.pro_months_earned,
-          feedbackOpensAt: effectiveEarlyAdopterMembership.feedback_opens_at,
-          graceEndsAt: effectiveEarlyAdopterMembership.grace_ends_at,
-          programmeEndsAt: effectiveEarlyAdopterMembership.programme_ends_at,
-          feedbackOpen: isEarlyAdopterFeedbackOpen(effectiveEarlyAdopterMembership),
-        } : null}
-      />
-      <main className="min-h-0 flex-1 overflow-y-auto bg-background pb-[env(safe-area-inset-bottom,0px)]">
-        <DashboardTopbar
-          projectId={currentProjectId || projects?.[0]?.id}
-          projectName={
-            projects?.find((project) => project.id === (currentProjectId || projects?.[0]?.id))?.name
-          }
+    <div className="dashboard-shell flex h-dvh flex-col bg-background">
+      <ConsoleAnnouncementBar projectId={currentProjectId || projects?.[0]?.id} />
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <Sidebar
+          user={{
+            email: user.email,
+            user_metadata: user.user_metadata as { avatar_url?: string; full_name?: string },
+          }}
+          projects={(projects as Array<{ id: string; name: string; settings: { icon?: string } }>) || []}
+          currentProjectId={currentProjectId}
+          boardSlugs={boardSlugs}
+          billingAccount={billingAccount}
+          planUsage={planUsage}
+          earlyAdopterProgrammeActive={isEarlyAdopterProgrammeActive(effectiveEarlyAdopterMembership)}
+          earlyAdopterProgramme={effectiveEarlyAdopterMembership ? {
+            status: effectiveEarlyAdopterMembership.status,
+            proMonthsEarned: effectiveEarlyAdopterMembership.pro_months_earned,
+            feedbackOpensAt: effectiveEarlyAdopterMembership.feedback_opens_at,
+            graceEndsAt: effectiveEarlyAdopterMembership.grace_ends_at,
+            programmeEndsAt: effectiveEarlyAdopterMembership.programme_ends_at,
+            feedbackOpen: isEarlyAdopterFeedbackOpen(effectiveEarlyAdopterMembership),
+          } : null}
         />
-        <div className="workspace-route-enter mx-auto w-full max-w-[1360px] px-4 py-5 sm:px-6 md:px-8 md:py-6">
-          {children}
-          <FeedbacksWidgetScript />
-        </div>
-      </main>
+        <main className="min-h-0 flex-1 overflow-y-auto bg-background pb-[env(safe-area-inset-bottom,0px)]">
+          <DashboardTopbar
+            projectId={currentProjectId || projects?.[0]?.id}
+            projectName={
+              projects?.find((project) => project.id === (currentProjectId || projects?.[0]?.id))?.name
+            }
+          />
+          <div className="workspace-route-enter mx-auto w-full max-w-[1360px] px-4 py-5 sm:px-6 md:px-8 md:py-6">
+            {children}
+            <FeedbacksWidgetScript />
+          </div>
+        </main>
+      </div>
       <ProductTour
         initialOpen={requiredEarlyAdopterOnboarding || shouldOfferStandardOnboarding}
         required={requiredEarlyAdopterOnboarding}

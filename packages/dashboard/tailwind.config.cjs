@@ -14,9 +14,11 @@ module.exports = {
     },
     extend: {
       fontFamily: {
-        sans: ['var(--font-geist-sans)', 'system-ui', 'sans-serif'],
-        display: ['var(--font-display)', 'var(--font-geist-sans)', 'system-ui', 'sans-serif'],
-        mono: ['var(--font-jetbrains-mono)', 'var(--font-geist-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        sans: ['var(--font-inter)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['var(--font-inter)', 'var(--font-space-grotesk)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        logo: ['var(--font-space-grotesk)', 'var(--font-inter)', 'sans-serif'],
+        mono: ['var(--font-space-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        pixel: ['var(--font-pixel)', 'var(--font-space-mono)', 'monospace'],
       },
       colors: {
         border: 'oklch(var(--border) / <alpha-value>)',
@@ -25,6 +27,13 @@ module.exports = {
         background: 'oklch(var(--background) / <alpha-value>)',
         foreground: 'oklch(var(--foreground) / <alpha-value>)',
         flamingo: '#F386A1',
+        rose: '#DB6A86',
+        lapis: {
+          DEFAULT: 'oklch(var(--lapis) / <alpha-value>)',
+          soft: 'oklch(var(--lapis-soft) / <alpha-value>)',
+        },
+        sage: '#406728',
+        vermillion: '#E74836',
         ink: '#1E1E1E',
         paper: '#FEFEFE',
         live: '#03AA5C',
