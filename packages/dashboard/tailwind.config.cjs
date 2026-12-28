@@ -44,6 +44,7 @@ module.exports = {
         paper: '#FEFEFE',
         live: '#03AA5C',
         surface: {
+          canvas: 'oklch(var(--surface-canvas) / <alpha-value>)',
           sidebar: 'oklch(var(--surface-sidebar) / <alpha-value>)',
           raised: 'oklch(var(--surface-raised) / <alpha-value>)',
           soft: 'oklch(var(--surface-soft) / <alpha-value>)',

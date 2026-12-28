@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>acme-web / production — feedbacks.dev (Railway Style Dashboard)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* Authentic Railway Workspace: #13111C dot-grid canvas, clickable architecture nodes,
+       right slide-over inspector drawer, #853BCE electric violet selection ring */
+    :root {
+      --bg: #13111C;
+      --panel: #181622;
+      --border: #2C2A38;
+      --border-hi: #423E54;
+      --violet: #853BCE;
+      --green: #5CD19C;
+      --text: #F7F7F8;
+      --muted: #868593;
+      --font-sans: 'Inter', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-sans); background: var(--bg); color: var(--text); font-size: 13.5px; height: 100vh; overflow: hidden; }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+
+    .shell { display: grid; grid-template-columns: 48px 1fr; grid-template-rows: 50px 1fr; height: 100vh; }
+    .rail {
+      grid-row: 1 / -1; background: #100E18; border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; align-items: center; padding: 12px 0; gap: 12px;
+    }
+    .rail-i { width: 32px; height: 32px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+    .rail-i.on { background: #261F3B; color: #D4B0FF; border: 1px solid #44356B; }
+
+    .top {
+      background: #151320; border-bottom: 1px solid var(--border);
+      padding: 0 20px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .crumbs { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+    .env { background: #221F30; border: 1px solid var(--border-hi); padding: 3px 9px; border-radius: 6px; font-family: var(--font-mono); font-size: 11.5px; }
+    .top-tabs { display: flex; gap: 18px; font-size: 13px; color: var(--muted); }
+    .top-tabs button.on { color: #FFF; font-weight: 500; border-bottom: 2px solid var(--violet); padding: 15px 2px; }
+
+    .canvas-area {
+      display: grid; grid-template-columns: 1fr 420px;
+      height: 100%; overflow: hidden;
+    }
+    .dot-stage {
+      background-color: #110F19;
+      background-image: radial-gradient(rgba(134,133,147,0.28) 1px, transparent 1px);
+      background-size: 22px 22px;
+      padding: 36px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 24px;
+      position: relative; overflow: auto;
+    }
+    .node-row { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; justify-content: center; }
+    .service-node {
+      width: 220px; background: var(--panel); border: 1px solid var(--border-hi);
+      border-radius: 8px; padding: 16px; text-align: left;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      transition: border-color 0.14s, transform 0.14s;
+    }
+    .service-node:hover { border-color: #6B6585; transform: translateY(-2px); }
+    .service-node.selected { border-color: var(--violet); box-shadow: 0 0 0 1px var(--violet), 0 14px 36px rgba(133,59,206,0.28); }
+    .sn-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; margin-bottom: 6px; }
+    .sn-sub { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); margin-bottom: 14px; }
+    .sn-foot { font-family: var(--font-mono); font-size: 11.5px; color: var(--green); display: flex; align-items: center; gap: 6px; }
+
+    .drawer {
+      background: #161421; border-left: 1px solid var(--border);
+      padding: 22px; overflow-y: auto; padding-bottom: 84px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .drawer-card {
+      background: #1C192A; border: 1px solid var(--border); border-radius: 8px; padding: 14px;
+    }
+    .btn-v { background: var(--violet); color: #FFF; padding: 7px 14px; border-radius: 6px; font-weight: 500; font-size: 12.5px; }
+    .btn-g { background: #211E30; border: 1px solid var(--border-hi); color: var(--text); padding: 7px 12px; border-radius: 6px; font-size: 12.5px; }
+
+    .concept-dock {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 90;
+      background: rgba(24, 22, 34, 0.95); color: #F7F7F8; border: 1px solid #444254;
+      border-radius: 999px; padding: 6px 10px; display: flex; align-items: center; gap: 4px;
+      font-family: var(--font-mono); font-size: 11.5px;
+    }
+    .concept-dock a { padding: 5px 10px; border-radius: 999px; color: #868593; }
+    .concept-dock a:hover { color: #FFF; }
+    .concept-dock a.active { background: var(--violet); color: #FFF; font-weight: 600; }
+    .concept-dock .sep { width: 1px; height: 16px; background: #33323E; margin: 0 4px; }
+
+    @media (max-width: 960px) { .canvas-area { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail">
+      <a href="railway-landing.html" title="Back to Landing">
+        <svg width="24" height="24" viewBox="0 0 500 500" fill="none"><circle cx="250" cy="250" r="230" fill="#F7F7F8"/><rect x="82" y="226" width="208" height="48" rx="24" fill="#13111C"/><circle cx="342" cy="250" r="24" fill="#13111C"/><circle cx="406" cy="250" r="24" fill="#853BCE"/></svg>
+      </a>
+      <button class="rail-i on" title="Canvas">◈</button>
+      <button class="rail-i" title="Inbox">✦</button>
+      <button class="rail-i" title="Install">&lt;/&gt;</button>
+      <button class="rail-i" title="MCP">⚡</button>
+    </aside>
+
+    <header class="top">
+      <div class="crumbs">
+        <strong>acme-web</strong><span style="color:var(--muted);">/</span><span class="env">production</span>
+      </div>
+      <div class="top-tabs">
+        <button class="on">Architecture</button>
+        <button onclick="selectNode('inbox')">Inbox (4)</button>
+        <button onclick="selectNode('widget')">Install</button>
+        <button onclick="selectNode('mcp')">MCP &amp; Webhooks</button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a href="railway-landing.html" class="btn-g">← Landing</a>
+        <button class="btn-v" onclick="this.textContent='Deployed Config ✓'">+ Add Route</button>
+      </div>
+    </header>
+
+    <main class="canvas-area">
+      <div class="dot-stage">
+        <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);">CLICK ANY SERVICE NODE TO INSPECT LIVE FEEDBACK FLOW</div>
+        <div class="node-row">
+          <button class="service-node" id="node-widget" onclick="selectNode('widget')">
+            <div class="sn-head"><span>widget-embed</span><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted);">18KB</span></div>
+            <div class="sn-sub">acme.dev · remote config</div>
+            <div class="sn-foot">● Live · 0 cookies</div>
+          </button>
+          <span style="color:#5B5673;font-family:var(--font-mono);">──▶</span>
+          <button class="service-node selected" id="node-inbox" onclick="selectNode('inbox')">
+            <div class="sn-head"><span>triage-inbox</span><span style="font-family:var(--font-mono);font-size:11px;color:#D4B0FF;">4 new</span></div>
+            <div class="sn-sub">context + screenshots</div>
+            <div class="sn-foot">● Last item 2m ago</div>
+          </button>
+        </div>
+        <div style="color:#5B5673;font-family:var(--font-mono);">↙ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ↘</div>
+        <div class="node-row">
+          <button class="service-node" id="node-board" onclick="selectNode('board')">
+            <div class="sn-head"><span>public-board</span><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted);">/p/acme</span></div>
+            <div class="sn-sub">98 votes · 3 planned</div>
+            <div class="sn-foot">● Published</div>
+          </button>
+          <button class="service-node" id="node-mcp" onclick="selectNode('mcp')">
+            <div class="sn-head"><span>webhooks + mcp</span><span style="font-family:var(--font-mono);font-size:11px;color:var(--green);">200 OK</span></div>
+            <div class="sn-sub">Slack · GitHub · Claude</div>
+            <div class="sn-foot">● Avg latency 64ms</div>
+          </button>
+        </div>
+      </div>
+
+      <aside class="drawer" id="drawer"></aside>
+    </main>
+  </div>
+
+  <nav class="concept-dock">
+    <a href="index.html">Gallery</a><span class="sep"></span>
+    <a href="sentry-dashboard.html">Sentry</a>
+    <a href="resend-dashboard.html">Resend</a>
+    <a href="railway-dashboard.html" class="active">Railway</a>
+    <a href="fly-dashboard.html">Fly.io</a>
+    <a href="charm-dashboard.html">Charm</a><span class="sep"></span>
+    <a href="railway-landing.html" style="color:#D4B0FF;">← Landing</a>
+  </nav>
+
+  <script>
+    const nodes = {
+      inbox: {
+        title: 'triage-inbox',
+        sub: '4 unread · 100% auto-context captured',
+        html: `
+          <div class="drawer-card">
+            <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;color:#FF948A;margin-bottom:6px;"><span>BUG · fb_904</span><span>2m ago</span></div>
+            <strong style="display:block;margin-bottom:6px;">CSV export freezes Safari on &gt; 5k rows</strong>
+            <p style="color:#A6A4B8;font-size:12.5px;margin-bottom:10px;">/reports/export · Safari 18.2 · 1512×982 · 📎 screenshot</p>
+            <div style="display:flex;gap:8px;">
+              <button class="btn-v" onclick="this.textContent='Reviewed ✓'">Mark Reviewed</button>
+              <button class="btn-g" onclick="this.textContent='Pushed #418 ✓'">GitHub Issue</button>
+            </div>
+          </div>
+          <div class="drawer-card">
+            <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;color:#D4B0FF;margin-bottom:6px;"><span>IDEA · fb_903</span><span>19m ago</span></div>
+            <strong style="display:block;margin-bottom:4px;">Add ⌘K project switcher</strong>
+            <p style="color:#A6A4B8;font-size:12.5px;">/dashboard · Chrome 131 · 31 board votes</p>
+          </div>
+          <div class="drawer-card">
+            <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;color:#5CD19C;margin-bottom:6px;"><span>PRAISE · fb_901</span><span>2h ago</span></div>
+            <strong style="display:block;margin-bottom:4px;">90-second Next.js 15 install worked first try</strong>
+            <p style="color:#A6A4B8;font-size:12.5px;">/docs/install · Arc 1.72</p>
+          </div>`
+      },
+      widget: {
+        title: 'widget-embed',
+        sub: 'Canonical snippet · remote config enabled',
+        html: `
+          <div class="drawer-card">
+            <div style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-bottom:8px;">INSTALL ONCE</div>
+            <pre style="font-family:var(--font-mono);font-size:11.5px;color:#D4B0FF;white-space:pre-wrap;">&lt;div data-feedbacks-host="proj_live_9x8k2"&gt;&lt;/div&gt;\n&lt;script src="https://app.feedbacks.dev/widget/latest.js" data-project="proj_live_9x8k2" defer&gt;&lt;/script&gt;</pre>
+          </div>
+          <div class="drawer-card">
+            <div style="font-size:12.5px;color:var(--green);font-family:var(--font-mono);">● Verified on https://acme.dev (18.4 KB gz)</div>
+          </div>`
+      },
+      board: {
+        title: 'public-board',
+        sub: 'www.feedbacks.dev/p/acme-web',
+        html: `
+          <div class="drawer-card"><strong>▲ 48 · Dark mode email digests</strong><div style="color:var(--green);font-family:var(--font-mono);font-size:11px;margin-top:4px;">SHIPPED</div></div>
+          <div class="drawer-card"><strong>▲ 31 · ⌘K project switcher</strong><div style="color:#FDE68A;font-family:var(--font-mono);font-size:11px;margin-top:4px;">PLANNED</div></div>
+          <div class="drawer-card"><strong>▲ 19 · Linear native mapping</strong><div style="color:#D4B0FF;font-family:var(--font-mono);font-size:11px;margin-top:4px;">IN REVIEW</div></div>`
+      },
+      mcp: {
+        title: 'webhooks + mcp',
+        sub: 'Slack · GitHub · Claude Code MCP',
+        html: `
+          <div class="drawer-card">
+            <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--green);">● Slack #bugs — 200 OK (64ms)</div>
+            <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--green);margin-top:6px;">● GitHub acme/web — 201 Created (112ms)</div>
+          </div>
+          <div class="drawer-card">
+            <div style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-bottom:6px;">MCP COMMAND</div>
+            <pre style="font-family:var(--font-mono);font-size:11px;color:#5CD19C;white-space:pre-wrap;">npm exec --yes --package=https://app.feedbacks.dev/mcp/feedbacks-mcp-server-1.0.0.tgz -- feedbacks-mcp --api-key fb_live_...</pre>
+          </div>`
+      }
+    };
+    function selectNode(key) {
+      document.querySelectorAll('.service-node').forEach(n => n.classList.remove('selected'));
+      document.getElementById('node-' + key)?.classList.add('selected');
+      const d = nodes[key];
+      document.getElementById('drawer').innerHTML = `
+        <div>
+          <h2 style="font-size:18px;font-weight:600;">${d.title}</h2>
+          <div style="font-family:var(--font-mono);font-size:12px;color:var(--muted);margin-top:3px;">${d.sub}</div>
+        </div>
+        ${d.html}
+      `;
+    }
+    selectNode('inbox');
+  </script>
+</body>
+</html>

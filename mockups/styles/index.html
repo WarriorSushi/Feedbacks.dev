@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>feedbacks.dev — 5 Brand Style Demos (Sentry, Resend, Railway, Fly.io, Charm)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #0D0B14;
+      color: #F5F3FF;
+      padding: 48px 24px 72px;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    h1 {
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-weight: 800; font-size: clamp(34px, 4.8vw, 52px);
+      letter-spacing: -0.03em; line-height: 1.05; margin-bottom: 12px;
+    }
+    .sub { color: #A6A0C4; font-size: 16.5px; max-width: 640px; margin-bottom: 38px; line-height: 1.55; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+    .card {
+      background: #161322;
+      border: 1px solid #2A2540;
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex; flex-direction: column; justify-content: space-between;
+      transition: transform 0.16s, border-color 0.16s;
+    }
+    .card:hover { transform: translateY(-3px); border-color: #544785; }
+    .preview-strip {
+      height: 118px;
+      padding: 18px 20px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      position: relative;
+    }
+    .swatches { display: flex; gap: 6px; }
+    .sw { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.4); }
+    .card-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; flex: 1; justify-content: space-between; }
+    .card-body h2 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 800; }
+    .card-body p { font-size: 13.5px; color: #A6A0C4; line-height: 1.55; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn {
+      text-align: center; padding: 9px 12px; border-radius: 8px;
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600;
+      border: 1px solid #352F4F; background: #1E1A2F; color: #F5F3FF;
+    }
+    .btn:hover { border-color: #FF5CA8; color: #FFF; }
+    .btn.primary { background: #F5F3FF; color: #0D0B14; border-color: #F5F3FF; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#46FEA5;margin-bottom:10px;">DEMBRANDT DESIGN EXPLORATIONS · FEEDBACKS.DEV</div>
+    <h1>5 Distinct Brand Directions</h1>
+    <p class="sub">Each concept below clones the extracted Dembrandt tokens, typography, artwork, and UI structure of one reference site—complete with both a <strong>Landing Page</strong> and an interactive <strong>Dashboard</strong> for <code>feedbacks.dev</code>.</p>
+
+    <div class="grid">
+      <!-- 1. SENTRY -->
+      <article class="card">
+        <div class="preview-strip" style="background:#191919;border-bottom:3px solid #000;">
+          <div class="swatches">
+            <span class="sw" style="background:#FF4BC1"></span><span class="sw" style="background:#A3E81C"></span><span class="sw" style="background:#6A5FC1"></span><span class="sw" style="background:#FFFFFF"></span>
+          </div>
+          <div style="font-family:Impact,sans-serif;font-size:28px;color:#FF4BC1;text-shadow:3px 3px 0 #000;">QUIT GUESSIN’</div>
+        </div>
+        <div class="card-body">
+          <div>
+            <h2>1. Sentry.io Style</h2>
+            <p>Comic-ink neo-brutalism, thick black outlines, hard offset drop shadows, Marketing Mode switch, and Sentry's light high-density issue stream with sparklines.</p>
+          </div>
+          <div class="btn-row">
+            <a class="btn primary" href="sentry-landing.html">Landing →</a>
+            <a class="btn" href="sentry-dashboard.html">Dashboard →</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. RESEND -->
+      <article class="card">
+        <div class="preview-strip" style="background:#000000;border-bottom:1px solid rgba(255,255,255,0.12);">
+          <div class="swatches">
+            <span class="sw" style="background:#000000"></span><span class="sw" style="background:#46FEA5"></span><span class="sw" style="background:#BAA7FF"></span><span class="sw" style="background:#70B8FF"></span>
+          </div>
+          <div style="font-family:Georgia,serif;font-size:28px;color:#F0F0F0;">Feedback for developers</div>
+        </div>
+        <div class="card-body">
+          <div>
+            <h2>2. Resend.com Style</h2>
+            <p>Pure obsidian `#000` minimalism, editorial serif display, glossy 3D isometric prism artwork, hairline multi-framework code lab, and emerald `Captured` log tables.</p>
+          </div>
+          <div class="btn-row">
+            <a class="btn primary" href="resend-landing.html">Landing →</a>
+            <a class="btn" href="resend-dashboard.html">Dashboard →</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3. RAILWAY -->
+      <article class="card">
+        <div class="preview-strip" style="background:linear-gradient(180deg,#121B36,#181622);border-bottom:1px solid #33323E;">
+          <div class="swatches">
+            <span class="sw" style="background:#13111C"></span><span class="sw" style="background:#853BCE"></span><span class="sw" style="background:#306EE8"></span><span class="sw" style="background:#5CD19C"></span>
+          </div>
+          <div style="font-family:Georgia,serif;font-size:24px;color:#F7F7F8;">One calm feedback loop.</div>
+        </div>
+        <div class="card-body">
+          <div>
+            <h2>3. Railway.com Style</h2>
+            <p>Atmospheric nocturnal mountain &amp; express-train artwork, rising architecture window, and an interactive dotted node-graph pipeline dashboard with slide-over drawer.</p>
+          </div>
+          <div class="btn-row">
+            <a class="btn primary" href="railway-landing.html">Landing →</a>
+            <a class="btn" href="railway-dashboard.html">Dashboard →</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 4. FLY.IO -->
+      <article class="card">
+        <div class="preview-strip" style="background:linear-gradient(115deg,#FFFFFF,#E8E1FF,#F9E2EE);color:#281950;">
+          <div class="swatches">
+            <span class="sw" style="background:#7C3AED;border-color:#281950;"></span><span class="sw" style="background:#F86D60;border-color:#281950;"></span><span class="sw" style="background:#281950;border-color:#281950;"></span>
+          </div>
+          <div style="font-family:Georgia,serif;font-style:italic;font-size:25px;color:#6D28D9;">from launch to production</div>
+        </div>
+        <div class="card-body">
+          <div>
+            <h2>4. Fly.io Style</h2>
+            <p>Airy lavender-sky gradient, editorial italic serif with wavy underline, whimsical hand-inked storybook domes &amp; rockets, and a crisp light-first plum/coral dashboard.</p>
+          </div>
+          <div class="btn-row">
+            <a class="btn primary" href="fly-landing.html">Landing →</a>
+            <a class="btn" href="fly-dashboard.html">Dashboard →</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 5. CHARM.SH -->
+      <article class="card">
+        <div class="preview-strip" style="background:linear-gradient(135deg,#573CE8,#8448F5);">
+          <div class="swatches">
+            <span class="sw" style="background:#6B50FF"></span><span class="sw" style="background:#FF6DFF"></span><span class="sw" style="background:#00FFB2"></span><span class="sw" style="background:#FFFDF5"></span>
+          </div>
+          <div style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:25px;color:#FFFDF5;">Feedback, made glamorous.</div>
+        </div>
+        <div class="card-body">
+          <div>
+            <h2>5. Charm.sh Style</h2>
+            <p>Electric violet canvas, diagonal-split warm-cream-to-neon-TUI showcase cards with 3D mascot stickers, and a keyboard-driven Bubble-Tea/Lip-Gloss TUI dashboard.</p>
+          </div>
+          <div class="btn-row">
+            <a class="btn primary" href="charm-landing.html">Landing →</a>
+            <a class="btn" href="charm-dashboard.html">Dashboard →</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- BONUS: HYBRID STUDIO -->
+      <article class="card" style="border-style:dashed;">
+        <div class="preview-strip" style="background:linear-gradient(135deg,#120F20,#2A1A48);">
+          <div class="swatches">
+            <span class="sw" style="background:#FF5CA8"></span><span class="sw" style="background:#A3E81C"></span><span class="sw" style="background:#7C5CFF"></span><span class="sw" style="background:#46FEA5"></span>
+          </div>
+          <div style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:23px;color:#FF5CA8;">All-5 Hybrid Blend</div>
+        </div>
+        <div class="card-body">
+          <div>
+            <h2>Bonus: Combined Hybrid</h2>
+            <p>The full-featured blend combining all 5 styles with Nocturnal + Daylight switcher, live widget modal, Widget Studio, Public Boards, and Webhooks.</p>
+          </div>
+          <div class="btn-row">
+            <a class="btn primary" href="../feedbacks-landing-demo.html">Landing →</a>
+            <a class="btn" href="../feedbacks-dashboard-demo.html">Dashboard →</a>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</body>
+</html>

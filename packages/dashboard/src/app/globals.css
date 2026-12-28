@@ -7,30 +7,31 @@
     /* TypeSafe AI Console + Retro-OS Unified Token System (Light) */
     --background: 1 0 0;                  /* #FFFFFF */
     --foreground: 0 0 0;                  /* #000000 ink-strong */
-    --surface-sidebar: 0.985 0.002 95;    /* #FAFAFA whisper rail */
-    --surface-raised: 0.988 0.004 95;     /* #FBFBF8 warm alabaster */
-    --surface-soft: 0.978 0.006 95;       /* #F8F8F2 */
-    --surface-inset: 0.962 0.006 95;      /* #F3F3ED */
+    --surface-canvas: 0.968 0.004 95;     /* #F5F5F0 warm alabaster workspace backdrop */
+    --surface-sidebar: 1 0 0;             /* #FFFFFF crisp white sidebar */
+    --surface-raised: 0.985 0.003 95;     /* #FAFAF7 subtle header tint */
+    --surface-soft: 0.974 0.004 95;       /* #F7F7F3 */
+    --surface-inset: 0.954 0.005 95;      /* #F1F1EB */
     --surface-overlay: 1 0 0;             /* #FFFFFF */
-    --surface-selected: 0.946 0.022 256;  /* soft lapis hover/active wash */
+    --surface-selected: 0.942 0.024 256;  /* soft lapis hover/active wash */
     --surface-code: 0.165 0 0;            /* #171717 crisp dark terminal surface */
     --surface-code-foreground: 0.976 0.006 95; /* #F8F8F2 high-contrast code ink */
-    --card: 1 0 0;                        /* #FFFFFF */
+    --card: 1 0 0;                        /* #FFFFFF elevated pure-white cards */
     --card-foreground: 0 0 0;
     --popover: 1 0 0;
     --popover-foreground: 0 0 0;
     --primary: 0 0 0;                     /* crisp black #000 */
     --primary-foreground: 0.988 0.004 95; /* #FBFBF8 */
-    --secondary: 0.962 0.006 95;          /* #F3F3ED warm alabaster */
+    --secondary: 0.962 0.005 95;          /* #F3F3ED warm alabaster */
     --secondary-foreground: 0.14 0 0;
-    --muted: 0.962 0.006 95;
-    --muted-foreground: 0.51 0.006 95;    /* #6E6E69 ink-muted */
-    --accent: 0.946 0.022 256;            /* soft lapis tint */
+    --muted: 0.955 0.005 95;
+    --muted-foreground: 0.49 0.006 95;    /* #666661 ink-muted */
+    --accent: 0.942 0.024 256;            /* soft lapis tint */
     --accent-foreground: 0 0 0;
     --destructive: 0.577 0.215 27;        /* vermillion #E74836 */
     --destructive-foreground: 1 0 0;
-    --border: 0.905 0.005 95;             /* hairline 8-9% divider */
-    --input: 0.85 0.006 95;               /* crisp input outline */
+    --border: 0.875 0.006 95;             /* crisp ~13% structural divider so cards clearly stand out */
+    --input: 0.825 0.006 95;              /* distinct input outline */
     --ring: 0.545 0.15 258;               /* lapis #346BCB */
     --lapis: 0.545 0.15 258;              /* #346BCB */
     --lapis-soft: 0.946 0.024 256;
@@ -57,33 +58,34 @@
   }
 
   .dark {
-    /* TypeSafe AI Console Dark Theme (#1E1E1E charcoal + hairline dividers) */
+    /* TypeSafe AI Console Dark Theme (#141414 canvas + #1F1F1F elevated cards) */
     --background: 0.235 0 0;              /* #1E1E1E --black-700 */
     --foreground: 0.976 0.006 95;         /* #F8F8F2 --white-200 */
-    --surface-sidebar: 0.195 0 0;         /* #161616 25% black over #1E1E1E */
-    --surface-raised: 0.262 0 0;          /* #252525 */
-    --surface-soft: 0.206 0 0;            /* #171717 --black-800 */
-    --surface-inset: 0.185 0 0;           /* #141414 */
-    --surface-overlay: 0.25 0 0;
-    --surface-selected: 0.30 0.048 256;   /* soft lapis dark wash */
+    --surface-canvas: 0.185 0 0;          /* #141414 deeper console backdrop so cards lift cleanly */
+    --surface-sidebar: 0.212 0 0;         /* #191919 distinct sidebar plane */
+    --surface-raised: 0.27 0 0;           /* #272727 */
+    --surface-soft: 0.218 0 0;            /* #1A1A1A */
+    --surface-inset: 0.175 0 0;           /* #121212 */
+    --surface-overlay: 0.258 0 0;
+    --surface-selected: 0.305 0.048 256;  /* soft lapis dark wash */
     --surface-code: 0.135 0 0;
     --surface-code-foreground: 0.976 0.006 95;
-    --card: 0.235 0 0;                    /* #1E1E1E */
+    --card: 0.245 0 0;                    /* #202020 clearly elevated above #141414 canvas */
     --card-foreground: 0.976 0.006 95;
-    --popover: 0.252 0 0;
+    --popover: 0.265 0 0;
     --popover-foreground: 0.976 0.006 95;
     --primary: 0.976 0.006 95;            /* crisp #F8F8F2 primary CTA */
     --primary-foreground: 0 0 0;          /* #000 text on white CTA */
-    --secondary: 0.275 0 0;
+    --secondary: 0.285 0 0;
     --secondary-foreground: 0.95 0.006 95;
-    --muted: 0.275 0 0;
+    --muted: 0.28 0 0;
     --muted-foreground: 0.75 0.008 95;    /* #BABAB4 --grey-500 */
-    --accent: 0.30 0.048 256;
+    --accent: 0.305 0.048 256;
     --accent-foreground: 0.976 0.006 95;
     --destructive: 0.63 0.21 25;
     --destructive-foreground: 0.992 0 0;
-    --border: 0.315 0.004 95;             /* hairline 8-9% white divider */
-    --input: 0.37 0.005 95;
+    --border: 0.345 0.005 95;             /* crisp ~13% white structural divider */
+    --input: 0.39 0.006 95;
     --ring: 0.72 0.095 256;               /* lapis-400 #83A4DD */
     --lapis: 0.72 0.095 256;              /* #83A4DD */
     --lapis-soft: 0.30 0.048 256;
@@ -153,13 +155,13 @@
   --duration-fast: 120ms;
   --duration-base: 200ms;
   --duration-slow: 420ms;
-  --shadow-card: none;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.05), 0 1px 1px rgba(0, 0, 0, 0.03);
   --shadow-os: 4px 4px 0 #1E1E1E;
   --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 
 .dark {
-  --shadow-card: none;
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.42);
   --shadow-os: 4px 4px 0 rgba(243, 134, 161, 0.35);
   --shadow-float: 0 12px 28px rgba(0, 0, 0, 0.48);
 }
@@ -473,8 +475,8 @@
 .workspace-panel {
   border-width: 1px;
   border-radius: 0px;
-  box-shadow: none;
-  transition: border-color var(--duration-base) var(--ease-standard);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard);
 }
 
 .workspace-panel:focus-within {

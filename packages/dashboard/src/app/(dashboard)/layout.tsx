@@ -135,14 +135,14 @@ export default async function DashboardLayout({
             feedbackOpen: isEarlyAdopterFeedbackOpen(effectiveEarlyAdopterMembership),
           } : null}
         />
-        <main className="min-h-0 flex-1 overflow-y-auto bg-background pb-[env(safe-area-inset-bottom,0px)]">
+        <main className="min-h-0 flex-1 overflow-y-auto bg-surface-canvas pb-[env(safe-area-inset-bottom,0px)]">
           <DashboardTopbar
             projectId={currentProjectId || projects?.[0]?.id}
             projectName={
               projects?.find((project) => project.id === (currentProjectId || projects?.[0]?.id))?.name
             }
           />
-          <div className="workspace-route-enter mx-auto w-full max-w-[1360px] px-4 py-5 pb-16 sm:px-6 md:px-8 md:py-6">
+          <div className="workspace-route-enter mx-auto w-full max-w-[1280px] px-4 py-6 pb-20 sm:px-6 md:px-8 md:py-7">
             {children}
             <FeedbacksWidgetScript />
           </div>

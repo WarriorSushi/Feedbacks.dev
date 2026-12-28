@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>feedbacks.dev — Sentry Style Landing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;600;700&family=Rubik:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    /* SENTRY.IO EXTRACTED TOKENS:
+       Primary: #FF4BC1 (Hot Pink) | Acid Lime: #A3E81C | Amber: #FABD01 | Violet: #6A5FC1
+       Surface: #191919 | White: #FFFFFF | Black Ink: #000000 | Hard Shadow: 8px 8px 0 #000 */
+    :root {
+      --pink: #FF4BC1;
+      --lime: #A3E81C;
+      --amber: #FABD01;
+      --orange: #FF7D00;
+      --violet: #6A5FC1;
+      --ink: #191919;
+      --black: #000000;
+      --white: #FFFFFF;
+      --muted: #C9C9C9;
+      --font-chonk: 'Anton', Impact, sans-serif;
+      --font-sans: 'Rubik', system-ui, sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--ink);
+      color: var(--white);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+
+    /* SENTRY WHITE TOP BAR WITH HARD BLACK PILLS */
+    .topbar {
+      background: var(--white);
+      color: var(--black);
+      border-bottom: 3px solid var(--black);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .topbar-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      height: 68px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 900;
+      font-size: 19px;
+      letter-spacing: -0.02em;
+      text-transform: uppercase;
+    }
+    .nav-links { display: flex; gap: 22px; font-weight: 700; font-size: 13px; letter-spacing: 0.05em; text-transform: uppercase; }
+    .nav-links a:hover { color: var(--violet); }
+    .nav-cta { display: flex; align-items: center; gap: 12px; }
+
+    .btn-comic {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 10px 20px;
+      border-radius: 999px;
+      border: 3px solid var(--black);
+      background: var(--pink);
+      color: var(--black);
+      box-shadow: 0 5px 0 var(--black);
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+    .btn-comic:hover { transform: translateY(-2px); box-shadow: 0 7px 0 var(--black); }
+    .btn-comic:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--black); }
+    .btn-comic-lime { background: var(--lime); }
+    .btn-comic-white { background: var(--white); color: var(--black); }
+
+    /* TILTED MARKETING MODE SWITCH (Exact Sentry Signature!) */
+    .marketing-switch {
+      position: fixed;
+      top: 86px;
+      left: 20px;
+      z-index: 45;
+      background: var(--white);
+      color: var(--black);
+      border: 3px solid var(--black);
+      border-radius: 10px;
+      padding: 6px 10px;
+      box-shadow: 4px 4px 0 var(--black);
+      transform: rotate(-4deg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-weight: 900;
+      font-size: 9.5px;
+      letter-spacing: 0.04em;
+    }
+    .switch-track {
+      display: inline-flex;
+      background: var(--black);
+      border-radius: 999px;
+      padding: 2px;
+      gap: 4px;
+      font-size: 9px;
+    }
+    .switch-track span {
+      padding: 2px 7px;
+      border-radius: 999px;
+      color: var(--white);
+    }
+    .switch-track span.on { background: var(--lime); color: var(--black); }
+
+    /* GIANT COMIC-INK HERO */
+    .hero {
+      position: relative;
+      padding: 54px 24px 72px;
+      max-width: 1220px;
+      margin: 0 auto;
+      text-align: center;
+      overflow: hidden;
+    }
+    .giant-word {
+      font-family: var(--font-chonk);
+      font-size: clamp(82px, 14vw, 178px);
+      line-height: 0.84;
+      letter-spacing: 0.01em;
+      text-transform: uppercase;
+      color: var(--white);
+      text-shadow: 8px 8px 0 var(--black);
+      position: relative;
+      z-index: 1;
+      user-select: none;
+    }
+    .giant-word .pink-pop { color: var(--pink); }
+
+    .hero-scene {
+      position: relative;
+      margin-top: -54px;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .hero-artwork-stage {
+      position: relative;
+      width: 100%;
+      max-width: 820px;
+      height: 290px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .mascot-center {
+      width: 240px;
+      position: relative;
+      z-index: 3;
+      filter: drop-shadow(0 16px 0 rgba(0,0,0,0.85));
+    }
+    .comic-card-float {
+      position: absolute;
+      background: var(--ink);
+      border: 3px solid var(--black);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 6px 6px 0 var(--black);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      text-align: left;
+      z-index: 4;
+    }
+    .comic-card-left {
+      left: 24px;
+      top: 44px;
+      width: 230px;
+      background: var(--lime);
+      color: var(--black);
+      transform: rotate(-4deg);
+    }
+    .comic-card-right {
+      right: 20px;
+      top: 32px;
+      width: 245px;
+      background: var(--violet);
+      color: var(--white);
+      transform: rotate(3deg);
+    }
+    .comic-keyboard {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      max-width: 720px;
+      height: 82px;
+      background: var(--violet);
+      border: 4px solid var(--black);
+      border-radius: 18px;
+      box-shadow: 8px 8px 0 var(--black);
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 8px;
+      padding: 14px 18px;
+      z-index: 2;
+    }
+    .keycap {
+      background: #4B3FA3;
+      border: 2.5px solid var(--black);
+      border-radius: 7px;
+      box-shadow: 0 4px 0 var(--black);
+    }
+    .keycap.lit { background: var(--lime); }
+    .keycap.pink { background: var(--pink); }
+
+    .hero-copy-box {
+      max-width: 680px;
+      margin: 28px auto 0;
+    }
+    .hero-copy-box p {
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--white);
+      margin-bottom: 24px;
+    }
+    .hero-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; }
+
+    /* SENTRY WHITE CONTRAST SECTION: INSTALL + FEATURE CARDS */
+    .white-slab {
+      background: var(--white);
+      color: var(--black);
+      border-top: 4px solid var(--black);
+      border-bottom: 4px solid var(--black);
+      padding: 76px 24px;
+    }
+    .slab-inner { max-width: 1120px; margin: 0 auto; }
+    .slab-title {
+      font-family: var(--font-chonk);
+      font-size: clamp(42px, 6vw, 72px);
+      line-height: 0.92;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+    .cards-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 22px;
+      margin-top: 34px;
+    }
+    .comic-panel {
+      background: var(--white);
+      border: 3px solid var(--black);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 8px 8px 0 var(--black);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .comic-panel.pink-bg { background: #FFE3F4; }
+    .comic-panel.lime-bg { background: #EFFFD1; }
+    .comic-panel.violet-bg { background: #EAE6FF; }
+    .comic-badge {
+      display: inline-block;
+      background: var(--black);
+      color: var(--lime);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      width: fit-content;
+    }
+    .comic-panel h3 { font-size: 23px; font-weight: 900; letter-spacing: -0.02em; }
+    .comic-panel p { font-size: 14.5px; line-height: 1.5; color: #262626; }
+
+    /* CODE BLOCK WITH HARD INK SHADOW */
+    .code-slab {
+      max-width: 1120px;
+      margin: 72px auto 110px;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 28px;
+      align-items: center;
+    }
+    .code-card {
+      background: var(--black);
+      border: 3px solid var(--pink);
+      border-radius: 16px;
+      box-shadow: 8px 8px 0 var(--pink);
+      overflow: hidden;
+    }
+    .code-top {
+      background: var(--pink);
+      color: var(--black);
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .code-pre {
+      padding: 22px;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: #F4F4F4;
+      overflow-x: auto;
+    }
+
+    /* FLOATING CONCEPT SWITCHER */
+    .concept-dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      background: rgba(16, 16, 20, 0.94);
+      color: #FFF;
+      border: 2px solid #FFF;
+      border-radius: 999px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+      white-space: nowrap;
+    }
+    .concept-dock a { padding: 5px 10px; border-radius: 999px; color: #BBB; }
+    .concept-dock a:hover { color: #FFF; background: rgba(255,255,255,0.1); }
+    .concept-dock a.active { background: var(--pink); color: #000; font-weight: 700; }
+    .concept-dock .sep { width: 1px; height: 16px; background: #444; margin: 0 4px; }
+
+    @media (max-width: 900px) {
+      .cards-3, .code-slab { grid-template-columns: 1fr; }
+      .comic-card-float, .marketing-switch, .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand">
+        <svg width="28" height="28" viewBox="0 0 500 500" fill="none"><circle cx="250" cy="250" r="232" fill="#000" stroke="#FF4BC1" stroke-width="24"/><rect x="64" y="222" width="230" height="56" rx="28" fill="#FF4BC1"/><circle cx="348" cy="250" r="28" fill="#FF4BC1"/><circle cx="420" cy="250" r="28" fill="#A3E81C"/></svg>
+        <span>feedbacks.dev</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Widget</a>
+        <a href="#install">1-Line Install</a>
+        <a href="sentry-dashboard.html">Triage Stream</a>
+        <a href="index.html">All 5 Styles</a>
+      </nav>
+      <div class="nav-cta">
+        <a href="sentry-dashboard.html" class="btn-comic">Open Dashboard →</a>
+      </div>
+    </div>
+  </header>
+
+  <button class="marketing-switch" id="mktSwitch" type="button">
+    <span>MARKETING MODE</span>
+    <span class="switch-track"><span id="swOff" class="on">OFF</span><span id="swOn">ON</span></span>
+  </button>
+
+  <section class="hero">
+    <div class="giant-word" id="giantTitle">QUIT<br/><span class="pink-pop">GUESSIN’</span></div>
+
+    <div class="hero-scene">
+      <div class="hero-artwork-stage">
+        <div class="comic-card-float comic-card-left">
+          <strong>⚡ BUG CAPTURED</strong><br/>
+          /checkout · Safari 18<br/>
+          📎 screenshot_42kb.webp
+        </div>
+        <img class="mascot-center" src="../../packages/dashboard/public/mascots-v2/inbox-controller.png" alt="feedbacks.dev mascot" />
+        <div class="comic-card-float comic-card-right">
+          <strong>✓ ROUTED TO SLACK</strong><br/>
+          #bugs · 200 OK (61ms)<br/>
+          MCP Agent: Ready
+        </div>
+        <div class="comic-keyboard" aria-hidden="true">
+          <div class="keycap"></div><div class="keycap lit"></div><div class="keycap"></div>
+          <div class="keycap pink"></div><div class="keycap"></div><div class="keycap lit"></div>
+          <div class="keycap"></div><div class="keycap pink"></div><div class="keycap lit"></div>
+        </div>
+      </div>
+
+      <div class="hero-copy-box">
+        <p id="heroCopy">In-product feedback collection considered "actually useful" by indie founders, small SaaS teams, and their AI agents. One script tag. Zero bloat.</p>
+        <div class="hero-actions">
+          <a href="sentry-dashboard.html" class="btn-comic btn-comic-lime">Launch Triage Dashboard →</a>
+          <a href="#install" class="btn-comic btn-comic-white">Grab the 1-Line Snippet</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="white-slab" id="features">
+    <div class="slab-inner">
+      <div class="slab-title">SEE WHAT BROKE.<br/>SHIP WHAT MATTERS.</div>
+      <p style="font-size:18px;font-weight:500;max-width:600px;">Stop hunting feedback across Discord DMs, angry tweets, and half-baked footer forms.</p>
+
+      <div class="cards-3">
+        <div class="comic-panel pink-bg">
+          <div>
+            <span class="comic-badge">18KB GZIPPED</span>
+            <h3 style="margin-top:12px;">Drop-In Widget</h3>
+            <p style="margin-top:6px;">Floating modal, inline host, or custom trigger. Captures URL, browser, viewport &amp; screenshot with zero tracking cookies.</p>
+          </div>
+          <strong style="font-family:var(--font-mono);font-size:12px;">REMOTE CONFIG · NO REDEPLOY →</strong>
+        </div>
+        <div class="comic-panel lime-bg">
+          <div>
+            <span class="comic-badge">ISSUE STREAM</span>
+            <h3 style="margin-top:12px;">Triage Like Sentry</h3>
+            <p style="margin-top:6px;">Filter bugs, ideas, and praise by project, tags, and status. Opening an item never marks it reviewed by accident.</p>
+          </div>
+          <strong style="font-family:var(--font-mono);font-size:12px;">NEW → REVIEWED → PLANNED →</strong>
+        </div>
+        <div class="comic-panel violet-bg">
+          <div>
+            <span class="comic-badge">SLACK · GITHUB · MCP</span>
+            <h3 style="margin-top:12px;">Route &amp; Automate</h3>
+            <p style="margin-top:6px;">HMAC-signed webhooks with 1-click replay, public voting boards, plus an MCP server so Claude Code can fix bugs directly.</p>
+          </div>
+          <strong style="font-family:var(--font-mono);font-size:12px;">BUILT-IN MCP SERVER →</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="code-slab" id="install">
+    <div class="code-card">
+      <div class="code-top">
+        <span>INSTALL.HTML — PASTE ONCE</span>
+        <button id="copyBtn" style="background:#000;color:#A3E81C;padding:4px 10px;border-radius:6px;font-weight:700;">COPY</button>
+      </div>
+      <pre class="code-pre">&lt;div data-feedbacks-host="proj_live_9x8k2"&gt;&lt;/div&gt;
+
+&lt;script
+  src="https://app.feedbacks.dev/widget/latest.js"
+  data-project="proj_live_9x8k2"
+  defer
+&gt;&lt;/script&gt;</pre>
+    </div>
+    <div>
+      <img src="../../packages/dashboard/public/mascots-v2/install-mechanic.png" alt="Install mascot" style="width:150px;margin-bottom:12px;" />
+      <h2 style="font-family:var(--font-chonk);font-size:48px;line-height:0.95;margin-bottom:12px;">LIVE IN 2 MINUTES.</h2>
+      <p style="color:var(--muted);font-size:16px;margin-bottom:20px;">Works on static HTML, React, Next.js, and Vue. Free forever for starters, $12/mo Pro.</p>
+      <a href="sentry-dashboard.html" class="btn-comic">Inspect Live Dashboard →</a>
+    </div>
+  </section>
+
+  <nav class="concept-dock" aria-label="Style concept switcher">
+    <a href="index.html">Gallery</a>
+    <span class="sep"></span>
+    <a href="sentry-landing.html" class="active">Sentry</a>
+    <a href="resend-landing.html">Resend</a>
+    <a href="railway-landing.html">Railway</a>
+    <a href="fly-landing.html">Fly.io</a>
+    <a href="charm-landing.html">Charm</a>
+    <span class="sep"></span>
+    <a href="sentry-dashboard.html" style="color:var(--lime);">Dashboard →</a>
+  </nav>
+
+  <script>
+    let mkt = false;
+    document.getElementById('mktSwitch').addEventListener('click', () => {
+      mkt = !mkt;
+      document.getElementById('swOff').classList.toggle('on', !mkt);
+      document.getElementById('swOn').classList.toggle('on', mkt);
+      document.getElementById('giantTitle').innerHTML = mkt
+        ? 'SYNERGIZE<br/><span class="pink-pop">INSIGHTS™</span>'
+        : 'QUIT<br/><span class="pink-pop">GUESSIN’</span>';
+      document.getElementById('heroCopy').textContent = mkt
+        ? 'Unlock holistic omni-channel voice-of-customer acceleration with AI-powered paradigm synergy. (Okay, please turn this back off.)'
+        : 'In-product feedback collection considered "actually useful" by indie founders, small SaaS teams, and their AI agents. One script tag. Zero bloat.';
+    });
+    document.getElementById('copyBtn').addEventListener('click', (e) => {
+      navigator.clipboard?.writeText('<div data-feedbacks-host="proj_live_9x8k2"></div>\n<script src="https://app.feedbacks.dev/widget/latest.js" data-project="proj_live_9x8k2" defer><\/script>').catch(()=>{});
+      e.target.textContent = 'COPIED ✓';
+      setTimeout(() => e.target.textContent = 'COPY', 1500);
+    });
+  </script>
+</body>
+</html>

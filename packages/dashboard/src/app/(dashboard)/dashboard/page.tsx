@@ -15,7 +15,6 @@ import {
   Star,
   ArrowRight,
   ArrowUpRight,
-  Plus,
   Inbox,
   Bot,
   Code2,
@@ -24,10 +23,6 @@ import {
   Smile,
   CircleHelp,
   MessageSquare,
-  Globe,
-  BookOpen,
-  RotateCcw,
-  Github,
 } from 'lucide-react'
 
 export const metadata = { title: 'Dashboard' }
@@ -45,112 +40,74 @@ function TypeIcon({ type, className }: { type?: string | null; className?: strin
   return <Icon className={cn('h-4 w-4', className)} />
 }
 
-function SignalSchematicGraphic() {
+function HeroPulseGraphic() {
   return (
     <div
       aria-hidden="true"
-      className="relative hidden h-full min-h-[214px] overflow-hidden border-l border-border bg-grid-pattern p-5 xl:flex xl:flex-col xl:justify-between"
+      className="hidden items-center justify-center border-l border-border bg-surface-soft/75 p-6 xl:flex"
     >
-      <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-flamingo" />
-          <span className="h-2 w-2 rounded-full bg-lapis" />
-          <span className="h-2 w-2 rounded-full bg-teal" />
-          <span className="h-2 w-2 rounded-full bg-topaz" />
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-live" />
-          2026 // V2.2
-        </span>
-      </div>
+      <svg viewBox="0 0 220 120" className="h-28 w-full max-w-[220px] text-foreground" fill="none">
+        {/* Clean minimalist TypeSafe dot matrix + live signal waveform */}
+        {[0, 1, 2, 3, 4, 5].map((col) =>
+          [0, 1, 2].map((row) => (
+            <circle
+              key={`${col}-${row}`}
+              cx={14 + col * 14}
+              cy={16 + row * 12}
+              r="2.4"
+              fill={(col + row) % 3 === 0 ? '#F386A1' : (col + row) % 4 === 0 ? '#346BCB' : 'currentColor'}
+              fillOpacity={(col + row) % 3 === 0 ? 0.85 : (col + row) % 4 === 0 ? 0.75 : 0.14}
+            />
+          )),
+        )}
+        <rect x="116" y="10" width="94" height="32" stroke="currentColor" strokeOpacity="0.18" fill="none" />
+        <text x="124" y="24" fill="currentColor" fillOpacity="0.55" fontFamily="monospace" fontSize="8">MCP STATUS</text>
+        <text x="124" y="36" fill="#03AA5C" fontFamily="monospace" fontSize="9" fontWeight="700">● 21 TOOLS LIVE</text>
 
-      {/* Dotted TypeSafe-style technical blueprint illustration */}
-      <div className="my-2.5 space-y-2.5 font-mono text-[10px]">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="text-[11px] font-bold tracking-[0.04em] text-foreground">SIGNAL</p>
-            <p className="text-[9.5px] text-muted-foreground">REVENUE-WEIGHTED CLUSTER</p>
-          </div>
-          <span className="border border-border bg-flamingo/25 px-1.5 py-0.5 text-[9.5px] font-bold text-foreground">
-            $6.8K/MO
-          </span>
-        </div>
-
-        {/* Barcode / Telemetry Calibration Strip */}
-        <svg viewBox="0 0 240 44" className="h-11 w-full" fill="none">
-          <rect x="0.5" y="0.5" width="239" height="43" stroke="currentColor" strokeOpacity="0.16" />
-          {/* Pulse / Signal trace */}
-          <path
-            d="M10 28 H54 L64 12 L74 34 L84 18 L94 28 H142"
-            stroke="#346BCB"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <circle cx="64" cy="12" r="3" fill="#F386A1" stroke="#1E1E1E" strokeWidth="1" />
-          <circle cx="142" cy="28" r="3" fill="#03AA5C" />
-          {/* Right matrix grid (TypeSafe dot-matrix motif) */}
-          {[0, 1, 2, 3, 4].map((col) =>
-            [0, 1, 2].map((row) => (
-              <circle
-                key={`${col}-${row}`}
-                cx={166 + col * 14}
-                cy={12 + row * 10}
-                r="3.2"
-                fill={(col + row) % 3 === 0 ? '#F386A1' : (col + row) % 4 === 0 ? '#8B6ECD' : 'currentColor'}
-                fillOpacity={(col + row) % 3 === 0 ? 0.85 : (col + row) % 4 === 0 ? 0.65 : 0.14}
-              />
-            )),
-          )}
-        </svg>
-
-        <div className="flex items-center justify-between border border-border bg-background/90 px-2.5 py-1.5">
-          <span className="text-[10px] font-bold text-foreground">REMOTE MCP · /api/mcp</span>
-          <span className="bg-[#1E1E1E] px-1.5 py-0.5 text-[9px] font-bold text-[#F8F8F2] dark:bg-[#F8F8F2] dark:text-[#000]">
-            21 TOOLS
-          </span>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.06em] text-muted-foreground">
-        <span>FLIGHT-REC + MRR // MCP</span>
-        <span className="text-teal">100% READY</span>
-      </div>
+        <line x1="10" y1="84" x2="210" y2="84" stroke="currentColor" strokeOpacity="0.14" strokeDasharray="3 3" />
+        <path
+          d="M12 84 H56 L68 58 L82 98 L96 68 L108 84 H154 L166 72 L176 84 H208"
+          stroke="#346BCB"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="68" cy="58" r="3.5" fill="#F386A1" />
+        <circle cx="166" cy="72" r="3.5" fill="#8B6ECD" />
+        <circle cx="208" cy="84" r="3.5" fill="#03AA5C" />
+      </svg>
     </div>
   )
 }
 
 function FlightRecorderArt() {
   return (
-    <svg viewBox="0 0 180 64" className="h-14 w-auto text-foreground" fill="none" aria-hidden="true">
-      {/* Minimalist TypeSafe-style technical line-art */}
-      <rect x="14" y="10" width="94" height="44" stroke="currentColor" strokeWidth="1.25" strokeOpacity="0.7" />
-      <line x1="14" y1="20" x2="108" y2="20" stroke="currentColor" strokeWidth="1" strokeOpacity="0.45" />
-      <circle cx="21" cy="15" r="1.8" fill="#F386A1" />
-      <circle cx="28" cy="15" r="1.8" fill="#F2CA2C" />
-      <circle cx="35" cy="15" r="1.8" fill="#03AA5C" />
-      <path d="M24 38 H42 L48 28 L55 44 L62 33 L68 38 H96" stroke="#346BCB" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M108 32 H126" stroke="currentColor" strokeWidth="1.2" strokeDasharray="3 3" strokeOpacity="0.55" />
-      <rect x="128" y="18" width="38" height="28" stroke="#DB6A86" strokeWidth="1.25" fill="#F386A1" fillOpacity="0.14" />
-      <line x1="135" y1="28" x2="159" y2="28" stroke="currentColor" strokeWidth="1.2" strokeOpacity="0.75" />
-      <line x1="135" y1="35" x2="151" y2="35" stroke="#8B6ECD" strokeWidth="1.2" />
+    <svg viewBox="0 0 180 56" className="h-12 w-auto text-foreground" fill="none" aria-hidden="true">
+      <rect x="8" y="6" width="96" height="44" stroke="currentColor" strokeWidth="1.25" strokeOpacity="0.65" />
+      <line x1="8" y1="16" x2="104" y2="16" stroke="currentColor" strokeWidth="1" strokeOpacity="0.4" />
+      <circle cx="15" cy="11" r="1.8" fill="#F386A1" />
+      <circle cx="22" cy="11" r="1.8" fill="#F2CA2C" />
+      <circle cx="29" cy="11" r="1.8" fill="#03AA5C" />
+      <path d="M18 35 H38 L45 24 L52 40 L60 29 L66 35 H94" stroke="#346BCB" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M104 28 H124" stroke="currentColor" strokeWidth="1.2" strokeDasharray="3 3" strokeOpacity="0.5" />
+      <rect x="126" y="14" width="42" height="28" stroke="#DB6A86" strokeWidth="1.25" fill="#F386A1" fillOpacity="0.14" />
+      <line x1="133" y1="24" x2="160" y2="24" stroke="currentColor" strokeWidth="1.2" strokeOpacity="0.7" />
+      <line x1="133" y1="32" x2="152" y2="32" stroke="#8B6ECD" strokeWidth="1.2" />
     </svg>
   )
 }
 
 function ClosedLoopArt() {
   return (
-    <svg viewBox="0 0 180 64" className="h-14 w-auto text-foreground" fill="none" aria-hidden="true">
-      {/* Minimalist signal-to-shipped arc illustration (inspired by Wikirace hops) */}
-      <ellipse cx="34" cy="48" rx="16" ry="5" stroke="currentColor" strokeWidth="1.2" strokeOpacity="0.5" />
-      <ellipse cx="90" cy="48" rx="14" ry="4.5" stroke="#8B6ECD" strokeWidth="1.2" strokeOpacity="0.65" />
-      <ellipse cx="146" cy="48" rx="16" ry="5" stroke="#03AA5C" strokeWidth="1.25" />
-      <path d="M34 45 C44 10, 80 10, 90 45" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeOpacity="0.8" />
-      <path d="M90 45 C100 14, 136 14, 146 45" stroke="#346BCB" strokeWidth="1.5" strokeLinecap="round" />
-      <circle cx="34" cy="45" r="3" fill="#F386A1" />
-      <circle cx="90" cy="45" r="3" fill="#8B6ECD" />
-      <circle cx="146" cy="45" r="3.5" fill="#03AA5C" />
-      <path d="M140 16 L146 10 L152 16" stroke="#F3A65E" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    <svg viewBox="0 0 180 56" className="h-12 w-auto text-foreground" fill="none" aria-hidden="true">
+      <ellipse cx="32" cy="43" rx="16" ry="5" stroke="currentColor" strokeWidth="1.2" strokeOpacity="0.45" />
+      <ellipse cx="90" cy="43" rx="14" ry="4.5" stroke="#8B6ECD" strokeWidth="1.2" strokeOpacity="0.65" />
+      <ellipse cx="148" cy="43" rx="16" ry="5" stroke="#03AA5C" strokeWidth="1.25" />
+      <path d="M32 40 C42 8, 80 8, 90 40" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeOpacity="0.75" />
+      <path d="M90 40 C100 12, 138 12, 148 40" stroke="#346BCB" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="32" cy="40" r="3" fill="#F386A1" />
+      <circle cx="90" cy="40" r="3" fill="#8B6ECD" />
+      <circle cx="148" cy="40" r="3.5" fill="#03AA5C" />
     </svg>
   )
 }
@@ -208,8 +165,8 @@ export default async function DashboardPage({
     ? supabase.from('feedback').select('rating').not('rating', 'is', null).eq('is_archived', false).gte('created_at', historyCutoff)
     : supabase.from('feedback').select('rating').not('rating', 'is', null).eq('is_archived', false)
   let recentQuery = historyCutoff
-    ? supabase.from('feedback').select('*, projects(id, name)').eq('is_archived', false).gte('created_at', historyCutoff).order('created_at', { ascending: false }).limit(8)
-    : supabase.from('feedback').select('*, projects(id, name)').eq('is_archived', false).order('created_at', { ascending: false }).limit(8)
+    ? supabase.from('feedback').select('*, projects(id, name)').eq('is_archived', false).gte('created_at', historyCutoff).order('created_at', { ascending: false }).limit(6)
+    : supabase.from('feedback').select('*, projects(id, name)').eq('is_archived', false).order('created_at', { ascending: false }).limit(6)
   let typeQuery = historyCutoff
     ? supabase.from('feedback').select('type').eq('is_archived', false).gte('created_at', historyCutoff)
     : supabase.from('feedback').select('type').eq('is_archived', false)
@@ -334,7 +291,7 @@ export default async function DashboardPage({
   if (projects === 0) {
     return (
       <div className="mx-auto max-w-4xl space-y-6">
-        <div className="border border-border bg-card">
+        <div className="border border-border bg-card shadow-[var(--shadow-card)]">
           <div className="grid lg:grid-cols-[minmax(0,1fr)_280px]">
             <div className="p-7 sm:p-10">
               <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
@@ -381,124 +338,106 @@ export default async function DashboardPage({
 
   const projectApiHref = primaryProject ? `/projects/${encodeURIComponent(primaryProject.id)}/api` : '/projects/new'
   const projectInstallHref = primaryProject ? `/projects/${encodeURIComponent(primaryProject.id)}/install` : '/projects/new'
-  const projectReleasesHref = primaryProject ? `/projects/${encodeURIComponent(primaryProject.id)}/release-notes` : '/projects/new'
   const projectBoardHref = primaryProject ? `/projects/${encodeURIComponent(primaryProject.id)}/board` : '/projects/new'
 
-  const workflows = [
-    {
-      badge: 'MCP',
-      badgeClass: 'bg-foreground text-background',
-      title: 'Remote MCP & Playground',
-      description: 'Create least-privilege keys for Claude Code, Cursor, or support bots and execute all 21 tools live in the browser.',
-      href: projectApiHref,
-    },
-    {
-      badge: 'SDK',
-      badgeClass: 'bg-teal/20 text-foreground border border-teal/40',
-      title: 'Flight-Recorder widget',
-      description: 'Install one <20KB script to capture console errors, failed XHR/fetch routes, breadcrumbs, and Feedbacks.identify() MRR.',
-      href: projectInstallHref,
-    },
-    {
-      badge: 'MRR',
-      badgeClass: 'bg-flamingo/30 text-foreground border border-rose/40',
-      title: 'MRR-ranked AI signals',
-      description: 'Cluster duplicate bug reports and feature requests by paying revenue and copy 1-click Agent Fix Specs.',
-      href: '/signals',
-    },
-    {
-      badge: 'LOOP',
-      badgeClass: 'bg-purple/20 text-foreground border border-purple/40',
-      title: 'Closed-loop changelog',
-      description: 'Link GitHub or Linear issues so closing a ticket auto-ships linked signals, drafts release notes, and notifies voters.',
-      href: projectReleasesHref,
-    },
-  ]
-
   return (
-    <div className="grid items-start gap-0 lg:grid-cols-[minmax(0,1fr)_310px]">
-      {/* Left Main Console Column */}
-      <div className="min-w-0 space-y-6 lg:pr-6">
-        {/* TypeSafe-Style Editorial Hero Banner */}
-        <section className="overflow-hidden border border-border bg-surface-raised/55">
-          <div className="grid xl:grid-cols-[minmax(0,1.25fr)_minmax(240px,0.75fr)]">
-            <div className="flex flex-col justify-between p-6 sm:p-8">
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
-                    CONSOLE // {showingAllProjects ? 'ALL PROJECTS' : (selectedProject?.name || 'WORKSPACE').toUpperCase()}
-                  </p>
-                  {selectedProject && (
-                    <div
-                      className="dashboard-scope-toggle inline-flex items-center border border-border bg-background p-0.5 text-[11px]"
-                      aria-label="Dashboard project scope"
-                    >
-                      <Link
-                        href="/dashboard"
-                        data-testid="dashboard-current-project-scope"
-                        aria-current={!showingAllProjects ? 'page' : undefined}
-                        className={cn(
-                          'px-2 py-1 font-medium transition-colors',
-                          !showingAllProjects ? 'bg-lapis-soft text-lapis' : 'text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        {selectedProject.name}
-                      </Link>
-                      <Link
-                        href="/dashboard?scope=all"
-                        data-testid="dashboard-all-projects-scope"
-                        aria-current={showingAllProjects ? 'page' : undefined}
-                        className={cn(
-                          'px-2 py-1 font-medium transition-colors',
-                          showingAllProjects ? 'bg-lapis-soft text-lapis' : 'text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        All projects
-                      </Link>
-                    </div>
-                  )}
-                </div>
-
-                <h1 className="text-title-2xl mt-4 font-display text-foreground">
-                  Ship from live signals
-                </h1>
-                <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
-                  {unread > 0
-                    ? `${unread} unread ${unread === 1 ? 'report needs' : 'reports need'} triage. Review in Inbox or pull the top MRR fix spec over Remote MCP.`
-                    : total > 0
-                      ? `Welcome back, ${displayName}. Your inbox is clear and recent telemetry is synced.`
-                      : `Welcome back, ${displayName}. Connect your widget snippet and send one test to activate the loop.`}
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_316px]">
+      {/* Left Main Column: Calm, 3 distinct elevated white cards on warm canvas */}
+      <div className="min-w-0 space-y-6">
+        {/* Card 1: Unified Hero + KPI Telemetry Card */}
+        <section className="overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
+          <div className="grid xl:grid-cols-[minmax(0,1.3fr)_minmax(230px,0.7fr)]">
+            <div className="p-6 sm:p-7">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+                  {showingAllProjects ? 'ALL PROJECTS' : (selectedProject?.name || 'WORKSPACE').toUpperCase()}
                 </p>
+                {selectedProject && (
+                  <div
+                    className="dashboard-scope-toggle inline-flex items-center border border-border bg-surface-soft p-0.5 text-[11px]"
+                    aria-label="Dashboard project scope"
+                  >
+                    <Link
+                      href="/dashboard"
+                      data-testid="dashboard-current-project-scope"
+                      aria-current={!showingAllProjects ? 'page' : undefined}
+                      className={cn(
+                        'px-2 py-0.5 font-medium transition-colors',
+                        !showingAllProjects ? 'bg-card text-lapis shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {selectedProject.name}
+                    </Link>
+                    <Link
+                      href="/dashboard?scope=all"
+                      data-testid="dashboard-all-projects-scope"
+                      aria-current={showingAllProjects ? 'page' : undefined}
+                      className={cn(
+                        'px-2 py-0.5 font-medium transition-colors',
+                        showingAllProjects ? 'bg-card text-lapis shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      All
+                    </Link>
+                  </div>
+                )}
               </div>
 
-              <div data-tour="dashboard-actions" className="mt-6 flex flex-wrap items-center gap-2.5">
+              <h1 className="text-title-2xl mt-3.5 font-display text-foreground">
+                Ship from live signals
+              </h1>
+              <p className="mt-2.5 max-w-lg text-sm leading-6 text-muted-foreground">
+                {unread > 0
+                  ? `${unread} unread ${unread === 1 ? 'report needs' : 'reports need'} triage. Review in Inbox or pull the top MRR fix spec over Remote MCP.`
+                  : total > 0
+                    ? `Welcome back, ${displayName}. Your inbox is clear and recent telemetry is synced.`
+                    : `Welcome back, ${displayName}. Connect your widget snippet and send one test to activate the loop.`}
+              </p>
+
+              <div data-tour="dashboard-actions" className="mt-5 flex flex-wrap items-center gap-2.5">
                 <Button asChild size="default" className="gap-2">
                   <Link href={unread > 0 ? feedbackHref : projectApiHref}>
                     {unread > 0 ? `Open Inbox (${unread})` : 'MCP Playground'}
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </Button>
-                <Button asChild size="default" variant="outline" className="gap-1.5">
+                <Button asChild size="default" variant="outline">
                   <Link href="/signals">View Signals</Link>
-                </Button>
-                <Button asChild size="default" variant="ghost" className="gap-1.5">
-                  <Link href="/projects/new">
-                    <Plus className="h-3.5 w-3.5" />
-                    New project
-                  </Link>
                 </Button>
               </div>
             </div>
 
-            <SignalSchematicGraphic />
+            <HeroPulseGraphic />
+          </div>
+
+          {/* Integrated 3-Cell Metric Footer */}
+          <div className="grid border-t border-border bg-surface-raised/60 sm:grid-cols-3">
+            {statCards.map((stat) => (
+              <Link
+                key={stat.id}
+                href={stat.href}
+                className={cn(
+                  'block border-b border-border px-6 py-4 transition-colors last:border-b-0 hover:bg-lapis-soft/50 sm:border-b-0 sm:border-r sm:last:border-r-0',
+                  stat.urgent && 'bg-flamingo/15',
+                )}
+              >
+                <p className="text-xs text-muted-foreground">{stat.label}</p>
+                <div className="mt-1 flex items-baseline justify-between gap-2">
+                  <p className="text-2xl font-medium tracking-[-0.03em] text-foreground tabular-nums">
+                    {stat.value}
+                  </p>
+                  <p className="font-mono text-[11px] text-muted-foreground">{stat.sub}</p>
+                </div>
+              </Link>
+            ))}
           </div>
         </section>
 
-        {/* Zero-Feedback First-Run Callout */}
+        {/* First-Run Action Callout (only shown when 0 feedback) */}
         {total === 0 && primaryProject ? (
           <div
             data-tour="dashboard-capabilities"
-            className="flex flex-col gap-4 border border-lapis/30 bg-lapis-soft/45 p-5 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-4 border border-lapis/35 bg-card p-5 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="flex min-w-0 gap-3">
               <Code2 className="mt-0.5 h-5 w-5 shrink-0 text-lapis" />
@@ -526,99 +465,28 @@ export default async function DashboardPage({
           <DashboardRefresher />
         )}
 
-        {/* 3-Cell Hairline Metric Strip */}
-        <div className="grid border border-border bg-card sm:grid-cols-3">
-          {statCards.map((stat) => (
-            <Link
-              key={stat.id}
-              href={stat.href}
-              className={cn(
-                'block border-b border-border p-4 transition-colors last:border-b-0 hover:bg-lapis-soft/50 sm:border-b-0 sm:border-r sm:last:border-r-0',
-                stat.urgent && 'bg-flamingo/15',
-              )}
-            >
-              <p className="text-xs text-muted-foreground">{stat.label}</p>
-              <p className="mt-1.5 text-2xl font-medium tracking-[-0.03em] text-foreground tabular-nums">
-                {stat.value}
-              </p>
-              <p className="mt-1 font-mono text-[11px] text-muted-foreground">{stat.sub}</p>
-            </Link>
-          ))}
-        </div>
-
-        {/* TypeSafe-Style "feedbacks.dev in action" 2x2 Workflow Grid */}
-        <section className="space-y-4">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-title-lg font-display text-foreground">feedbacks.dev in action</h2>
-            <Link href={projectBoardHref} className="inline-flex items-center gap-1 text-xs font-medium text-lapis hover:underline">
-              Public board
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {workflows.map((wf) => (
-              <Link
-                key={wf.title}
-                href={wf.href}
-                className="group flex flex-col justify-between border border-transparent bg-surface-soft/75 p-4 transition-colors hover:border-border hover:bg-surface-raised"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className={cn('px-1.5 py-0.5 font-mono text-[10px] font-bold', wf.badgeClass)}>
-                        {wf.badge}
-                      </span>
-                      <h3 className="text-sm font-medium text-foreground group-hover:text-lapis">
-                        {wf.title}
-                      </h3>
-                    </div>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:text-lapis group-hover:opacity-100" />
-                  </div>
-                  <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                    {wf.description}
-                  </p>
+        {/* Card 2: Recent Feedback + Compact 7-Day Activity */}
+        <section className="border border-border bg-card shadow-[var(--shadow-card)]">
+          <header className="flex items-center justify-between border-b border-border px-5 py-3.5">
+            <div className="flex items-center gap-3">
+              <h2 className="text-sm font-medium text-foreground">Recent feedback</h2>
+              {total > 0 && (
+                <div className="hidden items-end gap-0.5 sm:flex" aria-label="7-day trend" title="Last 7 days volume">
+                  {days7.map((day, i) => {
+                    const count = sparkCounts[i] || 0
+                    const pct = Math.max((count / sparkMax) * 100, 18)
+                    const isToday = i === days7.length - 1
+                    return (
+                      <span
+                        key={day}
+                        className={cn('w-1.5', isToday ? 'bg-lapis' : 'bg-foreground/20')}
+                        style={{ height: `${Math.round((pct / 100) * 16)}px` }}
+                      />
+                    )
+                  })}
                 </div>
-              </Link>
-            ))}
-          </div>
-
-          {/* Bespoke TypeSafe-style Line-Art Showcase Cards */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Link
-              href={feedbackHref}
-              className="group flex flex-col justify-between gap-3 border border-border/70 bg-surface-soft/65 p-5 transition-colors hover:border-lapis/40 hover:bg-surface-raised"
-            >
-              <FlightRecorderArt />
-              <div>
-                <h3 className="text-sm font-medium text-foreground group-hover:text-lapis">
-                  Flight-Recorder Trace
-                </h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Inspect console errors, failed APIs &amp; user MRR in split-pane triage
-                </p>
-              </div>
-            </Link>
-            <Link
-              href="/signals"
-              className="group flex flex-col justify-between gap-3 border border-border/70 bg-surface-soft/65 p-5 transition-colors hover:border-lapis/40 hover:bg-surface-raised"
-            >
-              <ClosedLoopArt />
-              <div>
-                <h3 className="text-sm font-medium text-foreground group-hover:text-lapis">
-                  Closed-Loop Auto-Ship
-                </h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Turn MRR clusters into Agent Fix Specs &amp; auto-drafted release notes
-                </p>
-              </div>
-            </Link>
-          </div>
-        </section>
-
-        {/* Recent Activity Feed */}
-        <section className="border border-border bg-card">
-          <header className="flex items-center justify-between border-b border-border px-4 py-3">
-            <h2 className="text-sm font-medium text-foreground">Recent feedback</h2>
+              )}
+            </div>
             <Link
               href={feedbackHref}
               className="inline-flex items-center gap-1 text-xs font-medium text-lapis hover:underline"
@@ -632,13 +500,13 @@ export default async function DashboardPage({
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <Inbox className="h-8 w-8 text-muted-foreground/35" />
               <p className="mt-3 text-sm font-medium text-foreground">No feedback yet</p>
-              <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-1 max-w-[280px] text-xs leading-relaxed text-muted-foreground">
                 Your first verified widget test or MCP submission will appear here.
               </p>
               {primaryProject && (
                 <Button asChild variant="outline" size="sm" className="mt-4 gap-1.5">
                   <Link href={projectInstallHref}>
-                    Continue setup
+                    Install snippet
                     <ArrowRight className="h-3 w-3" />
                   </Link>
                 </Button>
@@ -651,7 +519,7 @@ export default async function DashboardPage({
                   key={fb.id}
                   href={`/feedback/${fb.id}`}
                   className={cn(
-                    'group flex gap-3 px-4 py-3 transition-colors hover:bg-surface-soft/75',
+                    'group flex gap-3 px-5 py-3.5 transition-colors hover:bg-surface-soft',
                     isFeedbackUnread(fb) && 'bg-lapis-soft/35',
                   )}
                 >
@@ -659,7 +527,7 @@ export default async function DashboardPage({
                   <div className="min-w-0 flex-1">
                     <p
                       className={cn(
-                        'text-[13px] leading-snug text-foreground/80 transition-colors group-hover:text-foreground',
+                        'text-[13.5px] leading-snug text-foreground/85 transition-colors group-hover:text-foreground',
                         isFeedbackUnread(fb) && 'font-medium text-foreground',
                       )}
                     >
@@ -709,87 +577,67 @@ export default async function DashboardPage({
           )}
         </section>
 
-        {/* Minimal 7-Day Trend Bar Chart */}
-        {total > 0 && (
-          <section className="border border-border bg-card p-4">
-            <header className="flex items-center justify-between pb-3">
-              <div>
-                <h2 className="text-sm font-medium text-foreground">7-day volume</h2>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">Daily submissions across scope</p>
+        {/* Card 3: Focused "feedbacks.dev in action" 2-Card Line-Art Showcase */}
+        <section className="space-y-3">
+          <div className="flex items-baseline justify-between gap-2 px-0.5">
+            <h2 className="text-base font-medium tracking-[-0.02em] text-foreground">feedbacks.dev in action</h2>
+            <Link href={projectBoardHref} className="inline-flex items-center gap-1 text-xs font-medium text-lapis hover:underline">
+              Public board
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Link
+              href={projectInstallHref}
+              className="group flex flex-col justify-between gap-3 border border-border bg-card p-5 shadow-[var(--shadow-card)] transition-colors hover:border-lapis/50"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <FlightRecorderArt />
+                <span className="border border-teal/40 bg-teal/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-foreground">
+                  SDK
+                </span>
               </div>
-              <span className="font-mono text-xs tabular-nums text-muted-foreground">{total} total</span>
-            </header>
-            <div className="flex items-end gap-2" style={{ height: 84 }}>
-              {days7.map((day, i) => {
-                const count = sparkCounts[i] || 0
-                const heightPct = Math.max((count / sparkMax) * 100, 6)
-                const isToday = i === days7.length - 1
-                return (
-                  <div key={day} className="group flex h-full flex-1 flex-col items-center gap-1">
-                    <span
-                      className={cn(
-                        'font-mono text-[10px] tabular-nums',
-                        count > 0 ? 'text-muted-foreground' : 'select-none text-transparent',
-                      )}
-                    >
-                      {count || '0'}
-                    </span>
-                    <div className="relative min-h-1 w-full flex-1 overflow-hidden bg-surface-inset" aria-hidden="true">
-                      <div
-                        className={cn(
-                          'absolute inset-0 origin-bottom transition-transform duration-300',
-                          isToday ? 'bg-foreground' : 'bg-foreground/30 group-hover:bg-lapis',
-                        )}
-                        style={{ transform: `scaleY(${heightPct / 100})` }}
-                      />
-                    </div>
-                    <span className={cn('font-mono text-[10px] uppercase', isToday ? 'font-bold text-foreground' : 'text-muted-foreground')}>
-                      {new Date(day + 'T12:00:00').toLocaleDateString('en', { weekday: 'short' })}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-        )}
-
-        {/* TypeSafe-Style 4-Column Bottom Resource Bar */}
-        <section className="grid grid-cols-2 divide-x divide-y divide-border border border-border bg-card sm:grid-cols-4 sm:divide-y-0">
-          <Link href="/docs" className="flex items-center gap-2 px-3.5 py-3 text-xs text-muted-foreground transition-colors hover:bg-lapis-soft hover:text-lapis">
-            <BookOpen className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">MCP Docs</span>
-          </Link>
-          <Link href="/boards" className="flex items-center gap-2 px-3.5 py-3 text-xs text-muted-foreground transition-colors hover:bg-lapis-soft hover:text-lapis">
-            <Globe className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">Public Boards</span>
-          </Link>
-          <Link href="/dashboard?tour=1" className="flex items-center gap-2 px-3.5 py-3 text-xs text-muted-foreground transition-colors hover:bg-lapis-soft hover:text-lapis">
-            <RotateCcw className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">Replay Tour</span>
-          </Link>
-          <a
-            href="https://github.com/WarriorSushi/Feedbacks.dev"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 px-3.5 py-3 text-xs text-muted-foreground transition-colors hover:bg-lapis-soft hover:text-lapis"
-          >
-            <Github className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">GitHub Repo</span>
-          </a>
+              <div>
+                <h3 className="text-sm font-medium text-foreground group-hover:text-lapis">
+                  Flight-Recorder Widget
+                </h3>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Capture console errors, failed APIs &amp; customer MRR in &lt;20KB gzip.
+                </p>
+              </div>
+            </Link>
+            <Link
+              href="/signals"
+              className="group flex flex-col justify-between gap-3 border border-border bg-card p-5 shadow-[var(--shadow-card)] transition-colors hover:border-lapis/50"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <ClosedLoopArt />
+                <span className="border border-rose/40 bg-flamingo/25 px-1.5 py-0.5 font-mono text-[10px] font-bold text-foreground">
+                  MRR
+                </span>
+              </div>
+              <div>
+                <h3 className="text-sm font-medium text-foreground group-hover:text-lapis">
+                  AI Signals &amp; Closed Loop
+                </h3>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Rank clusters by revenue, copy Agent Fix Specs &amp; auto-draft changelogs.
+                </p>
+              </div>
+            </Link>
+          </div>
         </section>
       </div>
 
-      {/* Right Quickstart Rail (exact console.typesafe.ai pattern) */}
-      <div className="mt-6 lg:mt-0">
-        <ConsoleQuickstartRail
-          projectId={primaryProject?.id}
-          projectName={primaryProject?.name}
-          appOrigin={publicEnv.NEXT_PUBLIC_APP_ORIGIN}
-          totalFeedback={total}
-          typeBreakdown={typeBreakdown}
-          feedbackHref={feedbackHref}
-        />
-      </div>
+      {/* Right Column: Detached Elevated Quickstart & Signal Mix Cards */}
+      <ConsoleQuickstartRail
+        projectId={primaryProject?.id}
+        projectName={primaryProject?.name}
+        appOrigin={publicEnv.NEXT_PUBLIC_APP_ORIGIN}
+        totalFeedback={total}
+        typeBreakdown={typeBreakdown}
+        feedbackHref={feedbackHref}
+      />
     </div>
   )
 }
