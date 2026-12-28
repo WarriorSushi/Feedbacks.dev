@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { Check, Copy, Play } from 'lucide-react'
+import { Check, Copy } from 'lucide-react'
 
 type SignalRecord = {
   id: string
@@ -179,48 +179,20 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
     }
   }
 
-  const jumpToTrace = () => {
-    setInspectorMode('trace')
-    document.getElementById('fb-os-desktop')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }
-
   return (
     <section className="relative border-b-[1.2px] border-border">
       {/* Upper Editorial Hero Canvas (#FEFEFE + grainy top wash) */}
-      <div className="v3-hero-wash relative overflow-hidden px-5 pb-10 pt-9 sm:px-8 sm:pb-12 sm:pt-11 lg:pb-14 lg:pt-12">
-        {/* Rotated vertical left margin telemetry */}
-        <div
-          aria-hidden="true"
-          className="v3-vertical-telemetry pointer-events-none absolute left-3 top-1/2 hidden -translate-y-1/2 select-none text-foreground/65 md:block lg:left-5"
-        >
-          FB.DEV // SIGNAL_ENGINE // MCP_NATIVE
-        </div>
-
-        {/* Rotated vertical right margin telemetry */}
-        <div
-          aria-hidden="true"
-          className="v3-vertical-telemetry pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 select-none text-foreground/50 xl:block lg:right-5"
-        >
-          FLIGHT_RECORDER 19.8KB // REMOTE_MCP /API/MCP
-        </div>
-
+      <div className="v3-hero-wash relative overflow-hidden px-5 pb-12 pt-12 sm:px-8 sm:pb-16 sm:pt-16 lg:pb-16 lg:pt-16">
         <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center text-center">
-          {/* Dotted monospace eyebrow */}
-          <div className="flex flex-wrap items-center justify-center gap-3 font-mono text-[11px] tracking-[0.04em] text-foreground/80 sm:text-xs">
-            <span>Introducing feedbacks.dev</span>
-            <span aria-hidden="true" className="hidden w-24 border-b border-dotted border-foreground/55 sm:inline-block" />
-            <span>Signal beyond voting boards</span>
-          </div>
-
           {/* Giant tight-tracked condensed grotesque display headline */}
-          <h1 className="mt-5 font-display text-[44px] font-bold leading-[0.94] tracking-[-0.045em] text-foreground sm:text-7xl lg:text-[78px]">
+          <h1 className="font-display text-[44px] font-bold leading-[0.94] tracking-[-0.045em] text-foreground sm:text-7xl lg:text-[78px]">
             From User Complaint
             <br />
             To Merged Diff
           </h1>
 
           {/* Thick 4px underline CTAs */}
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-8 sm:gap-12">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-8 sm:gap-12">
             <Link
               href={authHref}
               className="v3-underline-cta font-display text-2xl text-foreground sm:text-[30px]"
@@ -233,25 +205,6 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             >
               Connect MCP
             </Link>
-          </div>
-
-          {/* Sub-trigger to jump directly to the interactive Retro-OS desktop */}
-          <button
-            type="button"
-            onClick={jumpToTrace}
-            className="mt-5 inline-flex items-center gap-2 font-mono text-xs font-medium tracking-[0.04em] text-foreground/80 transition-colors hover:text-foreground"
-          >
-            <span>Inspect Live Trace</span>
-            <Play className="h-2.5 w-2.5 fill-current" />
-          </button>
-
-          {/* Compact engineering proof strip */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 font-mono text-[11px] text-muted-foreground">
-            <span>Flight-Recorder Widget (&lt;20KB)</span>
-            <span aria-hidden="true">/</span>
-            <span>MRR-Ranked Signals</span>
-            <span aria-hidden="true">/</span>
-            <span>Remote MCP Hub (/api/mcp)</span>
           </div>
         </div>
       </div>

@@ -128,7 +128,7 @@ export default function LandingPage() {
               className="inline-flex items-center border-r-[1.2px] border-border px-4 font-display text-[16px] font-bold tracking-[-0.04em] transition-colors hover:bg-flamingo hover:text-ink sm:px-5"
               aria-label="feedbacks.dev home"
             >
-              <BrandWordmark hideMark className="text-[16px]" priority />
+              <BrandWordmark className="text-[16px]" markClassName="h-5 w-5" priority />
             </Link>
           </div>
 
@@ -444,7 +444,7 @@ export default function LandingPage() {
       <footer className="bg-background py-8">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 font-mono text-xs text-muted-foreground sm:flex-row sm:px-8">
           <div className="flex items-center gap-4">
-            <BrandWordmark hideMark className="text-sm text-foreground" />
+            <BrandWordmark className="text-sm text-foreground" markClassName="h-5 w-5" />
             <span>© {new Date().getFullYear()} feedbacks.dev</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">

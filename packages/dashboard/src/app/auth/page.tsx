@@ -134,14 +134,31 @@ function AuthPageInner() {
   const handleOAuth = async (provider: OAuthProvider) => {
     setOauthLoading(provider)
     setError('')
-    const { data, error: authError } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: { redirectTo: `${window.location.origin}/auth/callback?redirect=${encodedRedirect}` },
-    })
-    if (authError || !data.url) {
+    const providerLabel = provider === 'google' ? 'Google' : 'GitHub'
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?redirect=${encodedRedirect}`,
+          skipBrowserRedirect: true,
+        },
+      })
+      if (authError || !data?.url) {
+        setOauthLoading(null)
+        setError(`We could not start ${providerLabel} sign-in. You can still continue with email or try again in a moment.`)
+        return
+      }
+      window.location.assign(data.url)
+      window.setTimeout(() => {
+        setOauthLoading((current) => {
+          if (current !== provider) return current
+          setError(`${providerLabel} sign-in was blocked in this embedded browser window. Open app.feedbacks.dev/auth in Chrome or Safari, or use email sign-in below.`)
+          return null
+        })
+      }, 6000)
+    } catch {
       setOauthLoading(null)
-      const providerLabel = provider === 'google' ? 'Google' : 'GitHub'
-      setError(`We could not start ${providerLabel} sign-in. You can still continue with email or try again in a moment.`)
+      setError(`We could not start ${providerLabel} sign-in. Open app.feedbacks.dev/auth in Chrome or Safari, or use email sign-in below.`)
     }
   }
 
