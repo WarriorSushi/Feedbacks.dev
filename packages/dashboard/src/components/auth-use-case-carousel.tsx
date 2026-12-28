@@ -115,7 +115,7 @@ export function AuthUseCaseCarousel({
 
   return (
     <div
-      className={cn('auth-use-case-carousel min-w-0', compact ? 'py-4' : 'my-auto py-10')}
+      className={cn('auth-use-case-carousel w-full min-w-0', compact ? 'py-4' : 'py-2')}
       data-compact={compact ? 'true' : 'false'}
       data-display-mode={displayMode}
       role="region"
@@ -150,17 +150,27 @@ export function AuthUseCaseCarousel({
                 style={{ '--auth-card-hue': useCase.hue } as React.CSSProperties}
               >
                 <div className="auth-use-case-copy relative z-[1] flex h-full flex-col">
-                  <h2 className="auth-use-case-title max-w-xl text-3xl font-semibold leading-[1.08] tracking-[-0.04em] xl:text-[2.05rem]">
-                    {useCase.title}
-                  </h2>
-                  <p className="auth-use-case-body mt-3 max-w-xl truncate text-sm leading-6 text-muted-foreground">
-                    {useCase.body}
-                  </p>
-                  <div className="auth-card-signal" aria-hidden="true">
-                    <span className="auth-card-signal-disc">
-                      <span className="auth-card-signal-ring" />
-                      <span className="auth-card-signal-core"><Icon className="h-5 w-5" /></span>
-                    </span>
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-flamingo">
+                        {String(index + 1).padStart(2, '0')} / {String(useCases.length).padStart(2, '0')} · WORKFLOW
+                      </p>
+                      <h2 className="auth-use-case-title max-w-xl text-2xl font-semibold leading-[1.1] tracking-[-0.035em] xl:text-[1.7rem]">
+                        {useCase.title}
+                      </h2>
+                      <p className={cn(
+                        'auth-use-case-body mt-2.5 max-w-xl text-sm leading-6',
+                        compact ? 'truncate text-muted-foreground' : 'text-white/75',
+                      )}>
+                        {useCase.body}
+                      </p>
+                    </div>
+                    <div className="auth-card-signal shrink-0" aria-hidden="true">
+                      <span className="auth-card-signal-disc">
+                        <span className="auth-card-signal-ring" />
+                        <span className="auth-card-signal-core"><Icon className="h-5 w-5" /></span>
+                      </span>
+                    </div>
                   </div>
                 </div>
               </article>

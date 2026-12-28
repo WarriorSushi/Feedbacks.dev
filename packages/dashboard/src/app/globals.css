@@ -553,8 +553,9 @@
 
 .auth-use-case-viewport {
   overflow: hidden;
-  margin-block: 0.75rem 1.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  margin-block: 0.5rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
 }
 
 .auth-use-case-track {
@@ -566,10 +567,12 @@
 .auth-use-case-card {
   position: relative;
   flex: 0 0 100%;
-  min-height: 15.5rem;
+  min-height: 11.25rem;
   overflow: hidden;
-  padding: clamp(1.4rem, 3vw, 1.9rem);
-  background: #0D0D0D;
+  padding: clamp(1.25rem, 2.5vw, 1.6rem);
+  background: rgba(12, 14, 20, 0.8);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   color: #F8F8F2;
 }
 
@@ -579,9 +582,8 @@
 
 .auth-card-signal {
   position: relative;
-  width: 4.5rem;
-  height: 4.5rem;
-  margin-top: 1.5rem;
+  width: 3.75rem;
+  height: 3.75rem;
 }
 
 .auth-card-signal-glow,

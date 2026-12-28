@@ -11,6 +11,7 @@ import { ArrowLeft, Github, KeyRound, Loader2, Mail } from 'lucide-react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { AuthCaptcha } from '@/components/auth-captcha'
+import { AuthShowcaseArt } from '@/components/auth-showcase-art'
 import { AuthUseCaseCarousel } from '@/components/auth-use-case-carousel'
 import { BrandWordmark } from '@/components/brand-wordmark'
 import { SITE_ORIGIN } from '@/lib/site'
@@ -170,11 +171,12 @@ function AuthPageInner() {
       </Link>
 
       <div className="relative grid min-h-screen w-full lg:grid-cols-2">
-        <section className="auth-story-pane auth-shell-atmosphere hidden min-w-0 overflow-hidden border-r border-border px-10 py-20 text-white lg:flex lg:flex-col xl:px-16">
-          <div className="mx-auto flex w-full max-w-[600px] flex-1">
+        <section className="auth-story-pane auth-shell-atmosphere hidden min-w-0 overflow-hidden border-r border-border px-10 pb-10 pt-24 text-white lg:flex lg:flex-col xl:px-14">
+          <AuthShowcaseArt />
+          <div className="relative z-10 mx-auto mt-auto flex w-full max-w-[560px]">
             <AuthUseCaseCarousel displayMode="desktop" />
           </div>
-          <div className="auth-dither-footer pointer-events-none absolute inset-x-0 bottom-0 h-32" aria-hidden="true" />
+          <div className="auth-dither-footer pointer-events-none absolute inset-x-0 bottom-0 h-24" aria-hidden="true" />
         </section>
 
         <section className="auth-form-pane relative flex min-w-0 flex-col px-5 pb-6 pt-20 sm:px-8 sm:pt-24 lg:justify-center lg:px-12 lg:py-20 xl:px-20">
