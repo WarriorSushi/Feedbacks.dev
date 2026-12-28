@@ -521,6 +521,7 @@ test('theme tokens use V3 Flamingo Retro-OS OKLCH palette and sharp geometry in 
   const landing = read('../../src/app/page.tsx')
   const dashboardLayout = read('../../src/app/(dashboard)/layout.tsx')
   const dashboardPage = read('../../src/app/(dashboard)/dashboard/page.tsx')
+  const workspaceShell = read('../../src/components/console-workspace-shell.tsx')
 
   assert.match(css, /--background: 1 0 0/)
   assert.match(css, /\.dark[\s\S]*--background: 0\.235/)
@@ -535,7 +536,8 @@ test('theme tokens use V3 Flamingo Retro-OS OKLCH palette and sharp geometry in 
   assert.match(layout, /Silkscreen/)
   assert.match(landing, /LandingRetroPreloader/)
   assert.match(dashboardLayout, /ConsoleAnnouncementBar/)
-  assert.match(dashboardPage, /ConsoleQuickstartRail/)
+  assert.match(workspaceShell, /ConsoleContextRail/)
+  assert.doesNotMatch(dashboardPage, /ConsoleQuickstartRail/)
   assert.match(dashboardPage, /feedbacks\.dev in action/)
   assert.match(css, /\[class~="shadow-\[var\(--shadow-card\)\]"\]/)
   assert.match(css, /--surface-sidebar:/)

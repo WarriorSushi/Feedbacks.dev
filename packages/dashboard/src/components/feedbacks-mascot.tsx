@@ -53,6 +53,7 @@ const TOPAZ = '#F2CA2C'
 const PAPER = '#F8F8F2'
 
 type SquashLevel = -2 | -1 | 0 | 1 | 2
+type FacePose = 'logo' | 'morph1' | 'morph2' | 'face'
 
 type ScanRow = { y: number; x: number; w: number }
 type BodyGeometry = { outer: ScanRow[]; inner: ScanRow[]; topY: number; bottomY: number }
@@ -106,11 +107,16 @@ const BODY_SHAPES: Record<SquashLevel, BodyGeometry> = {
 }
 
 type FrameState = {
+  // Logo-to-face transition state:
+  // 'logo'   = [=====] • • horizontal logo mark
+  // 'morph1' / 'morph2' = bar gliding down to mouth, 2 dots gliding up to eyes
+  // 'face'   = •   • eyes above, [====] bar mouth below (strictly the 3 logo shapes)
+  pose?: FacePose
   // Body motion & squash-stretch
   bx?: number
   by?: number
   sq?: SquashLevel
-  // Whole-face offset (bar + two dots move together for glances & follow-through)
+  // Whole-face offset (eyes + bar-mouth move together for glances & follow-through)
   fx?: number
   fy?: number
   // Bar modulation (STILL strictly 1 pill bar)
@@ -164,103 +170,122 @@ type SceneDefinition = {
 
 const FPS = 12
 
+// Helper transition steps: exact logo -> bar glides down to mouth & dots rise to eyes, and back
+function morphIn(extra?: Partial<FrameState>): KeyframeStep[] {
+  return [
+    [1, { ...extra, pose: 'morph1' }],
+    [1, { ...extra, pose: 'morph2' }],
+  ]
+}
+
+function morphOut(extra?: Partial<FrameState>): KeyframeStep[] {
+  return [
+    [1, { ...extra, pose: 'morph2' }],
+    [1, { ...extra, pose: 'morph1' }],
+  ]
+}
+
 const SCENES: Record<MascotMood, SceneDefinition> = {
-  // Calm logo rest -> crisp double blink -> curious glance right & left -> settle
+  // Exact logo -> bar glides down to mouth & dots rise to eyes -> blink & glance -> return to logo
   idle: {
-    still: {},
+    still: { pose: 'logo' },
     steps: [
-      [14, {}],
-      [2, { d1H: 1, d2H: 1, barH: 3, fy: 1 }],
-      [4, {}],
-      [2, { d1H: 1, d2H: 1, barH: 3, fy: 1 }],
-      [12, {}],
-      [2, { fx: 1, d1Dy: -1 }],
-      [8, { fx: 2 }],
-      [2, { fx: 2, d1H: 1, d2H: 1 }],
-      [4, { fx: 1 }],
-      [2, { fx: -1, d2Dy: -1 }],
-      [8, { fx: -2 }],
-      [3, { fx: 0, sq: 1, fy: 1 }],
-      [2, { fx: 0, sq: 0 }],
+      [14, { pose: 'logo' }],
+      [1, { pose: 'logo', sq: 1 }],
+      ...morphIn(),
+      [6, { pose: 'face' }],
+      [2, { pose: 'face', d1H: 1, d2H: 1, barH: 3 }],
+      [6, { pose: 'face', fx: 2 }],
+      [6, { pose: 'face', fx: -2 }],
+      [4, { pose: 'face', barCurve: 1 }],
+      [2, { pose: 'face', d1H: 1, d2H: 1 }],
+      ...morphOut(),
+      [2, { pose: 'logo', sq: 1 }],
+      [10, { pose: 'logo' }],
     ],
   },
 
-  // Anticipation squash -> cheerful hop -> land squash -> 3-beat waving hand + happy bar arc
+  // Logo -> anticipation -> hop while bar drops to smiling mouth -> 3-beat wave -> morph back to logo
   hello: {
     hasProps: true,
-    still: { barCurve: 1, hR: [35, 11] },
+    still: { pose: 'face', barCurve: 1, hR: [35, 11] },
     steps: [
-      [5, { hR: [35, 18] }],
-      [2, { sq: 1, fy: 1, hR: [35, 20] }],
-      [2, { by: -3, sq: -1, fy: -1, d1Dy: -1, hR: [36, 10] }],
-      [3, { by: -4, sq: -1, fy: -1, d1Dy: -1, d2Dy: -1, barCurve: 1, hR: [37, 8] }],
-      [2, { by: 0, sq: 2, fy: 2, barCurve: 1, hR: [35, 13] }],
-      [2, { by: 0, sq: -1, fy: 0, barCurve: 1, hR: [36, 9] }],
-      // 3 crisp wave beats
-      [2, { barCurve: 1, fx: 1, hR: [37, 8] }],
-      [2, { barCurve: 1, fx: 1, d1Dy: -1, hR: [34, 10] }],
-      [2, { barCurve: 1, fx: 1, d2Dy: -1, hR: [38, 8] }],
-      [2, { barCurve: 1, fx: 1, d1H: 1, d2H: 1, hR: [35, 10] }],
-      [2, { barCurve: 1, fx: 1, hR: [38, 8] }],
-      [2, { barCurve: 1, fx: 0, hR: [34, 11] }],
-      [2, { sq: 1, fy: 1, hR: [35, 16] }],
-      [8, { hR: [35, 18] }],
+      [8, { pose: 'logo', hR: [35, 19] }],
+      [2, { pose: 'logo', sq: 1, hR: [35, 21] }],
+      [1, { pose: 'morph1', by: -2, sq: -1, hR: [36, 13] }],
+      [1, { pose: 'morph2', by: -4, sq: -1, hR: [37, 9] }],
+      [3, { pose: 'face', by: -4, sq: -1, barCurve: 1, hR: [37, 8] }],
+      [2, { pose: 'face', by: 0, sq: 2, fy: 1, barCurve: 1, hR: [35, 13] }],
+      [2, { pose: 'face', by: 0, sq: -1, barCurve: 1, hR: [36, 9] }],
+      // 3 crisp wave beats with friendly blinks
+      [2, { pose: 'face', barCurve: 1, fx: 1, hR: [38, 8] }],
+      [2, { pose: 'face', barCurve: 1, fx: 1, hR: [34, 10] }],
+      [2, { pose: 'face', barCurve: 1, fx: 1, d1H: 1, d2H: 1, hR: [38, 8] }],
+      [2, { pose: 'face', barCurve: 1, fx: 1, hR: [34, 10] }],
+      [2, { pose: 'face', barCurve: 1, fx: 0, hR: [37, 9] }],
+      ...morphOut({ hR: [35, 16] }),
+      [2, { pose: 'logo', sq: 1, hR: [35, 19] }],
+      [8, { pose: 'logo', hR: [35, 19] }],
     ],
   },
 
-  // Joyful rhythmic double-bounce with out-of-phase musical dot hops & curved pill bar
+  // Logo -> morph to smiling face -> joyful double-bounce with sparkles -> morph back to logo
   happy: {
     hasProps: true,
-    still: { by: -2, barCurve: 1, d1Dy: -1, burst: 'sparkle1' },
+    still: { pose: 'face', by: -2, barCurve: 1, burst: 'sparkle1' },
     steps: [
-      [4, { barCurve: 1 }],
-      [2, { sq: 1, fy: 1, barCurve: 1 }],
-      [2, { by: -3, sq: -1, barCurve: 1, d1Dy: -2, d2Dy: 0 }],
-      [3, { by: -4, sq: -1, barCurve: 1, d1Dy: -1, d2Dy: -2, burst: 'sparkle1' }],
-      [2, { by: 0, sq: 2, fy: 2, barCurve: 1, barW: 14 }],
-      [2, { by: -4, sq: -2, barCurve: 1, d1Dy: -2, d2Dy: -1, burst: 'sparkle2' }],
-      [3, { by: -5, sq: -1, barCurve: 1, d1Dy: -1, d2Dy: -2, burst: 'sparkle3' }],
-      [2, { by: 0, sq: 2, fy: 2, barCurve: 1 }],
-      [2, { by: 0, sq: -1, fy: 0, barCurve: 1 }],
-      [2, { barCurve: 1, d1H: 1, d2H: 1 }],
-      [8, { barCurve: 1 }],
+      [8, { pose: 'logo' }],
+      [2, { pose: 'logo', sq: 1 }],
+      ...morphIn({ by: -1 }),
+      [3, { pose: 'face', by: -4, sq: -1, barCurve: 1, d1Dy: -1, burst: 'sparkle1' }],
+      [2, { pose: 'face', by: 0, sq: 2, fy: 1, barCurve: 1, barW: 13 }],
+      [2, { pose: 'face', by: -4, sq: -2, barCurve: 1, d2Dy: -1, burst: 'sparkle2' }],
+      [3, { pose: 'face', by: -5, sq: -1, barCurve: 1, d1Dy: -1, d2Dy: -1, burst: 'sparkle3' }],
+      [2, { pose: 'face', by: 0, sq: 2, fy: 1, barCurve: 1 }],
+      [2, { pose: 'face', by: 0, sq: -1, barCurve: 1 }],
+      [2, { pose: 'face', barCurve: 1, d1H: 1, d2H: 1 }],
+      ...morphOut(),
+      [2, { pose: 'logo', sq: 1 }],
+      [6, { pose: 'logo' }],
     ],
   },
 
-  // Glance -> cheeky squash lean -> right dot snaps to horizontal wink dash -> spring pop
+  // Logo -> morph to face -> cheeky right-dot wink + tilted smile bar -> pop open -> morph back to logo
   wink: {
-    still: { bx: 1, barTilt: 1, barCurve: 1, d2H: 1, d1Dy: -1 },
+    still: { pose: 'face', bx: 1, barTilt: 1, barCurve: 1, d2H: 1 },
     steps: [
-      [8, {}],
-      [2, { fx: 1 }],
-      [2, { bx: 1, sq: 1, fy: 1, fx: 1 }],
-      [3, { bx: 1, sq: 0, barTilt: 1, barCurve: 1, d2H: 1, d1Dy: -1, d1Color: PINK_LIGHT }],
-      [7, { bx: 1, barTilt: 1, barCurve: 1, d2H: 1, d1Dy: -1 }],
-      [2, { bx: 0, sq: -1, d2H: 5, d2Color: PINK_LIGHT, d1Dy: 0 }],
-      [2, { sq: 1, fy: 1 }],
-      [8, {}],
+      [10, { pose: 'logo' }],
+      ...morphIn(),
+      [3, { pose: 'face', fx: 1 }],
+      [2, { pose: 'face', bx: 1, sq: 1, fx: 1 }],
+      [8, { pose: 'face', bx: 1, barTilt: 1, barCurve: 1, d2H: 1, d1Color: PINK_LIGHT }],
+      [2, { pose: 'face', bx: 0, sq: -1, d2H: 5, d2Color: PINK_LIGHT, barCurve: 1 }],
+      [3, { pose: 'face' }],
+      ...morphOut(),
+      [2, { pose: 'logo', sq: 1 }],
+      [8, { pose: 'logo' }],
     ],
   },
 
-  // Lean back -> bar & dots shift up-right -> sequential dot pulse + popping pixel '?'
+  // Logo -> morph to face -> eyes shift up-right & mouth bar tilts + pixel '?' -> morph back to logo
   thinking: {
     hasProps: true,
     propKind: 'thinking',
-    still: { bx: -1, fx: 1, fy: -2, barW: 10, barTilt: -1, fxStep: 2 },
+    still: { pose: 'face', bx: -1, fx: 2, fy: -1, barW: 9, barTilt: -1, fxStep: 2 },
     steps: [
-      [4, { bx: -1, fx: 1, fy: -1, barW: 11, fxStep: 0 }],
-      [2, { bx: -1, sq: 1, fx: 2, fy: -1, barW: 10, barTilt: -1, fxStep: 1 }],
-      [4, { bx: -1, fx: 2, fy: -2, barW: 10, barTilt: -1, d1Dy: -1, fxStep: 2 }],
-      [4, { bx: -1, fx: 2, fy: -2, barW: 10, barTilt: -1, d2Dy: -1, fxStep: 3 }],
-      [4, { bx: -1, fx: 2, fy: -2, barW: 9, barTilt: -1, d1Dy: -1, d1Color: PINK_LIGHT, fxStep: 2 }],
-      [4, { bx: -1, fx: 2, fy: -2, barW: 10, barTilt: -1, d2Dy: -1, d2Color: PINK_LIGHT, fxStep: 3 }],
-      [2, { bx: -1, fx: 2, fy: -2, barW: 10, d1H: 1, d2H: 1, fxStep: 2 }],
-      [4, { bx: 0, fx: 1, fy: -1, barW: 11, fxStep: 1 }],
-      [6, { fxStep: 0 }],
+      [8, { pose: 'logo', fxStep: 0 }],
+      ...morphIn({ bx: -1, fxStep: 1 }),
+      [5, { pose: 'face', bx: -1, fx: 2, fy: -1, barW: 9, barTilt: -1, fxStep: 2 }],
+      [5, { pose: 'face', bx: -1, fx: 2, fy: -1, barW: 8, barTilt: -1, d1Dy: -1, fxStep: 3 }],
+      [5, { pose: 'face', bx: -1, fx: 2, fy: -1, barW: 9, barTilt: -1, d2Dy: -1, fxStep: 2 }],
+      [2, { pose: 'face', bx: -1, fx: 2, fy: -1, barW: 9, d1H: 1, d2H: 1, fxStep: 2 }],
+      [3, { pose: 'face', bx: 0, fx: 0, barW: 11, fxStep: 1 }],
+      ...morphOut({ fxStep: 0 }),
+      [6, { pose: 'logo', fxStep: 0 }],
     ],
   },
 
-  // Crisp 12-frame pixel orbital chase (bar arc + 2 chasing dots, 12 FPS)
+  // Crisp 12-frame pixel orbital chase (bar arc + 2 chasing dots)
   loading: {
     still: { orbit: 2 },
     steps: [
@@ -297,205 +322,230 @@ const SCENES: Record<MascotMood, SceneDefinition> = {
     ],
   },
 
-  // Anticipation dip -> explosive vertical pop -> bar contracts & both dots expand -> pancake land
+  // Logo -> dip -> explosive jump morphing bar into short tall O-mouth + wide dot eyes -> land -> return to logo
   wow: {
     hasProps: true,
-    still: { by: -4, sq: -2, barW: 7, barH: 5, d1H: 5, d2H: 5, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, burst: 'shock' },
+    still: { pose: 'face', by: -4, sq: -2, barW: 6, barH: 5, d1H: 5, d2H: 5, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, burst: 'shock' },
     steps: [
-      [6, {}],
-      [2, { sq: 1, fy: 1, barW: 11 }],
-      [2, { by: -6, sq: -2, barW: 7, barH: 5, barDx: 2, d1H: 5, d2H: 5, d1Dy: -1, d2Dy: -1, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, burst: 'shock' }],
-      [5, { by: -5, sq: -1, barW: 8, barH: 5, barDx: 2, d1H: 5, d2H: 5, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, burst: 'shock' }],
-      [2, { by: 0, sq: 2, fy: 2, barW: 14, barH: 3 }],
-      [2, { by: 0, sq: -1, fy: -1 }],
-      [2, { d1H: 1, d2H: 1 }],
-      [8, {}],
+      [8, { pose: 'logo' }],
+      [2, { pose: 'logo', sq: 1 }],
+      [1, { pose: 'morph2', by: -3, sq: -1 }],
+      [3, { pose: 'face', by: -6, sq: -2, barW: 6, barH: 5, d1H: 5, d2H: 5, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, burst: 'shock' }],
+      [4, { pose: 'face', by: -5, sq: -1, barW: 6, barH: 5, d1H: 5, d2H: 5, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, burst: 'shock' }],
+      [2, { pose: 'face', by: 0, sq: 2, fy: 1, barW: 12, barH: 3 }],
+      [2, { pose: 'face', by: 0, sq: -1 }],
+      [2, { pose: 'face', d1H: 1, d2H: 1 }],
+      ...morphOut(),
+      [8, { pose: 'logo' }],
     ],
   },
 
-  // Full Pixar celebration leap: deep squash -> huge jump + cheering hands + 3-phase sparkle burst -> rebound
+  // Logo -> deep squash -> huge victory jump into smiling face + cheering hands + sparkles -> return to logo
   success: {
     hasProps: true,
-    still: { by: -5, sq: -1, barCurve: 1, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, hL: [-5, 6], hR: [36, 6], burst: 'sparkle2' },
+    still: { pose: 'face', by: -5, sq: -1, barCurve: 1, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, hL: [-5, 6], hR: [36, 6], burst: 'sparkle2' },
     steps: [
-      [4, { hL: [-4, 19], hR: [35, 19] }],
-      [2, { sq: 2, fy: 2, hL: [-5, 22], hR: [36, 22] }],
-      [2, { by: -5, sq: -2, fy: -1, barCurve: 1, d1Dy: -1, hL: [-5, 8], hR: [36, 8], burst: 'sparkle1' }],
-      [3, { by: -7, sq: -2, fy: -2, barCurve: 1, d1Dy: -1, d2Dy: -2, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, hL: [-5, 4], hR: [36, 4], burst: 'sparkle2' }],
-      [3, { by: -6, sq: -1, fy: -1, barCurve: 1, d1Dy: -2, d2Dy: -1, d1Color: SAGE, d2Color: TOPAZ, hL: [-4, 5], hR: [35, 5], burst: 'sparkle3' }],
-      [2, { by: 0, sq: 2, fy: 2, barCurve: 1, barW: 14, hL: [-5, 15], hR: [36, 15] }],
-      [2, { by: -3, sq: -1, fy: -1, barCurve: 1, hL: [-5, 9], hR: [36, 9], burst: 'sparkle1' }],
-      [2, { by: 0, sq: 1, fy: 1, barCurve: 1, hL: [-4, 16], hR: [35, 16] }],
-      [2, { barCurve: 1, d1H: 1, d2H: 1, hL: [-4, 18], hR: [35, 18] }],
-      [8, { barCurve: 1, hL: [-4, 19], hR: [35, 19] }],
+      [6, { pose: 'logo', hL: [-4, 19], hR: [35, 19] }],
+      [2, { pose: 'logo', sq: 2, hL: [-5, 22], hR: [36, 22] }],
+      [1, { pose: 'morph1', by: -3, sq: -1, hL: [-5, 11], hR: [36, 11] }],
+      [1, { pose: 'morph2', by: -5, sq: -2, hL: [-5, 7], hR: [36, 7], burst: 'sparkle1' }],
+      [3, { pose: 'face', by: -7, sq: -2, barCurve: 1, d1Dy: -1, d2Dy: -1, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, hL: [-5, 4], hR: [36, 4], burst: 'sparkle2' }],
+      [3, { pose: 'face', by: -6, sq: -1, barCurve: 1, d1Color: SAGE, d2Color: TOPAZ, hL: [-4, 5], hR: [35, 5], burst: 'sparkle3' }],
+      [2, { pose: 'face', by: 0, sq: 2, fy: 1, barCurve: 1, barW: 13, hL: [-5, 15], hR: [36, 15] }],
+      [2, { pose: 'face', by: -3, sq: -1, barCurve: 1, hL: [-5, 9], hR: [36, 9], burst: 'sparkle1' }],
+      [2, { pose: 'face', by: 0, sq: 1, barCurve: 1, hL: [-4, 16], hR: [35, 16] }],
+      [2, { pose: 'face', barCurve: 1, d1H: 1, d2H: 1, hL: [-4, 18], hR: [35, 18] }],
+      ...morphOut({ hL: [-4, 19], hR: [35, 19] }),
+      [6, { pose: 'logo', hL: [-4, 19], hR: [35, 19] }],
     ],
   },
 
-  // Continuous 12 FPS diagonal rain + canopy splashes while cozy mascot peeks up & blinks
+  // Continuous 12 FPS diagonal rain + canopy splashes; mascot wakes into cozy face, peeks up, returns to logo
   umbrella: {
     hasProps: true,
     propKind: 'umbrella',
-    still: { fy: -1, barCurve: 1, fxStep: 1 },
+    still: { pose: 'face', fy: -1, barCurve: 1, fxStep: 1 },
     steps: [
-      [2, { fy: -1, fxStep: 0 }],
-      [2, { fy: -1, sq: 1, fxStep: 1 }],
-      [2, { fy: -2, fx: 1, fxStep: 2 }],
-      [2, { fy: -2, fx: 1, fxStep: 3 }],
-      [2, { fy: -1, fx: 1, d1H: 1, d2H: 1, fxStep: 0 }],
-      [2, { fy: -1, fx: 0, sq: 1, fxStep: 1 }],
-      [2, { fy: -2, fx: -1, fxStep: 2 }],
-      [2, { fy: -1, fx: -1, barCurve: 1, fxStep: 3 }],
+      [3, { pose: 'logo', fxStep: 0 }],
+      [3, { pose: 'logo', fxStep: 1 }],
+      ...morphIn({ fxStep: 2 }),
+      [3, { pose: 'face', fy: -1, fx: 1, barCurve: 1, fxStep: 3 }],
+      [3, { pose: 'face', fy: -1, fx: 1, sq: 1, barCurve: 1, fxStep: 0 }],
+      [2, { pose: 'face', fy: -1, fx: 0, d1H: 1, d2H: 1, fxStep: 1 }],
+      [3, { pose: 'face', fy: -1, fx: -1, barCurve: 1, fxStep: 2 }],
+      [3, { pose: 'face', fy: -1, fx: 0, barCurve: 1, fxStep: 3 }],
+      ...morphOut({ fxStep: 0 }),
+      [3, { pose: 'logo', fxStep: 1 }],
+      [3, { pose: 'logo', fxStep: 2 }],
     ],
   },
 
-  // Rapid alternating pixel hands typing on glowing pixel keyboard -> Enter slam + green flash
+  // Logo -> morph to focused face -> hands tap glowing pixel keyboard -> Enter pop -> return to logo
   typing: {
     hasProps: true,
     propKind: 'typing',
-    still: { sq: 1, fy: 1, barW: 11, fxStep: 1 },
+    still: { pose: 'face', sq: 1, barW: 10, fxStep: 1 },
     steps: [
-      [2, { sq: 1, fy: 1, fx: -2, barW: 11, d1Dy: -1, fxStep: 0 }],
-      [2, { sq: 1, fy: 1, fx: -1, barW: 10, d2Dy: -1, fxStep: 1 }],
-      [2, { sq: 1, fy: 1, fx: 0, barW: 11, d1Dy: -1, fxStep: 2 }],
-      [2, { sq: 1, fy: 1, fx: 1, barW: 10, d2Dy: -1, fxStep: 3 }],
-      [2, { sq: 1, fy: 1, fx: 2, barW: 11, d1Dy: -1, fxStep: 0 }],
-      [2, { sq: 1, fy: 1, fx: 2, barW: 12, d1H: 1, d2H: 1, fxStep: 1 }],
-      // Hit Enter -> quick pop & green lock
-      [2, { sq: 2, fy: 2, fx: 0, barW: 13, fxStep: 4 }],
-      [2, { by: -2, sq: -1, fy: -1, barCurve: 1, d1Color: SAGE, d2Color: SAGE, fxStep: 5, burst: 'lock' }],
-      [4, { sq: 0, barCurve: 1, fxStep: 2 }],
+      [4, { pose: 'logo', fxStep: 2 }],
+      ...morphIn({ fxStep: 0 }),
+      [2, { pose: 'face', sq: 1, fx: -2, barW: 10, fxStep: 0 }],
+      [2, { pose: 'face', sq: 1, fx: -1, barW: 9, fxStep: 1 }],
+      [2, { pose: 'face', sq: 1, fx: 0, barW: 10, fxStep: 2 }],
+      [2, { pose: 'face', sq: 1, fx: 1, barW: 9, fxStep: 3 }],
+      [2, { pose: 'face', sq: 1, fx: 2, barW: 10, fxStep: 0 }],
+      [2, { pose: 'face', sq: 1, fx: 2, d1H: 1, d2H: 1, fxStep: 1 }],
+      [2, { pose: 'face', sq: 2, fy: 1, fx: 0, barW: 11, fxStep: 4 }],
+      [3, { pose: 'face', by: -2, sq: -1, barCurve: 1, d1Color: SAGE, d2Color: SAGE, fxStep: 5, burst: 'lock' }],
+      ...morphOut({ fxStep: 2 }),
+      [6, { pose: 'logo', fxStep: 2 }],
     ],
   },
 
-  // Expanding green/lapis pixel radar pulses while bar & dots track the sweep and lock green
+  // Logo -> morph to scanning face -> radar pulses sweep & lock green -> return to logo
   radar: {
     hasProps: true,
     propKind: 'radar',
-    still: { fx: 1, fxStep: 2 },
+    still: { pose: 'face', fx: 1, fxStep: 2 },
     steps: [
-      [3, { fx: -1, fxStep: 0 }],
-      [3, { fx: 0, fxStep: 1 }],
-      [3, { fx: 1, fxStep: 2 }],
-      [3, { fx: 2, fxStep: 3 }],
-      [2, { fx: 2, d1H: 1, d2H: 1, fxStep: 0 }],
-      [3, { fx: 1, fxStep: 1 }],
-      [2, { by: -2, sq: -1, fx: 2, barColor: PINK_LIGHT, d1Color: SAGE, d2Color: SAGE, fxStep: 4, burst: 'lock' }],
-      [3, { by: 0, sq: 1, fx: 1, d1Color: SAGE, d2Color: SAGE, fxStep: 2 }],
-      [4, { fx: 0, fxStep: 0 }],
+      [5, { pose: 'logo', fxStep: 0 }],
+      ...morphIn({ fxStep: 1 }),
+      [3, { pose: 'face', fx: -1, fxStep: 1 }],
+      [3, { pose: 'face', fx: 0, fxStep: 2 }],
+      [3, { pose: 'face', fx: 2, fxStep: 3 }],
+      [2, { pose: 'face', fx: 2, d1H: 1, d2H: 1, fxStep: 0 }],
+      [3, { pose: 'face', by: -2, sq: -1, fx: 2, barCurve: 1, d1Color: SAGE, d2Color: SAGE, fxStep: 4, burst: 'lock' }],
+      [3, { pose: 'face', sq: 1, fx: 1, barCurve: 1, d1Color: SAGE, d2Color: SAGE, fxStep: 2 }],
+      ...morphOut({ fxStep: 0 }),
+      [5, { pose: 'logo', fxStep: 0 }],
     ],
   },
 
-  // Anticipation lean back -> forward shout holding megaphone -> 3 staggered sound wave rings
+  // Logo -> morph to face -> lean back & thrust shout with megaphone + 3 sound waves -> return to logo
   megaphone: {
     hasProps: true,
     propKind: 'megaphone',
-    still: { bx: 1, barW: 14, barH: 5, fxStep: 2 },
+    still: { pose: 'face', bx: 1, barW: 13, barH: 5, fxStep: 2 },
     steps: [
-      [5, { fxStep: 0 }],
-      [2, { bx: -1, sq: 1, barW: 9, fxStep: 0 }],
-      [2, { bx: 2, by: -1, sq: -1, barW: 14, barH: 5, d1Dy: -1, fxStep: 1 }],
-      [2, { bx: 2, by: -1, sq: -1, barW: 14, barH: 5, d2Dy: -1, d1Color: PINK_LIGHT, fxStep: 2 }],
-      [3, { bx: 2, by: 0, sq: 0, barW: 13, barH: 5, d1Dy: -1, d2Color: PINK_LIGHT, fxStep: 3 }],
-      [2, { bx: 1, sq: 1, fy: 1, barCurve: 1, fxStep: 2 }],
-      [2, { bx: 0, d1H: 1, d2H: 1, fxStep: 0 }],
-      [6, { fxStep: 0 }],
+      [6, { pose: 'logo', fxStep: 0 }],
+      ...morphIn({ fxStep: 0 }),
+      [2, { pose: 'face', bx: -1, sq: 1, barW: 8, fxStep: 0 }],
+      [2, { pose: 'face', bx: 2, by: -1, sq: -1, barW: 13, barH: 5, fxStep: 1 }],
+      [2, { pose: 'face', bx: 2, by: -1, sq: -1, barW: 14, barH: 5, d1Color: PINK_LIGHT, fxStep: 2 }],
+      [3, { pose: 'face', bx: 2, by: 0, sq: 0, barW: 13, barH: 5, d2Color: PINK_LIGHT, fxStep: 3 }],
+      [2, { pose: 'face', bx: 1, sq: 1, barCurve: 1, fxStep: 2 }],
+      [2, { pose: 'face', bx: 0, d1H: 1, d2H: 1, fxStep: 0 }],
+      ...morphOut({ fxStep: 0 }),
+      [6, { pose: 'logo', fxStep: 0 }],
     ],
   },
 
-  // Ratcheting pixel wrench with gold spark click + satisfied nod
+  // Logo -> morph to focused face -> ratcheting pixel wrench + gold spark -> satisfied smile -> return to logo
   mechanic: {
     hasProps: true,
     propKind: 'mechanic',
-    still: { fx: 1, fxStep: 1 },
+    still: { pose: 'face', fx: 1, fxStep: 1 },
     steps: [
-      [4, { fx: 1, fxStep: 0 }],
-      [2, { sq: 1, fx: 1, fy: 1, fxStep: 1 }],
-      [2, { sq: 0, fx: 2, barTilt: 1, fxStep: 2, burst: 'sparkle1' }],
-      [3, { fx: 2, fxStep: 1 }],
-      [2, { sq: 1, fx: 1, fy: 1, fxStep: 2, burst: 'sparkle2' }],
-      [2, { by: -2, sq: -1, barCurve: 1, fxStep: 0 }],
-      [2, { sq: 1, barCurve: 1, d1H: 1, d2H: 1, fxStep: 0 }],
-      [6, { fxStep: 0 }],
+      [6, { pose: 'logo', fxStep: 0 }],
+      ...morphIn({ fxStep: 0 }),
+      [2, { pose: 'face', sq: 1, fx: 1, fxStep: 1 }],
+      [3, { pose: 'face', fx: 2, barTilt: 1, fxStep: 2, burst: 'sparkle1' }],
+      [2, { pose: 'face', fx: 2, fxStep: 1 }],
+      [3, { pose: 'face', sq: 1, fx: 1, barTilt: 1, fxStep: 2, burst: 'sparkle2' }],
+      [2, { pose: 'face', by: -2, sq: -1, barCurve: 1, fxStep: 0 }],
+      [2, { pose: 'face', sq: 1, barCurve: 1, d1H: 1, d2H: 1, fxStep: 0 }],
+      ...morphOut({ fxStep: 0 }),
+      [6, { pose: 'logo', fxStep: 0 }],
     ],
   },
 
-  // VIP Early Adopter gold badge with sweeping white pixel glint + cheerful wink
+  // Logo -> morph to smiling face -> VIP badge glint sweep + wink -> return to logo
   host: {
     hasProps: true,
     propKind: 'host',
-    still: { barCurve: 1, fxStep: 1 },
+    still: { pose: 'face', barCurve: 1, fxStep: 1 },
     steps: [
-      [5, { barCurve: 1, fxStep: 0 }],
-      [2, { by: -2, sq: -1, barCurve: 1, fxStep: 1 }],
-      [2, { by: 0, sq: 1, barCurve: 1, fxStep: 2 }],
-      [2, { barCurve: 1, fxStep: 3 }],
-      [5, { barCurve: 1, d2H: 1, barTilt: 1, fxStep: 0 }],
-      [2, { d2H: 5, barCurve: 1, fxStep: 0 }],
-      [6, { barCurve: 1, fxStep: 0 }],
+      [6, { pose: 'logo', fxStep: 0 }],
+      ...morphIn({ fxStep: 0 }),
+      [2, { pose: 'face', by: -2, sq: -1, barCurve: 1, fxStep: 1 }],
+      [2, { pose: 'face', by: 0, sq: 1, barCurve: 1, fxStep: 2 }],
+      [2, { pose: 'face', barCurve: 1, fxStep: 3 }],
+      [5, { pose: 'face', barCurve: 1, d2H: 1, barTilt: 1, fxStep: 0 }],
+      [2, { pose: 'face', barCurve: 1, fxStep: 0 }],
+      ...morphOut({ fxStep: 0 }),
+      [6, { pose: 'logo', fxStep: 0 }],
     ],
   },
 
-  // Open pixel docs book with animated page flip + left-to-right dot reading scan
+  // Logo -> morph to reading face -> eyes scan across open pixel book + page flip -> return to logo
   librarian: {
     hasProps: true,
     propKind: 'librarian',
-    still: { fx: 1, fy: 1, fxStep: 0 },
+    still: { pose: 'face', fx: 1, fy: 1, fxStep: 0 },
     steps: [
-      [4, { fx: -1, fy: 1, fxStep: 0 }],
-      [4, { fx: 1, fy: 1, fxStep: 0 }],
-      [4, { fx: 2, fy: 1, fxStep: 0 }],
-      [2, { fx: 2, fy: 1, d1H: 1, d2H: 1, fxStep: 1 }],
-      [2, { sq: 1, fx: 0, fy: 1, fxStep: 2 }],
-      [3, { fx: -1, fy: 1, fxStep: 3 }],
-      [4, { fx: 0, fy: 1, fxStep: 0 }],
+      [6, { pose: 'logo', fxStep: 0 }],
+      ...morphIn({ fxStep: 0 }),
+      [4, { pose: 'face', fx: -1, fy: 1, fxStep: 0 }],
+      [4, { pose: 'face', fx: 1, fy: 1, fxStep: 0 }],
+      [4, { pose: 'face', fx: 2, fy: 1, fxStep: 0 }],
+      [2, { pose: 'face', fx: 2, fy: 1, d1H: 1, d2H: 1, fxStep: 1 }],
+      [2, { pose: 'face', sq: 1, fx: 0, fy: 1, fxStep: 2 }],
+      [3, { pose: 'face', fx: -1, fy: 1, fxStep: 3 }],
+      ...morphOut({ fxStep: 0 }),
+      [6, { pose: 'logo', fxStep: 0 }],
     ],
   },
 
-  // Pixel compass with swinging needle that locks North + quick hop
+  // Logo -> morph to face -> compass needle swings & locks North + happy hop -> return to logo
   navigator: {
     hasProps: true,
     propKind: 'navigator',
-    still: { fx: 1, fxStep: 0 },
+    still: { pose: 'face', fx: 1, fxStep: 3 },
     steps: [
-      [3, { fx: -1, fxStep: 0 }],
-      [3, { fx: 0, fxStep: 1 }],
-      [3, { fx: 2, fxStep: 2 }],
-      [2, { fx: 1, fxStep: 1 }],
-      [2, { by: -2, sq: -1, fx: 1, barCurve: 1, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, fxStep: 3, burst: 'lock' }],
-      [3, { by: 0, sq: 1, fx: 1, fxStep: 3 }],
-      [6, { fx: 1, fxStep: 3 }],
+      [6, { pose: 'logo', fxStep: 0 }],
+      ...morphIn({ fxStep: 0 }),
+      [3, { pose: 'face', fx: -1, fxStep: 0 }],
+      [3, { pose: 'face', fx: 0, fxStep: 1 }],
+      [3, { pose: 'face', fx: 2, fxStep: 2 }],
+      [3, { pose: 'face', by: -2, sq: -1, fx: 1, barCurve: 1, d1Color: PINK_LIGHT, d2Color: PINK_LIGHT, fxStep: 3, burst: 'lock' }],
+      [3, { pose: 'face', by: 0, sq: 1, fx: 1, barCurve: 1, fxStep: 3 }],
+      ...morphOut({ fxStep: 3 }),
+      [6, { pose: 'logo', fxStep: 3 }],
     ],
   },
 
-  // Pixel gift box whose lid pops up with golden sparkle burst + excited bounce
+  // Logo -> morph to excited face -> gift lid pops with sparkles -> return to logo
   gift: {
     hasProps: true,
     propKind: 'gift',
-    still: { barCurve: 1, fxStep: 2, burst: 'sparkle1' },
+    still: { pose: 'face', barCurve: 1, fxStep: 2, burst: 'sparkle1' },
     steps: [
-      [5, { barCurve: 1, fxStep: 0 }],
-      [2, { sq: 1, fy: 1, fxStep: 1 }],
-      [2, { by: -3, sq: -1, barCurve: 1, d1Dy: -1, d2Dy: -1, fxStep: 2, burst: 'sparkle2' }],
-      [4, { by: -2, sq: 0, barCurve: 1, fxStep: 3, burst: 'sparkle3' }],
-      [2, { by: 0, sq: 2, fy: 1, barCurve: 1, fxStep: 1 }],
-      [2, { d1H: 1, d2H: 1, fxStep: 0 }],
-      [6, { barCurve: 1, fxStep: 0 }],
+      [6, { pose: 'logo', fxStep: 0 }],
+      ...morphIn({ fxStep: 0 }),
+      [2, { pose: 'face', sq: 1, fxStep: 1 }],
+      [3, { pose: 'face', by: -3, sq: -1, barCurve: 1, d1Dy: -1, d2Dy: -1, fxStep: 2, burst: 'sparkle2' }],
+      [3, { pose: 'face', by: -2, sq: 0, barCurve: 1, fxStep: 3, burst: 'sparkle3' }],
+      [2, { pose: 'face', by: 0, sq: 2, barCurve: 1, fxStep: 1 }],
+      [2, { pose: 'face', d1H: 1, d2H: 1, fxStep: 0 }],
+      ...morphOut({ fxStep: 0 }),
+      [6, { pose: 'logo', fxStep: 0 }],
     ],
   },
 
-  // Crisp Pro card with diagonal pixel glint + confident wink
+  // Logo -> morph to face -> Pro card glint sweep + confident wink -> return to logo
   billing: {
     hasProps: true,
     propKind: 'billing',
-    still: { barCurve: 1, fxStep: 1 },
+    still: { pose: 'face', barCurve: 1, fxStep: 1 },
     steps: [
-      [6, { fxStep: 0 }],
-      [2, { fx: 1, fxStep: 1 }],
-      [2, { fx: 1, fxStep: 2 }],
-      [2, { fx: 1, barCurve: 1, d2H: 1, fxStep: 3 }],
-      [4, { fx: 1, barCurve: 1, d2H: 1, fxStep: 0 }],
-      [2, { sq: 1, fy: 1, fxStep: 0 }],
-      [6, { fxStep: 0 }],
+      [6, { pose: 'logo', fxStep: 0 }],
+      ...morphIn({ fxStep: 0 }),
+      [2, { pose: 'face', fx: 1, fxStep: 1 }],
+      [2, { pose: 'face', fx: 1, fxStep: 2 }],
+      [2, { pose: 'face', fx: 1, barCurve: 1, d2H: 1, fxStep: 3 }],
+      [4, { pose: 'face', fx: 1, barCurve: 1, d2H: 1, fxStep: 0 }],
+      [2, { pose: 'face', sq: 1, fxStep: 0 }],
+      ...morphOut({ fxStep: 0 }),
+      [6, { pose: 'logo', fxStep: 0 }],
     ],
   },
 }
@@ -507,7 +557,7 @@ function expandScene(steps: readonly KeyframeStep[]): FrameState[] {
       frames.push(state)
     }
   }
-  return frames.length > 0 ? frames : [{}]
+  return frames.length > 0 ? frames : [{ pose: 'logo' }]
 }
 
 const EXPANDED_SCENES: Record<MascotMood, FrameState[]> = Object.fromEntries(
@@ -580,7 +630,7 @@ function PixelLogoDot({
 
 /**
  * Pure pill bar renderer (ONLY the 1 pill bar from the logo):
- * Supports width, height, subtle 1px pixel tilt, and subtle 1px happy curve - always 1 continuous bar.
+ * Moves horizontally at rest in the logo, and drops down to become the mouth when animating.
  */
 function PixelLogoBar({
   x,
@@ -603,16 +653,14 @@ function PixelLogoBar({
   const safeH = Math.max(2, Math.min(5, h))
 
   if (curve === 1 && safeH >= 3) {
-    // Subtle smiling pill arc: left/right caps sit 1px higher than middle body (still 1 pill bar!)
+    // Smiling pill bar arc: ends lift 1px higher than middle (still 1 continuous bar!)
     const midX = x + 2
     const midW = Math.max(2, safeW - 4)
     return (
       <g>
-        {/* Subtle depth shadow */}
         <rect x={x} y={y + 1} width={3} height={safeH - 1} fill={BODY_SHADOW} />
         <rect x={midX} y={y + 2} width={midW} height={safeH - 1} fill={BODY_SHADOW} />
         <rect x={x + safeW - 3} y={y + 1} width={3} height={safeH - 1} fill={BODY_SHADOW} />
-        {/* Continuous pill bar */}
         <rect x={x} y={y} width={3} height={safeH - 1} fill={fill} />
         <rect x={x + 1} y={y - 1} width={2} height={1} fill={fill} />
         <rect x={midX} y={y + 1} width={midW} height={safeH - 1} fill={fill} />
@@ -657,7 +705,6 @@ function PixelLogoBar({
 function OrbitalLogoFace({ step }: { step: number }) {
   const angle = (step % 12) * ((Math.PI * 2) / 12)
   const radius = 8.2
-  // 5 connected pixel segments forming the bent orbiting bar
   const barPoints = [0, 1, 2, 3, 4].map((i) => {
     const a = angle + i * 0.28
     return {
@@ -665,7 +712,6 @@ function OrbitalLogoFace({ step }: { step: number }) {
       y: Math.round(16 + Math.sin(a) * radius) - 1,
     }
   })
-  // 2 trailing logo dots chasing the bar
   const d1Angle = angle + 2.15
   const d2Angle = angle + 2.85
   const d1 = {
@@ -730,7 +776,6 @@ function BurstFx({ burst }: { burst: FrameState['burst'] }) {
   if (burst === 'sparkle2') {
     return (
       <g>
-        {/* 4-point pixel sparkles */}
         <rect x={-5} y={-3} width={1} height={5} fill={TOPAZ} />
         <rect x={-7} y={-1} width={5} height={1} fill={TOPAZ} />
         <rect x={36} y={-5} width={1} height={5} fill={SAGE} />
@@ -740,7 +785,6 @@ function BurstFx({ burst }: { burst: FrameState['burst'] }) {
     )
   }
 
-  // sparkle3
   return (
     <g>
       <rect x={-3} y={-6} width={2} height={2} fill={PINK_LIGHT} />
@@ -786,12 +830,10 @@ function SceneProps({
       const canopyY = -10 + (r === 1 || r === 3 ? 1 : 0)
       return (
         <g>
-          {/* 4-phase diagonal pixel rain streaks */}
           <rect x={-6 + r} y={-8 + r * 5} width={1} height={3} fill={LAPIS_LIGHT} />
           <rect x={37 - r} y={-6 + ((r + 2) % 4) * 5} width={1} height={3} fill={LAPIS_LIGHT} />
           <rect x={-8 + ((r + 1) % 4)} y={6 + r * 4} width={1} height={3} fill={LAPIS} />
           <rect x={39 - ((r + 2) % 4)} y={4 + ((r + 1) % 4) * 4} width={1} height={3} fill={LAPIS} />
-          {/* Canopy rain splash ticks */}
           {r === 1 && (
             <>
               <rect x={9} y={canopyY - 2} width={1} height={1} fill={LAPIS_LIGHT} />
@@ -804,14 +846,12 @@ function SceneProps({
               <rect x={23} y={canopyY - 2} width={1} height={1} fill={LAPIS_LIGHT} />
             </>
           )}
-          {/* Pixel Umbrella */}
           <rect x={8} y={canopyY} width={18} height={2} fill={LAPIS} />
           <rect x={5} y={canopyY + 2} width={24} height={2} fill={LAPIS} />
           <rect x={3} y={canopyY + 4} width={28} height={2} fill={LAPIS_LIGHT} />
           <rect x={11} y={canopyY} width={4} height={6} fill={PINK} />
           <rect x={19} y={canopyY} width={4} height={6} fill={PINK} />
           <rect x={16} y={canopyY - 2} width={2} height={2} fill={BODY_DARK} />
-          {/* Handle + hovering grip hand */}
           <rect x={33} y={canopyY + 6} width={1} height={22} fill={BODY_DARK} />
           <rect x={31} y={canopyY + 28} width={3} height={1} fill={BODY_DARK} />
           <rect x={31} y={canopyY + 27} width={1} height={1} fill={BODY_DARK} />
@@ -827,7 +867,6 @@ function SceneProps({
       const enterHit = fxStep === 4 || fxStep === 5
       return (
         <g>
-          {/* Crisp pixel keyboard below body */}
           <rect x={3} y={29} width={26} height={5} fill={BODY_DARK} />
           <rect x={4} y={30} width={24} height={3} fill="#2A2B32" />
           <rect x={5} y={31} width={3} height={1} fill={fxStep === 0 ? PINK_LIGHT : '#4A4B54'} />
@@ -846,12 +885,10 @@ function SceneProps({
       return (
         <g>
           <FloatingHand cx={-4} cy={19 + by} />
-          {/* Radar dish */}
           <rect x={33} y={13} width={2} height={7} fill={BODY_DARK} />
           <rect x={31} y={8} width={6} height={5} fill={LAPIS} />
           <rect x={32} y={9} width={4} height={3} fill={PAPER} />
           <rect x={33} y={10} width={2} height={1} fill={locked ? SAGE : PINK} />
-          {/* Expanding pixel pulse arcs */}
           {fxStep >= 1 && <rect x={37} y={5} width={2} height={2} fill={SAGE} />}
           {fxStep >= 2 && (
             <>
@@ -875,12 +912,10 @@ function SceneProps({
       return (
         <g>
           <FloatingHand cx={-4} cy={fxStep >= 1 ? 12 : 16} />
-          {/* Pixel megaphone */}
           <rect x={31 + thrustX} y={12} width={3} height={4} fill={BODY_DARK} />
           <rect x={34 + thrustX} y={10} width={3} height={8} fill={PINK} />
           <rect x={37 + thrustX} y={8} width={3} height={12} fill={PINK_LIGHT} />
           <rect x={32 + thrustX} y={16} width={2} height={4} fill={BODY_DARK} />
-          {/* Staggered pixel sound waves */}
           {fxStep >= 1 && <rect x={41} y={13} width={2} height={2} fill={TOPAZ} />}
           {fxStep >= 2 && (
             <>
@@ -921,7 +956,6 @@ function SceneProps({
           <rect x={34} y={9 + by} width={4} height={4} fill={BODY_DARK} />
           <rect x={35} y={10 + by} width={2} height={2} fill={PINK} />
           <rect x={33} y={14 + by} width={6} height={1} fill={BODY_DARK} />
-          {/* Sweeping white pixel glint */}
           {fxStep === 1 && <rect x={32} y={7 + by} width={2} height={2} fill="#FFFFFF" />}
           {fxStep === 2 && <rect x={35} y={10 + by} width={2} height={2} fill="#FFFFFF" />}
           {fxStep === 3 && <rect x={38} y={14 + by} width={2} height={2} fill="#FFFFFF" />}
@@ -949,7 +983,6 @@ function SceneProps({
     }
 
     case 'navigator': {
-      // Compass needle positions: W / N / E / N-locked
       const nx = fxStep === 0 ? 34 : fxStep === 2 ? 36 : 35
       return (
         <g>
@@ -969,7 +1002,6 @@ function SceneProps({
         <g>
           <rect x={30} y={11} width={11} height={9} fill={PINK} />
           <rect x={34} y={11} width={3} height={9} fill={LAPIS} />
-          {/* Popping gift lid */}
           <rect x={29} y={9 + lidLift} width={13} height={3} fill={PINK_LIGHT} />
           <rect x={34} y={9 + lidLift} width={3} height={3} fill={LAPIS} />
           <rect x={32} y={7 + lidLift} width={3} height={2} fill={LAPIS_LIGHT} />
@@ -998,6 +1030,71 @@ function SceneProps({
 
     default:
       return null
+  }
+}
+
+/**
+ * Computes exact pixel coordinates for the 1 pill bar + 2 dots across the
+ * logo -> morph1 -> morph2 -> face (dots=eyes, bar=mouth) -> logo cycle.
+ */
+function resolveBarAndDotsLayout(pose: FacePose, sq: SquashLevel, frame: FrameState) {
+  const squashOffsetY = sq === 2 ? 2 : sq === 1 ? 1 : sq === -2 ? -1 : 0
+  const fx = frame.fx ?? 0
+  const fy = frame.fy ?? 0
+
+  if (pose === 'logo') {
+    const baseY = 14 + squashOffsetY + fy
+    return {
+      barX: 4 + fx + (frame.barDx ?? 0),
+      barY: baseY + (frame.barDy ?? 0),
+      barW: frame.barW ?? 13,
+      barH: frame.barH ?? 4,
+      d1X: 19 + fx + (frame.d1Dx ?? 0),
+      d1Y: baseY + (frame.d1Dy ?? 0),
+      d2X: 24 + fx + (frame.d2Dx ?? 0),
+      d2Y: baseY + (frame.d2Dy ?? 0),
+    }
+  }
+
+  if (pose === 'morph1') {
+    return {
+      barX: 6 + fx,
+      barY: 16 + squashOffsetY + fy,
+      barW: 12,
+      barH: 4,
+      d1X: 15 + fx,
+      d1Y: 12 + squashOffsetY + fy,
+      d2X: 22 + fx,
+      d2Y: 12 + squashOffsetY + fy,
+    }
+  }
+
+  if (pose === 'morph2') {
+    return {
+      barX: 9 + fx,
+      barY: 19 + squashOffsetY + fy,
+      barW: 12,
+      barH: 4,
+      d1X: 11 + fx,
+      d1Y: 10 + squashOffsetY + fy,
+      d2X: 20 + fx,
+      d2Y: 10 + squashOffsetY + fy,
+    }
+  }
+
+  // 'face': two logo dots sit symmetrically as eyes above; pill bar drops down to center as mouth!
+  const barW = frame.barW ?? 12
+  const barH = frame.barH ?? 3
+  const centeredBarX = Math.round(16 - barW / 2)
+  return {
+    barX: centeredBarX + fx + (frame.barDx ?? 0),
+    barY: 20 + squashOffsetY + fy + (frame.barDy ?? 0),
+    barW,
+    barH,
+    d1X: 9 + fx + (frame.d1Dx ?? 0),
+    d1Y: 10 + squashOffsetY + fy + (frame.d1Dy ?? 0),
+    d2X: 19 + fx + (frame.d2Dx ?? 0),
+    d2Y: 10 + squashOffsetY + fy + (frame.d2Dy ?? 0),
   }
 }
 
@@ -1038,12 +1135,10 @@ export function FeedbacksMascot({
   const sceneDef = SCENES[activeMood] || SCENES.idle
   const timeline = EXPANDED_SCENES[activeMood] || EXPANDED_SCENES.idle
 
-  // Reset tick cleanly when mood changes so anticipation starts from beat 0
   React.useEffect(() => {
     setTick(0)
   }, [activeMood])
 
-  // Respect prefers-reduced-motion
   React.useEffect(() => {
     if (typeof window === 'undefined') return
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -1053,7 +1148,6 @@ export function FeedbacksMascot({
     return () => mq.removeEventListener?.('change', sync)
   }, [])
 
-  // Pause 12 FPS loop when scrolled offscreen
   React.useEffect(() => {
     const el = containerRef.current
     if (!el || typeof IntersectionObserver === 'undefined') return
@@ -1067,7 +1161,6 @@ export function FeedbacksMascot({
     return () => io.disconnect()
   }, [])
 
-  // 12 FPS integer-pixel sequencer paused on hidden tab / offscreen / reduced-motion
   React.useEffect(() => {
     if (reducedMotion || !inView) return
     let hidden = typeof document !== 'undefined' && document.hidden
@@ -1093,30 +1186,17 @@ export function FeedbacksMascot({
   const sq: SquashLevel = frame.sq ?? 0
   const bx = frame.bx ?? 0
   const by = frame.by ?? 0
+  const pose: FacePose = frame.pose ?? 'logo'
   const body = BODY_SHAPES[sq]
   const rimFill = pro ? TOPAZ : PINK
 
-  // Ground shadow shrinks proportionally as the mascot jumps higher
   const shadowShrink = Math.min(5, Math.ceil(Math.max(0, -by) / 1.4))
   const shadowExtra = sq === 2 ? 2 : sq === 1 ? 1 : 0
   const shadowW = Math.max(6, 18 + shadowExtra * 2 - shadowShrink * 2)
   const shadowX = 16 + bx - Math.floor(shadowW / 2)
   const shadowOpacity = Math.max(0.08, 0.22 - Math.max(0, -by) * 0.02)
 
-  // Center Y of the inner circle shifts down slightly during squash
-  const baseFaceY = sq === 2 ? 17 : sq === 1 ? 15 : sq === -2 ? 12 : sq === -1 ? 13 : 14
-  const fx = frame.fx ?? 0
-  const fy = frame.fy ?? 0
-
-  const barW = frame.barW ?? 13
-  const barH = frame.barH ?? 4
-  const barX = 4 + fx + (frame.barDx ?? 0)
-  const barY = baseFaceY + fy + (frame.barDy ?? 0)
-
-  const d1X = 19 + fx + (frame.d1Dx ?? 0)
-  const d1Y = baseFaceY + fy + (frame.d1Dy ?? 0)
-  const d2X = 24 + fx + (frame.d2Dx ?? 0)
-  const d2Y = baseFaceY + fy + (frame.d2Dy ?? 0)
+  const layout = resolveBarAndDotsLayout(pose, sq, frame)
 
   const handleClick = interactive
     ? () => {
@@ -1152,7 +1232,6 @@ export function FeedbacksMascot({
         height={size}
         className={cn('px h-full w-full overflow-visible', size < 32 && 'px--aa')}
       >
-        {/* Dynamic ground shadow anchoring bounce height & squash */}
         {size >= 28 ? (
           <rect
             x={shadowX}
@@ -1164,7 +1243,6 @@ export function FeedbacksMascot({
           />
         ) : null}
 
-        {/* Circular dark badge + Flamingo Pink rim (with volume-preserving squash & stretch) */}
         <g transform={bx || by ? `translate(${bx} ${by})` : undefined}>
           {body.outer.map((row) => (
             <rect
@@ -1186,7 +1264,6 @@ export function FeedbacksMascot({
               fill={BODY_DARK}
             />
           ))}
-          {/* Subtle top inner rim highlight */}
           {body.inner[0] ? (
             <rect
               x={body.inner[0].x}
@@ -1197,29 +1274,29 @@ export function FeedbacksMascot({
             />
           ) : null}
 
-          {/* Pure logo face: STRICTLY 1 pill bar + 2 dots (no eyebrows, pupils, cheeks, or extra shapes) */}
+          {/* Strictly the logo's 1 pill bar + 2 dots: horizontal at rest, bar drops down to mouth & dots rise to eyes while animating */}
           {typeof frame.orbit === 'number' ? (
             <OrbitalLogoFace step={frame.orbit} />
           ) : (
             <g>
               <PixelLogoBar
-                x={barX}
-                y={barY}
-                w={barW}
-                h={barH}
+                x={layout.barX}
+                y={layout.barY}
+                w={layout.barW}
+                h={layout.barH}
                 tilt={frame.barTilt ?? 0}
                 curve={frame.barCurve ?? 0}
                 fill={frame.barColor ?? PINK}
               />
               <PixelLogoDot
-                x={d1X}
-                y={d1Y}
+                x={layout.d1X}
+                y={layout.d1Y}
                 h={frame.d1H ?? 4}
                 fill={frame.d1Color ?? PINK}
               />
               <PixelLogoDot
-                x={d2X}
-                y={d2Y}
+                x={layout.d2X}
+                y={layout.d2Y}
                 h={frame.d2H ?? 4}
                 fill={frame.d2Color ?? PINK}
               />
@@ -1227,7 +1304,6 @@ export function FeedbacksMascot({
           )}
         </g>
 
-        {/* Optional detached floating pixel hands, props, and burst FX */}
         {allowRoom ? (
           <g>
             {frame.hL ? <FloatingHand cx={frame.hL[0]} cy={frame.hL[1]} /> : null}
@@ -1244,10 +1320,10 @@ export function FeedbacksMascot({
 }
 
 const SHOWCASE_MOODS: ReadonlyArray<{ mood: MascotMood; label: string; caption: string }> = [
-  { mood: 'idle', label: 'IDLE', caption: 'Blink & glance' },
+  { mood: 'idle', label: 'IDLE', caption: 'Wake & return' },
   { mood: 'hello', label: 'HELLO!', caption: 'Hop & wave' },
   { mood: 'happy', label: 'HAPPY', caption: 'Double bounce' },
-  { mood: 'thinking', label: 'THINKING', caption: 'Dot cadence' },
+  { mood: 'thinking', label: 'THINKING', caption: 'Tilt & wonder' },
   { mood: 'typing', label: 'MCP CODE', caption: 'Keyboard tap' },
   { mood: 'radar', label: 'RADAR', caption: 'Signal sweep' },
   { mood: 'megaphone', label: 'CHANGELOG', caption: 'Wave shout' },
@@ -1269,7 +1345,7 @@ export function MascotPlaygroundStrip({ className }: { className?: string }) {
         const idx = SHOWCASE_MOODS.findIndex((item) => item.mood === current)
         return SHOWCASE_MOODS[(idx + 1) % SHOWCASE_MOODS.length].mood
       })
-    }, 3200)
+    }, 3400)
     return () => window.clearInterval(timer)
   }, [autoPlay])
 
@@ -1300,7 +1376,7 @@ export function MascotPlaygroundStrip({ className }: { className?: string }) {
         </div>
         <div className="space-y-3">
           <p className="text-sm leading-6 text-muted-foreground">
-            Strictly our logo&apos;s pill bar and two dots, brought to life at 12 FPS with squash-and-stretch physics, glancing blinks, orbital loading, and live telemetry reactions.
+            At rest, it is our exact logo mark (one pill bar and two dots). When it wakes up, the bar drops down to become its mouth, the two dots rise into eyes, and after animating at 12 FPS it folds right back into the logo.
           </p>
           <div className="flex flex-wrap gap-1.5">
             {SHOWCASE_MOODS.map((item) => {

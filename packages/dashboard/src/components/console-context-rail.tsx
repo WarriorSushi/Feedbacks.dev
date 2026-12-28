@@ -497,19 +497,19 @@ export function ConsoleContextRail({
 
   return (
     <>
-      {/* Desktop docked right contextual sidebar (only >=1440px so 1280px laptops never collapse center columns) */}
+      {/* Desktop docked right contextual sidebar (only >=1536px so 1280-1440px laptops stay spacious) */}
       {open ? (
         <aside
           aria-label="Context sidebar"
-          className="hidden shrink-0 border-l border-border bg-surface-sidebar min-[1440px]:block min-[1440px]:w-[316px]"
+          className="hidden shrink-0 border-l border-border bg-surface-sidebar min-[1536px]:block min-[1536px]:w-[316px]"
         >
           {railBody}
         </aside>
       ) : null}
 
-      {/* Slide-over drawer for screens < 1440px when user explicitly opens the context rail */}
+      {/* Slide-over drawer for screens < 1536px when user explicitly opens the context rail */}
       {open ? (
-        <div className="min-[1440px]:hidden">
+        <div className="min-[1536px]:hidden">
           <div
             className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm"
             onClick={onClose}

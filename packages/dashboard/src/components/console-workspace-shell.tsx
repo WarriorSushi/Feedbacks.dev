@@ -4,7 +4,7 @@ import * as React from 'react'
 import { DashboardTopbar } from '@/components/dashboard-topbar'
 import { ConsoleContextRail } from '@/components/console-context-rail'
 
-const STORAGE_KEY = 'fb_console_right_rail_open_v1'
+const STORAGE_KEY = 'fb_console_right_rail_open_v2'
 
 interface ConsoleWorkspaceShellProps {
   projectId?: string
@@ -21,7 +21,7 @@ export function ConsoleWorkspaceShell({
   appOrigin,
   children,
 }: ConsoleWorkspaceShellProps) {
-  // Default open on xl desktop (>=1280px), collapsed on smaller screens so center canvas never feels cramped.
+  // Default closed so every workspace opens spacious and uncluttered; user can toggle anytime.
   const [railOpen, setRailOpen] = React.useState(false)
 
   React.useEffect(() => {
@@ -38,7 +38,7 @@ export function ConsoleWorkspaceShell({
     } catch {
       // Ignore storage errors.
     }
-    setRailOpen(window.matchMedia('(min-width: 1440px)').matches)
+    setRailOpen(false)
   }, [])
 
   const toggleRail = React.useCallback(() => {
