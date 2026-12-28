@@ -107,6 +107,17 @@ function sanitizeRules(value: unknown): WebhookRules | undefined {
   return Object.keys(rules).length > 0 ? rules : undefined
 }
 
+const ENDPOINT_ID_RE = /^[a-z0-9_-]{4,80}$/i
+const RESERVED_ENDPOINT_IDS = new Set(['closed_loop_github', 'closed_loop_linear'])
+
+function sanitizeEndpointId(value: unknown, kind: WebhookKind): string {
+  const candidate = sanitizeString(value, 80)
+  if (candidate && ENDPOINT_ID_RE.test(candidate) && !RESERVED_ENDPOINT_IDS.has(candidate.toLowerCase())) {
+    return candidate
+  }
+  return makeEndpointId(kind)
+}
+
 function sanitizeBaseEndpoint(
   kind: WebhookKind,
   endpoint: unknown,
@@ -118,7 +129,7 @@ function sanitizeBaseEndpoint(
   if (!url && !secretStored) return undefined
 
   const sanitized: WebhookEndpoint = {
-    id: sanitizeString(source.id, 120) || makeEndpointId(kind),
+    id: sanitizeEndpointId(source.id, kind),
     url: url || '',
     enabled: source.enabled !== false,
     delivery: source.delivery === 'digest' ? 'digest' : 'immediate',

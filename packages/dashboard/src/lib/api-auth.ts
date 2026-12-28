@@ -11,7 +11,7 @@ export type { ProjectApiScope }
 
 export interface AuthenticatedApiKeyContext {
   project: Project
-  apiKeyId: string
+  apiKeyId: string | null
   keyName: string
   scopes: ProjectApiScope[]
   rateLimitPerMin: number

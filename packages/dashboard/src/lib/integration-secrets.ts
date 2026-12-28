@@ -241,14 +241,29 @@ export async function removeStaleIntegrationSecrets(
   projectId: string,
   activeEndpointIds: string[],
 ) {
-  const protectedIds = [...activeEndpointIds, CLOSED_LOOP_ENDPOINT_IDS.github, CLOSED_LOOP_ENDPOINT_IDS.linear]
-  const query = admin
+  const protectedIds = new Set([
+    ...activeEndpointIds,
+    CLOSED_LOOP_ENDPOINT_IDS.github,
+    CLOSED_LOOP_ENDPOINT_IDS.linear,
+  ])
+  const { data: existingRows, error: listError } = await admin
+    .from('project_integration_secrets')
+    .select('endpoint_id')
+    .eq('project_id', projectId)
+
+  if (listError) throw new Error(listError.message)
+  const staleIds = (existingRows || [])
+    .map((row) => row.endpoint_id)
+    .filter((endpointId) => !protectedIds.has(endpointId))
+
+  if (staleIds.length === 0) return
+
+  const { error } = await admin
     .from('project_integration_secrets')
     .delete()
     .eq('project_id', projectId)
-    .not('endpoint_id', 'in', `(${protectedIds.join(',')})`)
+    .in('endpoint_id', staleIds)
 
-  const { error } = await query
   if (error) throw new Error(error.message)
 }
 

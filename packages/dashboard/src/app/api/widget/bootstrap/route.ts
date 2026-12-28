@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { buildPublicWidgetConfig, sanitizeProductUpdateCta, type WidgetBootstrapResponse } from '@feedbacks/shared'
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { getPublicProjectLookup } from '@/lib/project-api-keys'
@@ -8,10 +8,11 @@ import { publicEnv } from '@/lib/public-env'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { isProductUpdateResponseBounded, mapProductUpdate, mapProductUpdateSettings, publicImageUrl } from '@/lib/product-update-service'
 import type { Project } from '@/lib/types'
-import { getBillingSummaryForUser } from '@/lib/billing'
+import { getUserEntitlementsOnly } from '@/lib/billing'
 
-const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' }
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin, Referer' }
 const cache = 'public, max-age=60, stale-while-revalidate=300'
+const restrictedCache = 'private, no-store'
 const projectKeyValid = (value: string | null) => Boolean(value && value.length <= 200 && /^[A-Za-z0-9_-]+$/.test(value))
 
 export async function OPTIONS() { return new NextResponse(null, { status: 204, headers: cors }) }
@@ -35,11 +36,15 @@ export async function GET(request: NextRequest) {
     }
     return NextResponse.json(unavailable, { headers: { ...cors, 'Cache-Control': cache } })
   }
-  if (!isWidgetRequestOriginAllowed(request, (project as Project).settings?.widget_origin_restriction, { trustedOrigins: [publicEnv.NEXT_PUBLIC_APP_ORIGIN] })) return NextResponse.json({ error: 'Origin not allowed.' }, { status: 403, headers: cors })
-  const billing = await getBillingSummaryForUser(project.owner_user_id)
-  const projectFrozen = Boolean(project.plan_frozen_at)
+  const originRestriction = (project as Project).settings?.widget_origin_restriction
+  if (!isWidgetRequestOriginAllowed(request, originRestriction, { trustedOrigins: [publicEnv.NEXT_PUBLIC_APP_ORIGIN] })) return NextResponse.json({ error: 'Origin not allowed.' }, { status: 403, headers: cors })
+  const responseCacheHeader = originRestriction?.enabled ? restrictedCache : cache
 
-  const { data: updateSettings, error: updateSettingsError } = await admin.from('product_update_settings').select('*').eq('project_id', project.id).maybeSingle()
+  const [billing, { data: updateSettings, error: updateSettingsError }] = await Promise.all([
+    getUserEntitlementsOnly(project.owner_user_id),
+    admin.from('product_update_settings').select('*').eq('project_id', project.id).maybeSingle(),
+  ])
+  const projectFrozen = Boolean(project.plan_frozen_at)
   if (updateSettingsError) return NextResponse.json({ error: 'Bootstrap temporarily unavailable.' }, { status: 503, headers: cors })
   const feedback = !projectFrozen && (project as Project).settings?.widget_config?.feedbackEnabled !== false
   const updates = !projectFrozen && updateSettings?.enabled === true
@@ -66,14 +71,18 @@ export async function GET(request: NextRequest) {
 
   const requestedRuntimeVersion = request.nextUrl.searchParams.get('runtimeVersion')?.trim() || ''
   const runtimeVersion = /^[A-Za-z0-9._+-]{1,64}$/.test(requestedRuntimeVersion) ? requestedRuntimeVersion : null
-  const { data: installation } = await admin.from('project_embed_installations').select('last_seen_at').eq('project_id', project.id).maybeSingle()
-  if (!installation || Date.now() - new Date(installation.last_seen_at).getTime() > 1000 * 60 * 15) {
-    // Await the throttled write so serverless runtimes do not terminate before
-    // the heartbeat is persisted. Installation tracking must never block the
-    // public bootstrap response when the migration is not available yet.
-    await admin.from('project_embed_installations').upsert({ project_id: project.id, last_seen_at: new Date().toISOString(), runtime_version: runtimeVersion, feedback_enabled: feedback, updates_enabled: updates }, { onConflict: 'project_id' })
-  }
+  after(async () => {
+    try {
+      const { data: installation } = await admin.from('project_embed_installations').select('last_seen_at').eq('project_id', project.id).maybeSingle()
+      if (!installation || Date.now() - new Date(installation.last_seen_at).getTime() > 1000 * 60 * 15) {
+        await admin.from('project_embed_installations').upsert({ project_id: project.id, last_seen_at: new Date().toISOString(), runtime_version: runtimeVersion, feedback_enabled: feedback, updates_enabled: updates }, { onConflict: 'project_id' })
+      }
+    } catch {
+      // Installation heartbeat must never affect public bootstrap traffic
+    }
+  })
+
   const etag = `"${createHash('sha256').update(JSON.stringify(response)).digest('base64url')}"`
-  if (request.headers.get('if-none-match') === etag) return new NextResponse(null, { status: 304, headers: { ...cors, ETag: etag, 'Cache-Control': cache } })
-  return NextResponse.json(response, { headers: { ...cors, ETag: etag, 'Cache-Control': cache } })
+  if (request.headers.get('if-none-match') === etag) return new NextResponse(null, { status: 304, headers: { ...cors, ETag: etag, 'Cache-Control': responseCacheHeader } })
+  return NextResponse.json(response, { headers: { ...cors, ETag: etag, 'Cache-Control': responseCacheHeader } })
 }

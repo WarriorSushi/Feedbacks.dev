@@ -1,6 +1,5 @@
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 const CROSS_ORIGIN_API_PREFIXES = [
-  '/api/feedback',
   '/api/widget/',
   '/api/v1/',
   '/api/mcp',

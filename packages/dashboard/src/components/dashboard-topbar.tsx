@@ -7,8 +7,12 @@ import { MessageSquareText, PanelRight, PanelRightClose, Search } from 'lucide-r
 import { ThemeToggle } from '@/components/theme-toggle'
 
 function resolveTopbarSection(pathname: string): { label: string; hideProject?: boolean } | null {
+  if (pathname === '/dashboard') return { label: 'Home' }
   if (pathname === '/projects/new') return { label: 'New project', hideProject: true }
   if (pathname === '/projects') return { label: 'Projects', hideProject: true }
+  if (pathname === '/project-required') return { label: 'Create project', hideProject: true }
+  if (pathname === '/tutorials' || pathname.startsWith('/tutorials/')) return { label: 'Tutorials', hideProject: true }
+  if (pathname === '/early-adopter' || pathname.startsWith('/early-adopter/')) return { label: 'Early Adopter', hideProject: true }
   if (pathname === '/settings' || pathname.startsWith('/settings/')) return { label: 'Settings', hideProject: true }
   if (pathname === '/billing' || pathname.startsWith('/billing/')) return { label: 'Billing', hideProject: true }
   if (pathname === '/invites' || pathname.startsWith('/invites/')) return { label: 'Pro for free', hideProject: true }
@@ -21,6 +25,7 @@ function resolveTopbarSection(pathname: string): { label: string; hideProject?: 
   if (pathname.includes('/release-notes') || pathname.includes('/updates')) return { label: 'Changelog' }
   if (pathname.includes('/api')) return { label: 'Remote MCP & API' }
   if (pathname.includes('/integrations')) return { label: 'Integrations' }
+  if (/^\/projects\/[^/]+\/settings(?:\/|$)/.test(pathname)) return { label: 'Project settings' }
   return null
 }
 
@@ -44,14 +49,14 @@ export function DashboardTopbar({
   }
 
   const openFeedbackWidget = () => {
-    const trigger = document.getElementById('feedbacks-dev-account-feedback')
-    if (trigger) {
-      trigger.click()
-      return
-    }
     const api = (window as Window & { Feedbacks?: { open?: () => void } }).Feedbacks
     if (typeof api?.open === 'function') {
       api.open()
+      return
+    }
+    const trigger = document.getElementById('feedbacks-dev-account-feedback')
+    if (trigger) {
+      trigger.click()
     }
   }
 
@@ -97,11 +102,11 @@ export function DashboardTopbar({
         <ThemeToggle className="h-8" />
 
         <Link
-          href={projectId ? `/projects/${projectId}/api` : '/signals'}
+          href={projectId ? `/projects/${encodeURIComponent(projectId)}/api` : '/projects/new'}
           className="hidden h-8 items-center gap-1.5 border border-border bg-background px-2.5 font-mono text-[11px] text-foreground transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-lapis lg:inline-flex"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-live" />
-          <span>MCP · 23</span>
+          <span>MCP · 28</span>
         </Link>
 
         <button

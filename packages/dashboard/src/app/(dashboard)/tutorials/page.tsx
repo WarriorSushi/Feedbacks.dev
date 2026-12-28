@@ -144,8 +144,8 @@ export default async function TutorialsPage() {
           <h2 className="font-semibold">Add one workflow when it becomes useful</h2>
           <p className="mt-1 text-sm text-muted-foreground">These are not required for activation.</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button asChild variant="outline"><Link href={`/projects/${projectId}?tab=integrations`}><PlugZap className="mr-2 h-4 w-4" />Route important feedback</Link></Button>
-            <Button asChild variant="outline"><Link href={`/projects/${projectId}?tab=board`}><Route className="mr-2 h-4 w-4" />Publish a feedback page</Link></Button>
+            <Button asChild variant="outline"><Link href={`/projects/${encodeURIComponent(projectId)}/integrations`}><PlugZap className="mr-2 h-4 w-4" />Route important feedback</Link></Button>
+            <Button asChild variant="outline"><Link href={`/projects/${encodeURIComponent(projectId)}/board`}><Route className="mr-2 h-4 w-4" />Publish a feedback page</Link></Button>
           </div>
         </section>
       )}

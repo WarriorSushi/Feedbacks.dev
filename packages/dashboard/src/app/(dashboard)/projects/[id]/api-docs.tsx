@@ -11,7 +11,6 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   Terminal,
   Trash2,
 } from 'lucide-react'
@@ -22,6 +21,7 @@ import {
   type ApiKeyPresetId,
   type ProjectApiScope,
 } from '@feedbacks/shared'
+import { MCP_TOOLS } from '@/lib/remote-mcp-spec'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -36,86 +36,36 @@ import { toast } from '@/hooks/use-toast'
 import { formatRelativeTime } from '@/lib/utils'
 import type { McpToolLogEntry, Project, ProjectApiKeySummary } from '@/lib/types'
 
-const PLAYGROUND_TOOLS = [
-  {
-    name: 'get_project_overview',
-    label: 'get_project_overview',
-    description: 'Project metrics, unread counts, and top MRR-weighted signals',
-    defaultArgs: '{}',
-  },
-  {
-    name: 'check_known_issues',
-    label: 'check_known_issues (Chatbot)',
-    description: 'Check whether a user problem matches an existing bug or planned request',
-    defaultArgs: JSON.stringify({ query: 'export crash', limit: 5 }, null, 2),
-  },
-  {
-    name: 'search_public_roadmap',
-    label: 'search_public_roadmap',
-    description: 'Search the public voting board by keyword, status, or category',
-    defaultArgs: JSON.stringify({ query: 'export', limit: 10 }, null, 2),
-  },
-  {
-    name: 'list_top_signals',
-    label: 'list_top_signals (MRR Impact)',
-    description: 'Clustered customer themes ranked by MRR and vote impact',
-    defaultArgs: JSON.stringify({ limit: 10 }, null, 2),
-  },
-  {
-    name: 'list_actionable_bugs',
-    label: 'list_actionable_bugs (Coding Agent)',
-    description: 'Open bugs ranked by MRR impact, severity, and captured telemetry',
-    defaultArgs: JSON.stringify({ limit: 10 }, null, 2),
-  },
-  {
-    name: 'get_agent_fix_packet',
-    label: 'get_agent_fix_packet (Coding Agent)',
-    description: 'Generate an executable engineering fix spec with telemetry & user quotes',
-    defaultArgs: '{}',
-  },
-  {
-    name: 'get_weekly_digest',
-    label: 'get_weekly_digest',
-    description: '7-day executive digest of MRR signals, critical bugs, and releases',
-    defaultArgs: JSON.stringify({ days: 7 }, null, 2),
-  },
-  {
-    name: 'get_feedback_status',
-    label: 'get_feedback_status',
-    description: 'Look up status and official replies for a feedback ID or user email',
-    defaultArgs: JSON.stringify({ email: 'user@example.com' }, null, 2),
-  },
-  {
-    name: 'get_recent_releases',
-    label: 'get_recent_releases',
-    description: 'Read recently published changelog updates',
-    defaultArgs: JSON.stringify({ limit: 5 }, null, 2),
-  },
-  {
-    name: 'get_analytics_summary',
-    label: 'get_analytics_summary',
-    description: '30-day velocity, ratings, MRR represented, and top keywords',
-    defaultArgs: JSON.stringify({ days: 30 }, null, 2),
-  },
-  {
-    name: 'list_feedback',
-    label: 'list_feedback',
-    description: 'List recent feedback with optional status/type/MRR filters',
-    defaultArgs: JSON.stringify({ limit: 10 }, null, 2),
-  },
-  {
-    name: 'list_form_templates',
-    label: 'list_form_templates (Form Design)',
-    description: 'List all 12 curated form templates, style presets, button styles, and header artwork options',
-    defaultArgs: '{}',
-  },
-  {
-    name: 'configure_feedback_form',
-    label: 'configure_feedback_form (AI Form Setup)',
-    description: 'Remotely apply a form template, button style, header artwork, colors, and custom fields',
-    defaultArgs: JSON.stringify({ template_id: 'bug-flight-recorder', style_preset: 'sharp', button_style: 'sharp', header_art: 'bug-radar' }, null, 2),
-  },
-] as const
+const DEFAULT_TOOL_ARGS: Record<string, string> = {
+  get_project_overview: '{}',
+  get_project_config: '{}',
+  check_known_issues: JSON.stringify({ query: 'export crash', limit: 5 }, null, 2),
+  search_public_roadmap: JSON.stringify({ query: 'export', limit: 10 }, null, 2),
+  get_public_roadmap: JSON.stringify({ limit: 15 }, null, 2),
+  submit_or_upvote_feedback: JSON.stringify({ message: 'CSV export times out on large datasets', type: 'bug', priority: 'high', upvote_if_duplicate: true }, null, 2),
+  get_feedback_status: JSON.stringify({ email: 'user@example.com' }, null, 2),
+  list_feedback: JSON.stringify({ limit: 10 }, null, 2),
+  get_feedback_detail: JSON.stringify({ feedback_id: '00000000-0000-4000-8000-000000000000' }, null, 2),
+  search_feedback: JSON.stringify({ query: 'export', limit: 10 }, null, 2),
+  triage_feedback: JSON.stringify({ feedback_id: '00000000-0000-4000-8000-000000000000', status: 'planned', priority: 'high' }, null, 2),
+  archive_feedback: JSON.stringify({ feedback_id: '00000000-0000-4000-8000-000000000000', mark_read: true }, null, 2),
+  publish_to_board: JSON.stringify({ feedback_id: '00000000-0000-4000-8000-000000000000', is_public: true }, null, 2),
+  list_top_signals: JSON.stringify({ limit: 10 }, null, 2),
+  merge_into_signal: JSON.stringify({ feedback_ids: ['00000000-0000-4000-8000-000000000000'], title: 'Export timeout cluster' }, null, 2),
+  update_signal: JSON.stringify({ signal_id: '00000000-0000-4000-8000-000000000000', status: 'in_progress' }, null, 2),
+  get_weekly_digest: JSON.stringify({ days: 7 }, null, 2),
+  list_actionable_bugs: JSON.stringify({ limit: 10 }, null, 2),
+  get_agent_fix_packet: '{}',
+  get_recent_releases: JSON.stringify({ limit: 5 }, null, 2),
+  list_release_notes: JSON.stringify({ limit: 10 }, null, 2),
+  draft_release_note: JSON.stringify({ title: 'Faster CSV exports', body: 'Fixed timeout on exports above 10,000 rows.' }, null, 2),
+  publish_release_note: JSON.stringify({ update_id: '00000000-0000-4000-8000-000000000000' }, null, 2),
+  get_analytics_summary: JSON.stringify({ days: 30 }, null, 2),
+  get_project_setup_packet: '{}',
+  mark_shipped_and_notify: JSON.stringify({ feedback_id: '00000000-0000-4000-8000-000000000000', release_summary: 'Fixed in v2.4.1', draft_release_note: true }, null, 2),
+  list_form_templates: '{}',
+  configure_feedback_form: JSON.stringify({ template_id: 'bug-flight-recorder', style_preset: 'sharp', button_style: 'sharp', header_art: 'bug-radar' }, null, 2),
+}
 
 export function ApiDocs({
   project,
@@ -140,19 +90,23 @@ export function ApiDocs({
   const [showCreateForm, setShowCreateForm] = React.useState(false)
   const [newKeyName, setNewKeyName] = React.useState('')
   const [newKeyDesc, setNewKeyDesc] = React.useState('')
-  const [selectedPreset, setSelectedPreset] = React.useState<ApiKeyPresetId>('chatbot')
-  const [selectedScopes, setSelectedScopes] = React.useState<ProjectApiScope[]>([
-    ...API_KEY_PRESETS[0].scopes,
-  ])
+  const [selectedPreset, setSelectedPreset] = React.useState<ApiKeyPresetId>('coding_agent')
+  const [selectedScopes, setSelectedScopes] = React.useState<ProjectApiScope[]>(() => {
+    const preset = API_KEY_PRESETS.find((p) => p.id === 'coding_agent') || API_KEY_PRESETS[0]
+    return [...preset.scopes]
+  })
   const [rateLimit, setRateLimit] = React.useState(60)
+  const [expiresInDays, setExpiresInDays] = React.useState<string>('')
   const [revealedKey, setRevealedKey] = React.useState<{ key: string; name: string } | null>(null)
+  const [confirmRevokeId, setConfirmRevokeId] = React.useState<string | null>(null)
   const [revokingId, setRevokingId] = React.useState<string | null>(null)
+  const [expandedKeyScopes, setExpandedKeyScopes] = React.useState<Set<string>>(() => new Set())
 
   // Live MCP Playground state
   const [showPlayground, setShowPlayground] = React.useState(false)
-  const [selectedTool, setSelectedTool] = React.useState<string>(PLAYGROUND_TOOLS[0].name)
+  const [selectedTool, setSelectedTool] = React.useState<string>(MCP_TOOLS[0].name)
   const [playgroundKeyId, setPlaygroundKeyId] = React.useState<string>('playground-full')
-  const [toolArgs, setToolArgs] = React.useState<string>(PLAYGROUND_TOOLS[0].defaultArgs)
+  const [toolArgs, setToolArgs] = React.useState<string>(DEFAULT_TOOL_ARGS[MCP_TOOLS[0].name] || '{}')
   const [runningTool, setRunningTool] = React.useState(false)
   const [toolOutput, setToolOutput] = React.useState<{
     durationMs: number
@@ -184,7 +138,9 @@ export function ApiDocs({
   }, [fetchKeysAndLogs])
 
   const remoteMcpUrl = `${origin}/api/mcp`
+  const hasLiveKeyVisible = Boolean(revealedKey?.key || projectKey)
   const activeKeyToken = revealedKey?.key || projectKey || 'fb_live_YOUR_SCOPED_KEY'
+  const selectedToolMeta = MCP_TOOLS.find((t) => t.name === selectedTool) || MCP_TOOLS[0]
 
   const handleSelectPreset = (presetId: ApiKeyPresetId) => {
     setSelectedPreset(presetId)
@@ -201,10 +157,19 @@ export function ApiDocs({
     )
   }
 
+  const toggleExpandedScopes = (keyId: string) => {
+    setExpandedKeyScopes((prev) => {
+      const next = new Set(prev)
+      if (next.has(keyId)) next.delete(keyId)
+      else next.add(keyId)
+      return next
+    })
+  }
+
   const handleCreateKey = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newKeyName.trim()) {
-      toast({ title: 'Name required', description: 'Give this key a descriptive name like "Support Chatbot".', variant: 'destructive' })
+      toast({ title: 'Name required', description: 'Give this key a descriptive name like "Claude Code" or "Support Chatbot".', variant: 'destructive' })
       return
     }
     if (selectedScopes.length === 0) {
@@ -214,6 +179,7 @@ export function ApiDocs({
 
     setCreating(true)
     try {
+      const parsedExpiry = expiresInDays ? Number.parseInt(expiresInDays, 10) : undefined
       const res = await fetch(`/api/projects/${project.id}/api-keys`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -223,6 +189,7 @@ export function ApiDocs({
           preset: selectedPreset,
           scopes: selectedScopes,
           rate_limit_per_min: rateLimit,
+          ...(parsedExpiry && parsedExpiry > 0 ? { expires_in_days: parsedExpiry } : {}),
         }),
       })
       const data = await res.json()
@@ -231,11 +198,12 @@ export function ApiDocs({
       setRevealedKey({ key: data.api_key, name: newKeyName.trim() })
       setNewKeyName('')
       setNewKeyDesc('')
+      setExpiresInDays('')
       setShowCreateForm(false)
       await fetchKeysAndLogs()
       toast({
         title: 'Scoped MCP key created',
-        description: 'Copy this key now - for security, it will only be shown once.',
+        description: 'Copy this key now. For security, it will only be shown once.',
       })
     } catch (err) {
       toast({
@@ -255,6 +223,7 @@ export function ApiDocs({
         method: 'DELETE',
       })
       if (!res.ok) throw new Error('Failed to revoke key')
+      setConfirmRevokeId(null)
       await fetchKeysAndLogs()
       toast({ title: 'Key revoked', description: `"${name}" can no longer access REST or MCP endpoints.` })
     } catch (err) {
@@ -332,6 +301,45 @@ claude mcp add --transport http feedbacks ${remoteMcpUrl} \\
 }`,
     },
     {
+      label: 'VS Code',
+      language: 'json',
+      code: `// .vscode/mcp.json
+{
+  "servers": {
+    "feedbacks": {
+      "type": "http",
+      "url": "${remoteMcpUrl}",
+      "headers": {
+        "Authorization": "Bearer ${activeKeyToken}"
+      }
+    }
+  }
+}`,
+    },
+    {
+      label: 'Windsurf / Antigravity',
+      language: 'json',
+      code: `// mcp_config.json
+{
+  "mcpServers": {
+    "feedbacks": {
+      "serverUrl": "${remoteMcpUrl}",
+      "headers": {
+        "Authorization": "Bearer ${activeKeyToken}"
+      }
+    }
+  }
+}`,
+    },
+    {
+      label: 'Codex CLI',
+      language: 'toml',
+      code: `# ~/.codex/config.toml
+[mcp_servers.feedbacks]
+url = "${remoteMcpUrl}"
+http_headers = { Authorization = "Bearer ${activeKeyToken}" }`,
+    },
+    {
       label: 'ChatGPT / Claude.ai',
       language: 'text',
       code: `Remote MCP Server URL:
@@ -346,7 +354,7 @@ Suggested prompts:
 - "Generate an agent fix packet for the highest-priority open bug"`,
     },
     {
-      label: 'Support Chatbot (HTTP)',
+      label: 'HTTP JSON-RPC',
       language: 'bash',
       code: `# Ping directly from any chatbot, workflow, or server
 curl -X POST ${remoteMcpUrl} \\
@@ -365,7 +373,7 @@ curl -X POST ${remoteMcpUrl} \\
     {
       label: 'Local Stdio (Legacy)',
       language: 'json',
-      code: `// Keep this in personal MCP settings and never commit this configuration with live keys.
+      code: `// Keep in personal MCP settings; never commit this configuration.
 {
   "mcpServers": {
     "feedbacks": {
@@ -382,17 +390,56 @@ curl -X POST ${remoteMcpUrl} \\
     },
   ]
 
+  const restSnippets = [
+    {
+      label: 'Create feedback',
+      language: 'bash',
+      code: `curl -X POST ${origin}/api/v1/feedback \\
+  -H "Authorization: Bearer ${activeKeyToken}" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "message": "Export crashes on >10k rows",
+    "type": "bug",
+    "priority": "high",
+    "agent_name": "ci-monitor"
+  }'`,
+    },
+    {
+      label: 'List feedback',
+      language: 'bash',
+      code: `curl "${origin}/api/v1/feedback?status=new&limit=20" \\
+  -H "Authorization: Bearer ${activeKeyToken}"`,
+    },
+    {
+      label: 'Get / Triage / Archive',
+      language: 'bash',
+      code: `# Fetch full detail + telemetry + notes
+curl "${origin}/api/v1/feedback/FEEDBACK_UUID" \\
+  -H "Authorization: Bearer ${activeKeyToken}"
+
+# Update status, priority, tags, or add a note
+curl -X PATCH "${origin}/api/v1/feedback/FEEDBACK_UUID" \\
+  -H "Authorization: Bearer ${activeKeyToken}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"status": "planned", "priority": "high", "note": "Scheduled for next sprint"}'
+
+# Archive a feedback item
+curl -X DELETE "${origin}/api/v1/feedback/FEEDBACK_UUID" \\
+  -H "Authorization: Bearer ${activeKeyToken}"`,
+    },
+  ]
+
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow={project.name}
         title="Remote MCP & API Hub"
-        description="Connect ChatGPT, Claude, Cursor, or your customer support chatbots directly over Streamable HTTP using named, least-privilege API keys."
+        description="Connect Claude Code, Cursor, VS Code, Windsurf, Antigravity, ChatGPT, or REST automation using scoped project keys."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => setShowPlayground(true)} className="gap-1.5">
-              <Terminal className="h-4 w-4" />
-              MCP Playground
+              <Play className="h-3.5 w-3.5" />
+              MCP Playground ({MCP_TOOLS.length})
             </Button>
             <Button size="sm" onClick={() => setShowCreateForm(true)} className="gap-1.5">
               <Plus className="h-4 w-4" />
@@ -402,46 +449,35 @@ curl -X POST ${remoteMcpUrl} \\
         }
       />
 
-      {/* Remote MCP Endpoint Hero Banner */}
-      <div className="v3-os-window overflow-hidden">
-        <div className="v3-os-titlebar">
-          <span className="flex items-center gap-2">
-            <Sparkles className="h-3.5 w-3.5" />
-            REMOTE_MCP_ENDPOINT // STREAMABLE HTTP
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-live">
-            <span className="h-2 w-2 bg-live" />
-            23 TOOLS READY
-          </span>
-        </div>
-        <div className="flex flex-col gap-4 bg-card p-5 lg:flex-row lg:items-center lg:justify-between">
+      {/* Flat TypeSafe Endpoint Strip */}
+      <Card>
+        <CardContent className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-3.5">
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center border border-border bg-surface-raised">
-              <Terminal className="h-5 w-5 text-lapis" />
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center border border-border bg-surface-raised">
+              <Terminal className="h-4 w-4 text-lapis" />
             </span>
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="default">Streamable HTTP MCP</Badge>
-                <Badge variant="outline">23 Tools · 4 Resources · 3 Prompts</Badge>
-                <Badge variant="outline">Zero local install</Badge>
+                <span className="inline-flex items-center gap-1.5 border border-border bg-surface-raised px-2 py-0.5 font-mono text-[11px] font-medium text-foreground">
+                  <span className="h-1.5 w-1.5 rounded-full bg-live" />
+                  Streamable HTTP · 2025-03-26
+                </span>
+                <Badge variant="outline">{MCP_TOOLS.length} Tools · 4 Resources · 3 Prompts</Badge>
+                <Badge variant="outline">Tool annotations</Badge>
               </div>
               <p className="text-sm text-muted-foreground">
-                Point any MCP-compatible AI client or chatbot to this endpoint with a scoped Bearer key.
+                Point any MCP client to this endpoint with a scoped <code className="font-mono text-xs">Authorization: Bearer</code> key.
               </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2 border border-border bg-surface-raised px-3 py-2">
+            <div className="flex max-w-full items-center gap-2 border border-border bg-surface-raised px-3 py-1.5">
               <code className="truncate font-mono text-xs font-semibold sm:text-sm">{remoteMcpUrl}</code>
               <CopyButton value={remoteMcpUrl} variant="ghost" size="sm" />
             </div>
-            <Button size="sm" variant="outline" onClick={() => setShowPlayground(true)} className="gap-1.5">
-              <Play className="h-3.5 w-3.5" />
-              Test live
-            </Button>
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* One-time revealed key callout */}
       {(revealedKey || projectKey) && (
@@ -475,7 +511,7 @@ curl -X POST ${remoteMcpUrl} \\
         size="lg"
         eyebrow={`${project.name} · Remote MCP`}
         title="Create scoped MCP / API key"
-        description="Issue separate keys per chatbot or coding agent so you can restrict permissions and revoke individually."
+        description="Issue separate keys per chatbot or coding agent so you can enforce least-privilege scopes and revoke individually."
         footer={
           <div className="flex items-center justify-end gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setShowCreateForm(false)}>
@@ -495,12 +531,12 @@ curl -X POST ${remoteMcpUrl} \\
         }
       >
         <form id="create-scoped-key-form" onSubmit={handleCreateKey} className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5 sm:col-span-1">
               <Label htmlFor="mcp-key-name">Key name</Label>
               <Input
                 id="mcp-key-name"
-                placeholder="e.g. Docs Support Chatbot or Claude Code"
+                placeholder="e.g. Claude Code"
                 value={newKeyName}
                 onChange={(e) => setNewKeyName(e.target.value)}
                 maxLength={80}
@@ -508,7 +544,7 @@ curl -X POST ${remoteMcpUrl} \\
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="mcp-key-rate">Rate limit (requests / minute)</Label>
+              <Label htmlFor="mcp-key-rate">Rate limit (req / min)</Label>
               <Input
                 id="mcp-key-rate"
                 type="number"
@@ -517,6 +553,21 @@ curl -X POST ${remoteMcpUrl} \\
                 value={rateLimit}
                 onChange={(e) => setRateLimit(Number(e.target.value) || 60)}
               />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="mcp-key-expiry">Expiration</Label>
+              <select
+                id="mcp-key-expiry"
+                value={expiresInDays}
+                onChange={(e) => setExpiresInDays(e.target.value)}
+                className="h-10 w-full border border-border bg-background px-2.5 text-sm text-foreground"
+              >
+                <option value="">Never expires</option>
+                <option value="30">30 days</option>
+                <option value="90">90 days</option>
+                <option value="180">180 days</option>
+                <option value="365">1 year</option>
+              </select>
             </div>
           </div>
 
@@ -549,7 +600,7 @@ curl -X POST ${remoteMcpUrl} \\
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-foreground">{preset.label}</span>
-                      {active && <Check className="h-3.5 w-3.5 text-primary" />}
+                      {active && <Check className="h-3.5 w-3.5 text-lapis" />}
                     </div>
                     <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
                       {preset.recommendedFor}
@@ -570,7 +621,7 @@ curl -X POST ${remoteMcpUrl} \\
                   <label
                     key={scope}
                     className={`flex cursor-pointer items-start gap-2.5 border p-2.5 text-xs transition-colors ${
-                      checked ? 'border-border bg-flamingo/20' : 'border-border/50 hover:bg-surface-raised'
+                      checked ? 'border-lapis/45 bg-lapis-soft/60' : 'border-border/60 hover:bg-surface-raised'
                     }`}
                   >
                     <input
@@ -593,15 +644,15 @@ curl -X POST ${remoteMcpUrl} \\
 
       {/* Active Keys Table */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3 pb-3">
+        <CardHeader className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle className="text-base">Project MCP & API keys</CardTitle>
+            <CardTitle className="text-base">Project MCP &amp; API keys</CardTitle>
             <CardDescription>
-              Each key is SHA-256 hashed at rest, scoped to this project only, and revocable without interrupting other bots.
+              Each key is SHA-256 hashed at rest, scoped to this project only, and revocable without interrupting other clients.
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void fetchKeysAndLogs()} disabled={loadingKeys}>
+            <Button variant="outline" size="sm" onClick={() => void fetchKeysAndLogs()} disabled={loadingKeys} aria-label="Refresh keys">
               <RefreshCw className={`h-3.5 w-3.5 ${loadingKeys ? 'animate-spin' : ''}`} />
             </Button>
             {activeKeys.length === 0 && apiKeyLastFour && (
@@ -620,7 +671,7 @@ curl -X POST ${remoteMcpUrl} \\
               <div>
                 <p className="text-sm font-medium">No active scoped keys yet</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Create a dedicated key for your support chatbot, Claude Code, Cursor, or ChatGPT connector.
+                  Create a dedicated key for Claude Code, Cursor, VS Code, Windsurf, or a support chatbot.
                 </p>
               </div>
               <Button size="sm" onClick={() => setShowCreateForm(true)} className="gap-1.5">
@@ -630,55 +681,94 @@ curl -X POST ${remoteMcpUrl} \\
             </div>
           ) : (
             <div className="divide-y border-t">
-              {activeKeys.map((k) => (
-                <div
-                  key={k.id}
-                  className="flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:justify-between"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-foreground">{k.name}</span>
-                      <code className="border border-border/40 bg-surface-raised px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-                        fb_live_••••{k.key_last_four}
-                      </code>
-                      <Badge variant="outline" className="text-[11px] capitalize">
-                        {k.preset.replace('_', ' ')}
-                      </Badge>
+              {activeKeys.map((k) => {
+                const isExpanded = expandedKeyScopes.has(k.id)
+                const visibleScopes = isExpanded ? k.scopes : k.scopes.slice(0, 5)
+                const isConfirmingRevoke = confirmRevokeId === k.id
+                return (
+                  <div
+                    key={k.id}
+                    className="flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:justify-between"
+                  >
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-foreground">{k.name}</span>
+                        <code className="border border-border/50 bg-surface-raised px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                          fb_live_••••{k.key_last_four}
+                        </code>
+                        <Badge variant="outline" className="text-[11px] capitalize">
+                          {k.preset.replace('_', ' ')}
+                        </Badge>
+                        {typeof k.rate_limit_per_min === 'number' && (
+                          <span className="font-mono text-[10px] text-muted-foreground">
+                            {k.rate_limit_per_min} req/min
+                          </span>
+                        )}
+                        {k.expires_at && (
+                          <span className="font-mono text-[10px] text-muted-foreground">
+                            · expires {new Date(k.expires_at).toLocaleDateString()}
+                          </span>
+                        )}
+                      </div>
+                      {k.description && <p className="text-xs text-muted-foreground">{k.description}</p>}
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        {visibleScopes.map((s) => (
+                          <span key={s} className="border border-border/40 bg-surface-raised px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                            {s}
+                          </span>
+                        ))}
+                        {k.scopes.length > 5 && (
+                          <button
+                            type="button"
+                            onClick={() => toggleExpandedScopes(k.id)}
+                            className="font-mono text-[11px] text-lapis hover:underline"
+                          >
+                            {isExpanded ? 'Show less' : `+${k.scopes.length - 5} more`}
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    {k.description && <p className="text-xs text-muted-foreground">{k.description}</p>}
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      {k.scopes.slice(0, 5).map((s) => (
-                        <span key={s} className="border border-border/30 bg-surface-raised px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                          {s}
-                        </span>
-                      ))}
-                      {k.scopes.length > 5 && (
-                        <span className="text-[11px] text-muted-foreground">+{k.scopes.length - 5} more</span>
-                      )}
-                    </div>
-                  </div>
 
-                  <div className="flex shrink-0 items-center gap-4">
-                    <div className="text-right text-xs text-muted-foreground">
-                      <p className="font-medium text-foreground">{(k.request_count || 0).toLocaleString()} calls</p>
-                      <p>{k.last_used_at ? `Used ${formatRelativeTime(k.last_used_at)}` : 'Never used'}</p>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={revokingId === k.id}
-                      onClick={() => void handleRevokeKey(k.id, k.name)}
-                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      {revokingId === k.id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <div className="flex shrink-0 items-center gap-3">
+                      <div className="text-right text-xs text-muted-foreground">
+                        <p className="font-medium text-foreground">{(k.request_count || 0).toLocaleString()} calls</p>
+                        <p>{k.last_used_at ? `Used ${formatRelativeTime(k.last_used_at)}` : 'Never used'}</p>
+                      </div>
+                      {isConfirmingRevoke ? (
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            disabled={revokingId === k.id}
+                            onClick={() => void handleRevokeKey(k.id, k.name)}
+                            className="h-8 text-xs"
+                          >
+                            {revokingId === k.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Confirm revoke'}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setConfirmRevokeId(null)}
+                            className="h-8 text-xs"
+                          >
+                            Cancel
+                          </Button>
+                        </div>
                       ) : (
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setConfirmRevokeId(k.id)}
+                          aria-label={`Revoke ${k.name}`}
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
                       )}
-                    </Button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
           {revokedKeys.length > 0 && (
@@ -705,15 +795,32 @@ curl -X POST ${remoteMcpUrl} \\
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
-            <Bot className="h-4 w-4 text-primary" />
-            Connect chatbots & coding agents
+            <Bot className="h-4 w-4 text-lapis" />
+            Connect AI coding agents &amp; chatbots
           </CardTitle>
           <CardDescription>
-            Paste into Claude Code, Cursor, ChatGPT, Claude.ai, or call directly from your own customer support bot.
+            Paste into Claude Code, Cursor, VS Code, Windsurf, Antigravity, Codex CLI, or ChatGPT.
+            {!hasLiveKeyVisible ? ' Replace fb_live_YOUR_SCOPED_KEY with a key created above.' : ''}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <CodeSnippet tabs={clientSnippets} maxHeightClassName="max-h-80" />
+        </CardContent>
+      </Card>
+
+      {/* REST API v1 Quick Reference */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Code2 className="h-4 w-4 text-lapis" />
+            REST API v1
+          </CardTitle>
+          <CardDescription>
+            Use the same scoped <code className="font-mono text-xs">fb_live_...</code> keys for CI jobs, backend automations, or custom workflows.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <CodeSnippet tabs={restSnippets} maxHeightClassName="max-h-80" />
         </CardContent>
       </Card>
 
@@ -724,10 +831,10 @@ curl -X POST ${remoteMcpUrl} \\
         size="lg"
         eyebrow={`${project.name} · Streamable HTTP`}
         title="Live MCP Playground"
-        description="Test how chatbots and AI coding agents read and mutate your live project data without leaving the console."
+        description={`Run any of the ${MCP_TOOLS.length} Remote MCP tools against your live project without leaving the console.`}
         footer={
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] text-muted-foreground truncate">
+          <div className="flex w-full items-center justify-between gap-2">
+            <span className="truncate font-mono text-[11px] text-muted-foreground">
               tools/call · {selectedTool}
             </span>
             <div className="flex items-center gap-2">
@@ -744,27 +851,33 @@ curl -X POST ${remoteMcpUrl} \\
       >
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="mcp-playground-tool" className="text-xs text-muted-foreground">
-              MCP tool ({PLAYGROUND_TOOLS.length} quick presets)
-            </Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="mcp-playground-tool" className="text-xs text-muted-foreground">
+                MCP tool ({MCP_TOOLS.length} available)
+              </Label>
+              <Badge variant={selectedToolMeta.annotations.readOnlyHint ? 'secondary' : 'outline'} className="font-mono text-[10px]">
+                {selectedToolMeta.annotations.readOnlyHint ? 'READ-ONLY' : selectedToolMeta.annotations.destructiveHint ? 'WRITE · NOTIFIES' : 'WRITE'}
+              </Badge>
+            </div>
             <select
               id="mcp-playground-tool"
               value={selectedTool}
               onChange={(e) => {
-                const found = PLAYGROUND_TOOLS.find((tool) => tool.name === e.target.value)
-                setSelectedTool(e.target.value)
-                if (found) setToolArgs(found.defaultArgs)
+                const name = e.target.value
+                setSelectedTool(name)
+                setToolArgs(DEFAULT_TOOL_ARGS[name] || '{}')
               }}
-              className="h-9 w-full border border-border bg-background px-2.5 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-flamingo"
+              className="h-9 w-full border border-border bg-background px-2.5 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
             >
-              {PLAYGROUND_TOOLS.map((tool) => (
+              {MCP_TOOLS.map((tool) => (
                 <option key={tool.name} value={tool.name}>
-                  {tool.label}
+                  {tool.name} ({tool.annotations.readOnlyHint ? 'read' : 'write'})
                 </option>
               ))}
             </select>
-            <p className="text-xs text-muted-foreground">
-              {PLAYGROUND_TOOLS.find((tool) => tool.name === selectedTool)?.description}
+            <p className="text-xs leading-5 text-muted-foreground">{selectedToolMeta.description}</p>
+            <p className="font-mono text-[10px] text-muted-foreground">
+              Scopes: {selectedToolMeta.requiredScopes.join(' or ')}
             </p>
           </div>
 
@@ -777,7 +890,7 @@ curl -X POST ${remoteMcpUrl} \\
               aria-label="Run playground as key"
               value={playgroundKeyId}
               onChange={(e) => setPlaygroundKeyId(e.target.value)}
-              className="h-9 w-full border border-border bg-background px-2.5 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-flamingo"
+              className="h-9 w-full border border-border bg-background px-2.5 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
             >
               <option value="playground-full">Key: Owner Full Access</option>
               {activeKeys.map((k) => (
@@ -822,7 +935,7 @@ curl -X POST ${remoteMcpUrl} \\
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
-            <Code2 className="h-4 w-4 text-primary" />
+            <Terminal className="h-4 w-4 text-lapis" />
             Recent MCP tool calls
           </CardTitle>
           <CardDescription>Live trace of every chatbot and AI agent call against this project.</CardDescription>
@@ -830,7 +943,7 @@ curl -X POST ${remoteMcpUrl} \\
         <CardContent className="p-0">
           {logs.length === 0 ? (
             <p className="border-t px-5 py-6 text-sm text-muted-foreground">
-              No MCP calls recorded yet. Run a tool in the playground above or connect Claude/Cursor to see live traces here.
+              No MCP calls recorded yet. Run a tool in the playground above or connect an MCP client to see live traces here.
             </p>
           ) : (
             <div className="divide-y border-t">

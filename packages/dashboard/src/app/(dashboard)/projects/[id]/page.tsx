@@ -18,15 +18,16 @@ export default async function ProjectDetailPage({
   const { id } = await params
   const supabase = await createServerSupabase()
 
-  const { data: project } = await supabase
-    .from('projects')
-    .select(SAFE_PROJECT_COLUMNS)
-    .eq('id', id)
-    .single()
+  const [{ data: project }, billingSummary] = await Promise.all([
+    supabase
+      .from('projects')
+      .select(SAFE_PROJECT_COLUMNS)
+      .eq('id', id)
+      .single(),
+    getCurrentUserBillingSummary(),
+  ])
 
   if (!project) notFound()
-
-  const billingSummary = await getCurrentUserBillingSummary()
 
   const safeProject = {
     ...project,

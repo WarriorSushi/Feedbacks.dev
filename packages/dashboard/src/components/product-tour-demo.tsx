@@ -91,7 +91,7 @@ const navGroups: Array<{
 
 function DemoSidebar({ screen }: { screen: DemoScreen }) {
   return (
-    <aside className="flex h-full w-full flex-col border-r bg-sidebar md:w-72">
+    <aside className="flex h-full w-full flex-col border-r bg-surface-sidebar md:w-72">
       <div className="flex h-14 items-center border-b px-4 text-sm font-semibold">
         <span className="mr-2 flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground">f</span>
         feedbacks.dev

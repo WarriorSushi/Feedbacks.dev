@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authenticateApiKey } from '@/lib/api-auth'
+import { authenticateApiKey, type AuthenticatedApiKeyContext } from '@/lib/api-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
-import { readJsonBody } from '@/lib/api-request'
+import { readRequestBodyWithLimit, RequestBodyTooLargeError } from '@/lib/request-body-limit'
 import {
-  MCP_PROMPTS,
   MCP_PROTOCOL_VERSION,
-  MCP_RESOURCES,
   MCP_SERVER_INFO,
+  SUPPORTED_MCP_PROTOCOL_VERSIONS,
   executeMcpTool,
+  getAuthorizedPrompts,
+  getAuthorizedResources,
   getAuthorizedTools,
   getMcpPromptContent,
   readMcpResource,
@@ -16,10 +17,13 @@ import { publicEnv } from '@/lib/public-env'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key, Mcp-Session-Id, MCP-Protocol-Version',
   'Access-Control-Expose-Headers': 'Mcp-Session-Id, MCP-Protocol-Version',
 }
+
+const MAX_MCP_BODY_BYTES = 256 * 1024
+const MAX_BATCH_SIZE = 10
 
 type JsonRpcRequest = {
   jsonrpc?: string
@@ -28,29 +32,165 @@ type JsonRpcRequest = {
   params?: Record<string, unknown>
 }
 
-function rpcResult(id: string | number | null | undefined, result: unknown) {
-  return NextResponse.json(
-    { jsonrpc: '2.0', id: id ?? null, result },
-    { status: 200, headers: { ...CORS_HEADERS, 'MCP-Protocol-Version': MCP_PROTOCOL_VERSION } },
-  )
+type JsonRpcResponse = {
+  jsonrpc: '2.0'
+  id: string | number | null
+  result?: unknown
+  error?: { code: number; message: string }
+}
+
+function mcpHeaders(extra: Record<string, string> = {}) {
+  return { ...CORS_HEADERS, 'MCP-Protocol-Version': MCP_PROTOCOL_VERSION, ...extra }
 }
 
 function rpcError(id: string | number | null | undefined, code: number, message: string, httpStatus = 200) {
   return NextResponse.json(
     { jsonrpc: '2.0', id: id ?? null, error: { code, message } },
-    { status: httpStatus, headers: { ...CORS_HEADERS, 'MCP-Protocol-Version': MCP_PROTOCOL_VERSION } },
+    { status: httpStatus, headers: mcpHeaders() },
   )
 }
 
+function negotiateProtocolVersion(requested: unknown): string {
+  if (typeof requested === 'string' && (SUPPORTED_MCP_PROTOCOL_VERSIONS as readonly string[]).includes(requested)) {
+    return requested
+  }
+  return MCP_PROTOCOL_VERSION
+}
+
+async function handleSingleRpc(
+  auth: AuthenticatedApiKeyContext,
+  payload: JsonRpcRequest,
+): Promise<JsonRpcResponse | null> {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request' } }
+  }
+
+  const method = payload.method
+  const id = payload.id
+  const params = payload.params && typeof payload.params === 'object' ? payload.params : {}
+
+  if (payload.jsonrpc !== '2.0' || typeof method !== 'string' || !method) {
+    return { jsonrpc: '2.0', id: id ?? null, error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request' } }
+  }
+
+  // Notifications (explicit notifications/* or any message without an id) expect no response payload
+  if (method.startsWith('notifications/') || id === undefined) {
+    return null
+  }
+
+  switch (method) {
+    case 'initialize': {
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          protocolVersion: negotiateProtocolVersion(params.protocolVersion),
+          serverInfo: MCP_SERVER_INFO,
+          capabilities: {
+            tools: { listChanged: false },
+            resources: { subscribe: false, listChanged: false },
+            prompts: { listChanged: false },
+          },
+          instructions: `Connected to feedbacks.dev project "${auth.project.name}" using key "${auth.keyName}". Authorized scopes: ${auth.scopes.join(', ')}.`,
+        },
+      }
+    }
+
+    case 'ping': {
+      return { jsonrpc: '2.0', id, result: {} }
+    }
+
+    case 'tools/list': {
+      const tools = getAuthorizedTools(auth.scopes).map((t) => ({
+        name: t.name,
+        description: t.description,
+        inputSchema: t.inputSchema,
+        annotations: t.annotations,
+      }))
+      return { jsonrpc: '2.0', id, result: { tools } }
+    }
+
+    case 'tools/call': {
+      const toolName = typeof params.name === 'string' ? params.name : ''
+      const toolArgs = params.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments)
+        ? (params.arguments as Record<string, unknown>)
+        : {}
+      if (!toolName) {
+        return { jsonrpc: '2.0', id, error: { code: -32602, message: 'tools/call requires a tool name' } }
+      }
+      const toolResult = await executeMcpTool(auth, toolName, toolArgs)
+      return { jsonrpc: '2.0', id, result: toolResult }
+    }
+
+    case 'resources/list': {
+      return { jsonrpc: '2.0', id, result: { resources: getAuthorizedResources(auth.scopes) } }
+    }
+
+    case 'resources/read': {
+      const uri = typeof params.uri === 'string' ? params.uri : ''
+      if (!uri) {
+        return { jsonrpc: '2.0', id, error: { code: -32602, message: 'resources/read requires uri' } }
+      }
+      try {
+        const resource = await readMcpResource(auth, uri)
+        return { jsonrpc: '2.0', id, result: { contents: [resource] } }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Failed to read resource'
+        const code = msg.startsWith('Unknown resource URI') ? -32002 : -32602
+        return { jsonrpc: '2.0', id, error: { code, message: msg } }
+      }
+    }
+
+    case 'prompts/list': {
+      return { jsonrpc: '2.0', id, result: { prompts: getAuthorizedPrompts(auth.scopes) } }
+    }
+
+    case 'prompts/get': {
+      const name = typeof params.name === 'string' ? params.name : ''
+      const promptArgs = params.arguments && typeof params.arguments === 'object'
+        ? (params.arguments as Record<string, string>)
+        : {}
+      const authorized = getAuthorizedPrompts(auth.scopes)
+      if (!authorized.some((p) => p.name === name)) {
+        return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown or unauthorized prompt: ${name}` } }
+      }
+      try {
+        const prompt = getMcpPromptContent(name, promptArgs)
+        return { jsonrpc: '2.0', id, result: prompt }
+      } catch (err) {
+        return { jsonrpc: '2.0', id, error: { code: -32602, message: err instanceof Error ? err.message : 'Unknown prompt' } }
+      }
+    }
+
+    default:
+      return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } }
+  }
+}
+
 export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: CORS_HEADERS })
+  return new NextResponse(null, { status: 204, headers: mcpHeaders() })
+}
+
+export async function DELETE() {
+  // Stateless Streamable HTTP server: session termination succeeds cleanly with 204
+  return new NextResponse(null, { status: 204, headers: mcpHeaders() })
 }
 
 /**
- * Discovery / health endpoint so clients and humans inspecting /api/mcp
- * immediately see how to connect over Streamable HTTP.
+ * MCP 2025-03-26 Streamable HTTP compliance:
+ * - If a client opens an SSE stream (`Accept: text/event-stream`), return 405 Method Not Allowed
+ *   so strict SDK transports cleanly use request/response POST without SSE polling.
+ * - Otherwise return human/agent-readable discovery JSON.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const accept = (request.headers.get('accept') || '').toLowerCase()
+  if (accept.includes('text/event-stream') && !accept.includes('application/json') && !accept.includes('*/*')) {
+    return new NextResponse(null, {
+      status: 405,
+      headers: mcpHeaders({ Allow: 'POST, DELETE, OPTIONS' }),
+    })
+  }
+
   return NextResponse.json(
     {
       name: MCP_SERVER_INFO.name,
@@ -68,7 +208,7 @@ export async function GET() {
         prompts: true,
       },
     },
-    { status: 200, headers: CORS_HEADERS },
+    { status: 200, headers: mcpHeaders() },
   )
 }
 
@@ -89,103 +229,46 @@ export async function POST(request: NextRequest) {
     if (!rate.allowed) {
       return NextResponse.json(
         { jsonrpc: '2.0', id: null, error: { code: -32029, message: 'Rate limit exceeded for this MCP API key.' } },
-        { status: 429, headers: { ...CORS_HEADERS, 'Retry-After': '60' } },
+        { status: 429, headers: mcpHeaders({ 'Retry-After': '60' }) },
       )
     }
 
-    const bodyResult = await readJsonBody<JsonRpcRequest>(request)
-    if (!bodyResult.ok) {
+    let rawBytes: Uint8Array
+    try {
+      rawBytes = await readRequestBodyWithLimit(request, MAX_MCP_BODY_BYTES)
+    } catch (error) {
+      if (error instanceof RequestBodyTooLargeError) {
+        return rpcError(null, -32600, 'Request payload too large', 413)
+      }
+      return rpcError(null, -32700, 'Could not read request payload', 400)
+    }
+
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(new TextDecoder().decode(rawBytes))
+    } catch {
       return rpcError(null, -32700, 'Invalid JSON-RPC payload', 400)
     }
 
-    const payload = bodyResult.data
-    const method = payload.method
-    const id = payload.id
-    const params = payload.params || {}
-
-    if (payload.jsonrpc !== '2.0' || !method) {
-      return rpcError(id, -32600, 'Invalid JSON-RPC 2.0 request', 400)
+    if (Array.isArray(parsed)) {
+      if (parsed.length === 0 || parsed.length > MAX_BATCH_SIZE) {
+        return rpcError(null, -32600, `Batch size must be between 1 and ${MAX_BATCH_SIZE}`, 400)
+      }
+      const responses = (
+        await Promise.all(parsed.map((item) => handleSingleRpc(auth, item as JsonRpcRequest)))
+      ).filter((item): item is JsonRpcResponse => item !== null)
+      if (responses.length === 0) {
+        return new NextResponse(null, { status: 202, headers: mcpHeaders() })
+      }
+      return NextResponse.json(responses, { status: 200, headers: mcpHeaders() })
     }
 
-    // Notifications do not expect an RPC result body
-    if (method.startsWith('notifications/')) {
-      return new NextResponse(null, { status: 202, headers: CORS_HEADERS })
+    const single = await handleSingleRpc(auth, parsed as JsonRpcRequest)
+    if (single === null) {
+      return new NextResponse(null, { status: 202, headers: mcpHeaders() })
     }
-
-    switch (method) {
-      case 'initialize': {
-        return rpcResult(id, {
-          protocolVersion: MCP_PROTOCOL_VERSION,
-          serverInfo: MCP_SERVER_INFO,
-          capabilities: {
-            tools: { listChanged: false },
-            resources: { subscribe: false, listChanged: false },
-            prompts: { listChanged: false },
-          },
-          instructions: `Connected to feedbacks.dev project "${auth.project.name}" using key "${auth.keyName}". Authorized scopes: ${auth.scopes.join(', ')}.`,
-        })
-      }
-
-      case 'ping': {
-        return rpcResult(id, { ok: true, project: auth.project.name, key: auth.keyName })
-      }
-
-      case 'tools/list': {
-        const tools = getAuthorizedTools(auth.scopes).map((t) => ({
-          name: t.name,
-          description: t.description,
-          inputSchema: t.inputSchema,
-        }))
-        return rpcResult(id, { tools })
-      }
-
-      case 'tools/call': {
-        const toolName = typeof params.name === 'string' ? params.name : ''
-        const toolArgs = params.arguments && typeof params.arguments === 'object'
-          ? (params.arguments as Record<string, unknown>)
-          : {}
-        if (!toolName) {
-          return rpcError(id, -32602, 'tools/call requires a tool name')
-        }
-        const toolResult = await executeMcpTool(auth, toolName, toolArgs)
-        return rpcResult(id, toolResult)
-      }
-
-      case 'resources/list': {
-        return rpcResult(id, { resources: MCP_RESOURCES })
-      }
-
-      case 'resources/read': {
-        const uri = typeof params.uri === 'string' ? params.uri : ''
-        if (!uri) return rpcError(id, -32602, 'resources/read requires uri')
-        try {
-          const resource = await readMcpResource(auth, uri)
-          return rpcResult(id, { contents: [resource] })
-        } catch (err) {
-          return rpcError(id, -32602, err instanceof Error ? err.message : 'Failed to read resource')
-        }
-      }
-
-      case 'prompts/list': {
-        return rpcResult(id, { prompts: MCP_PROMPTS })
-      }
-
-      case 'prompts/get': {
-        const name = typeof params.name === 'string' ? params.name : ''
-        const promptArgs = params.arguments && typeof params.arguments === 'object'
-          ? (params.arguments as Record<string, string>)
-          : {}
-        try {
-          const prompt = getMcpPromptContent(name, promptArgs)
-          return rpcResult(id, prompt)
-        } catch (err) {
-          return rpcError(id, -32602, err instanceof Error ? err.message : 'Unknown prompt')
-        }
-      }
-
-      default:
-        return rpcError(id, -32601, `Method not found: ${method}`)
-    }
+    const httpStatus = single.error?.code === -32600 ? 400 : 200
+    return NextResponse.json(single, { status: httpStatus, headers: mcpHeaders() })
   } catch {
     return rpcError(null, -32603, 'Internal MCP server error', 500)
   }

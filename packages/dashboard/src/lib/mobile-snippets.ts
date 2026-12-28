@@ -18,7 +18,7 @@ export function buildMobileStackGuides(projectKey: string, apiUrl: string): Mobi
     {
       id: 'react-native',
       label: 'React Native / Expo',
-      subtitle: 'Zero native dependencies. Uses fetch + FormData with automatic iOS/Android context and MRR attribution.',
+      subtitle: 'Zero native dependencies. Uses fetch + FormData with PNG/JPEG screenshot MIME detection, custom fields, and MRR attribution.',
       clientFile: 'lib/feedbacksClient.ts',
       clientLanguage: 'tsx',
       sheetFile: 'components/FeedbackSheet.tsx',
@@ -37,37 +37,53 @@ export interface MobileFeedbackPayload {
   appVersion?: string
   buildNumber?: string
   device?: string
+  customFields?: Record<string, string | boolean>
   customer?: { userId?: string; email?: string; plan?: string; mrr?: number }
   screenshotUri?: string
+  screenshotMimeType?: 'image/png' | 'image/jpeg'
+}
+
+function inferImageMeta(uri: string, explicitMime?: 'image/png' | 'image/jpeg') {
+  const isPng = explicitMime === 'image/png' || /\\.png(?:\\?|$)/i.test(uri)
+  return isPng
+    ? { name: 'screenshot.png', type: 'image/png' as const }
+    : { name: 'screenshot.jpg', type: 'image/jpeg' as const }
 }
 
 export async function submitMobileFeedback(input: MobileFeedbackPayload) {
-  const mobile = {
-    platform: Platform.OS === 'ios' ? 'ios' : 'android',
-    os_version: String(Platform.Version),
-    device: input.device || Platform.OS,
-    app_version: input.appVersion || '1.0.0',
-    build_number: input.buildNumber || '1',
-    screen: input.screen || 'unknown',
-  }
+  const effectiveType = input.type || 'bug'
+  const effectiveEmail = input.email?.trim() || input.customer?.email?.trim()
+  const mobile = Platform.OS === 'ios' || Platform.OS === 'android'
+    ? {
+        platform: Platform.OS,
+        os_version: String(Platform.Version),
+        device: input.device || Platform.OS,
+        app_version: input.appVersion || '1.0.0',
+        build_number: input.buildNumber || '1',
+        screen: input.screen || 'unknown',
+      }
+    : undefined
 
   if (input.screenshotUri) {
+    const img = inferImageMeta(input.screenshotUri, input.screenshotMimeType)
     const form = new FormData()
     form.append('apiKey', FEEDBACKS_KEY)
-    form.append('message', input.message)
-    if (input.type) form.append('type', input.type)
-    if (input.email) form.append('email', input.email)
+    form.append('message', input.message.trim())
+    form.append('type', effectiveType)
+    if (effectiveEmail) form.append('email', effectiveEmail)
     if (input.rating) form.append('rating', String(input.rating))
-    form.append('mobile', JSON.stringify(mobile))
+    if (mobile) form.append('mobile', JSON.stringify(mobile))
     if (input.customer) form.append('customer', JSON.stringify(input.customer))
+    if (input.customFields) form.append('customFields', JSON.stringify(input.customFields))
     form.append('screenshot', {
       uri: input.screenshotUri,
-      name: 'screenshot.jpg',
-      type: 'image/jpeg',
+      name: img.name,
+      type: img.type,
     } as unknown as Blob)
     const res = await fetch(FEEDBACKS_API, { method: 'POST', body: form })
-    if (!res.ok) throw new Error('Failed to send feedback')
-    return res.json()
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.error || \`Failed to send feedback (HTTP \${res.status})\`)
+    return data
   }
 
   const res = await fetch(FEEDBACKS_API, {
@@ -75,19 +91,21 @@ export async function submitMobileFeedback(input: MobileFeedbackPayload) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       apiKey: FEEDBACKS_KEY,
-      message: input.message,
-      type: input.type || 'bug',
+      message: input.message.trim(),
+      type: effectiveType,
       rating: input.rating,
-      email: input.email || input.customer?.email,
+      email: effectiveEmail,
       mobile,
+      customFields: input.customFields,
       customer: input.customer,
     }),
   })
-  if (!res.ok) throw new Error('Failed to send feedback')
-  return res.json()
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error || \`Failed to send feedback (HTTP \${res.status})\`)
+  return data
 }`,
       sheetCode: `import React, { useState } from 'react'
-import { Modal, View, Text, TextInput, Pressable, StyleSheet } from 'react-native'
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { submitMobileFeedback } from '../lib/feedbacksClient'
 
 export function FeedbackSheet({ visible, onClose, screen, user }: {
@@ -97,12 +115,14 @@ export function FeedbackSheet({ visible, onClose, screen, user }: {
   user?: { id: string; email?: string; plan?: string; mrr?: number }
 }) {
   const [message, setMessage] = useState('')
-  const [type, setType] = useState<'bug' | 'idea' | 'praise'>('bug')
+  const [type, setType] = useState<'bug' | 'idea' | 'praise' | 'question'>('bug')
   const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const handleSend = async () => {
     if (message.trim().length < 2) return
     setSending(true)
+    setError(null)
     try {
       await submitMobileFeedback({
         message: message.trim(),
@@ -112,6 +132,8 @@ export function FeedbackSheet({ visible, onClose, screen, user }: {
       })
       setMessage('')
       onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send feedback. Check your connection and try again.')
     } finally {
       setSending(false)
     }
@@ -119,11 +141,14 @@ export function FeedbackSheet({ visible, onClose, screen, user }: {
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={s.backdrop}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={s.backdrop}
+      >
         <View style={s.card}>
           <Text style={s.title}>Send Feedback</Text>
           <View style={s.row}>
-            {(['bug', 'idea', 'praise'] as const).map((t) => (
+            {(['bug', 'idea', 'praise', 'question'] as const).map((t) => (
               <Pressable key={t} onPress={() => setType(t)} style={[s.pill, type === t && s.pillActive]}>
                 <Text style={type === t ? s.pillTextActive : s.pillText}>{t.toUpperCase()}</Text>
               </Pressable>
@@ -134,50 +159,57 @@ export function FeedbackSheet({ visible, onClose, screen, user }: {
             multiline
             placeholder="What happened or what should we build?"
             value={message}
-            onChangeText={setMessage}
+            onChangeText={(val) => { setMessage(val); if (error) setError(null) }}
           />
+          {error ? <Text style={s.error}>{error}</Text> : null}
           <View style={s.actions}>
             <Pressable onPress={onClose} style={s.cancel}><Text>Cancel</Text></Pressable>
-            <Pressable onPress={handleSend} disabled={sending} style={s.submit}>
+            <Pressable
+              onPress={handleSend}
+              disabled={sending || message.trim().length < 2}
+              style={[s.submit, (sending || message.trim().length < 2) && s.submitDisabled]}
+            >
               <Text style={s.submitText}>{sending ? 'Sending...' : 'Send'}</Text>
             </Pressable>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   )
 }
 
 const s = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
-  card: { backgroundColor: '#fff', padding: 20, gap: 12 },
+  card: { backgroundColor: '#fff', padding: 20, paddingBottom: 32, gap: 12 },
   title: { fontSize: 18, fontWeight: '700' },
-  row: { flexDirection: 'row', gap: 8 },
-  pill: { paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: '#ddd' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  pill: { paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: '#ddd' },
   pillActive: { backgroundColor: '#1E1E1E', borderColor: '#1E1E1E' },
-  pillText: { fontSize: 12, color: '#333' },
-  pillTextActive: { fontSize: 12, color: '#F386A1', fontWeight: '700' },
+  pillText: { fontSize: 11, color: '#333' },
+  pillTextActive: { fontSize: 11, color: '#F386A1', fontWeight: '700' },
   input: { minHeight: 96, borderWidth: 1, borderColor: '#ddd', padding: 12, textAlignVertical: 'top' },
+  error: { fontSize: 12, color: '#dc2626' },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12 },
   cancel: { padding: 10 },
   submit: { backgroundColor: '#1E1E1E', paddingHorizontal: 18, paddingVertical: 10 },
+  submitDisabled: { opacity: 0.5 },
   submitText: { color: '#fff', fontWeight: '600' },
 })`,
       aiPrompt: `Integrate feedbacks.dev into my React Native / Expo app:
 1. Create lib/feedbacksClient.ts posting to ${apiUrl} with publishable key "${projectKey}".
-2. Automatically attach mobile metadata (platform, os_version, device, app_version from expo-constants/Application, current route screen) and customer MRR/plan from my auth state.
-3. Add a drop-in <FeedbackSheet /> trigger in Settings / Help and send one test submission.`,
+2. Automatically attach mobile metadata (platform, os_version, device, app_version from expo-application/expo-constants, current route screen) and customer MRR/plan from my auth state.
+3. Add a drop-in <FeedbackSheet /> trigger in Settings / Help with error handling and send one test submission.`,
     },
     {
       id: 'flutter',
       label: 'Flutter',
-      subtitle: 'Pure Dart HTTP client + Material bottom sheet. Works on iOS & Android with package_info_plus.',
+      subtitle: 'Lightweight Dart HTTP client (uses package:http) + Material bottom sheet with safe lifecycle cleanup and error handling.',
       clientFile: 'lib/services/feedbacks_client.dart',
       clientLanguage: 'dart',
       sheetFile: 'lib/widgets/feedback_sheet.dart',
       sheetLanguage: 'dart',
       clientCode: `import 'dart:convert';
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class FeedbacksClient {
@@ -190,29 +222,43 @@ class FeedbacksClient {
     int? rating,
     String? email,
     String? screen,
+    String? device,
     String appVersion = '1.0.0',
     String buildNumber = '1',
+    Map<String, dynamic>? customFields,
     Map<String, dynamic>? customer,
   }) async {
-    final res = await http.post(
-      Uri.parse(endpoint),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'apiKey': projectKey,
-        'message': message.trim(),
-        'type': type,
-        if (rating != null) 'rating': rating,
-        if (email != null && email.isNotEmpty) 'email': email.trim(),
-        'mobile': {
-          'platform': Platform.isIOS ? 'ios' : 'android',
-          'os_version': Platform.operatingSystemVersion,
-          'app_version': appVersion,
-          'build_number': buildNumber,
-          if (screen != null) 'screen': screen,
-        },
-        if (customer != null) 'customer': customer,
-      }),
-    );
+    final effectiveEmail = (email != null && email.trim().isNotEmpty)
+        ? email.trim()
+        : (customer?['email'] as String?)?.trim();
+    final isNativeMobile = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.android);
+
+    final res = await http
+        .post(
+          Uri.parse(endpoint),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'apiKey': projectKey,
+            'message': message.trim(),
+            'type': type,
+            if (rating != null) 'rating': rating,
+            if (effectiveEmail != null && effectiveEmail.isNotEmpty) 'email': effectiveEmail,
+            if (isNativeMobile)
+              'mobile': {
+                'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
+                if (device != null && device.isNotEmpty) 'device': device,
+                'app_version': appVersion,
+                'build_number': buildNumber,
+                if (screen != null) 'screen': screen,
+              },
+            if (customFields != null && customFields.isNotEmpty) 'customFields': customFields,
+            if (customer != null) 'customer': customer,
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
+
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw Exception('Feedback failed (\${res.statusCode})');
     }
@@ -221,17 +267,22 @@ class FeedbacksClient {
       sheetCode: `import 'package:flutter/material.dart';
 import '../services/feedbacks_client.dart';
 
-Future<void> showFeedbackSheet(BuildContext context, {String? screen, Map<String, dynamic>? customer}) {
+Future<void> showFeedbackSheet(
+  BuildContext context, {
+  String? screen,
+  Map<String, dynamic>? customer,
+}) {
   final controller = TextEditingController();
   String type = 'bug';
   bool sending = false;
+  String? errorMessage;
 
-  return showModalBottomSheet(
+  return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -251,40 +302,61 @@ Future<void> showFeedbackSheet(BuildContext context, {String? screen, Map<String
             TextField(
               controller: controller,
               maxLines: 4,
+              onChanged: (_) {
+                if (errorMessage != null) setState(() => errorMessage = null);
+              },
               decoration: const InputDecoration(
                 border: OutlineInputBorder(),
                 hintText: 'What happened or what would help?',
               ),
             ),
+            if (errorMessage != null) ...[
+              const SizedBox(height: 8),
+              Text(errorMessage!, style: TextStyle(color: Theme.of(ctx).colorScheme.error, fontSize: 12)),
+            ],
             const SizedBox(height: 12),
             FilledButton(
-              onPressed: sending ? null : () async {
-                if (controller.text.trim().length < 2) return;
-                setState(() => sending = true);
-                try {
-                  await FeedbacksClient.submit(message: controller.text, type: type, screen: screen, customer: customer);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                } finally {
-                  setState(() => sending = false);
-                }
-              },
+              onPressed: sending
+                  ? null
+                  : () async {
+                      if (controller.text.trim().length < 2) return;
+                      setState(() {
+                        sending = true;
+                        errorMessage = null;
+                      });
+                      try {
+                        await FeedbacksClient.submit(
+                          message: controller.text,
+                          type: type,
+                          screen: screen,
+                          customer: customer,
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      } catch (_) {
+                        if (ctx.mounted) {
+                          setState(() => errorMessage = 'Could not send feedback. Check your connection and try again.');
+                        }
+                      } finally {
+                        if (ctx.mounted) setState(() => sending = false);
+                      }
+                    },
               child: Text(sending ? 'Sending...' : 'Send Feedback'),
             ),
           ],
         ),
       ),
     ),
-  );
+  ).whenComplete(controller.dispose);
 }`,
       aiPrompt: `Add feedbacks.dev feedback collection to my Flutter app:
-1. Create lib/services/feedbacks_client.dart targeting ${apiUrl} with project key "${projectKey}".
-2. Attach iOS/Android platform, OS version, app version/build from package_info_plus, and current user plan/MRR.
+1. Ensure package:http is in pubspec.yaml and create lib/services/feedbacks_client.dart targeting ${apiUrl} with project key "${projectKey}".
+2. Pass appVersion/buildNumber from package_info_plus, device model from device_info_plus, and current user plan/MRR.
 3. Add showFeedbackSheet(context) in my Settings / Help drawer and verify one test submission.`,
     },
     {
       id: 'ios-swift',
       label: 'iOS (Swift / SwiftUI)',
-      subtitle: 'Zero third-party packages. Pure URLSession + UIDevice + Bundle auto-context + SwiftUI sheet.',
+      subtitle: 'Zero third-party packages. Swift 6 concurrency-safe Encodable + JSONEncoder + URLSession + SwiftUI sheet.',
       clientFile: 'FeedbacksClient.swift',
       clientLanguage: 'swift',
       sheetFile: 'FeedbackSheetView.swift',
@@ -296,11 +368,48 @@ enum FeedbacksClient {
   static let projectKey = "${projectKey}"
   static let endpoint = URL(string: "${apiUrl}")!
 
-  struct Customer: Encodable {
+  struct Customer: Encodable, Sendable {
     var userId: String?
     var email: String?
     var plan: String?
     var mrr: Double?
+  }
+
+  private struct MobileContext: Encodable {
+    let platform: String
+    let device: String
+    let os_version: String
+    let app_version: String
+    let build_number: String
+    let locale: String
+    let screen: String
+  }
+
+  private struct FeedbackPayload: Encodable {
+    let apiKey: String
+    let message: String
+    let type: String
+    let rating: Int?
+    let email: String?
+    let mobile: MobileContext
+    let customFields: [String: String]?
+    let customer: Customer?
+  }
+
+  @MainActor
+  private static func currentDeviceSnapshot(screen: String?) -> MobileContext {
+    let info = Bundle.main.infoDictionary
+    let appVersion = info?["CFBundleShortVersionString"] as? String ?? "1.0"
+    let buildNumber = info?["CFBundleVersion"] as? String ?? "1"
+    return MobileContext(
+      platform: "ios",
+      device: UIDevice.current.model,
+      os_version: UIDevice.current.systemVersion,
+      app_version: appVersion,
+      build_number: buildNumber,
+      locale: Locale.current.identifier,
+      screen: screen ?? "app"
+    )
   }
 
   static func submit(
@@ -309,41 +418,29 @@ enum FeedbacksClient {
     rating: Int? = nil,
     email: String? = nil,
     screen: String? = nil,
+    customFields: [String: String]? = nil,
     customer: Customer? = nil
   ) async throws {
-    let info = Bundle.main.infoDictionary
-    let appVersion = info?["CFBundleShortVersionString"] as? String ?? "1.0"
-    let buildNumber = info?["CFBundleVersion"] as? String ?? "1"
+    let mobile = await currentDeviceSnapshot(screen: screen)
+    let trimmedEmail = email?.trimmingCharacters(in: .whitespacesAndNewlines)
+    let effectiveEmail = (trimmedEmail?.isEmpty == false) ? trimmedEmail : customer?.email
 
-    var payload: [String: Any] = [
-      "apiKey": projectKey,
-      "message": message.trimmingCharacters(in: .whitespacesAndNewlines),
-      "type": type,
-      "mobile": [
-        "platform": "ios",
-        "device": UIDevice.current.model,
-        "os_version": UIDevice.current.systemVersion,
-        "app_version": appVersion,
-        "build_number": buildNumber,
-        "locale": Locale.current.identifier,
-        "screen": screen ?? "app"
-      ]
-    ]
-    if let rating { payload["rating"] = rating }
-    if let email, !email.isEmpty { payload["email"] = email }
-    if let customer {
-      payload["customer"] = [
-        "userId": customer.userId as Any,
-        "email": customer.email as Any,
-        "plan": customer.plan as Any,
-        "mrr": customer.mrr as Any
-      ].compactMapValues { $0 }
-    }
+    let payload = FeedbackPayload(
+      apiKey: projectKey,
+      message: message.trimmingCharacters(in: .whitespacesAndNewlines),
+      type: type,
+      rating: rating,
+      email: effectiveEmail,
+      mobile: mobile,
+      customFields: customFields,
+      customer: customer
+    )
 
     var req = URLRequest(url: endpoint)
     req.httpMethod = "POST"
+    req.timeoutInterval = 12
     req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    req.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    req.httpBody = try JSONEncoder().encode(payload)
 
     let (_, res) = try await URLSession.shared.data(for: req)
     guard let http = res as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
@@ -361,6 +458,7 @@ struct FeedbackSheetView: View {
   @State private var message = ""
   @State private var type = "bug"
   @State private var sending = false
+  @State private var errorMessage: String?
 
   var body: some View {
     NavigationStack {
@@ -369,10 +467,21 @@ struct FeedbackSheetView: View {
           Text("Bug").tag("bug")
           Text("Idea").tag("idea")
           Text("Praise").tag("praise")
+          Text("Question").tag("question")
         }.pickerStyle(.segmented)
 
         Section("Your feedback") {
-          TextEditor(text: $message).frame(minHeight: 120)
+          TextEditor(text: $message)
+            .frame(minHeight: 120)
+            .onChange(of: message) { _, _ in errorMessage = nil }
+        }
+
+        if let errorMessage {
+          Section {
+            Text(errorMessage)
+              .font(.footnote)
+              .foregroundStyle(.red)
+          }
         }
       }
       .navigationTitle("Send Feedback")
@@ -384,9 +493,19 @@ struct FeedbackSheetView: View {
           Button(sending ? "Sending..." : "Send") {
             Task {
               sending = true
-              try? await FeedbacksClient.submit(message: message, type: type, screen: screen, customer: customer)
+              errorMessage = nil
+              do {
+                try await FeedbacksClient.submit(
+                  message: message,
+                  type: type,
+                  screen: screen,
+                  customer: customer
+                )
+                dismiss()
+              } catch {
+                errorMessage = "Could not send feedback. Check your connection and try again."
+              }
               sending = false
-              dismiss()
             }
           }
           .disabled(sending || message.trimmingCharacters(in: .whitespacesAndNewlines).count < 2)
@@ -396,14 +515,14 @@ struct FeedbackSheetView: View {
   }
 }`,
       aiPrompt: `Add native iOS feedback collection using feedbacks.dev in my SwiftUI app:
-1. Add FeedbacksClient.swift posting to ${apiUrl} with publishable project key "${projectKey}".
-2. Auto-attach UIDevice model, iOS version, Bundle version/build, current screen, and logged-in customer MRR/plan.
-3. Wire FeedbackSheetView via .sheet from Settings / Profile.`,
+1. Add FeedbacksClient.swift (Swift 6 safe Encodable + JSONEncoder) posting to ${apiUrl} with publishable project key "${projectKey}".
+2. Auto-attach UIDevice info, iOS version, Bundle version/build, current screen, and logged-in customer MRR/plan.
+3. Wire FeedbackSheetView via .sheet from Settings / Profile with inline error feedback.`,
     },
     {
       id: 'android-kotlin',
       label: 'Android (Kotlin / Compose)',
-      subtitle: 'Coroutines + HttpURLConnection (zero extra SDK bloat) + Jetpack Compose ModalBottomSheet.',
+      subtitle: 'Coroutines + HttpURLConnection (minSdk 21+ safe, clean disconnect) + edge-to-edge Jetpack Compose ModalBottomSheet.',
       clientFile: 'FeedbacksClient.kt',
       clientLanguage: 'kotlin',
       sheetFile: 'FeedbackBottomSheet.kt',
@@ -417,35 +536,55 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 object FeedbacksClient {
   private const val PROJECT_KEY = "${projectKey}"
   private const val ENDPOINT = "${apiUrl}"
 
+  @Suppress("DEPRECATION")
+  private fun readBuildNumber(context: Context): Pair<String, String> {
+    val pkgInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+    val versionName = pkgInfo.versionName ?: "1.0.0"
+    val buildCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      pkgInfo.longVersionCode.toString()
+    } else {
+      pkgInfo.versionCode.toString()
+    }
+    return versionName to buildCode
+  }
+
   suspend fun submit(
     context: Context,
     message: String,
     type: String = "bug",
+    rating: Int? = null,
     email: String? = null,
     screen: String? = null,
+    customFields: Map<String, Any>? = null,
     userId: String? = null,
     plan: String? = null,
     mrr: Double? = null,
   ) = withContext(Dispatchers.IO) {
-    val pkgInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+    val (appVersion, buildNumber) = readBuildNumber(context)
     val payload = JSONObject().apply {
       put("apiKey", PROJECT_KEY)
       put("message", message.trim())
       put("type", type)
+      if (rating != null) put("rating", rating)
       if (!email.isNullOrBlank()) put("email", email.trim())
       put("mobile", JSONObject().apply {
         put("platform", "android")
         put("device", "\${Build.MANUFACTURER} \${Build.MODEL}".trim())
         put("os_version", Build.VERSION.RELEASE)
-        put("app_version", pkgInfo.versionName ?: "1.0.0")
-        put("build_number", pkgInfo.longVersionCode.toString())
+        put("app_version", appVersion)
+        put("build_number", buildNumber)
+        put("locale", Locale.getDefault().toLanguageTag())
         if (!screen.isNullOrBlank()) put("screen", screen)
       })
+      if (!customFields.isNullOrEmpty()) {
+        put("customFields", JSONObject(customFields))
+      }
       if (userId != null || email != null || plan != null || mrr != null) {
         put("customer", JSONObject().apply {
           if (userId != null) put("userId", userId)
@@ -463,9 +602,16 @@ object FeedbacksClient {
       connectTimeout = 8000
       readTimeout = 8000
     }
-    conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-    if (conn.responseCode !in 200..299) {
-      throw IllegalStateException("Feedback submission failed: HTTP \${conn.responseCode}")
+    try {
+      conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+      val code = conn.responseCode
+      val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+      stream?.use { it.readBytes() }
+      if (code !in 200..299) {
+        throw IllegalStateException("Feedback submission failed: HTTP $code")
+      }
+    } finally {
+      conn.disconnect()
     }
   }
 }`,
@@ -494,28 +640,43 @@ fun FeedbackBottomSheet(
   var message by remember { mutableStateOf("") }
   var type by remember { mutableStateOf("bug") }
   var sending by remember { mutableStateOf(false) }
+  var errorMessage by remember { mutableStateOf<String?>(null) }
 
   ModalBottomSheet(onDismissRequest = onDismiss) {
-    Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .navigationBarsPadding()
+        .imePadding()
+        .padding(horizontal = 20.dp, vertical = 16.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
       Text("Send Feedback", style = MaterialTheme.typography.titleMedium)
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("bug", "idea", "praise").forEach { item ->
+        listOf("bug", "idea", "praise", "question").forEach { item ->
           FilterChip(selected = type == item, onClick = { type = item }, label = { Text(item.uppercase()) })
         }
       }
       OutlinedTextField(
         value = message,
-        onValueChange = { message = it },
+        onValueChange = { message = it; errorMessage = null },
         modifier = Modifier.fillMaxWidth().height(120.dp),
         placeholder = { Text("What happened or what should we improve?") },
       )
+      errorMessage?.let { err ->
+        Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+      }
       Button(
         onClick = {
           scope.launch {
             sending = true
+            errorMessage = null
             runCatching {
-              FeedbacksClient.submit(context, message, type, email, screen, userId, plan, mrr)
+              FeedbacksClient.submit(context, message, type, email = email, screen = screen, userId = userId, plan = plan, mrr = mrr)
+            }.onSuccess {
               onDismiss()
+            }.onFailure {
+              errorMessage = "Could not send feedback. Check your connection and try again."
             }
             sending = false
           }
@@ -529,9 +690,9 @@ fun FeedbackBottomSheet(
   }
 }`,
       aiPrompt: `Add native Android feedback collection with feedbacks.dev in my Kotlin / Jetpack Compose app:
-1. Add FeedbacksClient.kt posting to ${apiUrl} using publishable key "${projectKey}".
+1. Add FeedbacksClient.kt (minSdk 21+ compatible) posting to ${apiUrl} using publishable key "${projectKey}".
 2. Automatically attach Build.MODEL, Android OS version, PackageInfo version/build, active screen, and current customer plan/MRR.
-3. Add FeedbackBottomSheet to my Settings / Help screen and verify one submission.`,
+3. Add FeedbackBottomSheet to my Settings / Help screen with error feedback and verify one submission.`,
     },
   ]
 }

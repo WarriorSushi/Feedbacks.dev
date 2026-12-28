@@ -38,21 +38,26 @@ import type { Feedback } from '../../src/lib/types.ts'
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8')
 
-test('Remote MCP exposes 21+ tools covering chatbot, founder/PM, and coding agent workflows', () => {
-  assert.ok(MCP_TOOLS.length >= 21, `Expected >= 21 tools, got ${MCP_TOOLS.length}`)
+test('Remote MCP exposes 28 tools with MCP 2025-03-26 annotations covering chatbot, founder/PM, and coding agent workflows', () => {
+  assert.equal(MCP_TOOLS.length, 28, `Expected 28 tools, got ${MCP_TOOLS.length}`)
   const names = new Set(MCP_TOOLS.map((t) => t.name))
 
   const requiredTools = [
     'get_project_overview',
+    'get_project_config',
     'check_known_issues',
     'search_public_roadmap',
     'submit_or_upvote_feedback',
     'get_recent_releases',
+    'list_release_notes',
     'get_feedback_status',
     'list_top_signals',
+    'update_signal',
     'get_weekly_digest',
     'search_feedback',
     'triage_feedback',
+    'archive_feedback',
+    'publish_to_board',
     'merge_into_signal',
     'draft_release_note',
     'publish_release_note',
@@ -64,6 +69,8 @@ test('Remote MCP exposes 21+ tools covering chatbot, founder/PM, and coding agen
     'get_feedback_detail',
     'list_feedback',
     'get_project_setup_packet',
+    'list_form_templates',
+    'configure_feedback_form',
   ]
 
   for (const name of requiredTools) {
@@ -73,11 +80,12 @@ test('Remote MCP exposes 21+ tools covering chatbot, founder/PM, and coding agen
   for (const tool of MCP_TOOLS) {
     assert.ok(tool.requiredScopes.length > 0, `${tool.name} must require at least one scope`)
     assert.equal(tool.inputSchema.type, 'object', `${tool.name} inputSchema must be an object`)
+    assert.ok(tool.annotations && typeof tool.annotations.readOnlyHint === 'boolean', `${tool.name} must declare MCP annotations`)
   }
 
   assert.equal(MCP_RESOURCES.length, 4)
   assert.equal(MCP_PROMPTS.length, 3)
-  assert.ok(MCP_PROTOCOL_VERSION.length >= 8)
+  assert.equal(MCP_PROTOCOL_VERSION, '2025-03-26')
 })
 
 test('MCP scope enforcement restricts tools strictly to authorized scopes', () => {
@@ -106,6 +114,17 @@ test('MCP scope enforcement restricts tools strictly to authorized scopes', () =
   assert.ok(chatbotTools.includes('get_recent_releases'))
   assert.ok(!chatbotTools.includes('publish_release_note'))
   assert.ok(!chatbotTools.includes('merge_into_signal'))
+  assert.ok(!chatbotTools.includes('triage_feedback'), 'Chatbot preset must not triage internal feedback status')
+  assert.ok(!chatbotTools.includes('mark_shipped_and_notify'), 'Chatbot preset must not ship signals or notify customers')
+  assert.ok(!chatbotTools.includes('configure_feedback_form'), 'Chatbot preset must not mutate form configuration')
+  assert.ok(!chatbotTools.includes('publish_to_board'), 'Chatbot preset must not publish items to the public board')
+
+  // setup:read alone must NOT grant configure_feedback_form (requires project:write)
+  const setupReadTools = getAuthorizedTools(['setup:read']).map((t) => t.name)
+  assert.ok(setupReadTools.includes('get_project_setup_packet'))
+  assert.ok(setupReadTools.includes('list_form_templates'))
+  assert.ok(setupReadTools.includes('get_project_config'))
+  assert.ok(!setupReadTools.includes('configure_feedback_form'))
 
   // Empty scopes authorize zero tools
   assert.equal(getAuthorizedTools([]).length, 0)
@@ -146,7 +165,10 @@ test('Remote MCP endpoint enforces auth, rate limits, JSON-RPC 2.0, and audit lo
   assert.match(routeSource, /status:\s*401|rpcError\(null,\s*-32001[\s\S]*401/)
   assert.match(routeSource, /checkRateLimit\(/)
   assert.match(routeSource, /status:\s*429/)
-  assert.match(routeSource, /readJsonBody/)
+  assert.match(routeSource, /readRequestBodyWithLimit/)
+  assert.match(routeSource, /export async function DELETE/)
+  assert.match(routeSource, /status:\s*405/)
+  assert.match(routeSource, /MCP-Protocol-Version/)
   assert.match(implSource, /from\('mcp_tool_logs'\)\.insert/)
   assert.match(implSource, /if \(res\.isError\)/)
 

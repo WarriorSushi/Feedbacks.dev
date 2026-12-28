@@ -4,6 +4,7 @@ import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Bot,
+  ClipboardPenLine,
   Code2,
   CreditCard,
   Globe,
@@ -13,6 +14,7 @@ import {
   Plus,
   Search,
   Settings,
+  SlidersHorizontal,
   Sparkles,
   Webhook,
   X,
@@ -38,7 +40,56 @@ export function CommandPalette({
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState('')
   const [selectedIndex, setSelectedIndex] = React.useState(0)
+  const [liveProjects, setLiveProjects] = React.useState(projects)
+  const [activeProjectId, setActiveProjectId] = React.useState(currentProjectId)
   const inputRef = React.useRef<HTMLInputElement | null>(null)
+
+  React.useEffect(() => {
+    setLiveProjects(projects)
+  }, [projects])
+
+  React.useEffect(() => {
+    setActiveProjectId(currentProjectId)
+  }, [currentProjectId])
+
+  React.useEffect(() => {
+    const onCreated = (event: Event) => {
+      const created = (event as CustomEvent<{ project?: { id?: string; name?: string } }>).detail?.project
+      if (!created?.id || !created.name) return
+      setLiveProjects((prev) =>
+        prev.some((p) => p.id === created.id) ? prev : [{ id: created.id!, name: created.name! }, ...prev],
+      )
+      setActiveProjectId(created.id)
+    }
+    const onUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ projectId?: string; name?: string }>).detail
+      if (!detail?.projectId || !detail.name) return
+      setLiveProjects((prev) => prev.map((p) => (p.id === detail.projectId ? { ...p, name: detail.name! } : p)))
+    }
+    const onDeleted = (event: Event) => {
+      const deletedId = (event as CustomEvent<{ projectId?: string }>).detail?.projectId
+      if (!deletedId) return
+      setLiveProjects((prev) => {
+        const next = prev.filter((p) => p.id !== deletedId)
+        setActiveProjectId((curr) => (curr === deletedId ? next[0]?.id : curr))
+        return next
+      })
+    }
+    const onSelected = (event: Event) => {
+      const nextId = (event as CustomEvent<{ projectId?: string }>).detail?.projectId
+      if (nextId) setActiveProjectId(nextId)
+    }
+    window.addEventListener('feedbacks:project-created', onCreated)
+    window.addEventListener('feedbacks:project-updated', onUpdated)
+    window.addEventListener('feedbacks:project-deleted', onDeleted)
+    window.addEventListener('feedbacks:project-selected', onSelected)
+    return () => {
+      window.removeEventListener('feedbacks:project-created', onCreated)
+      window.removeEventListener('feedbacks:project-updated', onUpdated)
+      window.removeEventListener('feedbacks:project-deleted', onDeleted)
+      window.removeEventListener('feedbacks:project-selected', onSelected)
+    }
+  }, [])
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -70,36 +121,39 @@ export function CommandPalette({
     }
   }, [open])
 
-  const projectId = currentProjectId || projects[0]?.id
+  const projectId = activeProjectId || liveProjects[0]?.id
+  const encodedProjectId = projectId ? encodeURIComponent(projectId) : null
 
   const commands = React.useMemo<CommandItem[]>(() => {
     const base: CommandItem[] = [
       { id: 'signals', label: 'Product Signals & AI Triage', hint: 'MRR-ranked clusters & Agent Fix Specs', href: '/signals', icon: Sparkles, keywords: 'signals clusters ai mrr agent fix spec' },
-      { id: 'inbox', label: 'Feedback Inbox', hint: 'Keyboard-first split-pane triage & telemetry', href: projectId ? `/feedback?projectId=${projectId}` : '/feedback', icon: Inbox, keywords: 'inbox feedback bugs ideas triage' },
+      { id: 'inbox', label: 'Feedback Inbox', hint: 'Keyboard-first triage & Flight-Recorder telemetry', href: encodedProjectId ? `/feedback?projectId=${encodedProjectId}` : '/feedback', icon: Inbox, keywords: 'inbox feedback bugs ideas triage' },
       { id: 'dashboard', label: 'Dashboard Overview', hint: 'Metrics & activity', href: '/dashboard', icon: House, keywords: 'home dashboard overview' },
-      ...(projectId
+      ...(encodedProjectId
         ? [
-            { id: 'mcp', label: 'Remote MCP & API Hub', hint: 'Scoped keys, /api/mcp & live playground', href: `/projects/${projectId}?tab=api`, icon: Bot, keywords: 'mcp api key chatbot claude cursor chatgpt' },
-            { id: 'install', label: 'Install Widget & Identify SDK', hint: 'Embed snippet & Feedbacks.identify()', href: `/projects/${projectId}?tab=install`, icon: Code2, keywords: 'install snippet widget sdk identify' },
-            { id: 'board', label: 'Public Voting Board', hint: 'Roadmap & community voting', href: `/projects/${projectId}?tab=board`, icon: Globe, keywords: 'board roadmap voting public' },
-            { id: 'updates', label: 'Changelog & Release Notes', hint: 'Publish What’s New updates', href: `/projects/${projectId}?tab=updates`, icon: Megaphone, keywords: 'changelog updates release notes' },
-            { id: 'integrations', label: 'Integrations & Webhooks', hint: 'Slack, Discord, GitHub, Linear', href: `/projects/${projectId}?tab=integrations`, icon: Webhook, keywords: 'webhooks slack discord github linear' },
+            { id: 'install', label: 'Install Widget & Mobile SDKs', hint: 'Embed snippet, iOS/Android & Feedbacks.identify()', href: `/projects/${encodedProjectId}/install`, icon: Code2, keywords: 'install snippet widget sdk mobile ios android identify' },
+            { id: 'form', label: 'Form & Templates Studio', hint: '12 templates, live preview, colors & custom fields', href: `/projects/${encodedProjectId}/feedback-form`, icon: ClipboardPenLine, keywords: 'form customize templates design preview fields' },
+            { id: 'mcp', label: 'Remote MCP & API Hub', hint: '28 tools, scoped keys, /api/mcp & live playground', href: `/projects/${encodedProjectId}/api`, icon: Bot, keywords: 'mcp api key chatbot claude cursor codex antigravity' },
+            { id: 'board', label: 'Public Voting Board', hint: 'Roadmap & community voting', href: `/projects/${encodedProjectId}/board`, icon: Globe, keywords: 'board roadmap voting public' },
+            { id: 'updates', label: 'Changelog & Release Notes', hint: 'Publish What’s New updates', href: `/projects/${encodedProjectId}/release-notes`, icon: Megaphone, keywords: 'changelog updates release notes' },
+            { id: 'integrations', label: 'Integrations & Webhooks', hint: 'Slack, Discord, GitHub, Linear', href: `/projects/${encodedProjectId}/integrations`, icon: Webhook, keywords: 'webhooks slack discord github linear' },
+            { id: 'project-settings', label: 'Project Settings', hint: 'Domain, keys, archive & danger zone', href: `/projects/${encodedProjectId}/settings`, icon: SlidersHorizontal, keywords: 'project settings domain key delete' },
           ]
         : []),
       { id: 'new-project', label: 'Create New Project', hint: 'Add another product or app', href: '/projects/new', icon: Plus, keywords: 'new create project' },
       { id: 'billing', label: 'Billing & Plan', hint: 'Flat-rate Free / Pro plans', href: '/billing', icon: CreditCard, keywords: 'billing plan upgrade pricing' },
       { id: 'settings', label: 'Account Settings', hint: 'Notifications & security', href: '/settings', icon: Settings, keywords: 'settings account preferences' },
-      ...projects.map((p) => ({
+      ...liveProjects.map((p) => ({
         id: `project-${p.id}`,
         label: `Switch to ${p.name}`,
         hint: 'Open project workspace',
-        href: `/projects/${p.id}`,
+        href: `/projects/${encodeURIComponent(p.id)}`,
         icon: House,
         keywords: `project switch ${p.name.toLowerCase()}`,
       })),
     ]
     return base
-  }, [projectId, projects])
+  }, [encodedProjectId, liveProjects])
 
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -125,28 +179,16 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 px-4 pt-[14vh]"
+      className="fixed inset-0 z-[70] flex items-start justify-center bg-black/50 px-4 pt-[12vh] backdrop-blur-[1px]"
       onClick={() => setOpen(false)}
       role="dialog"
       aria-modal="true"
       aria-label="Command palette"
     >
       <div
-        className="v3-os-window w-full max-w-lg overflow-hidden"
+        className="w-full max-w-lg overflow-hidden border border-border bg-popover text-popover-foreground shadow-[var(--shadow-float)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="v3-os-titlebar">
-          <span>COMMAND_PALETTE // FB.DEV</span>
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            className="inline-flex h-5 w-5 items-center justify-center border border-[#F386A1]/70 text-[#F386A1] hover:bg-[#F386A1] hover:text-ink"
-            aria-label="Close"
-          >
-            <X className="h-3 w-3" />
-          </button>
-        </div>
-
         <div className="flex items-center gap-2.5 border-b border-border px-3.5 py-3">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
           <input
@@ -166,12 +208,20 @@ export function CommandPalette({
                 runCommand(filtered[selectedIndex])
               }
             }}
-            placeholder="Jump to Signals, Remote MCP Hub, Inbox, or a project..."
-            className="w-full bg-transparent font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground"
+            placeholder="Jump to Signals, Form Studio, Remote MCP Hub, Inbox..."
+            className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-surface-raised hover:text-foreground"
+            aria-label="Close command palette"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
 
-        <div className="max-h-80 overflow-y-auto divide-y divide-border/20 p-1">
+        <div className="max-h-80 overflow-y-auto divide-y divide-border/50 p-1">
           {filtered.length === 0 ? (
             <p className="px-3 py-6 text-center font-mono text-xs text-muted-foreground">No matching commands.</p>
           ) : (
@@ -185,13 +235,13 @@ export function CommandPalette({
                   onMouseEnter={() => setSelectedIndex(idx)}
                   onClick={() => runCommand(item)}
                   className={`flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors ${
-                    active ? 'bg-flamingo text-ink' : 'text-muted-foreground hover:bg-surface-raised'
+                    active ? 'bg-lapis-soft text-lapis' : 'text-muted-foreground hover:bg-surface-raised'
                   }`}
                 >
-                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-ink' : ''}`} />
+                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-lapis' : 'text-muted-foreground'}`} />
                   <div className="min-w-0 flex-1">
-                    <p className={`truncate text-sm font-semibold ${active ? 'text-ink' : 'text-foreground'}`}>{item.label}</p>
-                    <p className={`truncate font-mono text-[11px] ${active ? 'text-ink/80' : 'text-muted-foreground'}`}>{item.hint}</p>
+                    <p className={`truncate text-sm font-medium ${active ? 'text-lapis' : 'text-foreground'}`}>{item.label}</p>
+                    <p className="truncate text-xs text-muted-foreground">{item.hint}</p>
                   </div>
                 </button>
               )
@@ -200,7 +250,7 @@ export function CommandPalette({
         </div>
 
         <div className="flex items-center justify-between border-t border-border bg-surface-raised px-3.5 py-2 font-mono text-[11px] text-muted-foreground">
-          <span>[↑↓] navigate · [↵] open · [esc] close</span>
+          <span>↑↓ navigate · ↵ open · esc close</span>
           <span className="font-semibold text-foreground">⌘K</span>
         </div>
       </div>

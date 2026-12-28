@@ -22,28 +22,31 @@ export {
 export async function findSignalsForExternalIssue(
   admin: SupabaseClient,
   issue: ParsedClosedIssue,
+  projectId?: string,
 ): Promise<FeedbackSignal[]> {
   const seen = new Map<string, FeedbackSignal>()
 
   if (issue.issueId) {
-    const { data } = await admin
+    let query = admin
       .from('feedback_signals')
       .select('*')
       .eq('external_issue_provider', issue.provider)
       .eq('external_issue_id', issue.issueId)
-      .limit(20)
+    if (projectId) query = query.eq('project_id', projectId)
+    const { data } = await query.limit(20)
     for (const row of (data || []) as FeedbackSignal[]) {
       seen.set(row.id, row)
     }
   }
 
   if (issue.issueUrl) {
-    const { data } = await admin
+    let query = admin
       .from('feedback_signals')
       .select('*')
       .eq('external_issue_provider', issue.provider)
       .eq('external_issue_url', issue.issueUrl)
-      .limit(20)
+    if (projectId) query = query.eq('project_id', projectId)
+    const { data } = await query.limit(20)
     for (const row of (data || []) as FeedbackSignal[]) {
       seen.set(row.id, row)
     }
@@ -143,20 +146,27 @@ export async function closeFeedbackLoop(input: {
 
   let draftedReleaseNoteId: string | null = null
   if (input.draftReleaseNote) {
-    const { data: draft } = await input.admin
+    const safeTitle = `Shipped: ${signalTitle}`.trim().slice(0, 120)
+    const safeSummary = (summary || `Shipped ${signalTitle}`).trim().slice(0, 280)
+    const { data: draft, error: draftErr } = await input.admin
       .from('product_updates')
       .insert({
         project_id: input.project.id,
-        title: `Shipped: ${signalTitle}`.slice(0, 140),
-        body: summary.slice(0, 4000),
+        title: safeTitle,
+        summary: safeSummary,
+        highlights: [],
         status: 'draft',
-        is_visible: true,
+        is_enabled: true,
         ctas: [],
+        created_by: input.actorUserId || input.project.owner_user_id,
         created_at: now,
         updated_at: now,
       })
       .select('id')
       .maybeSingle()
+    if (draftErr) {
+      console.error('[closed-loop] Failed to draft release note:', draftErr.message)
+    }
     draftedReleaseNoteId = draft?.id || null
   }
 

@@ -26,15 +26,21 @@ export function UpdatesOnboarding({
   modules,
   embedState,
   onRefresh,
+  onDraftNow,
 }: {
   projectId: string;
   projectKey: string;
   modules: ModuleState;
   embedState: EmbedState;
   onRefresh: () => Promise<void>;
+  onDraftNow?: () => void;
 }) {
   const router = useRouter();
-  const [choice, setChoice] = React.useState<Choice>("updates");
+  // Default to "both" whenever feedback collection is already enabled so turning on
+  // release notes never silently disables the user's live feedback widget.
+  const [choice, setChoice] = React.useState<Choice>(
+    modules.feedback ? "both" : "updates",
+  );
   const [method, setMethod] = React.useState<Method>("AI assistant");
   const [saving, setSaving] = React.useState(false);
   const [polling, setPolling] = React.useState(false);
@@ -234,6 +240,11 @@ export function UpdatesOnboarding({
                   <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                 </Link>
               </Button>
+              {onDraftNow ? (
+                <Button variant="ghost" onClick={onDraftNow}>
+                  Draft first release note now
+                </Button>
+              ) : null}
             </div>
           </div>
 

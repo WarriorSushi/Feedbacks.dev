@@ -69,6 +69,17 @@ export function ConsoleContextRail({
 
   React.useEffect(() => subscribeConsoleTriageSelection(setTriageSelection), [])
   React.useEffect(() => subscribeConsoleFormSelection(setFormSelection), [])
+  React.useEffect(() => {
+    if (!open) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose])
 
   const mcpUrl = `${appOrigin}/api/mcp`
   const pid = projectId ? encodeURIComponent(projectId) : null
@@ -103,8 +114,8 @@ export function ConsoleContextRail({
         title: selectedTemplate ? `Template: ${selectedTemplate.name}` : 'Design with your AI agent',
         summary: 'Pick a curated template below or copy a scoped MCP prompt so your coding agent applies this exact form remotely.',
         promptTitle: 'AI MCP Form Prompt',
-        copyLabel: 'Copy AI MCP Form Prompt',
-        promptCode: `Connect to feedbacks.dev MCP (${mcpUrl}).\nCall configure_feedback_form for "${formSelection?.projectName || safeName}" with:\n- template_id: "${selectedTemplate?.id || 'saas-bug-reporter'}"\n- style_preset: "${stylePreset}"\n- header_art: "${headerArt}"\n- custom_fields: ${fieldList}\nKeep the installed embed script unchanged.`,
+        copyLabel: 'Copy MCP prompt',
+        promptCode: `Connect to feedbacks.dev MCP (${mcpUrl}).\nCall configure_feedback_form for "${formSelection?.projectName || safeName}" with:\n- template_id: "${selectedTemplate?.id || 'bug-flight-recorder'}"\n- style_preset: "${stylePreset}"\n- header_art: "${headerArt}"\n- custom_fields: ${fieldList}\nKeep the installed embed script unchanged.`,
         links: [
           { label: 'Install & SDK snippets', href: installHref, icon: Code2 },
           { label: 'Test live submission', href: verifyHref, icon: Sparkles },
@@ -159,10 +170,10 @@ export function ConsoleContextRail({
         ? `claude mcp add --transport http feedbacks \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer fb_live_YOUR_KEY"`
         : mcpClient === 'cursor'
           ? `{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer fb_live_YOUR_KEY" }\n    }\n  }\n}`
-          : `// Antigravity MCP Server\nURL: ${mcpUrl}\nHeader: Authorization: Bearer fb_live_YOUR_KEY\nTools: 23 Streamable HTTP tools`
+          : `{\n  "mcpServers": {\n    "feedbacks": {\n      "serverUrl": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer fb_live_YOUR_KEY" }\n    }\n  }\n}`
 
       return {
-        eyebrow: 'REMOTE MCP · 23 TOOLS',
+        eyebrow: 'REMOTE MCP · 28 TOOLS',
         title: 'Quick Client Config',
         summary: 'Every scoped key is SHA-256 hashed at rest and supports least-privilege presets for chatbots, coding agents, and analytics.',
         promptTitle: `${mcpClient.toUpperCase()} Config`,
@@ -210,7 +221,7 @@ export function ConsoleContextRail({
       promptCode: `claude mcp add --transport http feedbacks \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer fb_live_YOUR_KEY"`,
       links: [
         { label: 'Install & Mobile SDKs', href: installHref, icon: Code2 },
-        { label: 'MCP Hub (23 tools)', href: apiHref, icon: KeyRound },
+        { label: 'MCP Hub (28 tools)', href: apiHref, icon: KeyRound },
         { label: 'llms.txt', href: '/llms.txt', icon: FileCode2, external: true },
         { label: 'Docs', href: 'https://www.feedbacks.dev/docs', icon: BookOpen, external: true },
       ],
@@ -395,7 +406,7 @@ export function ConsoleContextRail({
               className="inline-flex h-6 shrink-0 items-center gap-1 border border-white/15 bg-white/10 px-2 text-[11px] font-medium text-white transition-colors hover:border-flamingo hover:bg-flamingo hover:text-black"
             >
               {copied ? <Check className="h-3 w-3 text-live" /> : <Copy className="h-3 w-3" />}
-              {copied ? 'Copied' : context.copyLabel ? 'Copy' : 'Copy'}
+              {copied ? 'Copied' : context.copyLabel || 'Copy'}
             </button>
           </div>
           {pathname.includes('/api') ? (
@@ -420,18 +431,6 @@ export function ConsoleContextRail({
           <pre className="max-h-[220px] overflow-auto p-3.5 font-mono text-[11px] leading-[1.6] text-surface-code-foreground whitespace-pre-wrap break-words">
             {context.promptCode}
           </pre>
-          {isFormPage ? (
-            <div className="border-t border-white/10 bg-[#1a1a1c] p-2.5">
-              <button
-                type="button"
-                onClick={() => void handleCopy()}
-                className="flex h-8 w-full items-center justify-center gap-1.5 border border-flamingo/60 bg-flamingo/15 px-3 font-mono text-[11px] font-semibold text-white transition-colors hover:bg-flamingo hover:text-black"
-              >
-                {copied ? <Check className="h-3.5 w-3.5 text-live" /> : <Copy className="h-3.5 w-3.5" />}
-                {copied ? 'Copied MCP Form Prompt' : 'Copy AI MCP Form Prompt'}
-              </button>
-            </div>
-          ) : null}
         </div>
 
         {/* Contextual Quick Links */}
@@ -484,7 +483,7 @@ export function ConsoleContextRail({
         <p className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-live" />
-            MCP 23 tools live
+            MCP 28 tools live
           </span>
           <span>&lt;20KB widget</span>
         </p>
@@ -508,7 +507,7 @@ export function ConsoleContextRail({
       {open ? (
         <div className="min-[1536px]:hidden">
           <div
-            className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm"
             onClick={onClose}
             aria-hidden="true"
           />
@@ -516,7 +515,7 @@ export function ConsoleContextRail({
             role="dialog"
             aria-modal="true"
             aria-label="Context sidebar"
-            className="fixed inset-y-0 right-0 z-50 w-[316px] max-w-[90vw] border-l border-border bg-surface-sidebar shadow-[var(--shadow-float)]"
+            className="fixed inset-y-0 right-0 z-[65] w-[316px] max-w-[90vw] border-l border-border bg-surface-sidebar shadow-[var(--shadow-float)]"
           >
             {railBody}
           </aside>

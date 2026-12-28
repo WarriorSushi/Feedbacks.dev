@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { createServerClient } from '@supabase/ssr'
 import { createClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
@@ -26,6 +27,18 @@ export async function createServerSupabase() {
     }
   )
 }
+
+/**
+ * Request-memoized authenticated user lookup for Server Components so layouts
+ * and nested pages never pay for duplicate Supabase Auth round-trips.
+ */
+export const getRequestUser = cache(async () => {
+  const supabase = await createServerSupabase()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  return user
+})
 
 export async function createAdminSupabase() {
   return createClient(

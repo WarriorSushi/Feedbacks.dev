@@ -893,7 +893,7 @@ export function ProductUpdatesTab({
   if (!modules || !embedStatus || !settings) return null;
   if (
     !settings.enabled ||
-    (updates.length === 0 && embedStatus.state !== "connected")
+    (view !== "composer" && updates.length === 0 && embedStatus.state !== "connected")
   ) {
     return (
       <UpdatesOnboarding
@@ -902,6 +902,11 @@ export function ProductUpdatesTab({
         modules={modules}
         embedState={embedStatus.state}
         onRefresh={load}
+        onDraftNow={
+          settings.enabled
+            ? () => router.push(`/projects/${projectId}/release-notes/new`)
+            : undefined
+        }
       />
     );
   }

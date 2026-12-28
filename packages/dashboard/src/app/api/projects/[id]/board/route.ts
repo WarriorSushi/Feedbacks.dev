@@ -300,7 +300,8 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
       if (error) {
         if (!isTypedBoardColumnError(error.message)) {
-          return NextResponse.json({ error: error.message }, { status: 500 })
+          console.error('[board] Failed to update board settings:', error.message)
+          return NextResponse.json({ error: 'Failed to update board settings' }, { status: 500 })
         }
 
         const { error: legacyError } = await admin
@@ -309,7 +310,8 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
           .eq('id', boardId)
 
         if (legacyError) {
-          return NextResponse.json({ error: legacyError.message }, { status: 500 })
+          console.error('[board] Failed to update legacy board settings:', legacyError.message)
+          return NextResponse.json({ error: 'Failed to update board settings' }, { status: 500 })
         }
       }
     } else {
@@ -321,7 +323,8 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
       if (error || !data) {
         if (!isTypedBoardColumnError(error?.message)) {
-          return NextResponse.json({ error: error?.message || 'Failed to create board settings' }, { status: 500 })
+          console.error('[board] Failed to create board settings:', error?.message)
+          return NextResponse.json({ error: 'Failed to create board settings' }, { status: 500 })
         }
 
         const legacyInsert = await admin
@@ -331,7 +334,8 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
           .single()
 
         if (legacyInsert.error || !legacyInsert.data) {
-          return NextResponse.json({ error: legacyInsert.error?.message || 'Failed to create board settings' }, { status: 500 })
+          console.error('[board] Failed to create legacy board settings:', legacyInsert.error?.message)
+          return NextResponse.json({ error: 'Failed to create board settings' }, { status: 500 })
         }
 
         boardId = legacyInsert.data.id

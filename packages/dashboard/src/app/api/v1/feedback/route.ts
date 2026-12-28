@@ -19,8 +19,18 @@ import { insertFeedbackWithAtomicQuota } from '@/lib/atomic-quota-writes'
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-API-Key, Idempotency-Key',
+  'Access-Control-Allow-Headers': 'Content-Type, X-API-Key, Authorization, Idempotency-Key',
   'Access-Control-Expose-Headers': 'Idempotency-Replayed, Retry-After',
+}
+
+function escapeIlike(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`)
+}
+
+function parsePositiveInt(value: string | null, fallback: number): number {
+  if (!value) return fallback
+  const parsed = Number.parseInt(value, 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
 }
 
 const VALID_TYPES: FeedbackType[] = ['bug', 'idea', 'praise', 'question']
@@ -77,7 +87,7 @@ export async function POST(request: NextRequest) {
 
     const auth = await authenticateApiKey(request, 'feedback:write')
     if (!auth) return jsonError('Invalid or missing API key', 401)
-    const scopedRate = await checkRateLimit(request, 'v1-feedback-project', 60, 1, auth.project.id)
+    const scopedRate = await checkRateLimit(request, 'v1-feedback-project', auth.rateLimitPerMin, 1, auth.project.id)
     if (!scopedRate.allowed) return apiV1Error('Project request limit reached. Try again in a minute.', 429, { ...CORS_HEADERS, 'Retry-After': '60' })
 
     const bodyResult = await readJsonBody<CreateFeedbackBody>(request)
@@ -211,6 +221,7 @@ export async function POST(request: NextRequest) {
       priority,
       status: 'new' as const,
       tags,
+      vote_count: 0,
       screenshot_url: null,
       attachments: null,
       metadata: { ...metadata, source: 'api' },
@@ -262,21 +273,24 @@ export async function POST(request: NextRequest) {
       return jsonError('Failed to save feedback', 500)
     }
 
-    // Queue webhook delivery so retries survive the request lifecycle.
+    // Queue and deliver webhooks inside after() so Vercel serverless completes them reliably.
     if (project.webhooks) {
-      enqueueWebhookJobs(
-        project.webhooks,
-        feedbackRow,
-        { id: project.id, name: project.name },
-        'feedback.new',
-        entitlement.summary.entitlements.webhookEndpointLimit,
-      )
-        .then((jobIds) => {
+      after(async () => {
+        try {
+          const jobIds = await enqueueWebhookJobs(
+            project.webhooks!,
+            feedbackRow,
+            { id: project.id, name: project.name },
+            'feedback.new',
+            entitlement.summary.entitlements.webhookEndpointLimit,
+          )
           if (jobIds.length > 0) {
-            void processWebhookJobs({ jobIds, limit: jobIds.length })
+            await processWebhookJobs({ jobIds, limit: jobIds.length })
           }
-        })
-        .catch(() => {})
+        } catch {
+          // Delivery failures are logged in webhook_deliveries
+        }
+      })
     }
 
     after(() => notifyProjectOwnerOfNewFeedback(
@@ -311,6 +325,8 @@ export async function GET(request: NextRequest) {
   try {
     const auth = await authenticateApiKey(request, 'feedback:read')
     if (!auth) return jsonError('Invalid or missing API key', 401)
+    const scopedRate = await checkRateLimit(request, 'v1-feedback-read', auth.rateLimitPerMin, 1, auth.project.id)
+    if (!scopedRate.allowed) return apiV1Error('Project request limit reached. Try again in a minute.', 429, { ...CORS_HEADERS, 'Retry-After': '60' })
 
     const { project } = auth
     const feature = await assertFeatureAccess(project.owner_user_id, 'apiAccess')
@@ -318,8 +334,8 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
 
     const legacyPageValue = searchParams.get('page')
-    const page = Math.max(1, parseInt(legacyPageValue ?? '1'))
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') ?? '20')))
+    const page = parsePositiveInt(legacyPageValue, 1)
+    const limit = Math.min(100, parsePositiveInt(searchParams.get('limit'), 20))
     const offset = (page - 1) * limit
     const cursorValue = searchParams.get('cursor')
     const cursor = decodeFeedbackCursor(cursorValue)
@@ -329,6 +345,7 @@ export async function GET(request: NextRequest) {
     const type = searchParams.get('type') as FeedbackType | null
     const agentName = searchParams.get('agent_name')
     const search = searchParams.get('search')?.slice(0, 200) ?? null
+    const includeArchived = searchParams.get('include_archived') === 'true'
 
     const admin = await createAdminSupabase()
     const summary = await getBillingSummaryForUser(project.owner_user_id)
@@ -340,10 +357,11 @@ export async function GET(request: NextRequest) {
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
 
+    if (!includeArchived) query = query.eq('is_archived', false)
     if (status && VALID_STATUSES.includes(status)) query = query.eq('status', status)
     if (type && VALID_TYPES.includes(type)) query = query.eq('type', type)
     if (agentName) query = query.eq('agent_name', agentName)
-    if (search) query = query.ilike('message', `%${search}%`)
+    if (search) query = query.ilike('message', `%${escapeIlike(search)}%`)
     if (historyCutoff) query = query.gte('created_at', historyCutoff)
     if (cursor) query = query.or(feedbackCursorFilter(cursor))
 

@@ -180,19 +180,40 @@ export function WidgetPreviewSurface({
     `
     host.appendChild(content)
 
+    const applySelectorToElement = (el: HTMLElement, selector: string) => {
+      const trimmed = selector.trim()
+      if (trimmed.startsWith('#')) {
+        el.id = trimmed.slice(1)
+      } else if (trimmed.startsWith('.')) {
+        el.classList.add(trimmed.slice(1))
+      } else if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+        const inner = trimmed.slice(1, -1)
+        const eqIdx = inner.indexOf('=')
+        if (eqIdx === -1) {
+          el.setAttribute(inner, '')
+        } else {
+          const attrName = inner.slice(0, eqIdx).trim()
+          const attrVal = inner.slice(eqIdx + 1).trim().replace(/^['"]|['"]$/g, '')
+          if (attrName) el.setAttribute(attrName, attrVal)
+        }
+      } else if (trimmed) {
+        el.id = trimmed
+      }
+    }
+
     if (runtimeConfig.embedMode === 'inline' && runtimeConfig.target) {
       const mount = document.createElement('div')
-      mount.id = runtimeConfig.target.replace(/^#/, '')
       mount.className = 'mt-6'
+      applySelectorToElement(mount, runtimeConfig.target)
       host.appendChild(mount)
     }
 
     if (runtimeConfig.embedMode === 'trigger' && runtimeConfig.target) {
       const trigger = document.createElement('button')
-      trigger.id = runtimeConfig.target.replace(/^#/, '')
       trigger.type = 'button'
       trigger.textContent = runtimeConfig.buttonText || 'Feedback'
       trigger.className = 'mt-6 inline-flex items-center rounded-full border border-border bg-background px-4 py-2 text-sm font-medium shadow-sm transition hover:bg-accent'
+      applySelectorToElement(trigger, runtimeConfig.target)
       host.appendChild(trigger)
     }
 

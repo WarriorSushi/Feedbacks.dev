@@ -59,7 +59,12 @@ function scrubSecrets(msg: string): string {
 }
 
 function isWidgetEndpoint(url: string): boolean {
-  return url.includes('/api/feedback') || url.includes('/api/widget');
+  try {
+    const pathname = new URL(url, window.location.href).pathname;
+    return pathname === '/api/feedback' || pathname.startsWith('/api/widget/');
+  } catch {
+    return url.includes('/api/feedback') || url.includes('/api/widget/');
+  }
 }
 
 export function installFlightRecorder(appVersion?: string): void {
@@ -87,11 +92,18 @@ export function installFlightRecorder(appVersion?: string): void {
     pushRing(state.breadcrumbs, { type: 'navigation', label: path, timestamp: nowIso() }, MAX_BREADCRUMBS);
   };
 
-  // 1) Console error hook (non-intrusive, secret-scrubbed)
+  // 1) Console error hook (non-intrusive, secret-scrubbed, circular-safe)
   const origError = console.error;
   console.error = (...args: unknown[]) => {
     try {
-      pushErr('error', args.map((a) => (a instanceof Error ? a.message : typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
+      const msg = args
+        .map((a) => {
+          if (a instanceof Error) return a.message;
+          if (typeof a === 'string') return a;
+          try { return JSON.stringify(a); } catch { return String(a); }
+        })
+        .join(' ');
+      pushErr('error', msg);
     } catch { /* ignore */ }
     return origError.apply(console, args);
   };
@@ -159,7 +171,7 @@ export function installFlightRecorder(appVersion?: string): void {
 
   document.addEventListener('click', (e: MouseEvent) => {
     const t = e.target as HTMLElement | null;
-    if (!t || t.closest('.fb-overlay,.fb-launcher')) return;
+    if (!t || t.closest('.fb-overlay,.fb-launcher,.fb-inline,.fb-update-overlay')) return;
     const el = t.closest('button,a,[role="button"]') as HTMLElement | null;
     const label = el && (el.getAttribute('aria-label') || el.textContent || el.tagName).replace(/\s+/g, ' ').trim().slice(0, 80);
     if (el && label) pushRing(state.breadcrumbs, { type: 'click', label: `${el.tagName.toLowerCase()}: ${label}`, timestamp: nowIso() }, MAX_BREADCRUMBS);

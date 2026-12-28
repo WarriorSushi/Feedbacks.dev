@@ -1,13 +1,38 @@
-# feedbacks.dev MCP Server
+# @feedbacks/mcp-server
 
-Connect MCP-compatible coding agents to the hosted feedbacks.dev REST API.
+MCP server for [feedbacks.dev](https://feedbacks.dev) - let AI coding agents and support chatbots triage feedback, inspect MRR-ranked signals, pull Flight-Recorder telemetry fix specs, customize forms, and close the loop with release notes.
 
-The server uses a project API key and never connects directly to Supabase. Project API keys belong only in trusted agent, CLI, or backend configuration.
+## Recommended: Zero-Install Hosted Remote MCP
+
+Most modern MCP clients (Claude Code, Cursor, VS Code, Windsurf, Antigravity, ChatGPT, Claude.ai) support Streamable HTTP directly with zero local installation:
 
 ```bash
-npm exec --yes \
-  --package=https://app.feedbacks.dev/mcp/feedbacks-mcp-server-1.0.0.tgz \
-  -- feedbacks-mcp --api-key fb_live_your_key
+claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp \
+  --header "Authorization: Bearer fb_live_YOUR_SCOPED_KEY"
 ```
 
-See [the full MCP setup guide](https://github.com/WarriorSushi/feedbacks.dev-2026/blob/main/docs/MCP.md) for Claude Code, Cursor, and generic stdio client configuration.
+See [docs/MCP.md](../../docs/MCP.md) for Cursor, VS Code, Windsurf, Codex, and Antigravity configs.
+
+## Local Stdio Bridge (Legacy Clients)
+
+Always pass `FEEDBACKS_API_KEY` through `env` rather than `--api-key` CLI arguments so secrets stay out of shell history and `ps` listings:
+
+```json
+{
+  "mcpServers": {
+    "feedbacks": {
+      "type": "stdio",
+      "command": "npm",
+      "args": ["exec", "--yes", "--package=https://app.feedbacks.dev/mcp/feedbacks-mcp-server-1.0.0.tgz", "--", "feedbacks-mcp"],
+      "env": {
+        "FEEDBACKS_API_KEY": "fb_live_YOUR_SCOPED_KEY",
+        "FEEDBACKS_API_URL": "https://app.feedbacks.dev"
+      }
+    }
+  }
+}
+```
+
+## Capabilities
+
+Exposes all **28 Remote MCP tools** (plus local `list_projects`, `verify_widget_install`, `submit_test_feedback`, `submit_feedback`, `update_feedback_status`, and `get_project_stats`).

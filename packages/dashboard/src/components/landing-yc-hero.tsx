@@ -394,7 +394,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
                   <WindowChrome />
                 </div>
                 <div className="space-y-3 p-3.5 font-mono text-xs">
-                  <p className="font-semibold text-ink">19.9KB GZIP · 23 MCP TOOLS</p>
+                  <p className="font-semibold text-ink">18.9KB GZIP · 28 MCP TOOLS</p>
                   <button
                     type="button"
                     onClick={() => void copyText('cli', 'npx feedbacks init')}

@@ -49,6 +49,25 @@ function buildContentSecurityPolicy(nonce: string): string {
   return directives.join('; ')
 }
 
+const SAFE_REQUEST_ID_RE = /^[A-Za-z0-9._-]{8,128}$/
+
+function resolveRequestId(request: NextRequest): string {
+  const candidate = request.headers.get('x-request-id')?.trim()
+  return candidate && SAFE_REQUEST_ID_RE.test(candidate) ? candidate : crypto.randomUUID()
+}
+
+function redirectWithCookies(url: URL, status: 302 | 307 | 308, sourceResponse: NextResponse): NextResponse {
+  const redirect = NextResponse.redirect(url, status)
+  for (const cookie of sourceResponse.cookies.getAll()) {
+    redirect.cookies.set(cookie)
+  }
+  return redirect
+}
+
+function hasSupabaseAuthCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some((cookie) => cookie.name.startsWith('sb-') && cookie.name.includes('auth-token'))
+}
+
 export async function middleware(request: NextRequest) {
   if (
     request.nextUrl.pathname.startsWith('/api/')
@@ -67,9 +86,12 @@ export async function middleware(request: NextRequest) {
   }
 
   if (request.nextUrl.pathname.startsWith('/api/')) {
+    const requestId = resolveRequestId(request)
     const requestHeaders = new Headers(request.headers)
-    requestHeaders.set('x-request-id', request.headers.get('x-request-id') || crypto.randomUUID())
-    return NextResponse.next({ request: { headers: requestHeaders } })
+    requestHeaders.set('x-request-id', requestId)
+    const apiResponse = NextResponse.next({ request: { headers: requestHeaders } })
+    apiResponse.headers.set('x-request-id', requestId)
+    return apiResponse
   }
 
   const earlyCanonicalRedirect = getCanonicalHostRedirect(request.nextUrl)
@@ -84,7 +106,7 @@ export async function middleware(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers)
   const nonce = createNonce()
-  const requestId = request.headers.get('x-request-id') || crypto.randomUUID()
+  const requestId = resolveRequestId(request)
   const contentSecurityPolicy = buildContentSecurityPolicy(nonce)
   requestHeaders.set('x-pathname', request.nextUrl.pathname)
   requestHeaders.set('x-nonce', nonce)
@@ -99,56 +121,67 @@ export async function middleware(request: NextRequest) {
   supabaseResponse.headers.set('Content-Security-Policy', contentSecurityPolicy)
   supabaseResponse.headers.set('x-request-id', requestId)
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll()
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value)
-          )
-          supabaseResponse = NextResponse.next({
-            request: {
-              headers: requestHeaders,
-            },
-          })
-          supabaseResponse.headers.set('Content-Security-Policy', contentSecurityPolicy)
-          supabaseResponse.headers.set('x-request-id', requestId)
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          )
-        },
-      },
-    }
-  )
+  const protectedPath = isProtectedAppPath(request.nextUrl.pathname)
+  const needsSessionCheck =
+    protectedPath ||
+    request.nextUrl.pathname === '/auth' ||
+    (request.nextUrl.hostname === new URL(getAppOrigin()).hostname && request.nextUrl.pathname === '/') ||
+    hasSupabaseAuthCookie(request)
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  let user: unknown = null
+  if (needsSessionCheck) {
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll()
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value }) =>
+              request.cookies.set(name, value)
+            )
+            supabaseResponse = NextResponse.next({
+              request: {
+                headers: requestHeaders,
+              },
+            })
+            supabaseResponse.headers.set('Content-Security-Policy', contentSecurityPolicy)
+            supabaseResponse.headers.set('x-request-id', requestId)
+            cookiesToSet.forEach(({ name, value, options }) =>
+              supabaseResponse.cookies.set(name, value, options)
+            )
+          },
+        },
+      }
+    )
+
+    const {
+      data: { user: fetchedUser },
+    } = await supabase.auth.getUser()
+    user = fetchedUser
+  }
 
   const canonicalRedirect = getCanonicalHostRedirect(request.nextUrl, Boolean(user))
   if (canonicalRedirect) {
     const isSessionDependentAppRoot = request.nextUrl.hostname === new URL(getAppOrigin()).hostname
       && request.nextUrl.pathname === '/'
-    return NextResponse.redirect(canonicalRedirect, isSessionDependentAppRoot ? 307 : 308)
+    return redirectWithCookies(canonicalRedirect, isSessionDependentAppRoot ? 307 : 308, supabaseResponse)
   }
 
-  if (isProtectedAppPath(request.nextUrl.pathname) && !user) {
+  if (protectedPath && !user) {
     const url = new URL('/auth', getAppOrigin())
     url.pathname = '/auth'
     url.searchParams.set('redirect', `${request.nextUrl.pathname}${request.nextUrl.search}`)
-    return NextResponse.redirect(url)
+    return redirectWithCookies(url, 302, supabaseResponse)
   }
 
   // Redirect logged-in users away from auth page
   if (request.nextUrl.pathname === '/auth' && user) {
     const url = new URL('/dashboard', getAppOrigin())
     url.pathname = '/dashboard'
-    return NextResponse.redirect(url)
+    return redirectWithCookies(url, 302, supabaseResponse)
   }
 
   return supabaseResponse
@@ -156,6 +189,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|cdn/|widget/).*)',
+    '/((?!_next/static|_next/image|favicon.ico|cdn/|widget/|mcp/|.*\\.(?:svg|png|jpg|jpeg|webp|gif|ico|txt|xml|woff2?)$).*)',
   ],
 }

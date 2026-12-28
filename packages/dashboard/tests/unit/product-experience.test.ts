@@ -208,7 +208,7 @@ test('navigation gives product updates user context instead of an ambiguous rele
 
   assert.match(sidebar, /label: 'Changelog'/)
   assert.match(projectHome, /Product updates/)
-  assert.match(updatesOnboarding, /useState<Choice>\(["']updates["']\)/)
+  assert.match(updatesOnboarding, /useState<Choice>\(\s*modules\.feedback \? ["']both["'] : ["']updates["']/)
   assert.doesNotMatch(updatesOnboarding, /localStorage/)
   assert.doesNotMatch(sidebar, /label: 'Release notes'/)
 })
@@ -353,7 +353,7 @@ test('sidebar exposes dashboard, signals, inbox, and selected-project destinatio
   assert.match(sidebar, /label: 'AI Signals', icon: Sparkles/)
   assert.match(sidebar, /label: 'Inbox', icon: Inbox/)
   assert.match(sidebar, /label: 'Project settings', icon: LayoutDashboard/)
-  assert.match(sidebar, /projectTab: 'home'/)
+  assert.match(sidebar, /label: 'Project settings', icon: LayoutDashboard, tourId: 'nav-project-overview', projectTab: 'settings'/)
   assert.match(sidebar, /projectTab === 'home'/)
   assert.match(sidebar, /label: 'Core'/)
   assert.match(sidebar, /label: 'Collect & Ship'/)

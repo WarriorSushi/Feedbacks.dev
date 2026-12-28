@@ -1,12 +1,12 @@
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import { cookies } from 'next/headers'
-import { createServerSupabase } from '@/lib/supabase-server'
+import { createServerSupabase, getRequestUser } from '@/lib/supabase-server'
 import { Sidebar } from '@/components/sidebar'
 import { ProductTour } from '@/components/product-tour'
 import { CURRENT_PROJECT_COOKIE } from '@/lib/project-selection'
 import { deriveEarlyAdopterStatus, getEarlyAdopterMembershipForUser, isEarlyAdopterFeedbackOpen, isEarlyAdopterProgrammeActive } from '@/lib/early-adopter'
-import { ProActivationCelebration } from '@/components/pro-activation-celebration'
+import { ProActivationCelebrationHost } from '@/components/pro-activation-celebration-host'
 import { getProActivationKey, hasActivePro } from '@/lib/pro-activation'
 import { FeedbacksWidgetScript } from '@/components/feedbacks-widget-script'
 import { CommandPalette } from '@/components/command-palette'
@@ -20,10 +20,10 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  const supabase = await createServerSupabase()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const [supabase, user] = await Promise.all([
+    createServerSupabase(),
+    getRequestUser(),
+  ])
 
   if (!user) {
     redirect('/auth')
@@ -31,7 +31,6 @@ export default async function DashboardLayout({
 
   const [
     { data: projects },
-    { data: billingAccount },
     billingSummary,
     { data: userSettings },
     earlyAdopterMembership,
@@ -43,11 +42,6 @@ export default async function DashboardLayout({
       .select('id, name, settings')
       .eq('owner_user_id', user.id)
       .order('created_at', { ascending: false }),
-    supabase
-      .from('billing_accounts')
-      .select('plan_tier, billing_status, complimentary_pro_until, grace_ends_at, current_period_start, last_event_at, updated_at')
-      .eq('user_id', user.id)
-      .maybeSingle(),
     getCurrentUserBillingSummary(),
     supabase
       .from('user_settings')
@@ -59,7 +53,9 @@ export default async function DashboardLayout({
     cookies(),
   ])
 
-  const projectIds = (projects || []).map((project: { id: string }) => project.id)
+  const billingAccount = billingSummary?.account ?? null
+  const projectList = (projects as Array<{ id: string; name: string; settings: { icon?: string } }> | null) || []
+  const projectIds = projectList.map((project) => project.id)
   const { data: boardSettings } = projectIds.length > 0
     ? await supabase
         .from('public_board_settings')
@@ -68,10 +64,10 @@ export default async function DashboardLayout({
         .in('project_id', projectIds)
     : { data: [] }
 
-  // Extract current project ID from URL path
+  // Extract current project ID from URL path (never treat /projects/new as a project ID)
   const pathname = headersList.get('x-pathname') || headersList.get('x-invoke-path') || ''
   const projectMatch = pathname.match(/\/projects\/([^/]+)/)
-  const pathProjectId = projectMatch?.[1]
+  const pathProjectId = projectMatch?.[1] && projectMatch[1] !== 'new' ? projectMatch[1] : undefined
   const storedProjectId = cookieStore.get(CURRENT_PROJECT_COOKIE)?.value
   const currentProjectId = projects?.find((project) => project.id === pathProjectId)?.id
     || projects?.find((project) => project.id === storedProjectId)?.id
@@ -97,8 +93,10 @@ export default async function DashboardLayout({
     effectiveEarlyAdopterMembership
     && ['accepted', 'onboarding'].includes(effectiveEarlyAdopterMembership.status)
   )
+  // Do not interrupt a brand-new 0-project user with a modal tour before they create their first project.
   const shouldOfferStandardOnboarding = Boolean(
     !requiredEarlyAdopterOnboarding
+    && projectList.length > 0
     && !preferences.productTourCompletedAt
     && !preferences.productTourDismissedAt
   )
@@ -111,16 +109,18 @@ export default async function DashboardLayout({
       }
     : null
 
+  const activeProjectId = currentProjectId || projectList[0]?.id
+
   return (
     <div className="dashboard-shell flex h-dvh flex-col overflow-hidden bg-background">
-      <ConsoleAnnouncementBar projectId={currentProjectId || projects?.[0]?.id} />
+      <ConsoleAnnouncementBar projectId={activeProjectId} />
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <Sidebar
           user={{
             email: user.email,
             user_metadata: user.user_metadata as { avatar_url?: string; full_name?: string },
           }}
-          projects={(projects as Array<{ id: string; name: string; settings: { icon?: string } }>) || []}
+          projects={projectList}
           currentProjectId={currentProjectId}
           boardSlugs={boardSlugs}
           billingAccount={billingAccount}
@@ -136,11 +136,11 @@ export default async function DashboardLayout({
           } : null}
         />
         <ConsoleWorkspaceShell
-          projectId={currentProjectId || projects?.[0]?.id}
-          projectName={
-            projects?.find((project) => project.id === (currentProjectId || projects?.[0]?.id))?.name
-          }
-          boardSlug={boardSlugs[currentProjectId || projects?.[0]?.id || '']}
+          projectId={activeProjectId}
+          projectName={projectList.find((project) => project.id === activeProjectId)?.name}
+          boardSlug={activeProjectId ? boardSlugs[activeProjectId] : undefined}
+          projects={projectList.map((p) => ({ id: p.id, name: p.name }))}
+          boardSlugs={boardSlugs}
           appOrigin={publicEnv.NEXT_PUBLIC_APP_ORIGIN}
         >
           {children}
@@ -150,17 +150,17 @@ export default async function DashboardLayout({
       <ProductTour
         initialOpen={requiredEarlyAdopterOnboarding || shouldOfferStandardOnboarding}
         required={requiredEarlyAdopterOnboarding}
-        defaultProjectId={currentProjectId || projects?.[0]?.id}
+        defaultProjectId={activeProjectId}
         initialTutorialProgress={preferences.guidedTutorialProgress}
       />
-      <ProActivationCelebration
+      <ProActivationCelebrationHost
         userId={user.id}
         active={hasActivePro(billingAccount)}
         activationKey={getProActivationKey(billingAccount)}
       />
       <CommandPalette
         currentProjectId={currentProjectId}
-        projects={((projects as Array<{ id: string; name: string }>) || []).map((p) => ({ id: p.id, name: p.name }))}
+        projects={projectList.map((p) => ({ id: p.id, name: p.name }))}
       />
     </div>
   )

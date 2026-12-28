@@ -32,6 +32,7 @@ async function apiRequest(path: string, options: RequestInit = {}): Promise<unkn
   const url = `${API_URL}/api/v1${path}`
   const res = await fetch(url, {
     ...options,
+    signal: AbortSignal.timeout(15_000),
     headers: {
       'Content-Type': 'application/json',
       'X-API-Key': API_KEY!,
@@ -39,16 +40,27 @@ async function apiRequest(path: string, options: RequestInit = {}): Promise<unkn
     },
   })
 
-  const data = await res.json()
+  const rawText = await res.text()
+  let data: Record<string, unknown> = {}
+  try {
+    data = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {}
+  } catch {
+    if (!res.ok) throw new Error(`API error (${res.status}): ${rawText.slice(0, 200) || res.statusText}`)
+    return { raw: rawText }
+  }
   if (!res.ok) {
-    throw new Error(data.error ?? `API error: ${res.status}`)
+    throw new Error(typeof data.error === 'string' ? data.error : `API error: ${res.status}`)
   }
   return data
 }
 
-async function remoteMcpCall(toolName: string, args: Record<string, unknown> = {}): Promise<string> {
+async function remoteMcpCall(
+  toolName: string,
+  args: Record<string, unknown> = {},
+): Promise<{ content: Array<{ type: 'text'; text: string }>; isError?: boolean }> {
   const res = await fetch(`${API_URL}/api/mcp`, {
     method: 'POST',
+    signal: AbortSignal.timeout(20_000),
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${API_KEY!}`,
@@ -60,19 +72,34 @@ async function remoteMcpCall(toolName: string, args: Record<string, unknown> = {
       params: { name: toolName, arguments: args },
     }),
   })
-  const payload = (await res.json()) as {
+  const rawText = await res.text()
+  let payload: {
     result?: { content?: Array<{ text?: string }>; isError?: boolean }
     error?: { message?: string }
+  } = {}
+  try {
+    payload = rawText ? (JSON.parse(rawText) as typeof payload) : {}
+  } catch {
+    return {
+      isError: true,
+      content: [{ type: 'text' as const, text: JSON.stringify({ error: `Remote MCP error (${res.status}): ${rawText.slice(0, 200) || res.statusText}` }) }],
+    }
   }
   if (!res.ok || payload.error) {
-    throw new Error(payload.error?.message ?? `Remote MCP error: ${res.status}`)
+    return {
+      isError: true,
+      content: [{ type: 'text' as const, text: JSON.stringify({ error: payload.error?.message ?? `Remote MCP error: ${res.status}` }) }],
+    }
   }
-  return payload.result?.content?.[0]?.text ?? JSON.stringify(payload.result ?? {}, null, 2)
+  return {
+    isError: Boolean(payload.result?.isError),
+    content: [{ type: 'text' as const, text: payload.result?.content?.[0]?.text ?? JSON.stringify(payload.result ?? {}, null, 2) }],
+  }
 }
 
 const server = new McpServer({
   name: 'feedbacks',
-  version: '2.1.0',
+  version: '2.2.0',
 })
 
 let cachedProjectId: string | null = null
@@ -122,7 +149,7 @@ server.tool(
     let pageCheck: Record<string, unknown> | null = null
     if (params.page_url) {
       try {
-        const response = await fetch(params.page_url)
+        const response = await fetch(params.page_url, { signal: AbortSignal.timeout(10_000) })
         const html = await response.text()
         pageCheck = {
           url: params.page_url,
@@ -256,20 +283,23 @@ server.tool(
 // v2.2 Remote-MCP-backed high-leverage tools (100% synced with /api/mcp)
 server.tool(
   'get_project_overview',
-  'Get project overview, total/unread feedback counts, average rating, and top MRR signals',
+  'Get project overview, exact total/unread feedback counts, average rating, top MRR signals, and recent releases',
   {},
-  async () => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('get_project_overview', {}) }],
-  }),
+  async () => remoteMcpCall('get_project_overview', {}),
+)
+
+server.tool(
+  'get_project_config',
+  'Inspect current remote widget configuration, public board status, and redacted webhook/closed-loop integration status',
+  {},
+  async () => remoteMcpCall('get_project_config', {}),
 )
 
 server.tool(
   'check_known_issues',
   'Check whether a user issue or feature request matches an already-tracked item and return its status and official team replies',
   { query: z.string().min(2), limit: z.number().min(1).max(20).default(5) },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('check_known_issues', params) }],
-  }),
+  async (params) => remoteMcpCall('check_known_issues', params),
 )
 
 server.tool(
@@ -281,9 +311,7 @@ server.tool(
     type: z.enum(['bug', 'idea', 'praise', 'question']).optional(),
     limit: z.number().min(1).max(50).default(15),
   },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('search_public_roadmap', params) }],
-  }),
+  async (params) => remoteMcpCall('search_public_roadmap', params),
 )
 
 server.tool(
@@ -293,9 +321,7 @@ server.tool(
     status: z.enum(['new', 'reviewed', 'planned', 'in_progress', 'closed']).optional(),
     limit: z.number().min(1).max(50).default(20),
   },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('get_public_roadmap', params) }],
-  }),
+  async (params) => remoteMcpCall('get_public_roadmap', params),
 )
 
 server.tool(
@@ -305,6 +331,7 @@ server.tool(
     message: z.string().min(2),
     type: z.enum(['bug', 'idea', 'praise', 'question']).default('idea'),
     priority: z.enum(['low', 'medium', 'high', 'critical']).optional(),
+    rating: z.number().min(1).max(5).optional(),
     email: z.string().optional(),
     url: z.string().optional(),
     agent_name: z.string().optional(),
@@ -321,31 +348,25 @@ server.tool(
       })
       .optional(),
   },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('submit_or_upvote_feedback', params) }],
-  }),
+  async (params) => remoteMcpCall('submit_or_upvote_feedback', params),
 )
 
 server.tool(
   'get_feedback_status',
-  'Look up live triage status, votes, and official team replies by feedback_id or end-user email',
+  'Look up live triage status, votes, linked signal status, and official team replies by feedback_id or end-user email',
   {
     feedback_id: z.string().optional(),
     email: z.string().optional(),
     limit: z.number().min(1).max(20).default(5),
   },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('get_feedback_status', params) }],
-  }),
+  async (params) => remoteMcpCall('get_feedback_status', params),
 )
 
 server.tool(
   'get_feedback_detail',
-  'Fetch complete feedback details including browser telemetry, customer MRR/plan, and team notes',
+  'Fetch complete feedback details including browser telemetry, customer MRR/plan, linked signal, and team notes',
   { feedback_id: z.string().min(1) },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('get_feedback_detail', params) }],
-  }),
+  async (params) => remoteMcpCall('get_feedback_detail', params),
 )
 
 server.tool(
@@ -359,9 +380,28 @@ server.tool(
     note: z.string().optional(),
     is_public_reply: z.boolean().default(false),
   },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('triage_feedback', params) }],
-  }),
+  async (params) => remoteMcpCall('triage_feedback', params),
+)
+
+server.tool(
+  'archive_feedback',
+  'Archive or restore a feedback item, or mark it read/unread',
+  {
+    feedback_id: z.string().min(1),
+    is_archived: z.boolean().optional(),
+    mark_read: z.boolean().optional(),
+  },
+  async (params) => remoteMcpCall('archive_feedback', params),
+)
+
+server.tool(
+  'publish_to_board',
+  'Publish or unpublish a feedback item on the project public voting board',
+  {
+    feedback_id: z.string().min(1),
+    is_public: z.boolean().default(true),
+  },
+  async (params) => remoteMcpCall('publish_to_board', params),
 )
 
 server.tool(
@@ -372,9 +412,7 @@ server.tool(
     status: z.enum(['open', 'planned', 'in_progress', 'shipped', 'closed']).optional(),
     limit: z.number().min(1).max(30).default(10),
   },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('list_top_signals', params) }],
-  }),
+  async (params) => remoteMcpCall('list_top_signals', params),
 )
 
 server.tool(
@@ -387,18 +425,30 @@ server.tool(
     category: z.enum(['bug', 'idea', 'praise', 'question']).optional(),
     priority: z.enum(['low', 'medium', 'high', 'critical']).optional(),
   },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('merge_into_signal', params) }],
-  }),
+  async (params) => remoteMcpCall('merge_into_signal', params),
+)
+
+server.tool(
+  'update_signal',
+  'Update signal status, priority, title, summary, or link a GitHub/Linear external issue',
+  {
+    signal_id: z.string().min(1),
+    status: z.enum(['open', 'planned', 'in_progress', 'shipped', 'closed']).optional(),
+    priority: z.enum(['low', 'medium', 'high', 'critical']).optional(),
+    title: z.string().optional(),
+    summary: z.string().optional(),
+    external_issue_provider: z.enum(['github', 'linear']).optional(),
+    external_issue_id: z.string().optional(),
+    external_issue_url: z.string().optional(),
+  },
+  async (params) => remoteMcpCall('update_signal', params),
 )
 
 server.tool(
   'get_weekly_digest',
   'Generate an executive weekly digest of submission velocity, top MRR signals, critical bugs, and recent releases',
   { days: z.number().min(1).max(30).default(7) },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('get_weekly_digest', params) }],
-  }),
+  async (params) => remoteMcpCall('get_weekly_digest', params),
 )
 
 server.tool(
@@ -409,27 +459,31 @@ server.tool(
     min_mrr_usd: z.number().min(0).optional(),
     limit: z.number().min(1).max(30).default(10),
   },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('list_actionable_bugs', params) }],
-  }),
+  async (params) => remoteMcpCall('list_actionable_bugs', params),
 )
 
 server.tool(
   'get_agent_fix_packet',
   'Generate an executable engineering fix spec (Markdown + JSON) with user quotes, MRR weight, console errors, and failed API calls',
   { feedback_id: z.string().optional(), signal_id: z.string().optional() },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('get_agent_fix_packet', params) }],
-  }),
+  async (params) => remoteMcpCall('get_agent_fix_packet', params),
 )
 
 server.tool(
   'get_recent_releases',
   'Get recently published What’s New release notes',
   { limit: z.number().min(1).max(20).default(10) },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('get_recent_releases', params) }],
-  }),
+  async (params) => remoteMcpCall('get_recent_releases', params),
+)
+
+server.tool(
+  'list_release_notes',
+  'List draft, published, and archived release notes with visibility status',
+  {
+    status: z.enum(['draft', 'published', 'archived']).optional(),
+    limit: z.number().min(1).max(30).default(15),
+  },
+  async (params) => remoteMcpCall('list_release_notes', params),
 )
 
 server.tool(
@@ -438,12 +492,11 @@ server.tool(
   {
     title: z.string().min(2),
     body: z.string().min(4),
+    highlights: z.array(z.string()).max(5).optional(),
     cta_label: z.string().optional(),
     cta_url: z.string().optional(),
   },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('draft_release_note', params) }],
-  }),
+  async (params) => remoteMcpCall('draft_release_note', params),
 )
 
 server.tool(
@@ -453,21 +506,18 @@ server.tool(
     update_id: z.string().optional(),
     title: z.string().optional(),
     body: z.string().optional(),
+    highlights: z.array(z.string()).max(5).optional(),
     cta_label: z.string().optional(),
     cta_url: z.string().optional(),
   },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('publish_release_note', params) }],
-  }),
+  async (params) => remoteMcpCall('publish_release_note', params),
 )
 
 server.tool(
   'get_analytics_summary',
   'Get feedback velocity, type/status breakdown, average rating, and total MRR represented',
   { days: z.number().min(1).max(90).default(30) },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('get_analytics_summary', params) }],
-  }),
+  async (params) => remoteMcpCall('get_analytics_summary', params),
 )
 
 server.tool(
@@ -479,18 +529,14 @@ server.tool(
     release_summary: z.string().min(4),
     draft_release_note: z.boolean().default(true),
   },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('mark_shipped_and_notify', params) }],
-  }),
+  async (params) => remoteMcpCall('mark_shipped_and_notify', params),
 )
 
 server.tool(
   'list_form_templates',
   'List curated feedback form templates, visual style presets, header artwork options, and custom field schemas',
   {},
-  async () => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('list_form_templates', {}) }],
-  }),
+  async () => remoteMcpCall('list_form_templates', {}),
 )
 
 server.tool(
@@ -520,9 +566,7 @@ server.tool(
       required: z.boolean().optional(),
     })).max(3).optional(),
   },
-  async (params) => ({
-    content: [{ type: 'text' as const, text: await remoteMcpCall('configure_feedback_form', params) }],
-  }),
+  async (params) => remoteMcpCall('configure_feedback_form', params),
 )
 
 async function main() {

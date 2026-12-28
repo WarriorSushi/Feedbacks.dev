@@ -37,6 +37,8 @@ import {
   FolderCog,
   MessageSquareText,
   KeyRound,
+  Search,
+  PanelRight,
 } from 'lucide-react'
 import type { Project } from '@/lib/types'
 import { createClient } from '@/lib/supabase-browser'
@@ -80,8 +82,8 @@ const primaryNavGroups: NavGroup[] = [
   {
     label: 'Collect & Ship',
     items: [
-      { href: '/feedback-form', label: 'Form & templates', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form' },
       { href: '/install', label: 'Install & SDKs', icon: Code2, tourId: 'nav-install', projectTab: 'install' },
+      { href: '/feedback-form', label: 'Form & templates', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form' },
       { href: '/board', label: 'Public board', icon: Globe, tourId: 'nav-boards', projectTab: 'board' },
       { href: '/release-notes', label: 'Changelog', icon: Megaphone, tourId: 'nav-updates', projectTab: 'release-notes' },
     ],
@@ -91,7 +93,7 @@ const primaryNavGroups: NavGroup[] = [
     items: [
       { href: '/api', label: 'Remote MCP & API', icon: KeyRound, tourId: 'nav-api', projectTab: 'api' },
       { href: '/integrations', label: 'Integrations', icon: Webhook, tourId: 'nav-integrations', projectTab: 'integrations' },
-      { href: '/project-overview', label: 'Project settings', icon: LayoutDashboard, tourId: 'nav-project-overview', projectTab: 'home' },
+      { href: '/project-overview', label: 'Project settings', icon: LayoutDashboard, tourId: 'nav-project-overview', projectTab: 'settings' },
     ],
   },
 ]
@@ -171,10 +173,18 @@ export function Sidebar({
   const searchParams = useSearchParams()
   const search = searchParams.toString()
   const currentHref = search ? `${pathname}?${search}` : pathname
-  const routeProjectId = pathname.match(/^\/projects\/([^/]+)/)?.[1]
+  const rawRouteProjectId = pathname.match(/^\/projects\/([^/]+)/)?.[1]
+  const routeProjectId = rawRouteProjectId && rawRouteProjectId !== 'new' ? rawRouteProjectId : undefined
   const boardProjectId = pathname === '/dashboard/boards' ? searchParams.get('project') || undefined : undefined
   const dashboardProjectId = pathname === '/dashboard' ? searchParams.get('project') || undefined : undefined
-  const resolvedCurrentProjectId = routeProjectId || boardProjectId || dashboardProjectId || currentProjectId
+  const feedbackProjectId = pathname === '/feedback'
+    ? (() => {
+        const param = searchParams.get('projectId')
+        return param && param !== 'all' ? param : undefined
+      })()
+    : undefined
+  const [selectedProjectOverride, setSelectedProjectOverride] = React.useState<string | undefined>(undefined)
+  const resolvedCurrentProjectId = routeProjectId || boardProjectId || dashboardProjectId || feedbackProjectId || selectedProjectOverride || currentProjectId
   const [visibleProjects, setVisibleProjects] = React.useState(projects)
   const [pendingHref, setPendingHref] = React.useState<string | null>(null)
   const [projectOpen, setProjectOpen] = React.useState(false)
@@ -380,8 +390,18 @@ export function Sidebar({
   )
 
   const rememberProject = React.useCallback((projectId: string) => {
+    if (!projectId || projectId === 'new') return
     document.cookie = `${CURRENT_PROJECT_COOKIE}=${encodeURIComponent(projectId)}; Path=/; Max-Age=31536000; SameSite=Lax`
-  }, [])
+    setSelectedProjectOverride(projectId)
+    const matched = visibleProjects.find((p) => p.id === projectId)
+    window.dispatchEvent(new CustomEvent('feedbacks:project-selected', {
+      detail: {
+        projectId,
+        name: matched?.name,
+        boardSlug: boardSlugs[projectId],
+      },
+    }))
+  }, [boardSlugs, visibleProjects])
 
   const projectDestination = React.useCallback((projectId: string) => {
     return getProjectDestination({
@@ -851,6 +871,10 @@ export function Sidebar({
                 <button
                   id="feedbacks-dev-account-feedback"
                   type="button"
+                  onClick={() => {
+                    const api = (window as Window & { Feedbacks?: { open?: () => void } }).Feedbacks
+                    if (typeof api?.open === 'function') api.open()
+                  }}
                   className="flex min-h-8 w-full cursor-pointer items-center gap-2.5 px-2.5 text-left text-[13px] outline-none transition-colors focus:bg-lapis-soft focus:text-lapis"
                 >
                   <MessageSquareText className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -880,36 +904,74 @@ export function Sidebar({
   return (
     <>
       {/* Mobile top bar */}
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-surface-sidebar px-4 md:hidden">
-        <Button
-          ref={mobileMenuButtonRef}
-          variant="ghost"
-          size="icon"
-          className="h-10 w-10"
-          onClick={() => {
-            setCollapsed(false)
-            setMobileOpen(!mobileOpen)
-          }}
-          aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          aria-expanded={mobileOpen}
-          aria-controls="mobile-navigation-drawer"
-        >
-          {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-        </Button>
-        <Link
-          href="/dashboard"
-          onClick={() => beginNavigation('/dashboard')}
-          className="font-semibold transition-opacity active:opacity-70"
-        >
-          <BrandWordmark
-            className="text-[15px]"
-            markClassName="h-5 w-5"
-            markSrc={showProBrand ? '/feedbacks.dev_pro_monthly.svg' : undefined}
-            markAnchor
-            uppercase
-          />
-        </Link>
-        <ThemeToggle className="h-8" />
+      <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface-sidebar px-3 md:hidden">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <Button
+            ref={mobileMenuButtonRef}
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 shrink-0"
+            onClick={() => {
+              setCollapsed(false)
+              setMobileOpen(!mobileOpen)
+            }}
+            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-navigation-drawer"
+          >
+            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </Button>
+          <Link
+            href="/dashboard"
+            onClick={() => beginNavigation('/dashboard')}
+            className="shrink-0 font-semibold transition-opacity active:opacity-70"
+            aria-label="Go to Home"
+          >
+            <BrandWordmark
+              className="text-[14px]"
+              markClassName="h-5 w-5"
+              markSrc={showProBrand ? '/feedbacks.dev_pro_monthly.svg' : undefined}
+              markAnchor
+              uppercase
+            />
+          </Link>
+          {currentProject ? (
+            <button
+              type="button"
+              onClick={() => {
+                setCollapsed(false)
+                setMobileOpen(true)
+              }}
+              className="hidden max-w-[110px] truncate border border-border bg-background px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground sm:inline-block"
+              title={`Active project: ${currentProject.name}`}
+            >
+              {currentProject.name}
+            </button>
+          ) : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={() => window.dispatchEvent(new CustomEvent('feedbacks:open-command-palette'))}
+            aria-label="Open command search"
+            title="Search (⌘K)"
+          >
+            <Search className="h-4 w-4" />
+          </Button>
+          <ThemeToggle className="h-8" />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={() => window.dispatchEvent(new CustomEvent('feedbacks:toggle-context-rail'))}
+            aria-label="Toggle AI & Context panel"
+            title="AI & Context panel"
+          >
+            <PanelRight className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
 
       {/* Mobile overlay */}

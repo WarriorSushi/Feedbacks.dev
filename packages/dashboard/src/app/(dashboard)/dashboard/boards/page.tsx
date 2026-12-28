@@ -108,7 +108,7 @@ export default async function DashboardBoardsPage({
                 </Button>
               )}
               <Button size="sm" asChild>
-                <Link href={`/projects/${selectedProject.id}?tab=board`}>
+                <Link href={`/projects/${encodeURIComponent(selectedProject.id)}/board`}>
                   <Settings2 className="mr-1.5 h-3.5 w-3.5" />
                   {board ? 'Edit page' : 'Make public page'}
                 </Link>

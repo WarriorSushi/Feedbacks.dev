@@ -1,16 +1,18 @@
 import styles from './styles.css';
 import type { WidgetConfig, FeedbackData, FeedbackResponse, CategoryType } from './types';
 import { sanitizeFeedbackPageUrl } from './privacy';
+import type {
+  WidgetBootstrapResponse,
+  FeedbacksConfigUpdateEventDetail,
+  SavedWidgetConfig,
+} from '@feedbacks/shared';
 import {
   FEEDBACKS_CONFIG_UPDATE_EVENT,
   readCachedFeedbackEnabled,
   readCachedRemoteWidgetConfig,
   writeCachedFeedbackEnabled,
   writeCachedRemoteWidgetConfig,
-  type WidgetBootstrapResponse,
-  type FeedbacksConfigUpdateEventDetail,
-  type SavedWidgetConfig,
-} from '@feedbacks/shared';
+} from './config-cache';
 import { ProductUpdatesController } from './product-updates';
 import { acquireOverlay, releaseOverlay } from './overlay-coordinator';
 import {
@@ -37,13 +39,19 @@ function isLightColor(hex: string): boolean {
   const rgb = parseHexRGB(hex);
   if (!rgb) return false;
   const [r, g, b] = rgb.map((c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2;
 }
 
+const HTML_ESCAPE_MAP: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
 function escapeHtml(str: string): string {
-  const d = document.createElement('div');
-  d.textContent = str;
-  return d.innerHTML;
+  return String(str).replace(/[&<>"']/g, (ch) => HTML_ESCAPE_MAP[ch] || ch);
 }
 
 const STAR_SVG = `<svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
@@ -106,6 +114,7 @@ class ScreenshotError extends Error {
 
 const captureRendererPromises = new Map<string, Promise<CaptureRendererModule>>();
 const SCREENSHOT_CAPTURE_TIMEOUT_MS = 12_000;
+let activeWidgetInstances = 0;
 
 // ---- Widget Class ----
 
@@ -131,6 +140,8 @@ class FeedbacksWidget {
   private _fb_mh: HTMLElement | null = null;
   private triggerSelector: string | null = null;
   private _fb_bc: AbortController | null = null;
+  private _fb_stmr: number | null = null;
+  private _fb_sctl: AbortController | null = null;
   private _fb_ao: number | null = null;
   private _fb_ds = false;
   private manualPresentation: boolean;
@@ -355,6 +366,7 @@ class FeedbacksWidget {
   // ---- Styles & Theme ----
 
   private _fb_is(): void {
+    activeWidgetInstances += 1;
     if (document.getElementById('fb-widget-styles')) return;
     this._fb_st = document.createElement('style');
     this._fb_st.id = 'fb-widget-styles';
@@ -363,7 +375,6 @@ class FeedbacksWidget {
   }
 
   private _fb_th(): void {
-    // We'll apply CSS vars to the widget containers, not :root
     // Store values and apply them when containers are created
     this._fb_tv = {};
 
@@ -376,6 +387,7 @@ class FeedbacksWidget {
     const color = this.cfg.primaryColor || '#6366f1';
     this._fb_tv['--fb-primary'] = color;
     this._fb_tv['--fb-primary-hover'] = darkenHex(color);
+    this._fb_tv['--fb-primary-fg'] = isLightColor(color) ? '#111827' : '#ffffff';
     const rgb = parseHexRGB(color);
     if (rgb) this._fb_tv['--fb-primary-rgb'] = rgb.join(', ');
 
@@ -395,6 +407,9 @@ class FeedbacksWidget {
         this._fb_tv['--fb-text-muted'] = 'rgba(248,248,242,0.72)';
         this._fb_tv['--fb-border'] = 'rgba(255,255,255,0.18)';
         this._fb_tv['--fb-bg-secondary'] = 'rgba(255,255,255,0.06)';
+        this._fb_tv['--fb-error-bg'] = 'rgba(239,68,68,0.14)';
+        this._fb_tv['--fb-error-border'] = 'rgba(239,68,68,0.45)';
+        this._fb_tv['--fb-error-text'] = '#fca5a5';
       }
     } else if (p === 'sharp') {
       this._fb_tv['--fb-border'] = '#1e1e1e';
@@ -406,6 +421,12 @@ class FeedbacksWidget {
   }
 
   private _fb_at(el: HTMLElement): void {
+    const resetKeys = [
+      '--fb-bg', '--fb-bg-secondary', '--fb-text', '--fb-text-muted', '--fb-border',
+      '--fb-radius', '--fb-radius-sm', '--fb-modal-width',
+      '--fb-error-bg', '--fb-error-border', '--fb-error-text',
+    ];
+    for (const k of resetKeys) el.style.removeProperty(k);
     for (const [key, value] of Object.entries(this._fb_tv)) {
       el.style.setProperty(key, value);
     }
@@ -516,6 +537,14 @@ class FeedbacksWidget {
 
   close(): void {
     releaseOverlay(this);
+    if (this._fb_stmr !== null) {
+      window.clearTimeout(this._fb_stmr);
+      this._fb_stmr = null;
+    }
+    this._fb_sctl?.abort();
+    this._fb_sctl = null;
+    this.screenshotData = null;
+    this.screenshotDiagnostic = null;
     if (this._fb_esc) {
       document.removeEventListener('keydown', this._fb_esc);
       this._fb_esc = null;
@@ -593,7 +622,7 @@ class FeedbacksWidget {
     const fileInput = container.querySelector(`#fb-file-${id}`) as HTMLInputElement | null;
     const draftStorage = this._fb_gs('sessionStorage');
     const draftKey = `feedbacks:draft:${this.cfg.projectKey}`;
-    let restoredDraft: { message?: string; email?: string; category?: CategoryType; rating?: number } = {};
+    let restoredDraft: { message?: string; email?: string; category?: CategoryType; rating?: number; customFields?: Record<string, string | boolean> } = {};
     try {
       restoredDraft = JSON.parse(draftStorage?.getItem(draftKey) || '{}');
     } catch {
@@ -601,6 +630,25 @@ class FeedbacksWidget {
     }
     if (typeof restoredDraft.message === 'string') textarea.value = restoredDraft.message.slice(0, 2000);
     if (emailInput && typeof restoredDraft.email === 'string') emailInput.value = restoredDraft.email.slice(0, 320);
+    if (restoredDraft.customFields && typeof restoredDraft.customFields === 'object') {
+      for (const el of Array.from(form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.fb-cf'))) {
+        const key = el.dataset.cf;
+        if (!key || !(key in restoredDraft.customFields)) continue;
+        const val = restoredDraft.customFields[key];
+        if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = Boolean(val);
+        else if (typeof val === 'string') el.value = val;
+      }
+    }
+    const readCustomFieldsDraft = () => {
+      const cf: Record<string, string | boolean> = {};
+      for (const el of Array.from(form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.fb-cf'))) {
+        const key = el.dataset.cf;
+        if (!key) continue;
+        if (el instanceof HTMLInputElement && el.type === 'checkbox') cf[key] = el.checked;
+        else if (el.value) cf[key] = el.value.slice(0, 200);
+      }
+      return Object.keys(cf).length > 0 ? cf : undefined;
+    };
     const persistDraft = () => {
       try {
         draftStorage?.setItem(draftKey, JSON.stringify({
@@ -608,11 +656,17 @@ class FeedbacksWidget {
           email: emailInput?.value || '',
           category: this.selectedCategory || undefined,
           rating: this._fb_sr || undefined,
+          customFields: readCustomFieldsDraft(),
         }));
       } catch {
         // Storage may be disabled; the live form remains usable.
       }
     };
+    form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.fb-cf').forEach((el) => {
+      const onCfChange = () => { this._fb_ce(el); persistDraft(); };
+      el.addEventListener('input', onCfChange);
+      el.addEventListener('change', onCfChange);
+    });
 
     // Close / cancel
     closeBtn?.addEventListener('click', () => this.close());
@@ -620,19 +674,17 @@ class FeedbacksWidget {
 
     // Char count & live duplicate deflection
     const similarBox = container.querySelector('.fb-similar') as HTMLElement | null;
-    let similarTimer: number | null = null;
-    let similarCtrl: AbortController | null = null;
     const votedSimilar = new Set<string>();
     const similarBase = new URL('/api/widget/similar', this.cfg.apiUrl || 'https://app.feedbacks.dev/api/feedback').toString();
 
     const lookupSimilar = (q: string) => {
       if (!similarBox) return;
-      if (similarTimer !== null) window.clearTimeout(similarTimer);
-      similarCtrl?.abort();
+      if (this._fb_stmr !== null) window.clearTimeout(this._fb_stmr);
+      this._fb_sctl?.abort();
       if (q.length < 8) { similarBox.hidden = true; similarBox.innerHTML = ''; return; }
-      similarTimer = window.setTimeout(async () => {
+      this._fb_stmr = window.setTimeout(async () => {
         const ctrl = new AbortController();
-        similarCtrl = ctrl;
+        this._fb_sctl = ctrl;
         try {
           const url = `${similarBase}?apiKey=${encodeURIComponent(this.cfg.projectKey)}&q=${encodeURIComponent(q.slice(0, 180))}`;
           const res = await fetch(url, { signal: ctrl.signal });
@@ -830,12 +882,14 @@ class FeedbacksWidget {
       for (const el of Array.from(form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.fb-cf'))) {
         const key = el.dataset.cf;
         if (!key) continue;
+        const fieldMeta = (this.cfg.customFields || []).find((f) => f.id === key);
+        const label = fieldMeta?.label || 'Required field';
         if (el instanceof HTMLInputElement && el.type === 'checkbox') {
-          if (el.required && !el.checked) { this._fb_se(container, 'Please check the required field.', el); return; }
+          if (el.required && !el.checked) { this._fb_se(container, `${label}: please check this box.`, el); return; }
           customFields[key] = el.checked;
         } else {
           const val = el.value.trim();
-          if (el.required && !val) { this._fb_se(container, 'Please complete the required field.', el); return; }
+          if (el.required && !val) { this._fb_se(container, `${label}: this field is required.`, el); return; }
           if (val) customFields[key] = val.slice(0, 200);
         }
       }
@@ -1192,6 +1246,7 @@ class FeedbacksWidget {
         if (container.parentElement) {
           container.innerHTML = this._fb_bf(false);
           this._fb_bn(container, false);
+          void this._fb_rc(container, false);
         }
       }, 5000);
     }
@@ -1212,7 +1267,11 @@ class FeedbacksWidget {
     this._fb_upd = null;
     releaseOverlay(this);
     this._fb_ov?.remove();
-    this._fb_st?.remove();
+    activeWidgetInstances = Math.max(0, activeWidgetInstances - 1);
+    if (activeWidgetInstances === 0) {
+      document.getElementById('fb-widget-styles')?.remove();
+    }
+    this._fb_st = null;
     document.body.style.overflow = '';
   }
 

@@ -1,117 +1,137 @@
-# feedbacks.dev Remote MCP & Agent Setup
+# feedbacks.dev Hosted Remote MCP & Stdio Server
 
-Connect ChatGPT, Claude.ai, Claude Code, Cursor, Windsurf, or your own customer support chatbots directly to **feedbacks.dev** over **Streamable HTTP** (`https://app.feedbacks.dev/api/mcp`) using named, least-privilege project API keys.
+`feedbacks.dev` provides a **zero-install Hosted Remote MCP server** over Streamable HTTP (`2025-03-26`) with **28 tools**, **4 resources**, **3 prompts**, MCP tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), and least-privilege scoped API keys (`fb_live_...`).
 
-## Hosted Remote MCP Endpoint (Recommended - Zero Local Install)
+- **Endpoint:** `https://app.feedbacks.dev/api/mcp`
+- **Auth headers:** `Authorization: Bearer fb_live_...` or `X-API-Key: fb_live_...`
+- **Key management & Playground:** Open any project -> **Remote MCP & API** (`/projects/<id>/api`)
 
-```text
-https://app.feedbacks.dev/api/mcp
-```
+---
 
-Authenticate using either header:
+## Quick Client Configuration
 
-```text
-Authorization: Bearer fb_live_your_scoped_key
-X-API-Key: fb_live_your_scoped_key
-```
-
-Create separate, least-privilege keys per bot or developer in **Dashboard -> Remote MCP & API Hub**:
-
-| Preset | Scopes Included | Best For |
-| :--- | :--- | :--- |
-| **Support Chatbot** | `feedback:read`, `feedback:write`, `board:read`, `updates:read`, `signals:read` | Customer-facing bots checking known issues & logging deduplicated requests |
-| **AI Coding Agent** | `feedback:read`, `feedback:write`, `signals:read`, `signals:write`, `agent:specs`, `updates:read`, `updates:write`, `project:read`, `setup:read` | Claude Code, Cursor, Codex, Devin |
-| **Analytics & Digest Bot** | `feedback:read`, `signals:read`, `board:read`, `updates:read`, `analytics:read`, `project:read` | Read-only executive product briefs in ChatGPT / Claude.ai / Slack |
-| **Full Automation** | All 13 project scopes | Trusted internal pipelines |
-
-## Available Remote MCP Tools (15 Tools)
-
-### Chatbot & Support Tools
-- `check_known_issues` - Match a user's bug or question against tracked issues, returning status and official team replies before escalating
-- `submit_or_upvote_feedback` - Submit new feedback or automatically deduplicate & upvote an existing request while attaching customer plan/MRR
-- `get_public_roadmap` - Read public voting board items sorted by votes
-- `get_recent_releases` - Read published What's New changelog updates so chatbots can tell users what recently shipped
-
-### AI Coding Agent Tools
-- `get_agent_fix_packet` - Compile an executable engineering spec (Markdown + JSON) with user quotes, MRR impact, captured console errors, failed API requests, and breadcrumbs
-- `list_top_signals` - List clustered product signals ranked by revenue-weighted Impact Score
-- `mark_shipped_and_notify` - Close the loop by marking a feedback item or signal shipped and posting a public team reply
-- `draft_release_note` - Draft a What's New release note for review
-
-### Triage, Search & Analytics Tools
-- `get_project_overview` - Project stats, unread counts, average rating, and top MRR signals
-- `list_feedback` - Filter feedback by status, type, priority, minimum customer MRR, and keyword
-- `get_feedback_detail` - Read full feedback details including Flight-Recorder telemetry and team notes
-- `search_feedback` - Search messages, tags, and companies
-- `triage_feedback` - Update status, priority, tags, or post an internal note / public reply
-- `get_analytics_summary` - Velocity, ratings, MRR represented, and top keywords
-- `get_project_setup_packet` - Exact widget install snippet and `Feedbacks.identify()` SDK snippet
-
-## MCP Resources & Prompts
-
-- **Resources**: `feedbacks://project/overview`, `feedbacks://signals/top`, `feedbacks://roadmap/public`, `feedbacks://releases/recent`
-- **Prompts**: `triage_inbox`, `weekly_product_brief`, `fix_top_bug`
-
-## Quick Connect
-
-### Claude Code (Remote HTTP)
-
+### Claude Code
 ```bash
 claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp \
-  --header "Authorization: Bearer fb_live_your_key"
+  --header "Authorization: Bearer fb_live_YOUR_SCOPED_KEY"
 ```
 
-### Remote HTTP for Cursor
-
+### Remote HTTP: Cursor (`.cursor/mcp.json`)
 ```json
 {
   "mcpServers": {
     "feedbacks": {
       "url": "https://app.feedbacks.dev/api/mcp",
       "headers": {
-        "Authorization": "Bearer fb_live_your_key"
+        "Authorization": "Bearer fb_live_YOUR_SCOPED_KEY"
       }
     }
   }
 }
 ```
 
-### Any Support Chatbot (Direct HTTP JSON-RPC)
-
-```bash
-curl -X POST https://app.feedbacks.dev/api/mcp \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer fb_live_your_key" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 1,
-    "method": "tools/call",
-    "params": {
-      "name": "check_known_issues",
-      "arguments": { "query": "csv export fails" }
+### VS Code (`.vscode/mcp.json`)
+```json
+{
+  "servers": {
+    "feedbacks": {
+      "type": "http",
+      "url": "https://app.feedbacks.dev/api/mcp",
+      "headers": {
+        "Authorization": "Bearer fb_live_YOUR_SCOPED_KEY"
+      }
     }
-  }'
+  }
+}
 ```
 
-## Legacy Local Stdio Transport (Optional Fallback)
+### Windsurf / Antigravity (`mcp_config.json`)
+```json
+{
+  "mcpServers": {
+    "feedbacks": {
+      "serverUrl": "https://app.feedbacks.dev/api/mcp",
+      "headers": {
+        "Authorization": "Bearer fb_live_YOUR_SCOPED_KEY"
+      }
+    }
+  }
+}
+```
 
-If your client only supports local stdio MCP servers:
+### Codex CLI (`~/.codex/config.toml`)
+```toml
+[mcp_servers.feedbacks]
+url = "https://app.feedbacks.dev/api/mcp"
+http_headers = { Authorization = "Bearer fb_live_YOUR_SCOPED_KEY" }
+```
 
-## Claude Code
+### ChatGPT / Claude.ai Connectors
+- **Server URL:** `https://app.feedbacks.dev/api/mcp`
+- **Authentication:** Bearer token (`fb_live_YOUR_SCOPED_KEY`)
 
+---
+
+## All 28 Remote MCP Tools
+
+| Tool | Required Scope | Access | Purpose |
+| :--- | :--- | :--- | :--- |
+| `get_project_overview` | `project:read` or `analytics:read` | Read | Exact counts, avg rating, top MRR signals, recent releases |
+| `get_project_config` | `project:read` or `setup:read` | Read | Remote widget config, public board status, redacted webhooks |
+| `check_known_issues` | `feedback:read` / `board:read` / `signals:read` | Read | Chatbot-first match against tracked bugs, roadmap, and team replies |
+| `search_public_roadmap` | `board:read` | Read | Search public voting board items by query, status, or type |
+| `get_public_roadmap` | `board:read` | Read | List public voting board sorted by votes |
+| `submit_or_upvote_feedback` | `feedback:write` | Write | Submit feedback or deduplicate & upvote existing request with MRR |
+| `get_feedback_status` | `feedback:read` or `board:read` | Read | Look up status, linked signal status, votes, and official replies |
+| `list_feedback` | `feedback:read` | Read | Filter feedback by status, type, priority, min MRR, search, cursor |
+| `get_feedback_detail` | `feedback:read` | Read | Full feedback record with Flight-Recorder telemetry, signal & notes |
+| `search_feedback` | `feedback:read` | Read | Search across feedback messages, customer companies, and tags |
+| `triage_feedback` | `signals:write` / `board:write` / `project:write` | Write | Update status, priority, tags, or add internal note / public reply |
+| `archive_feedback` | `signals:write` or `project:write` | Write | Archive/restore feedback or toggle read/unread state |
+| `publish_to_board` | `board:write` | Write | Publish or unpublish feedback on the public voting board |
+| `list_top_signals` | `signals:read` | Read | Revenue-weighted clustered signals sorted by Impact Score |
+| `merge_into_signal` | `signals:write` | Write | Merge feedback items into a new or existing signal cluster |
+| `update_signal` | `signals:write` | Write | Update signal status/priority/title or link GitHub/Linear issue |
+| `list_actionable_bugs` | `agent:specs` | Read | Open bugs ranked by MRR impact, severity, and captured telemetry |
+| `get_agent_fix_packet` | `agent:specs` | Read | Executable Markdown + JSON engineering fix spec with errors/APIs |
+| `get_weekly_digest` | `analytics:read` / `signals:read` / `project:read` | Read | Executive weekly summary of velocity, MRR signals, bugs & releases |
+| `get_analytics_summary` | `analytics:read` | Read | Velocity, type/status breakdown, ratings, MRR & keywords |
+| `get_recent_releases` | `updates:read` or `board:read` | Read | Recently published What's New release notes |
+| `list_release_notes` | `updates:read` or `updates:write` | Read | Draft, published, and archived release notes with visibility |
+| `draft_release_note` | `updates:write` | Write | Create a draft What's New release note |
+| `publish_release_note` | `updates:write` | Write* | Publish a draft or create+publish a release note (plan limits enforced) |
+| `mark_shipped_and_notify` | `signals:write` or `updates:write` | Write* | Close loop: mark shipped, post public reply, draft note, notify |
+| `get_project_setup_packet` | `setup:read` or `project:read` | Read | Exact embed snippets, `Feedbacks.identify()`, mobile guide & verify URL |
+| `list_form_templates` | `project:read` or `setup:read` | Read | All 12 templates, 4 style presets, 7 button styles, header art |
+| `configure_feedback_form` | `project:write` | Write | Apply template, style, copy, colors & custom fields remotely |
+
+`Write*` = triggers external customer notifications or public publication (`destructiveHint: true, openWorldHint: true`).
+
+---
+
+## Legacy Local Stdio Transport
+
+Prefer the Hosted Remote HTTP endpoint above. If an older MCP client only supports `stdio`, pass `FEEDBACKS_API_KEY` via environment variables (never CLI flags, so keys stay out of shell history and process listings).
+
+### Claude Code (Stdio Fallback)
 ```bash
 claude mcp add --transport stdio feedbacks --env FEEDBACKS_API_KEY=fb_live_your_key -- npm exec --yes --package=https://app.feedbacks.dev/mcp/feedbacks-mcp-server-1.0.0.tgz -- feedbacks-mcp
 ```
 
 ## Cursor
-
 ```json
 {
   "mcpServers": {
     "feedbacks": {
       "type": "stdio",
       "command": "npm",
-      "args": ["exec", "--yes", "--package=https://app.feedbacks.dev/mcp/feedbacks-mcp-server-1.0.0.tgz", "--", "feedbacks-mcp"],
+      "args": [
+        "exec",
+        "--yes",
+        "--package=https://app.feedbacks.dev/mcp/feedbacks-mcp-server-1.0.0.tgz",
+        "--",
+        "feedbacks-mcp"
+      ],
       "env": {
         "FEEDBACKS_API_KEY": "${env:FEEDBACKS_API_KEY}",
         "FEEDBACKS_API_URL": "https://app.feedbacks.dev"
@@ -122,5 +142,4 @@ claude mcp add --transport stdio feedbacks --env FEEDBACKS_API_KEY=fb_live_your_
 ```
 
 ## Generic MCP Clients
-
-Use either Streamable HTTP (`https://app.feedbacks.dev/api/mcp`) with `Authorization: Bearer fb_live_...` or the stdio command above.
+Point any Streamable HTTP MCP client at `https://app.feedbacks.dev/api/mcp` with `Authorization: Bearer fb_live_YOUR_SCOPED_KEY`.

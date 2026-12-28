@@ -89,10 +89,16 @@ async function FeedbackInboxData({
     ? earlyFeedback
     : await queryFeedbackInbox(supabase, filters, projectId, historyCutoff)
 
+  const showSetupProgress = Boolean(
+    filters.requestedProjectId
+    && filters.requestedProjectId !== 'all'
+    && (searchParams.from === 'setup' || initialFeedback.total === 0),
+  )
+
   return (
     <div className="space-y-5">
-      {filters.requestedProjectId && filters.requestedProjectId !== 'all' ? (
-        <SetupProgress projectId={filters.requestedProjectId} activeStep="inbox" />
+      {showSetupProgress ? (
+        <SetupProgress projectId={filters.requestedProjectId!} activeStep="inbox" />
       ) : null}
       <FeedbackInboxClient
         initialFeedbacks={initialFeedback.feedbacks}

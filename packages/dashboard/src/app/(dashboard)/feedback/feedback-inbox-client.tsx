@@ -335,7 +335,14 @@ export function FeedbackInboxClient({
   React.useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
-      if (target?.matches('input, textarea, select, [contenteditable="true"]')) return
+      if (
+        target?.closest(
+          'input, textarea, select, button, a, summary, [role="button"], [role="menuitem"], [contenteditable="true"]',
+        )
+      ) {
+        return
+      }
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
       if (event.metaKey || event.ctrlKey || event.altKey) return
 
       if (event.key === '/' && !event.shiftKey) {
@@ -943,7 +950,7 @@ export function FeedbackInboxClient({
         data-toast-clearance
         role="region"
         aria-label="Bulk feedback actions"
-        className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-1/2 z-50 w-[calc(100vw-1.5rem)] max-w-5xl -translate-x-1/2 md:bottom-6"
+        className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-1/2 z-50 w-[calc(100vw-1.5rem)] max-w-5xl -translate-x-1/2 md:bottom-6 md:left-[calc(50%+128px)] md:max-w-[calc(100vw-288px)]"
       >
         <div className="flex flex-wrap items-center gap-1.5 rounded-xl border bg-background px-3 py-2 shadow-xl ring-1 ring-black/5 dark:ring-white/5">
           <span className="shrink-0 pl-1 pr-2 text-xs font-semibold">

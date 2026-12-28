@@ -22,13 +22,17 @@ export function FeedbackProjectScope({
   if (projects.length === 0) return null
 
   return (
-    <div className="rounded-lg border bg-card p-3 shadow-[var(--shadow-card)]">
-      <div className="mb-2 px-0.5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Project view</p>
-        <p className="text-[11px] text-muted-foreground">Choose one project or include the whole workspace.</p>
+    <div className="border-b border-border pb-3">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 px-0.5">
+        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+          Project scope
+        </p>
+        <p className="text-[11px] text-muted-foreground">
+          Filter to one project or review the whole workspace.
+        </p>
       </div>
-      <div className="-mx-4 px-4 md:mx-0 md:px-0">
-        <div className="scroll-fade-x flex snap-x items-center gap-2 overflow-x-auto pb-1 pr-8 scrollbar-thin md:pr-0">
+      <div className="-mx-2 px-2 md:mx-0 md:px-0">
+        <div className="scroll-fade-x flex snap-x items-center gap-1.5 overflow-x-auto pb-0.5 pr-6 scrollbar-thin md:pr-0">
           <ProjectScopeButton
             active={showingAllProjects}
             onClick={() => onSelect('all')}

@@ -2,12 +2,33 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
 import { readJsonBody } from '@/lib/api-request'
 import { closeFeedbackLoop } from '@/lib/closed-loop'
+import { checkRateLimit } from '@/lib/rate-limit'
 import {
   buildAgentFixPacket,
   clusterFeedbackDeterministic,
   computeImpactScore,
 } from '@/lib/signals-engine'
 import type { Feedback, FeedbackPriority, FeedbackSignal } from '@/lib/types'
+
+const VALID_SIGNAL_STATUSES = new Set(['open', 'planned', 'in_progress', 'shipped', 'closed'])
+const VALID_PRIORITIES = new Set<FeedbackPriority>(['low', 'medium', 'high', 'critical'])
+const VALID_ISSUE_PROVIDERS = new Set(['github', 'linear'])
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+function sanitizeHttpUrl(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined
+  if (value === null || value === '') return null
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim().slice(0, 500)
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return undefined
+    return parsed.toString()
+  } catch {
+    return undefined
+  }
+}
 
 type RouteParams = { params: Promise<{ id: string }> }
 
@@ -202,13 +223,20 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
   }
 }
 
-export async function POST(_request: NextRequest, { params }: RouteParams) {
+export async function POST(request: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params
     const result = await getAuthedUserAndProject(id)
     if ('error' in result) return result.error
 
     const { project, admin } = result
+    const rate = await checkRateLimit(request, 'signals-synthesize', 10, 5, project.id)
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Signal clustering is rate-limited. Try again in a few minutes.' },
+        { status: 429, headers: { 'Retry-After': '60' } },
+      )
+    }
     const { data: feedbackRows } = await admin
       .from('feedback')
       .select('*')
@@ -297,8 +325,39 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     const body = bodyResult.data
     const now = new Date().toISOString()
 
+    if (body.status !== undefined && !VALID_SIGNAL_STATUSES.has(body.status)) {
+      return NextResponse.json({ error: 'Invalid signal status' }, { status: 400 })
+    }
+    if (body.priority !== undefined && !VALID_PRIORITIES.has(body.priority)) {
+      return NextResponse.json({ error: 'Invalid signal priority' }, { status: 400 })
+    }
+    if (
+      body.external_issue_provider !== undefined
+      && body.external_issue_provider !== null
+      && !VALID_ISSUE_PROVIDERS.has(body.external_issue_provider)
+    ) {
+      return NextResponse.json({ error: 'External issue provider must be github or linear' }, { status: 400 })
+    }
+    const sanitizedIssueUrl = sanitizeHttpUrl(body.external_issue_url)
+    if (body.external_issue_url !== undefined && body.external_issue_url !== null && body.external_issue_url !== '' && sanitizedIssueUrl === undefined) {
+      return NextResponse.json({ error: 'External issue URL must be a valid http(s) URL' }, { status: 400 })
+    }
+    const sanitizedIssueId = body.external_issue_id === undefined
+      ? undefined
+      : body.external_issue_id === null
+        ? null
+        : typeof body.external_issue_id === 'string'
+          ? body.external_issue_id.trim().slice(0, 160) || null
+          : undefined
+    const validatedFeedbackIds = Array.isArray(body.feedback_ids)
+      ? body.feedback_ids.filter((fid): fid is string => typeof fid === 'string' && UUID_RE.test(fid)).slice(0, 100)
+      : undefined
+
     // Support both persisted signals and synthetic live signals (via feedback_ids)
     const isSynthetic = !body.signal_id || body.signal_id.startsWith('live-')
+    if (!isSynthetic && body.signal_id && !UUID_RE.test(body.signal_id)) {
+      return NextResponse.json({ error: 'Invalid signal ID' }, { status: 400 })
+    }
     let updatedTitle = 'Product update'
 
     if (!isSynthetic && body.signal_id) {
@@ -309,8 +368,8 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       }
       if (body.priority) updates.priority = body.priority
       if (body.external_issue_provider !== undefined) updates.external_issue_provider = body.external_issue_provider
-      if (body.external_issue_id !== undefined) updates.external_issue_id = body.external_issue_id
-      if (body.external_issue_url !== undefined) updates.external_issue_url = body.external_issue_url
+      if (sanitizedIssueId !== undefined) updates.external_issue_id = sanitizedIssueId
+      if (sanitizedIssueUrl !== undefined) updates.external_issue_url = sanitizedIssueUrl
 
       const { data: sig } = await admin
         .from('feedback_signals')
@@ -341,7 +400,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         project,
         signalId: isSynthetic ? null : body.signal_id || null,
         signal: { id: isSynthetic ? '' : body.signal_id || '', title: updatedTitle, summary },
-        feedbackIds: body.feedback_ids,
+        feedbackIds: validatedFeedbackIds,
         releaseSummary: summary,
         draftReleaseNote: body.draft_release_note !== false,
         actorUserId: user.id,
@@ -375,8 +434,8 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
       if (!isSynthetic && body.signal_id) {
         await admin.from('feedback').update(fbUpdate).eq('signal_id', body.signal_id).eq('project_id', project.id)
-      } else if (Array.isArray(body.feedback_ids) && body.feedback_ids.length > 0) {
-        await admin.from('feedback').update(fbUpdate).in('id', body.feedback_ids).eq('project_id', project.id)
+      } else if (validatedFeedbackIds && validatedFeedbackIds.length > 0) {
+        await admin.from('feedback').update(fbUpdate).in('id', validatedFeedbackIds).eq('project_id', project.id)
       }
     }
 

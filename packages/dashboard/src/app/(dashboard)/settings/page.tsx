@@ -254,26 +254,6 @@ export default function SettingsPage() {
               />
               <FieldError id="settings-name-error">{nameError}</FieldError>
             </div>
-            <FormErrorSummary>{saveError}</FormErrorSummary>
-            <Button onClick={handleSaveProfile} disabled={saving || !hasUnsavedChanges}>
-              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save account settings
-            </Button>
-            <p
-              role={saveState === 'error' ? 'alert' : 'status'}
-              aria-live="polite"
-              className={saveState === 'error' ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
-            >
-              {saveState === 'saving'
-                ? 'Saving changes…'
-                : saveState === 'saved'
-                  ? 'All changes saved.'
-                  : saveState === 'error'
-                    ? 'Changes were not saved. Review the error and retry.'
-                    : hasUnsavedChanges
-                      ? 'You have unsaved changes.'
-                      : 'No unsaved changes.'}
-            </p>
           </div>
         </section>
 
@@ -385,6 +365,31 @@ export default function SettingsPage() {
               Slack, Discord, GitHub, and webhooks are set up inside each project.
             </div>
           </div>
+        </section>
+
+        <section className="flex flex-col gap-3 bg-surface-raised/60 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="space-y-1">
+            <FormErrorSummary>{saveError}</FormErrorSummary>
+            <p
+              role={saveState === 'error' ? 'alert' : 'status'}
+              aria-live="polite"
+              className={saveState === 'error' ? 'text-sm text-destructive' : hasUnsavedChanges ? 'text-sm font-medium text-foreground' : 'text-sm text-muted-foreground'}
+            >
+              {saveState === 'saving'
+                ? 'Saving profile and notification settings…'
+                : saveState === 'saved'
+                  ? 'All profile and notification changes saved.'
+                  : saveState === 'error'
+                    ? 'Changes were not saved. Review the error and retry.'
+                    : hasUnsavedChanges
+                      ? 'You have unsaved profile or notification changes.'
+                      : 'Profile and notification settings are up to date.'}
+            </p>
+          </div>
+          <Button onClick={handleSaveProfile} disabled={saving || !hasUnsavedChanges} className="shrink-0">
+            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save account settings
+          </Button>
         </section>
 
         <section className="grid gap-6 p-5 sm:p-6 md:grid-cols-[150px_minmax(0,1fr)]">

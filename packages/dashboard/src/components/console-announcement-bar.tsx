@@ -8,6 +8,28 @@ const DISMISS_KEY = 'fb_console_announcement_v22_dismissed'
 
 export function ConsoleAnnouncementBar({ projectId }: { projectId?: string }) {
   const [dismissed, setDismissed] = React.useState(true)
+  const [activeProjectId, setActiveProjectId] = React.useState(projectId)
+
+  React.useEffect(() => {
+    setActiveProjectId(projectId)
+  }, [projectId])
+
+  React.useEffect(() => {
+    const onSelected = (event: Event) => {
+      const nextId = (event as CustomEvent<{ projectId?: string }>).detail?.projectId
+      if (nextId) setActiveProjectId(nextId)
+    }
+    const onCreated = (event: Event) => {
+      const nextId = (event as CustomEvent<{ project?: { id?: string } }>).detail?.project?.id
+      if (nextId) setActiveProjectId(nextId)
+    }
+    window.addEventListener('feedbacks:project-selected', onSelected)
+    window.addEventListener('feedbacks:project-created', onCreated)
+    return () => {
+      window.removeEventListener('feedbacks:project-selected', onSelected)
+      window.removeEventListener('feedbacks:project-created', onCreated)
+    }
+  }, [])
 
   React.useEffect(() => {
     try {
@@ -19,7 +41,7 @@ export function ConsoleAnnouncementBar({ projectId }: { projectId?: string }) {
 
   if (dismissed) return null
 
-  const mcpHref = projectId ? `/projects/${encodeURIComponent(projectId)}/api` : '/signals'
+  const mcpHref = activeProjectId ? `/projects/${encodeURIComponent(activeProjectId)}/api` : '/projects/new'
 
   return (
     <div
@@ -28,15 +50,15 @@ export function ConsoleAnnouncementBar({ projectId }: { projectId?: string }) {
       className="relative flex w-full flex-none items-center justify-center border-b border-border bg-flamingo/30 px-10 py-2 text-center text-xs text-foreground dark:bg-rose/25"
     >
       <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 leading-4">
-        <span className="font-medium">Remote MCP (23 tools), Form Templates &amp; Mobile iOS/Android SDKs are live.</span>
+        <span className="font-medium">Remote MCP (28 tools), Form Studio &amp; Mobile iOS/Android SDKs are live.</span>
         <span className="hidden text-foreground/75 sm:inline">
-          Test live tool calls in the Playground or connect Claude Code &amp; Cursor.
+          Test live tool calls in the Playground or connect Claude Code, Cursor &amp; Codex.
         </span>
         <Link
           href={mcpHref}
           className="font-medium text-lapis underline-offset-4 hover:underline"
         >
-          Open MCP Hub
+          {activeProjectId ? 'Open MCP Hub' : 'Create first project'}
         </Link>
       </p>
       <button

@@ -78,17 +78,30 @@ export default function NewProjectPage() {
       window.dispatchEvent(new CustomEvent('feedbacks:project-created', {
         detail: { project: { id: payload.id, name: name.trim(), settings: { icon } } },
       }))
+      window.dispatchEvent(new CustomEvent('feedbacks:project-selected', {
+        detail: { projectId: payload.id, name: name.trim() },
+      }))
       const currentSearch = new URLSearchParams(window.location.search)
       const guidedTutorial = getGuidedTutorial(currentSearch.get('guidedTour'))
       const requestedStep = Number.parseInt(currentSearch.get('tourStep') || '', 10)
-      const installQuery = platform === 'mobile' ? '?created=1&platform=mobile' : '?created=1'
-      router.push(guidedTutorial
+      const goal = currentSearch.get('goal')
+      const installQuery =
+        platform === 'mobile'
+          ? '?created=1&platform=mobile'
+          : platform === 'both'
+            ? '?created=1&platform=both'
+            : '?created=1'
+      const destination = guidedTutorial
         ? withTutorialContext(
             `/projects/${payload.id}/feedback-form`,
             guidedTutorial.id,
             Number.isInteger(requestedStep) ? requestedStep : 0,
           )
-        : `/projects/${payload.id}/install${installQuery}`)
+        : goal === 'updates'
+          ? `/projects/${payload.id}/release-notes?created=1`
+          : `/projects/${payload.id}/install${installQuery}`
+      router.push(destination)
+      router.refresh()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The project could not be created. Check your connection and try again.')
     } finally {
@@ -172,46 +185,53 @@ export default function NewProjectPage() {
               </div>
             </div>
 
-            {/* Starting Form Template */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label>Starting form template</Label>
-                <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-muted-foreground">
-                  <Sparkles className="h-3 w-3 text-flamingo" />
-                  Editable remotely anytime
+            {/* Starting Form Template (collapsed by default so Create stays above the fold) */}
+            <details className="overflow-hidden border border-border bg-surface-raised px-4">
+              <summary className="flex cursor-pointer items-center justify-between gap-2 py-3 text-sm font-medium text-foreground">
+                <span className="inline-flex items-center gap-2">
+                  <Sparkles className="h-3.5 w-3.5 text-lapis" />
+                  Starting form template
                 </span>
+                <span className="font-mono text-[11px] font-normal text-muted-foreground">
+                  {QUICK_TEMPLATES.find((t) => t.id === templateId)?.name || 'Bug & Flight Recorder'} · Change
+                </span>
+              </summary>
+              <div className="space-y-2.5 border-t border-border py-4">
+                <p className="text-xs text-muted-foreground">
+                  You can switch across all 12 templates or customize every field remotely anytime.
+                </p>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {QUICK_TEMPLATES.map((template) => {
+                    const selected = templateId === template.id
+                    return (
+                      <button
+                        key={template.id}
+                        type="button"
+                        onClick={() => setTemplateId(template.id)}
+                        aria-pressed={selected}
+                        className={cn(
+                          'border p-3 text-left transition-colors',
+                          selected
+                            ? 'border-foreground bg-flamingo/15 dark:bg-rose/15'
+                            : 'border-border bg-background hover:border-foreground/30',
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-foreground">{template.name}</span>
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 border border-foreground/20"
+                            style={{ backgroundColor: template.config.primaryColor }}
+                          />
+                        </div>
+                        <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
+                          {template.tagline}
+                        </p>
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                {QUICK_TEMPLATES.map((template) => {
-                  const selected = templateId === template.id
-                  return (
-                    <button
-                      key={template.id}
-                      type="button"
-                      onClick={() => setTemplateId(template.id)}
-                      aria-pressed={selected}
-                      className={cn(
-                        'border p-3 text-left transition-colors',
-                        selected
-                          ? 'border-foreground bg-flamingo/15 dark:bg-rose/15'
-                          : 'border-border bg-background hover:border-foreground/30',
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-foreground">{template.name}</span>
-                        <span
-                          className="h-2.5 w-2.5 shrink-0 border border-foreground/20"
-                          style={{ backgroundColor: template.config.primaryColor }}
-                        />
-                      </div>
-                      <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
-                        {template.tagline}
-                      </p>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
+            </details>
 
             <details className="overflow-hidden border border-border bg-surface-raised px-4">
               <summary className="cursor-pointer py-3 text-sm font-medium text-muted-foreground hover:text-foreground">
@@ -286,7 +306,11 @@ export default function NewProjectPage() {
 
             <Button data-tour="project-create-submit" type="submit" size="lg" className="h-12 w-full gap-2" disabled={loading || !name.trim()}>
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {platform === 'mobile' ? 'Create project and get Mobile SDKs' : 'Create project and get the snippet'}
+              {platform === 'mobile'
+                ? 'Create project and get Mobile SDKs'
+                : platform === 'both'
+                  ? 'Create project and get Web + Mobile SDKs'
+                  : 'Create project and get the snippet'}
               {!loading && <ArrowRight className="h-4 w-4" />}
             </Button>
             <p className="text-center text-xs leading-5 text-muted-foreground">

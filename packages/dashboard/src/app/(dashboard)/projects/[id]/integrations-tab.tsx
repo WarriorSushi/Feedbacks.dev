@@ -459,7 +459,7 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
             <Link href="/billing">
               <Button>Open Billing</Button>
             </Link>
-            <Link href={`/projects/${project.id}?tab=install`}>
+            <Link href={`/projects/${encodeURIComponent(project.id)}/install`}>
               <Button variant="outline">Back to setup</Button>
             </Link>
           </CardContent>

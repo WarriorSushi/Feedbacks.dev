@@ -52,7 +52,7 @@ export const GUIDED_TUTORIALS: GuidedTutorialDefinition[] = [
       },
       {
         title: 'Make the workspace comfortable',
-        body: 'Switch between Light, Dark, Windows 98, or your device theme here. This changes your feedbacks.dev workspace without changing the form your customers see.',
+        body: 'Switch between Light, Dark, or your device theme here. This changes your feedbacks.dev workspace without changing the form your customers see.',
         href: '/dashboard',
         target: '[data-tour="theme-switcher"]',
         tip: 'Theme choice follows you across the landing page, sign-in, and dashboard.',
@@ -178,7 +178,7 @@ export const GUIDED_TUTORIALS: GuidedTutorialDefinition[] = [
     steps: [
       { title: 'Open Embed installation', body: 'Add the stable embed once. Form and release-note changes are managed remotely afterward.', href: '/projects/{projectId}/install', target: '[data-tour="setup-progress"]' },
       { title: 'Choose your platform', body: 'Website is the default. Choose WordPress, React, Next.js, or Vue only when that matches your app shell.', href: '/projects/{projectId}/install', target: '[data-tour="install-platforms"]' },
-      { title: 'Copy the generated code', body: 'This section shows the exact snippet or explains when a fresh project key is needed. Paste generated code once in the shared page or app shell.', href: '/projects/{projectId}/install', target: '[data-tour="install-snippet-header"]' },
+      { title: 'Copy the generated code', body: 'This section shows the exact snippet or explains when a fresh project key is needed. Paste generated code once in the shared page or app shell.', href: '/projects/{projectId}/install', target: '[data-tour="install-code"]' },
       { title: 'Send one known-good test', body: 'Use hosted verification after installing, then confirm the item appears in the project inbox.', href: '/projects/{projectId}/verify', target: '[data-tour="verify-guide"]' },
     ],
   },

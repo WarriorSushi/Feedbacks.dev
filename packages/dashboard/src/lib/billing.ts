@@ -1,5 +1,6 @@
+import { cache } from 'react'
 import { getEntitlementsForPlan, getHistoryWindowStart, isFeatureEnabled, type BillingStatus, type EntitlementSet, type PlanTier, type UsageSnapshot } from '@feedbacks/shared'
-import { createAdminSupabase, createServerSupabase } from '@/lib/supabase-server'
+import { createAdminSupabase, getRequestUser } from '@/lib/supabase-server'
 import { env, isBillingEnabled } from '@/lib/env'
 import type { BillingAccount, BillingSummary } from '@/lib/types'
 
@@ -175,7 +176,7 @@ export async function getUsageSnapshot(userId: string, entitlements: Entitlement
   }
 }
 
-export async function getBillingSummaryForUser(userId: string, email?: string | null): Promise<BillingSummary> {
+export const getBillingSummaryForUser = cache(async (userId: string, email?: string | null): Promise<BillingSummary> => {
   const account = await getOrCreateBillingAccount(userId, email)
   const entitlements = getEntitlementsForPlan(resolvePlanTier(account))
   const usage = await getUsageSnapshot(userId, entitlements)
@@ -186,20 +187,28 @@ export async function getBillingSummaryForUser(userId: string, email?: string | 
     usage,
     billingEnabled: isBillingEnabled(),
   }
+})
+
+/**
+ * Lightweight 1-query entitlement lookup for hot public paths like widget
+ * bootstrap that only need plan entitlements without usage counter queries.
+ */
+export async function getUserEntitlementsOnly(userId: string): Promise<{ entitlements: EntitlementSet }> {
+  const account = await getOrCreateBillingAccount(userId)
+  return {
+    entitlements: getEntitlementsForPlan(resolvePlanTier(account)),
+  }
 }
 
-export async function getCurrentUserBillingSummary() {
-  const supabase = await createServerSupabase()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+export const getCurrentUserBillingSummary = cache(async () => {
+  const user = await getRequestUser()
 
   if (!user) {
     return null
   }
 
   return getBillingSummaryForUser(user.id, user.email)
-}
+})
 
 export async function canUserReceiveEmailAlerts(userId: string, email?: string | null) {
   const account = await getOrCreateBillingAccount(userId, email)

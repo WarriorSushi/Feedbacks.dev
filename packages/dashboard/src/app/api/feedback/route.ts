@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
 
     // Parse body (JSON or FormData)
     const contentType = request.headers.get('content-type') ?? ''
-    let fields: Record<string, string> = {}
+    const fields: Record<string, string> = {}
     let rawTelemetry: unknown = null
     let rawCustomer: unknown = null
     let rawCustomFields: unknown = null
@@ -120,7 +120,12 @@ export async function POST(request: NextRequest) {
         }
       }
     } else {
-      const parsed = JSON.parse(new TextDecoder().decode(bodyBytes))
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(new TextDecoder().decode(bodyBytes))
+      } catch {
+        return jsonError('Invalid JSON payload', 400)
+      }
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         return jsonError('Request body must be a JSON object', 400)
       }
@@ -129,7 +134,19 @@ export async function POST(request: NextRequest) {
       rawCustomer = obj.customer ?? null
       rawCustomFields = obj.customFields ?? null
       rawMobile = obj.mobile ?? null
-      fields = obj as Record<string, string>
+      for (const [key, value] of Object.entries(obj)) {
+        if (key === 'telemetry' || key === 'customer' || key === 'customFields' || key === 'mobile') continue
+        if (value == null) continue
+        if (typeof value === 'string') {
+          fields[key] = value
+        } else if (typeof value === 'number' || typeof value === 'boolean') {
+          fields[key] = String(value)
+        } else if (key === 'tags' && Array.isArray(value)) {
+          fields[key] = JSON.stringify(value)
+        } else {
+          return jsonError(`Invalid field type for "${key}"`, 400)
+        }
+      }
     }
 
     const telemetry = sanitizeTelemetryPayload(rawTelemetry)
@@ -219,8 +236,8 @@ export async function POST(request: NextRequest) {
     if (!message || message.length < 2) return jsonError('Message must be at least 2 characters', 400)
     if (message.length > 2000) return jsonError('Message must be 2000 characters or less', 400)
 
-    // Validate optional fields
-    const email = fields.email?.trim() || null
+    // Validate optional fields (fall back to identified customer email so mobile & closed-loop alerts stay connected)
+    const email = fields.email?.trim() || customer?.email || null
     if (email && !EMAIL_RE.test(email)) return jsonError('Invalid email format', 400)
 
     const url = fields.url?.trim() || null
@@ -352,7 +369,10 @@ export async function POST(request: NextRequest) {
         return jsonError('Screenshot too large (max 3MB)', 400)
       }
       const match = fields.screenshot.match(/^data:image\/(png|jpeg);base64,(.+)$/)
-      if (match) {
+      if (!match) {
+        return jsonError('Screenshot type not allowed (png or jpeg only)', 400)
+      }
+      {
         const buffer = Buffer.from(match[2], 'base64')
         if (buffer.length > MAX_SCREENSHOT_SIZE) return jsonError('Screenshot too large (max 3MB)', 400)
         let validated
@@ -543,23 +563,35 @@ export async function POST(request: NextRequest) {
 
     // Best-effort persist additive migration 067 telemetry & customer MRR fields
     if (telemetry || customer) {
-      try {
-        let endUserId: string | null = null
-        if (customer && (customer.externalId || customer.email)) {
-          const matchCol = customer.externalId ? 'external_id' : 'email'
-          const matchVal = customer.externalId || customer.email!
-          const { data: existingEndUser } = await admin
-            .from('end_users')
-            .select('id')
-            .eq('project_id', project.id)
-            .eq(matchCol, matchVal)
-            .maybeSingle()
+      let endUserId: string | null = null
+      if (customer && (customer.externalId || customer.email)) {
+        try {
+          let existingEndUser: { id: string } | null = null
+          if (customer.externalId) {
+            const { data } = await admin
+              .from('end_users')
+              .select('id')
+              .eq('project_id', project.id)
+              .eq('external_id', customer.externalId)
+              .maybeSingle()
+            existingEndUser = data
+          }
+          if (!existingEndUser && customer.email) {
+            const { data } = await admin
+              .from('end_users')
+              .select('id')
+              .eq('project_id', project.id)
+              .eq('email', customer.email)
+              .maybeSingle()
+            existingEndUser = data
+          }
 
           if (existingEndUser?.id) {
             endUserId = existingEndUser.id
             await admin
               .from('end_users')
               .update({
+                ...(customer.externalId ? { external_id: customer.externalId } : {}),
                 email: customer.email || undefined,
                 name: customer.name || undefined,
                 company: customer.company || undefined,
@@ -588,15 +620,19 @@ export async function POST(request: NextRequest) {
               .maybeSingle()
             endUserId = insertedEndUser?.id || null
           }
+        } catch {
+          // Never let end_users unique-constraint races block telemetry persistence on feedback
         }
+      }
 
+      try {
         await admin
           .from('feedback')
           .update({
             ...(telemetry ? { telemetry } : {}),
             ...(customer
               ? {
-                  end_user_id: endUserId,
+                  ...(endUserId ? { end_user_id: endUserId } : {}),
                   customer_mrr_cents: customer.mrrCents,
                   customer_plan: customer.plan,
                   customer_company: customer.company,
@@ -609,21 +645,24 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Queue webhook delivery so retries survive the request lifecycle.
+    // Queue and deliver webhooks inside after() so Vercel serverless completes them reliably.
     if (project.webhooks) {
-      enqueueWebhookJobs(
-        project.webhooks,
-        feedbackRow,
-        { id: project.id, name: project.name },
-        'feedback.new',
-        webhookEndpointLimit,
-      )
-        .then((jobIds) => {
+      after(async () => {
+        try {
+          const jobIds = await enqueueWebhookJobs(
+            project.webhooks,
+            feedbackRow,
+            { id: project.id, name: project.name },
+            'feedback.new',
+            webhookEndpointLimit,
+          )
           if (jobIds.length > 0) {
-            void processWebhookJobs({ jobIds, limit: jobIds.length })
+            await processWebhookJobs({ jobIds, limit: jobIds.length })
           }
-        })
-        .catch(() => {})
+        } catch {
+          // Webhook errors are logged in webhook_deliveries/webhook_jobs
+        }
+      })
     }
 
     after(() => notifyProjectOwnerOfNewFeedback(

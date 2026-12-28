@@ -8,13 +8,7 @@ const cssPlugin = {
   setup(build) {
     build.onLoad({ filter: /\.css$/ }, (args) => {
       const css = readFileSync(args.path, 'utf8');
-      // Minify CSS by collapsing whitespace
-      const minified = css
-        .replace(/\/\*[\s\S]*?\*\//g, '')
-        .replace(/\s+/g, ' ')
-        .replace(/\s*([{}:;,>~+])\s*/g, '$1')
-        .replace(/;}/g, '}')
-        .trim();
+      const minified = esbuild.transformSync(css, { loader: 'css', minify: true }).code.trim();
       return {
         contents: `export default ${JSON.stringify(minified)};`,
         loader: 'js',
@@ -33,7 +27,6 @@ const widgetConfig = {
   sourcemap: isWatch,
   target: 'es2022',
   format: 'iife',
-  globalName: 'FeedbacksWidgetRuntime',
   outfile: 'dist/widget.js',
   mangleProps: /^_fb_/,
   plugins: [cssPlugin],

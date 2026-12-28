@@ -288,7 +288,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
         description="Automatically clustered bugs and requests ranked by customer MRR, vote momentum, and urgency - ready to hand straight to your coding agent."
         action={
           <div className="flex items-center gap-2">
-            <Link href={`/projects/${projectId}?tab=api`}>
+            <Link href={`/projects/${encodeURIComponent(projectId)}/api`}>
               <Button variant="outline" size="sm" className="gap-1.5">
                 <Bot className="h-3.5 w-3.5" />
                 MCP Hub
@@ -374,18 +374,18 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                 As feedback arrives via the widget, public board, or Remote MCP chatbots, clusters appear here ranked by customer MRR.
               </p>
             </div>
-            <Link href={`/projects/${projectId}?tab=install`}>
-              <Button size="sm" variant="outline">View widget & identify() snippet</Button>
+            <Link href={`/projects/${encodeURIComponent(projectId)}/install`}>
+              <Button size="sm" variant="outline">View widget &amp; identify() snippet</Button>
             </Link>
           </CardContent>
         </Card>
       ) : (
-        <div className="v3-os-window overflow-hidden">
-          <div className="v3-os-titlebar">
-            <span>MRR_SIGNALS // {projectName}</span>
-            <span className="text-paper/80">{filtered.length} CLUSTERS</span>
+        <div className="overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
+          <div className="flex items-center justify-between border-b border-border bg-surface-raised/70 px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+            <span>MRR-ranked signals · {projectName}</span>
+            <span className="text-foreground">{filtered.length} {filtered.length === 1 ? 'cluster' : 'clusters'}</span>
           </div>
-          <div className="divide-y divide-border/30 bg-card">
+          <div className="divide-y divide-border bg-card">
           {filtered.map((signal) => {
             const isInspected = selectedSignalId === signal.id
             const statusMeta = STATUS_BADGE[signal.status] || STATUS_BADGE.open
@@ -397,8 +397,16 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
             return (
               <div
                 key={signal.id}
+                role="button"
+                tabIndex={0}
                 onClick={() => setSelectedSignalId(signal.id)}
-                className={`cursor-pointer transition-colors ${isInspected ? 'bg-lapis-soft/45' : 'hover:bg-muted/20'}`}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    setSelectedSignalId(signal.id)
+                  }
+                }}
+                className={`cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${isInspected ? 'bg-lapis-soft/45' : 'hover:bg-muted/20'}`}
               >
                 <div className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
                   <div className="flex min-w-0 items-start gap-3">
@@ -582,16 +590,20 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                   {linkingId === inspectedSignal.id ? 'Cancel' : inspectedSignal.external_issue_id ? 'Update link' : 'Link GitHub / Linear'}
                 </Button>
               </div>
-              {inspectedSignal.external_issue_url || inspectedSignal.external_issue_id ? (
+              {inspectedSignal.external_issue_url ? (
                 <a
-                  href={inspectedSignal.external_issue_url || '#'}
+                  href={inspectedSignal.external_issue_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground underline underline-offset-2"
+                  className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground underline underline-offset-2 hover:text-lapis"
                 >
                   [{inspectedSignal.external_issue_provider?.toUpperCase() || 'ISSUE'}] {inspectedSignal.external_issue_id || inspectedSignal.external_issue_url}
                   <ExternalLink className="h-3 w-3" />
                 </a>
+              ) : inspectedSignal.external_issue_id ? (
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground">
+                  [{inspectedSignal.external_issue_provider?.toUpperCase() || 'ISSUE'}] {inspectedSignal.external_issue_id}
+                </span>
               ) : (
                 <p className="text-xs text-muted-foreground">
                   Not linked yet. Linking a GitHub or Linear issue auto-ships this signal and drafts a changelog note when closed.

@@ -1,4 +1,4 @@
-import { createServerSupabase } from '@/lib/supabase-server'
+import { createServerSupabase, getRequestUser } from '@/lib/supabase-server'
 import { getCurrentUserBillingSummary } from '@/lib/billing'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -37,7 +37,7 @@ function nextProjectAction(project: Project, health?: ProjectHealth) {
     return { label: 'Verify', href: `/projects/${project.id}/verify`, tone: 'primary' as const }
   }
   if (health.failed_delivery_count > 0) {
-    return { label: 'Fix delivery', href: `/projects/${project.id}?tab=integrations`, tone: 'danger' as const }
+    return { label: 'Fix delivery', href: `/projects/${encodeURIComponent(project.id)}/integrations`, tone: 'danger' as const }
   }
   return {
     label: health.unread_count > 0 ? `Review ${health.unread_count} unread` : 'Open inbox',
@@ -47,20 +47,20 @@ function nextProjectAction(project: Project, health?: ProjectHealth) {
 }
 
 export default async function ProjectsPage() {
-  const cookieStore = await cookies()
-  const supabase = await createServerSupabase()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  const billingSummary = await getCurrentUserBillingSummary()
-
-  const { data: projects } = await supabase
-    .from('projects')
-    .select('*')
-    .eq('owner_user_id', user!.id)
-    .order('created_at', { ascending: false })
-
-  const { data: projectHealth } = await supabase.rpc('get_owner_project_health')
+  const [cookieStore, supabase, user] = await Promise.all([
+    cookies(),
+    createServerSupabase(),
+    getRequestUser(),
+  ])
+  const [billingSummary, { data: projects }, { data: projectHealth }] = await Promise.all([
+    getCurrentUserBillingSummary(),
+    supabase
+      .from('projects')
+      .select('id, name, domain, created_at, plan_frozen_at')
+      .eq('owner_user_id', user!.id)
+      .order('created_at', { ascending: false }),
+    supabase.rpc('get_owner_project_health'),
+  ])
   const healthMap = new Map(
     ((projectHealth || []) as ProjectHealth[]).map((health) => [health.project_id, health]),
   )

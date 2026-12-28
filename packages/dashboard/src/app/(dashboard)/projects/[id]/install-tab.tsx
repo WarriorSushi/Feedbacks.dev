@@ -47,6 +47,7 @@ export function InstallTab({
   const [activePlatform, setActivePlatform] = React.useState<InstallPlatform>('website')
   const [activeMobileStack, setActiveMobileStack] = React.useState<MobileStackId>('react-native')
   const [hasCopiedSnippet, setHasCopiedSnippet] = React.useState(false)
+  const otherMenuRef = React.useRef<HTMLDetailsElement>(null)
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return
@@ -72,7 +73,7 @@ export function InstallTab({
   const widgetScriptUrl = buildWidgetScriptUrl(appOrigin)
   const feedbackApiUrl = buildFeedbackApiUrl(appOrigin)
   const cspSnippet = `default-src 'self';\nscript-src 'self' ${new URL(widgetScriptUrl).origin};\nconnect-src 'self' ${new URL(feedbackApiUrl).origin};\nstyle-src 'self' 'unsafe-inline';\nimg-src 'self' data: blob:;`
-  const sriCommand = `node -e "const fs=require('node:fs');const crypto=require('node:crypto');const file='packages/dashboard/public/widget/latest.js';const hash=crypto.createHash('sha384').update(fs.readFileSync(file)).digest('base64');console.log('integrity=\\\"sha384-'+hash+'\\\"')"`
+  const sriCommand = `# Note: latest.js receives automatic bug fixes & remote features, so do NOT pin SRI on /widget/latest.js.\n# If your compliance policy requires SRI, self-host a pinned copy and compute its SHA-384 hash:\ncurl -fsSL ${widgetScriptUrl} | openssl dgst -sha384 -binary | openssl base64 -A | awk '{print "integrity=\\"sha384-" $0 "\\""}'`
   const runtimeConfig = React.useMemo(
     () => buildRuntimeWidgetConfig(projectKey, savedConfig, { appOrigin }),
     [appOrigin, projectKey, savedConfig],
@@ -338,7 +339,7 @@ export function FeedbacksWidgetScript() {
               {target.id === 'website' && <span className="ml-1.5 bg-flamingo/30 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-foreground">Recommended</span>}
             </button>
           ))}
-          <details className="group relative">
+          <details ref={otherMenuRef} className="group relative">
             <summary className={`flex min-h-9 cursor-pointer list-none items-center px-3 text-xs font-medium transition-colors ${
               secondaryTargets.some((target) => target.id === activePlatform)
                 ? 'border border-border bg-surface-soft text-foreground'
@@ -346,14 +347,17 @@ export function FeedbacksWidgetScript() {
             }`}>
               Other
             </summary>
-            <div className="absolute left-0 top-11 z-20 min-w-52 overflow-hidden rounded-md border bg-popover p-1 shadow-[var(--shadow-float)]">
+            <div className="absolute left-0 top-11 z-20 min-w-52 overflow-hidden border border-border bg-popover p-1 shadow-[var(--shadow-float)]">
               {secondaryTargets.map((target) => (
                 <button
                   key={target.id}
                   type="button"
                   aria-pressed={activePlatform === target.id}
-                  onClick={() => setActivePlatform(target.id)}
-                  className={`flex min-h-10 w-full items-center rounded px-3 text-left text-sm ${
+                  onClick={() => {
+                    setActivePlatform(target.id)
+                    if (otherMenuRef.current) otherMenuRef.current.open = false
+                  }}
+                  className={`flex min-h-10 w-full items-center px-3 text-left text-sm ${
                     activePlatform === target.id ? 'bg-surface-selected text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
                   }`}
                 >
@@ -385,6 +389,9 @@ export function FeedbacksWidgetScript() {
               ))}
             </div>
             <p className="text-xs leading-5 text-muted-foreground">{selectedMobileGuide.subtitle}</p>
+            <div className="border border-border bg-surface-raised/60 px-3.5 py-2.5 text-xs leading-5 text-muted-foreground">
+              <strong className="font-medium text-foreground">Mobile security note:</strong> Native iOS &amp; Android HTTP clients do not send browser <code className="font-mono text-[11px]">Origin</code> headers or render web captchas. Keep <em>Restrict widget origins</em> and <em>Human verification</em> off on projects shared with mobile apps, or route mobile feedback through your own backend via <Link href={`/projects/${project.id}/api`} className="font-medium text-lapis hover:underline">REST API v1</Link>.
+            </div>
             <CodeSnippet
               tabs={[
                 { label: selectedMobileGuide.clientFile, code: selectedMobileGuide.clientCode, language: selectedMobileGuide.clientLanguage },
@@ -432,7 +439,7 @@ export function FeedbacksWidgetScript() {
         ) : (
           <div className="rounded-md border border-dashed bg-surface-raised/60 p-4 text-sm leading-6 text-muted-foreground">
             Native apps use the REST API. The browser snippet only works in web content or a WebView.
-            <Link href={`/projects/${project.id}?tab=api`} className="ml-1 font-medium text-primary hover:underline">Open API docs</Link>
+            <Link href={`/projects/${project.id}/api`} className="ml-1 font-medium text-primary hover:underline">Open API docs</Link>
           </div>
         )}
 
@@ -621,15 +628,18 @@ export function FeedbacksWidgetScript() {
         </div>
       </details>
 
-      <details open className="group rounded-lg border bg-card">
+      <details className="group border border-border bg-card">
         <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-3 px-6 py-5">
           <div>
-            <p className="text-base font-semibold text-foreground">Identify customers for MRR-weighted prioritization & Flight Recorder</p>
+            <p className="text-base font-semibold text-foreground">Identify customers for MRR-weighted prioritization &amp; Flight Recorder</p>
             <p className="mt-1 text-sm text-muted-foreground">
               The widget automatically captures recent console errors, failed network requests, and user breadcrumbs (&lt;20KB gzip). Call <code className="font-mono text-xs">Feedbacks.identify()</code> after login to attach plan &amp; MRR to every report.
             </p>
           </div>
-          <span className="text-sm font-medium text-primary">SDK snippet</span>
+          <span className="text-sm font-medium text-lapis">
+            <span className="group-open:hidden">Show SDK snippet</span>
+            <span className="hidden group-open:inline">Hide SDK snippet</span>
+          </span>
         </summary>
         <div className="space-y-4 border-t px-6 py-5">
           <CodeSnippet

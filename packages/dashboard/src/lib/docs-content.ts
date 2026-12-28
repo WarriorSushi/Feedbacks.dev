@@ -120,7 +120,7 @@ export const DOCS_PAGES: DocsPage[] = [
     blocks: [
       { type: 'heading', id: 'nextjs', title: 'Next.js App Router' },
       { type: 'paragraph', text: 'Add the generated Website script to the root layout. This avoids duplicate instances and keeps the form available across routes.' },
-      { type: 'code', label: 'app/layout.tsx', language: 'tsx', code: `import Script from 'next/script'\n\nexport default function RootLayout({ children }) {\n  return (\n    <html lang="en">\n      <body>\n        {children}\n        <div data-feedbacks-host="YOUR_PROJECT_KEY" />\n        <Script\n          src="https://app.feedbacks.dev/widget/latest.js"\n          data-project="YOUR_PROJECT_KEY"\n          strategy="afterInteractive"\n        />\n      </body>\n    </html>\n  )\n}` },
+      { type: 'code', label: 'app/layout.tsx', language: 'tsx', code: `import type { ReactNode } from 'react'\nimport Script from 'next/script'\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang="en">\n      <body>\n        {children}\n        <div data-feedbacks-host="YOUR_PROJECT_KEY" />\n        <Script\n          src="https://app.feedbacks.dev/widget/latest.js"\n          data-project="YOUR_PROJECT_KEY"\n          strategy="afterInteractive"\n        />\n      </body>\n    </html>\n  )\n}` },
       { type: 'heading', id: 'react-vue', title: 'React and Vue' },
       { type: 'paragraph', text: 'Copy the generated React or Vue snippet into the root index.html file, after the framework mount element. It uses the same hosted script as Website installation, loads once, survives client-side navigation, and resolves saved product settings remotely.' },
       { type: 'code', label: 'Root index.html', language: 'html', code: websiteSnippet },
@@ -310,8 +310,8 @@ export const DOCS_PAGES: DocsPage[] = [
     ],
   },
   {
-    slug: 'api/mcp', category: 'Developers', title: 'Hosted Remote MCP (23 tools)',
-    description: 'Connect Claude Code, Cursor, Windsurf, Antigravity, and support chatbots over Streamable HTTP with scoped multi-keys.',
+    slug: 'api/mcp', category: 'Developers', title: 'Hosted Remote MCP (28 tools)',
+    description: 'Connect Claude Code, Cursor, Windsurf, Antigravity, Codex, and support chatbots over Streamable HTTP with scoped multi-keys.',
     blocks: [
       { type: 'heading', id: 'install', title: 'Connect in one command (Streamable HTTP)' },
       { type: 'paragraph', text: 'Create a least-privilege scoped key (fb_live_...) in your project Remote MCP & API hub. Keys are SHA-256 hashed at rest, rate-limited per key, and revocable individually. No local daemon or npm tarball required.' },
@@ -328,13 +328,13 @@ export const DOCS_PAGES: DocsPage[] = [
     }
   }
 }` },
-      { type: 'heading', id: 'tools', title: '23 Available MCP Tools' },
+      { type: 'heading', id: 'tools', title: '28 Available MCP Tools' },
       { type: 'table', columns: ['Category', 'Tools'], rows: [
         ['Coding Agents & Fix Specs', 'list_actionable_bugs, get_agent_fix_packet, mark_shipped_and_notify'],
-        ['AI Signals & Triage', 'list_top_signals, merge_into_signal, list_feedback, get_feedback_detail, search_feedback, triage_feedback'],
-        ['Form Design & Setup', 'list_form_templates, configure_feedback_form, get_project_setup_packet'],
+        ['AI Signals & Triage', 'list_top_signals, update_signal, merge_into_signal, list_feedback, get_feedback_detail, search_feedback, triage_feedback, archive_feedback'],
+        ['Form Design & Setup', 'get_project_config, list_form_templates, configure_feedback_form, get_project_setup_packet'],
         ['Support Chatbots & Deflection', 'check_known_issues, search_public_roadmap, submit_or_upvote_feedback, get_feedback_status'],
-        ['Roadmap, Changelog & Analytics', 'get_project_overview, get_public_roadmap, get_recent_releases, draft_release_note, publish_release_note, get_weekly_digest, get_analytics_summary'],
+        ['Board, Changelog & Analytics', 'get_project_overview, get_public_roadmap, publish_to_board, get_recent_releases, list_release_notes, draft_release_note, publish_release_note, get_weekly_digest, get_analytics_summary'],
       ] },
       { type: 'heading', id: 'agent-routine', title: 'Recommended vibe-coder workflow' },
       { type: 'steps', items: [

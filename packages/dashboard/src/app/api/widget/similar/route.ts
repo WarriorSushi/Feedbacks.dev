@@ -1,14 +1,32 @@
+import { createHash } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { getPublicProjectLookup } from '@/lib/project-api-keys'
+import { isWidgetRequestOriginAllowed } from '@/lib/origin-allowlist'
+import { publicEnv } from '@/lib/public-env'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { readJsonBody } from '@/lib/api-request'
-import { computeTextSimilarity, sanitizeCustomerIdentify } from '@/lib/signals-engine'
+import { computeTextSimilarity } from '@/lib/signals-engine'
+import type { Project } from '@/lib/types'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+function buildWidgetVoterId(request: NextRequest, projectId: string): string {
+  const ip =
+    request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    request.headers.get('x-real-ip') ||
+    'unknown'
+  const ua = (request.headers.get('user-agent') || '').slice(0, 120)
+  const salt = process.env.VOTE_HMAC_SECRET || process.env.RATE_LIMIT_HMAC_SECRET || 'widget-vote'
+  const digest = createHash('sha256').update(`${salt}\n${projectId}\n${ip}\n${ua}`).digest('hex').slice(0, 32)
+  return `widget:${digest}`
 }
 
 export async function OPTIONS() {
@@ -48,12 +66,21 @@ export async function GET(request: NextRequest) {
 
       const { data: project } = await admin
         .from('projects')
-        .select('id, plan_frozen_at')
+        .select('id, settings, plan_frozen_at')
         .eq(lookup.column, lookup.value)
         .maybeSingle()
 
       if (!project || project.plan_frozen_at) {
         return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
+      }
+
+      const originAllowed = isWidgetRequestOriginAllowed(
+        request,
+        (project as Project).settings?.widget_origin_restriction,
+        { trustedOrigins: [publicEnv.NEXT_PUBLIC_APP_ORIGIN] },
+      )
+      if (!originAllowed) {
+        return NextResponse.json({ matches: [] }, { status: 403, headers: CORS_HEADERS })
       }
 
       const { data: board } = await admin
@@ -105,7 +132,7 @@ export async function GET(request: NextRequest) {
       .eq('is_public', true)
       .eq('is_archived', false)
       .neq('status', 'closed')
-      .order('vote_count', { ascending: false })
+      .order('vote_count', { ascending: false, nullsFirst: false })
       .limit(120)
 
     const matches = ((publicItems || []) as Array<{
@@ -113,10 +140,11 @@ export async function GET(request: NextRequest) {
       message: string
       type: string | null
       status: string
-      vote_count: number
+      vote_count: number | null
     }>)
       .map((item) => ({
         ...item,
+        vote_count: item.vote_count ?? 0,
         similarity: computeTextSimilarity(q, item.message),
       }))
       .filter((item) => item.similarity >= 0.22)
@@ -145,7 +173,8 @@ type WidgetUpvoteBody = {
 
 /**
  * 1-click "+1 Me too" duplicate deflection upvote from inside the embeddable widget.
- * Strictly validates that the target feedback item is public, open, and belongs to the project.
+ * Enforces origin allowlist, enabled public board, and per-voter deduplication via public.votes.
+ * Unauthenticated widget upvotes intentionally do not mutate customer_mrr_cents.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -159,10 +188,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400, headers: CORS_HEADERS })
     }
 
-    const apiKey = bodyResult.data.apiKey?.trim() || ''
-    const feedbackId = bodyResult.data.feedbackId?.trim() || ''
-    if (!apiKey || !feedbackId) {
-      return NextResponse.json({ error: 'apiKey and feedbackId are required' }, { status: 400, headers: CORS_HEADERS })
+    const apiKey = typeof bodyResult.data.apiKey === 'string' ? bodyResult.data.apiKey.trim() : ''
+    const feedbackId = typeof bodyResult.data.feedbackId === 'string' ? bodyResult.data.feedbackId.trim() : ''
+    if (!apiKey || !feedbackId || !UUID_RE.test(feedbackId)) {
+      return NextResponse.json({ error: 'Valid apiKey and feedbackId are required' }, { status: 400, headers: CORS_HEADERS })
     }
 
     const lookup = await getPublicProjectLookup(apiKey)
@@ -173,7 +202,7 @@ export async function POST(request: NextRequest) {
     const admin = await createAdminSupabase()
     const { data: project } = await admin
       .from('projects')
-      .select('id, plan_frozen_at')
+      .select('id, settings, plan_frozen_at')
       .eq(lookup.column, lookup.value)
       .maybeSingle()
 
@@ -181,29 +210,79 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Project unavailable' }, { status: 403, headers: CORS_HEADERS })
     }
 
-    const { data: item } = await admin
-      .from('feedback')
-      .select('id, vote_count, customer_mrr_cents')
-      .eq('id', feedbackId)
-      .eq('project_id', project.id)
-      .eq('is_public', true)
-      .eq('is_archived', false)
-      .neq('status', 'closed')
-      .maybeSingle()
+    const originAllowed = isWidgetRequestOriginAllowed(
+      request,
+      (project as Project).settings?.widget_origin_restriction,
+      { trustedOrigins: [publicEnv.NEXT_PUBLIC_APP_ORIGIN] },
+    )
+    if (!originAllowed) {
+      return NextResponse.json({ error: 'Origin not allowed' }, { status: 403, headers: CORS_HEADERS })
+    }
+
+    const [{ data: board }, { data: item }] = await Promise.all([
+      admin
+        .from('public_board_settings')
+        .select('enabled')
+        .eq('project_id', project.id)
+        .maybeSingle(),
+      admin
+        .from('feedback')
+        .select('id, vote_count')
+        .eq('id', feedbackId)
+        .eq('project_id', project.id)
+        .eq('is_public', true)
+        .eq('is_archived', false)
+        .neq('status', 'closed')
+        .maybeSingle(),
+    ])
+
+    if (!board?.enabled) {
+      return NextResponse.json({ error: 'Public voting board is not enabled' }, { status: 403, headers: CORS_HEADERS })
+    }
 
     if (!item) {
       return NextResponse.json({ error: 'Item not found' }, { status: 404, headers: CORS_HEADERS })
     }
 
-    const customer = sanitizeCustomerIdentify(bodyResult.data.customer)
-    const nextVotes = (item.vote_count || 0) + 1
-    const nextMrr = (item.customer_mrr_cents || 0) + (customer?.mrrCents || 0)
+    const voterId = buildWidgetVoterId(request, project.id)
+    const { data: existingVote } = await admin
+      .from('votes')
+      .select('id')
+      .eq('feedback_id', item.id)
+      .eq('voter_id', voterId)
+      .maybeSingle()
 
+    if (existingVote) {
+      return NextResponse.json(
+        { voted: true, duplicate: true, vote_count: item.vote_count ?? 0 },
+        { headers: CORS_HEADERS },
+      )
+    }
+
+    const { error: voteInsertErr } = await admin.from('votes').insert({
+      feedback_id: item.id,
+      voter_id: voterId,
+      value: 1,
+    })
+
+    if (voteInsertErr) {
+      // Unique constraint conflict means concurrent duplicate vote
+      return NextResponse.json(
+        { voted: true, duplicate: true, vote_count: item.vote_count ?? 0 },
+        { headers: CORS_HEADERS },
+      )
+    }
+
+    const { count: exactVotes } = await admin
+      .from('votes')
+      .select('*', { count: 'exact', head: true })
+      .eq('feedback_id', item.id)
+
+    const nextVotes = Math.max(exactVotes ?? 0, (item.vote_count ?? 0) + 1)
     await admin
       .from('feedback')
       .update({
         vote_count: nextVotes,
-        ...(nextMrr > (item.customer_mrr_cents || 0) ? { customer_mrr_cents: nextMrr } : {}),
         updated_at: new Date().toISOString(),
       })
       .eq('id', item.id)

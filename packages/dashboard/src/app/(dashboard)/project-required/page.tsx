@@ -1,41 +1,63 @@
 import { ProjectRequiredEmpty } from '@/components/project-required-empty'
 
+const FORM_COPY = {
+  eyebrow: 'Form & templates',
+  title: 'Create a project before designing a feedback form',
+  description: 'A project supplies the browser-safe key, form templates, live preview, and inbox where responses arrive.',
+}
+
+const UPDATES_COPY = {
+  eyebrow: 'Changelog',
+  title: 'Create a project before publishing release notes',
+  description: 'Release notes belong to a project so the right users see the right updates inside your product.',
+}
+
+const BOARD_COPY = {
+  eyebrow: 'Public board',
+  title: 'Create a project before opening a public board',
+  description: 'Each public board is tied to one project, its feedback, and its visibility settings.',
+}
+
+const SETTINGS_COPY = {
+  eyebrow: 'Project settings',
+  title: 'Create a project before configuring project settings',
+  description: 'A project keeps its domain, publishable key, form, changelog, and integrations together.',
+}
+
+const INSTALL_COPY = {
+  eyebrow: 'Install & SDKs',
+  title: 'Create a project before installing feedbacks.dev',
+  description: 'Your project creates the exact web snippet, mobile SDK helpers, and a safe place to verify the connection.',
+}
+
+const INTEGRATIONS_COPY = {
+  eyebrow: 'Integrations',
+  title: 'Create a project before connecting another tool',
+  description: 'Slack, Discord, GitHub, Linear, and custom webhooks are configured per project so every destination stays predictable.',
+}
+
+const API_COPY = {
+  eyebrow: 'Remote MCP & API',
+  title: 'Create a project before using Remote MCP or the API',
+  description: 'Scoped API keys, MCP tools, and agent setup packets are bound to a project for safe, least-privilege access.',
+}
+
 const FEATURE_COPY: Record<string, { eyebrow: string; title: string; description: string }> = {
-  'Customize form': {
-    eyebrow: 'Feedback form',
-    title: 'Create a project before configuring a feedback form',
-    description: 'A project supplies the browser-safe key, form settings, and inbox where responses arrive.',
-  },
-  'Updates for users': {
-    eyebrow: 'Product updates',
-    title: 'Create a project before publishing updates',
-    description: 'Updates belong to a project so the right users see the right release notes inside your product.',
-  },
-  'Public feedback board': {
-    eyebrow: 'Public board',
-    title: 'Create a project before opening a public board',
-    description: 'Each public board is tied to one project, its feedback, and its visibility settings.',
-  },
-  'Project overview': {
-    eyebrow: 'Project overview',
-    title: 'Create a project before opening its overview',
-    description: 'A project overview brings its feedback form, product updates, and installed connection together.',
-  },
-  'Install & test': {
-    eyebrow: 'Install',
-    title: 'Create a project before installing feedbacks.dev',
-    description: 'Your project creates the exact copy-paste snippet and a safe place to verify the connection.',
-  },
-  Integrations: {
-    eyebrow: 'Integrations',
-    title: 'Create a project before connecting another tool',
-    description: 'Routes and webhooks are configured per project so every destination stays predictable.',
-  },
-  'API & MCP': {
-    eyebrow: 'API & MCP',
-    title: 'Create a project before using the API or MCP',
-    description: 'API credentials and agent setup packets are scoped to a project for safe, clear access.',
-  },
+  // Current sidebar labels
+  'Form & templates': FORM_COPY,
+  'Install & SDKs': INSTALL_COPY,
+  'Public board': BOARD_COPY,
+  Changelog: UPDATES_COPY,
+  'Remote MCP & API': API_COPY,
+  Integrations: INTEGRATIONS_COPY,
+  'Project settings': SETTINGS_COPY,
+  // Legacy aliases preserved for bookmarks and deep links
+  'Customize form': FORM_COPY,
+  'Updates for users': UPDATES_COPY,
+  'Public feedback board': BOARD_COPY,
+  'Project overview': SETTINGS_COPY,
+  'Install & test': INSTALL_COPY,
+  'API & MCP': API_COPY,
 }
 
 export default async function ProjectRequiredPage({

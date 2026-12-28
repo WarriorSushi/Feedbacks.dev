@@ -483,7 +483,7 @@ export function buildAgentFixPacket(input: {
     '## Engineering Checklist',
     '- [ ] Reproduce root cause using the affected routes, console errors, and failed API calls above.',
     '- [ ] Implement fix with regression test coverage.',
-    '- [ ] After merging, call `mark_shipped_and_notify` (or `draft_or_publish_release_note`) via feedbacks.dev MCP to close the loop with affected users.',
+    '- [ ] After merging, call `mark_shipped_and_notify` (or `draft_release_note` / `publish_release_note`) via feedbacks.dev MCP to close the loop with affected users.',
   )
 
   return {

@@ -4,6 +4,10 @@ import { isTrustedMutationOrigin, shouldEnforceCsrf } from '../../src/lib/csrf.t
 
 test('enforces origin checks for cookie-authenticated mutation surfaces', () => {
   assert.equal(shouldEnforceCsrf('/api/projects/123', 'PATCH'), true)
+  assert.equal(shouldEnforceCsrf('/api/feedback/123', 'PATCH'), true)
+  assert.equal(shouldEnforceCsrf('/api/feedback/123', 'DELETE'), true)
+  assert.equal(shouldEnforceCsrf('/api/feedback/bulk', 'PATCH'), true)
+  assert.equal(shouldEnforceCsrf('/api/feedback/bulk', 'DELETE'), true)
   assert.equal(shouldEnforceCsrf('/api/account/delete', 'POST'), true)
   assert.equal(shouldEnforceCsrf('/api/projects/123', 'GET'), false)
 })

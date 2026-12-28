@@ -478,7 +478,7 @@
   border-color: oklch(var(--foreground) / 0.28);
 }
 
-:where(.dashboard-shell, .marketing-shell, .docs-shell, .board-directory-shell, .early-adopter-shell, .auth-shell, .public-board-shell) :where(.rounded-lg, .rounded-xl, .rounded-md, .rounded-2xl, .rounded-3xl) {
+:where(.dashboard-shell, .marketing-shell, .docs-shell, .board-directory-shell, .early-adopter-shell, .auth-shell, .public-board-shell) :where(.rounded-lg, .rounded-xl, .rounded-md, .rounded-2xl, .rounded-3xl):not(.widget-theme-preview):not(.widget-theme-preview *) {
   border-radius: 0px;
 }
 

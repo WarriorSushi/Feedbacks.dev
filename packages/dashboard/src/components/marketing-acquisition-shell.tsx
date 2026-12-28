@@ -64,7 +64,7 @@ export function MarketingAcquisitionShell({ children }: { children: ReactNode })
 
 export function MarketingCodeBlock({ label, code }: { label: string; code: string }) {
   return (
-    <div className="v3-os-window overflow-hidden">
+    <div className="v3-os-window w-full max-w-full overflow-hidden">
       <div className="v3-os-titlebar">
         <span>{label}</span>
         <span className="text-paper/75">copy from your Install tab</span>

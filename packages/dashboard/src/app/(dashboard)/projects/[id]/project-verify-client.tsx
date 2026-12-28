@@ -378,7 +378,11 @@ export function ProjectVerifyClient({
             </div>
             {!projectUrl ? (
               <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                No project domain is saved, so open your product manually. You can add its domain in Project settings later.
+                No project domain is saved, so open your product manually. You can add its domain in{' '}
+                <Link href={`/projects/${encodeURIComponent(projectId)}/settings`} className="font-medium text-lapis underline-offset-4 hover:underline">
+                  Project settings
+                </Link>{' '}
+                later.
               </p>
             ) : null}
           </div>

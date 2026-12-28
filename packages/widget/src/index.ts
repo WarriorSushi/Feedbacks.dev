@@ -1,5 +1,5 @@
-import { buildFeedbackApiUrl, parseWidgetDataAttributes } from '@feedbacks/shared';
 import FeedbacksWidget from './widget';
+import { parseScriptWidgetConfig } from './config-cache';
 import {
   clearCustomerIdentity,
   identifyCustomer,
@@ -17,32 +17,7 @@ function autoInit(): void {
     if (script.hasAttribute('data-fb-initialized')) return;
     script.setAttribute('data-fb-initialized', 'true');
 
-    const attr = (name: string) => script.getAttribute(`data-${name}`) || undefined;
-    let derivedApiUrl: string | undefined;
-    if (!attr('api-url')) {
-      try {
-        derivedApiUrl = buildFeedbackApiUrl(new URL(script.src, window.location.href).origin);
-      } catch {
-        derivedApiUrl = undefined;
-      }
-    }
-    const kebabOverrides: Record<string, string> = {
-      turnstileSiteKey: 'turnstile-sitekey',
-      hcaptchaSiteKey: 'hcaptcha-sitekey',
-      attachmentMaxMB: 'attachment-maxmb',
-    };
-    const keys = 'project configVersion embedMode target position buttonText color bg scale modalWidth enableUpdates updatesApiUrl updatesEventsApiUrl debug requireEmail requireCaptcha captchaProvider turnstileSiteKey hcaptchaSiteKey enableType enableRating enableScreenshot screenshotRequired enableAttachment attachmentMaxMB attachmentMimes formTitle formSubtitle messageLabel messagePlaceholder emailLabel submitText cancelText successTitle successDescription openKey openAfter'.split(' ');
-    const attrs: Record<string, string | undefined> = { apiUrl: attr('api-url') || derivedApiUrl };
-    for (const k of keys) attrs[k] = attr(kebabOverrides[k] || k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`));
-    const has = (a: string) => script.hasAttribute(`data-${a}`);
-    const config = parseWidgetDataAttributes(attrs, {
-      debug: has('debug'),
-      requireEmail: has('require-email'),
-      requireCaptcha: has('require-captcha'),
-      enableScreenshot: has('enable-screenshot'),
-      screenshotRequired: has('screenshot-required'),
-      enableAttachment: has('enable-attachment'),
-    });
+    const config = parseScriptWidgetConfig(script);
     if (!config) return;
 
     new FeedbacksWidget(config, {

@@ -83,7 +83,12 @@ export async function PATCH(
     }
     updates.tags = body.tags
   }
-  if (body.isArchived !== undefined) updates.is_archived = body.isArchived
+  if (body.isArchived !== undefined) {
+    if (typeof body.isArchived !== 'boolean') {
+      return NextResponse.json({ error: 'isArchived must be a boolean.' }, { status: 400 })
+    }
+    updates.is_archived = body.isArchived
+  }
   if (Object.keys(updates).length === 1) {
     return NextResponse.json({ error: 'No supported feedback changes were provided.' }, { status: 400 })
   }

@@ -5,10 +5,12 @@ import { apiV1Error } from '@/lib/api-v1-response'
 import { buildAgentSetupPacket } from '@/lib/agent-setup'
 import { getProjectPublishableKey } from '@/lib/project-api-keys'
 
+import { checkRateLimit } from '@/lib/rate-limit'
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-API-Key',
+  'Access-Control-Allow-Headers': 'Content-Type, X-API-Key, Authorization',
 }
 
 function json(data: unknown, status = 200) {
@@ -32,6 +34,8 @@ export async function GET(
     const auth = await authenticateApiKey(request, 'setup:read')
     if (!auth) return jsonError('Invalid or missing API key', 401)
     if (auth.project.id !== id) return jsonError('Forbidden', 403)
+    const rate = await checkRateLimit(request, 'v1-setup-packet', auth.rateLimitPerMin, 1, auth.project.id)
+    if (!rate.allowed) return apiV1Error('Project request limit reached. Try again in a minute.', 429, { ...CORS_HEADERS, 'Retry-After': '60' })
 
     const feature = await assertFeatureAccess(auth.project.owner_user_id, 'apiAccess')
     if (!feature.allowed) return jsonError(feature.message, 403)

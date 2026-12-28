@@ -15,8 +15,12 @@ import {
   type CaptchaProvider,
   type EmbedMode,
   type SavedWidgetConfig,
+  type WidgetButtonStyle,
   type WidgetConfig,
+  type WidgetCustomField,
+  type WidgetHeaderArt,
   type WidgetPosition,
+  type WidgetStylePreset,
 } from '@feedbacks/shared'
 
 export interface FeedbacksWidgetProps extends SavedWidgetConfig {
@@ -65,16 +69,25 @@ function loadWidgetRuntime(appOrigin?: string): Promise<void> {
   const promise = new Promise<void>((resolve, reject) => {
     const existingScript = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`)
     if (existingScript) {
-      if (existingScript.dataset.feedbacksLoaded === 'true') {
+      if (existingScript.dataset.feedbacksLoaded === 'true' || resolveRuntimeCtor(runtimeWindow.FeedbacksWidget)) {
         resolve()
         return
       }
 
+      const timeout = window.setTimeout(() => {
+        if (resolveRuntimeCtor(runtimeWindow.FeedbacksWidget)) resolve()
+        else reject(new Error(`Timed out waiting for widget runtime from ${src}`))
+      }, 10_000)
+
       const handleLoad = () => {
+        window.clearTimeout(timeout)
         existingScript.dataset.feedbacksLoaded = 'true'
         resolve()
       }
-      const handleError = () => reject(new Error(`Failed to load widget runtime from ${src}`))
+      const handleError = () => {
+        window.clearTimeout(timeout)
+        reject(new Error(`Failed to load widget runtime from ${src}`))
+      }
 
       existingScript.addEventListener('load', handleLoad, { once: true })
       existingScript.addEventListener('error', handleError, { once: true })
@@ -148,6 +161,12 @@ export const FeedbacksWidget = defineComponent({
     successDescription: { type: String, default: undefined },
     openOnKey: { type: String, default: undefined },
     openAfterMs: { type: Number, default: undefined },
+    templateId: { type: String, default: undefined },
+    stylePreset: { type: String as PropType<WidgetStylePreset>, default: undefined },
+    buttonStyle: { type: String as PropType<WidgetButtonStyle>, default: undefined },
+    headerArt: { type: String as PropType<WidgetHeaderArt>, default: undefined },
+    headerArtUrl: { type: String, default: undefined },
+    customFields: { type: Array as PropType<WidgetCustomField[]>, default: undefined },
     className: { type: String, default: undefined },
     style: { type: [String, Object, Array] as PropType<StyleValue>, default: undefined },
     id: { type: String, default: undefined },
@@ -193,6 +212,12 @@ export const FeedbacksWidget = defineComponent({
         successDescription: props.successDescription,
         openOnKey: props.openOnKey,
         openAfterMs: props.openAfterMs,
+        templateId: props.templateId,
+        stylePreset: props.stylePreset,
+        buttonStyle: props.buttonStyle,
+        headerArt: props.headerArt,
+        headerArtUrl: props.headerArtUrl,
+        customFields: props.customFields,
       }
 
       return buildRuntimeWidgetConfig(props.projectKey, savedConfig, {

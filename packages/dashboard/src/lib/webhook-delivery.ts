@@ -129,6 +129,7 @@ async function createGitHubIssue(endpoint: GitHubEndpoint, payload: WebhookDeliv
         body,
         labels,
       }),
+      signal: AbortSignal.timeout(WEBHOOK_REQUEST_TIMEOUT_MS),
     })
   }
 
@@ -151,6 +152,7 @@ async function createGitHubIssue(endpoint: GitHubEndpoint, payload: WebhookDeliv
         body: `**Feedback from ${payload.project.name}**\n\n${f.message}\n\n${f.email ? `- Email: ${f.email}` : ''}\n${f.url ? `- URL: ${f.url}` : ''}\n${f.rating ? `- Rating: ${f.rating}/5` : ''}`,
         labels,
       }),
+      signal: AbortSignal.timeout(WEBHOOK_REQUEST_TIMEOUT_MS),
     })
   }
 
@@ -166,6 +168,7 @@ async function createGitHubIssue(endpoint: GitHubEndpoint, payload: WebhookDeliv
       body: `**Feedback from ${payload.project.name}**\n\n${f.message}\n\n${f.email ? `- Email: ${f.email}` : ''}\n${f.url ? `- URL: ${f.url}` : ''}\n${f.rating ? `- Rating: ${f.rating}/5` : ''}`,
       labels,
     }),
+    signal: AbortSignal.timeout(WEBHOOK_REQUEST_TIMEOUT_MS),
   })
   return res
 }
@@ -173,9 +176,10 @@ async function createGitHubIssue(endpoint: GitHubEndpoint, payload: WebhookDeliv
 export function matchesWebhookRules(endpoint: WebhookEndpoint, feedback: Partial<Feedback>): boolean {
   const rules = endpoint.rules
   if (!rules) return true
-  if (rules.types && rules.types.length > 0 && feedback.type && !rules.types.includes(feedback.type)) return false
-  if (rules.ratingMax != null && feedback.rating != null && feedback.rating > rules.ratingMax) return false
-  if (rules.tagsInclude && rules.tagsInclude.length > 0 && feedback.tags) {
+  if (rules.types && rules.types.length > 0 && (!feedback.type || !rules.types.includes(feedback.type))) return false
+  if (rules.ratingMax != null && (feedback.rating == null || feedback.rating > rules.ratingMax)) return false
+  if (rules.tagsInclude && rules.tagsInclude.length > 0) {
+    if (!feedback.tags || feedback.tags.length === 0) return false
     const has = rules.tagsInclude.some(t => feedback.tags!.includes(t))
     if (!has) return false
   }
@@ -197,12 +201,12 @@ async function deliverSingle(
     },
     type === 'github' ? endpoint as GitHubEndpoint : undefined,
   ),
+  attempt = 1,
 ) {
   const deliveryId = crypto.randomUUID()
   let status: 'success' | 'failed' = 'failed'
   let statusCode: number | null = null
   let responseBody: string | null = null
-  const attempt = 1
 
   try {
     if (type === 'github') {
@@ -553,6 +557,7 @@ export async function processWebhookDigests({ limit = 100 }: { limit?: number } 
         firstClaimed.project_id,
         admin,
         resolved.destinationHint,
+        nextAttempt,
       )
 
       const exhausted = delivery.status === 'failed' && nextAttempt >= Math.max(...group.map((item) => item.max_attempts))
@@ -649,6 +654,7 @@ export async function processWebhookJobs({
         claimed.project_id,
         admin,
         resolved.destinationHint,
+        claimed.attempt,
       )
 
       const exhausted = delivery.status === 'failed' && claimed.attempt >= claimed.max_attempts

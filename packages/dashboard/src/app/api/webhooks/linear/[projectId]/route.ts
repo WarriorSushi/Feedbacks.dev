@@ -70,7 +70,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 })
     }
 
-    const matchedSignals = (await findSignalsForExternalIssue(admin, closedIssue))
+    const matchedSignals = (await findSignalsForExternalIssue(admin, closedIssue, projectId))
       .filter((sig) => sig.project_id === projectId)
     if (matchedSignals.length === 0) {
       return NextResponse.json({ matched: 0 })

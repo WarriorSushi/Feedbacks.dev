@@ -156,7 +156,7 @@ export function buildAgentSetupPacket(project: Project, projectKey: string, appO
     },
     docs: {
       install: `${appOrigin}/`,
-      mcp: `${appOrigin}/projects/${project.id}?tab=api`,
+      mcp: `${appOrigin}/projects/${encodeURIComponent(project.id)}/api`,
     },
     agentInstructions: [
       'Use the Website snippet unless the app has a clear React or Vue wrapper integration point.',

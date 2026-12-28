@@ -58,13 +58,21 @@ export function RightDrawer({
   React.useEffect(() => {
     if (!open) return
     previousFocusRef.current = document.activeElement as HTMLElement | null
+    const main = document.querySelector<HTMLElement>('main')
+    const prevMainOverflow = main?.style.overflow ?? ''
+    if (main) main.style.overflow = 'hidden'
+
+    const getFocusables = () =>
+      Array.from(
+        panelRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) || [],
+      )
 
     const frame = window.requestAnimationFrame(() => {
       const panel = panelRef.current
       if (!panel) return
-      const firstFocusable = panel.querySelector<HTMLElement>(
-        'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
-      )
+      const firstFocusable = getFocusables()[0]
       ;(firstFocusable || panel).focus()
     })
 
@@ -72,6 +80,24 @@ export function RightDrawer({
       if (event.key === 'Escape') {
         event.preventDefault()
         onClose()
+        return
+      }
+      if (event.key === 'Tab') {
+        const items = getFocusables()
+        if (items.length === 0) {
+          event.preventDefault()
+          panelRef.current?.focus()
+          return
+        }
+        const first = items[0]
+        const last = items[items.length - 1]
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
       }
     }
 
@@ -79,6 +105,7 @@ export function RightDrawer({
     return () => {
       window.cancelAnimationFrame(frame)
       document.removeEventListener('keydown', handleKeyDown)
+      if (main) main.style.overflow = prevMainOverflow
       previousFocusRef.current?.focus?.()
     }
   }, [open, onClose])

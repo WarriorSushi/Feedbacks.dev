@@ -53,16 +53,25 @@ function loadWidgetRuntime(appOrigin?: string): Promise<void> {
   const promise = new Promise<void>((resolve, reject) => {
     const existingScript = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`)
     if (existingScript) {
-      if (existingScript.dataset.feedbacksLoaded === 'true') {
+      if (existingScript.dataset.feedbacksLoaded === 'true' || resolveRuntimeCtor(runtimeWindow.FeedbacksWidget)) {
         resolve()
         return
       }
 
+      const timeout = window.setTimeout(() => {
+        if (resolveRuntimeCtor(runtimeWindow.FeedbacksWidget)) resolve()
+        else reject(new Error(`Timed out waiting for widget runtime from ${src}`))
+      }, 10_000)
+
       const handleLoad = () => {
+        window.clearTimeout(timeout)
         existingScript.dataset.feedbacksLoaded = 'true'
         resolve()
       }
-      const handleError = () => reject(new Error(`Failed to load widget runtime from ${src}`))
+      const handleError = () => {
+        window.clearTimeout(timeout)
+        reject(new Error(`Failed to load widget runtime from ${src}`))
+      }
 
       existingScript.addEventListener('load', handleLoad, { once: true })
       existingScript.addEventListener('error', handleError, { once: true })
@@ -135,6 +144,12 @@ export function FeedbacksWidget(props: FeedbacksWidgetProps) {
     successDescription,
     openOnKey,
     openAfterMs,
+    templateId,
+    stylePreset,
+    buttonStyle,
+    headerArt,
+    headerArtUrl,
+    customFields,
     className,
     id,
     style,
@@ -180,6 +195,12 @@ export function FeedbacksWidget(props: FeedbacksWidgetProps) {
     successDescription,
     openOnKey,
     openAfterMs,
+    templateId,
+    stylePreset,
+    buttonStyle,
+    headerArt,
+    headerArtUrl,
+    customFields,
   }
   const runtimeConfig = buildRuntimeWidgetConfig(projectKey, savedConfig, {
     appOrigin,

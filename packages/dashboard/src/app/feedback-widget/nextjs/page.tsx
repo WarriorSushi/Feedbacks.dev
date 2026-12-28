@@ -8,9 +8,10 @@ import { SITE_ORIGIN } from '@/lib/site'
 
 const authHref = `${publicEnv.NEXT_PUBLIC_APP_ORIGIN}/auth`
 const canonicalPath = '/feedback-widget/nextjs'
-const nextLayoutCode = `import Script from 'next/script'
+const nextLayoutCode = `import type { ReactNode } from 'react'
+import Script from 'next/script'
 
-export default function RootLayout({ children }) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
@@ -71,7 +72,7 @@ export default function NextjsFeedbackWidgetPage() {
 
       <section className="landing-section landing-section-warm border-b py-16 sm:py-24">
         <div className="mx-auto grid max-w-7xl gap-12 px-5 sm:px-6 lg:grid-cols-[0.82fr_1.18fr] lg:items-center lg:gap-16">
-          <div>
+          <div className="min-w-0">
             <p className="mb-5 text-sm font-semibold text-primary">Next.js App Router guide</p>
             <h1 className="max-w-3xl text-[2.65rem] font-semibold leading-[0.98] tracking-[-0.055em] sm:text-[4.4rem]">Install once. Keep it through every route change.</h1>
             <p className="mt-6 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">Put the feedbacks.dev script in the root layout, verify one real submission, then manage the form from the dashboard instead of shipping configuration in application code.</p>
@@ -80,7 +81,7 @@ export default function NextjsFeedbackWidgetPage() {
               <Button asChild size="lg" variant="outline" className="h-12 w-full px-6 sm:w-auto"><Link href="#code">Jump to the code</Link></Button>
             </div>
           </div>
-          <div id="code"><MarketingCodeBlock label="app/layout.tsx" code={nextLayoutCode} /></div>
+          <div id="code" className="min-w-0"><MarketingCodeBlock label="app/layout.tsx" code={nextLayoutCode} /></div>
         </div>
       </section>
 

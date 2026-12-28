@@ -1,29 +1,76 @@
 import type { ProjectApiScope } from '@feedbacks/shared'
 
 export const MCP_PROTOCOL_VERSION = '2025-03-26'
+export const SUPPORTED_MCP_PROTOCOL_VERSIONS = ['2024-11-05', '2025-03-26', '2025-06-18'] as const
 export const MCP_SERVER_INFO = {
   name: 'feedbacks.dev',
   version: '2.2.0',
+}
+
+export interface McpToolAnnotations {
+  title?: string
+  readOnlyHint: boolean
+  destructiveHint: boolean
+  idempotentHint: boolean
+  openWorldHint: boolean
 }
 
 export interface McpToolDefinition {
   name: string
   description: string
   requiredScopes: ProjectApiScope[] // ANY of these scopes authorizes the tool
+  annotations: McpToolAnnotations
   inputSchema: Record<string, unknown>
+}
+
+const READ_ONLY_ANNOTATIONS: McpToolAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+}
+
+const SAFE_WRITE_ANNOTATIONS: McpToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+}
+
+const IDEMPOTENT_WRITE_ANNOTATIONS: McpToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+}
+
+const EXTERNAL_SIDE_EFFECT_ANNOTATIONS: McpToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: false,
+  openWorldHint: true,
 }
 
 export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'get_project_overview',
-    description: 'Get project overview, total/unread feedback counts, average rating, top MRR signals, and recent release notes.',
-    requiredScopes: ['project:read', 'feedback:read', 'analytics:read'],
+    description: 'Get project overview, exact total/unread feedback counts, average rating, top MRR signals, and recent release notes.',
+    requiredScopes: ['project:read', 'analytics:read'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'Project Overview' },
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'get_project_config',
+    description: 'Inspect current remote widget configuration (template, style preset, button style, custom fields), public board status, and redacted webhook/closed-loop integration status.',
+    requiredScopes: ['project:read', 'setup:read'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'Project Config' },
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
     name: 'check_known_issues',
     description: 'Chatbot-first lookup: given a user question or bug description, find matching open bugs, planned/in-progress features, workarounds, and public team replies before escalating.',
     requiredScopes: ['feedback:read', 'board:read', 'signals:read'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'Check Known Issues' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -36,7 +83,8 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'search_public_roadmap',
     description: 'Search the public voting board and roadmap by keyword, status, or category, ranked by relevance and vote count.',
-    requiredScopes: ['board:read', 'feedback:read'],
+    requiredScopes: ['board:read'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'Search Public Roadmap' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -49,14 +97,16 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: 'submit_or_upvote_feedback',
-    description: 'Submit new user feedback or automatically deduplicate & upvote an existing matching request, attaching customer plan/MRR and agent context.',
+    description: 'Submit new user feedback or automatically deduplicate & upvote an existing matching request, attaching customer plan/MRR, rating, mobile/custom context, and agent metadata.',
     requiredScopes: ['feedback:write'],
+    annotations: { ...SAFE_WRITE_ANNOTATIONS, title: 'Submit or Upvote Feedback' },
     inputSchema: {
       type: 'object',
       properties: {
         message: { type: 'string', description: 'Feedback description or bug report' },
         type: { type: 'string', enum: ['bug', 'idea', 'praise', 'question'], default: 'idea' },
         priority: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] },
+        rating: { type: 'number', minimum: 1, maximum: 5 },
         email: { type: 'string', description: 'End user email' },
         url: { type: 'string', description: 'Page URL where the feedback occurred' },
         agent_name: { type: 'string', description: 'Calling chatbot or agent identifier' },
@@ -86,6 +136,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
     name: 'get_feedback_status',
     description: 'Look up the live triage status, votes, linked signal status, and official public team replies for a specific feedback ID or end-user email.',
     requiredScopes: ['feedback:read', 'board:read'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'Get Feedback Status' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -97,8 +148,9 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: 'list_feedback',
-    description: 'List project feedback with filters for status, type, priority, minimum customer MRR, and keyword search.',
+    description: 'List project feedback with filters for status, type, priority, minimum customer MRR, keyword search, and cursor pagination.',
     requiredScopes: ['feedback:read'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'List Feedback' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -107,14 +159,16 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         priority: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] },
         min_mrr_usd: { type: 'number', minimum: 0 },
         search: { type: 'string' },
+        cursor: { type: 'string', description: 'Opaque pagination cursor returned by previous call' },
         limit: { type: 'number', minimum: 1, maximum: 50, default: 20 },
       },
     },
   },
   {
     name: 'get_feedback_detail',
-    description: 'Fetch complete feedback details including captured browser telemetry (console errors, failed API requests, breadcrumbs), customer MRR/plan, and team notes.',
+    description: 'Fetch complete feedback details including captured browser telemetry (console errors, failed API requests, breadcrumbs), mobile/custom fields, customer MRR/plan, and team notes.',
     requiredScopes: ['feedback:read'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'Get Feedback Detail' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -127,6 +181,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
     name: 'search_feedback',
     description: 'Search feedback messages, customer companies, and tags by keyword.',
     requiredScopes: ['feedback:read'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'Search Feedback' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -141,7 +196,8 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'triage_feedback',
     description: 'Update status, priority, tags, or add an internal note / public team reply to a feedback item.',
-    requiredScopes: ['feedback:write'],
+    requiredScopes: ['signals:write', 'board:write', 'project:write'],
+    annotations: { ...IDEMPOTENT_WRITE_ANNOTATIONS, title: 'Triage Feedback' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -156,9 +212,39 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
     },
   },
   {
+    name: 'archive_feedback',
+    description: 'Archive or restore a feedback item, or mark it as read/unread in the project inbox.',
+    requiredScopes: ['signals:write', 'project:write'],
+    annotations: { ...IDEMPOTENT_WRITE_ANNOTATIONS, title: 'Archive or Mark Read Feedback' },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        feedback_id: { type: 'string', description: 'UUID of the feedback item' },
+        is_archived: { type: 'boolean', description: 'Set true to archive or false to restore' },
+        mark_read: { type: 'boolean', description: 'Optional: set true to mark read or false to mark unread' },
+      },
+      required: ['feedback_id'],
+    },
+  },
+  {
+    name: 'publish_to_board',
+    description: 'Publish or unpublish a feedback item on the project public voting board (enforces board:write scope).',
+    requiredScopes: ['board:write'],
+    annotations: { ...IDEMPOTENT_WRITE_ANNOTATIONS, title: 'Publish Feedback to Public Board' },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        feedback_id: { type: 'string', description: 'UUID of the feedback item' },
+        is_public: { type: 'boolean', default: true, description: 'True to publish on the public voting board, false to keep private' },
+      },
+      required: ['feedback_id'],
+    },
+  },
+  {
     name: 'list_top_signals',
     description: 'Return clustered product signals (themes & grouped issues) ranked by revenue-weighted Impact Score and MRR.',
-    requiredScopes: ['signals:read', 'feedback:read'],
+    requiredScopes: ['signals:read'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'List Top Signals' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -172,6 +258,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
     name: 'merge_into_signal',
     description: 'Merge one or more feedback items into an existing signal cluster or create a new signal cluster and recompute revenue-weighted impact.',
     requiredScopes: ['signals:write'],
+    annotations: { ...SAFE_WRITE_ANNOTATIONS, title: 'Merge Into Signal' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -190,9 +277,30 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
     },
   },
   {
+    name: 'update_signal',
+    description: 'Update a persisted signal cluster status, priority, title, summary, or link a GitHub/Linear issue for two-way closed-loop shipping.',
+    requiredScopes: ['signals:write'],
+    annotations: { ...IDEMPOTENT_WRITE_ANNOTATIONS, title: 'Update Signal' },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        signal_id: { type: 'string', description: 'Persisted signal UUID' },
+        status: { type: 'string', enum: ['open', 'planned', 'in_progress', 'shipped', 'closed'] },
+        priority: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] },
+        title: { type: 'string' },
+        summary: { type: 'string' },
+        external_issue_provider: { type: 'string', enum: ['github', 'linear'] },
+        external_issue_id: { type: 'string', description: 'e.g. ENG-42 or org/repo#184' },
+        external_issue_url: { type: 'string', description: 'Valid http(s) URL to the external issue' },
+      },
+      required: ['signal_id'],
+    },
+  },
+  {
     name: 'get_weekly_digest',
     description: 'Generate an executive 7-day digest: submission velocity, top MRR-weighted signals, unresolved critical bugs, and recently shipped updates.',
     requiredScopes: ['analytics:read', 'signals:read', 'project:read'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'Weekly Digest' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -203,7 +311,8 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'list_actionable_bugs',
     description: 'List open bugs ranked by MRR impact, severity, and whether captured browser telemetry (console errors, failed API requests) is attached.',
-    requiredScopes: ['agent:specs', 'feedback:read', 'signals:read'],
+    requiredScopes: ['agent:specs'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'List Actionable Bugs' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -216,7 +325,8 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'get_agent_fix_packet',
     description: 'Generate an executable engineering fix spec (Markdown + structured JSON) for a feedback ID or signal ID, combining user quotes, MRR weight, console errors, failed API requests, and reproduction steps for Claude Code / Cursor / Codex.',
-    requiredScopes: ['agent:specs', 'feedback:read'],
+    requiredScopes: ['agent:specs'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'Get Agent Fix Packet' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -228,7 +338,8 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'get_public_roadmap',
     description: 'Read the project public voting board (planned, in-progress, and shipped requests sorted by votes).',
-    requiredScopes: ['board:read', 'feedback:read'],
+    requiredScopes: ['board:read'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'Get Public Roadmap' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -240,7 +351,8 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'get_recent_releases',
     description: 'Get recently published product updates / What’s New release notes so chatbots can inform users what already shipped.',
-    requiredScopes: ['updates:read', 'project:read', 'board:read'],
+    requiredScopes: ['updates:read', 'board:read'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'Get Recent Releases' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -249,30 +361,47 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
     },
   },
   {
-    name: 'draft_release_note',
-    description: 'Create a draft What’s New release note for the project (optionally grounded in shipped feedback/signal IDs).',
-    requiredScopes: ['updates:write'],
+    name: 'list_release_notes',
+    description: 'List project release notes across draft, published, and archived states with visibility and view/click metrics.',
+    requiredScopes: ['updates:read', 'updates:write'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'List Release Notes' },
     inputSchema: {
       type: 'object',
       properties: {
-        title: { type: 'string', description: 'Release note headline' },
-        body: { type: 'string', description: 'Concise release note summary' },
-        cta_label: { type: 'string' },
-        cta_url: { type: 'string' },
+        status: { type: 'string', enum: ['draft', 'published', 'archived'] },
+        limit: { type: 'number', minimum: 1, maximum: 30, default: 15 },
+      },
+    },
+  },
+  {
+    name: 'draft_release_note',
+    description: 'Create a draft What’s New release note for the project (title <=120 chars, concise summary <=280 chars, optional highlights and CTA).',
+    requiredScopes: ['updates:write'],
+    annotations: { ...SAFE_WRITE_ANNOTATIONS, title: 'Draft Release Note' },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Release note headline (max 120 chars)' },
+        body: { type: 'string', description: 'Concise release note summary (max 280 chars)' },
+        highlights: { type: 'array', items: { type: 'string' }, maxItems: 5, description: 'Optional bullet highlights' },
+        cta_label: { type: 'string', description: 'Optional CTA label (max 40 chars)' },
+        cta_url: { type: 'string', description: 'Optional https:// CTA URL' },
       },
       required: ['title', 'body'],
     },
   },
   {
     name: 'publish_release_note',
-    description: 'Publish an existing draft What’s New release note by update_id, or create and immediately publish a new release note.',
+    description: 'Publish an existing draft What’s New release note by update_id, or create and immediately publish a new release note (respects plan active-update limits).',
     requiredScopes: ['updates:write'],
+    annotations: { ...EXTERNAL_SIDE_EFFECT_ANNOTATIONS, title: 'Publish Release Note' },
     inputSchema: {
       type: 'object',
       properties: {
         update_id: { type: 'string', description: 'Existing draft product_updates UUID to publish' },
         title: { type: 'string', description: 'Release note headline (required if update_id is omitted)' },
         body: { type: 'string', description: 'Concise release note summary (required if update_id is omitted)' },
+        highlights: { type: 'array', items: { type: 'string' }, maxItems: 5 },
         cta_label: { type: 'string' },
         cta_url: { type: 'string' },
       },
@@ -280,8 +409,9 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: 'get_analytics_summary',
-    description: 'Get feedback velocity (7d/30d), type/status breakdown, average rating, total MRR impacted, and unresolved critical bugs.',
-    requiredScopes: ['analytics:read', 'project:read', 'feedback:read'],
+    description: 'Get feedback velocity, type/status breakdown, average rating, total MRR impacted, and unresolved critical bugs.',
+    requiredScopes: ['analytics:read'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'Get Analytics Summary' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -291,14 +421,16 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: 'get_project_setup_packet',
-    description: 'Fetch exact widget embed snippet, Feedbacks.identify() MRR snippet, and hosted verification URL for this project.',
+    description: 'Fetch exact widget embed snippet, Feedbacks.identify() MRR snippet, mobile endpoint guide, and hosted verification URL for this project.',
     requiredScopes: ['setup:read', 'project:read'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'Get Project Setup Packet' },
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
     name: 'mark_shipped_and_notify',
     description: 'Close the feedback loop: mark a feedback item or signal cluster as shipped/closed, record resolved_at, post an official public team reply, optionally draft a release note, and trigger safe subscriber notifications.',
-    requiredScopes: ['feedback:write'],
+    requiredScopes: ['signals:write', 'updates:write'],
+    annotations: { ...EXTERNAL_SIDE_EFFECT_ANNOTATIONS, title: 'Mark Shipped & Notify' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -314,12 +446,14 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
     name: 'list_form_templates',
     description: 'List all 12 curated feedback form templates, visual style presets (sharp, rounded, minimal, dark), trigger button styles (pill, rounded, sharp, outline, soft, edge-tab, icon), header artwork options, and custom field schemas.',
     requiredScopes: ['project:read', 'setup:read'],
+    annotations: { ...READ_ONLY_ANNOTATIONS, title: 'List Form Templates' },
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
     name: 'configure_feedback_form',
     description: 'Remotely apply a form template, visual style preset, trigger button style, header artwork, custom copy, colors, and up to 3 custom fields to this project without replacing the installed widget script.',
-    requiredScopes: ['project:write', 'setup:read'],
+    requiredScopes: ['project:write'],
+    annotations: { ...IDEMPOTENT_WRITE_ANNOTATIONS, title: 'Configure Feedback Form' },
     inputSchema: {
       type: 'object',
       properties: {
@@ -358,47 +492,65 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   },
 ] as const
 
-export const MCP_RESOURCES = [
+export const MCP_RESOURCES: ReadonlyArray<{
+  uri: string
+  name: string
+  description: string
+  mimeType: string
+  requiredScopes: readonly ProjectApiScope[]
+}> = [
   {
     uri: 'feedbacks://project/overview',
     name: 'Project Overview & Metrics',
     description: 'Live summary of project feedback counts, MRR impact, and recent activity',
     mimeType: 'application/json',
+    requiredScopes: ['project:read', 'analytics:read'],
   },
   {
     uri: 'feedbacks://signals/top',
     name: 'Top Revenue-Weighted Signals',
     description: 'Top clustered customer requests and bugs ranked by MRR and vote impact',
     mimeType: 'application/json',
+    requiredScopes: ['signals:read'],
   },
   {
     uri: 'feedbacks://roadmap/public',
     name: 'Public Feature Roadmap',
     description: 'Current public voting board items sorted by votes',
     mimeType: 'application/json',
+    requiredScopes: ['board:read'],
   },
   {
     uri: 'feedbacks://releases/recent',
     name: 'Recent Product Releases',
     description: 'Published What’s New changelog items',
     mimeType: 'application/json',
+    requiredScopes: ['updates:read', 'board:read'],
   },
 ] as const
 
-export const MCP_PROMPTS = [
+export const MCP_PROMPTS: ReadonlyArray<{
+  name: string
+  description: string
+  requiredScopes: readonly ProjectApiScope[]
+  arguments: ReadonlyArray<{ name: string; description: string; required: boolean }>
+}> = [
   {
     name: 'triage_inbox',
     description: 'Review new incoming feedback, highlight high-MRR issues, and suggest priorities and tags.',
+    requiredScopes: ['feedback:read'],
     arguments: [{ name: 'focus', description: 'Optional area like bugs, billing, or onboarding', required: false }],
   },
   {
     name: 'weekly_product_brief',
     description: 'Generate an executive weekly product brief grounded in MRR-weighted signals and shipped updates.',
+    requiredScopes: ['analytics:read', 'signals:read', 'project:read'],
     arguments: [],
   },
   {
     name: 'fix_top_bug',
     description: 'Fetch the highest-impact unresolved bug with captured telemetry and draft an implementation plan.',
+    requiredScopes: ['agent:specs'],
     arguments: [],
   },
 ] as const
@@ -412,6 +564,18 @@ export function hasAnyScope(
 
 export function getAuthorizedTools(grantedScopes: readonly ProjectApiScope[]) {
   return MCP_TOOLS.filter((tool) => hasAnyScope(grantedScopes, tool.requiredScopes))
+}
+
+export function getAuthorizedResources(grantedScopes: readonly ProjectApiScope[]) {
+  return MCP_RESOURCES
+    .filter((resource) => hasAnyScope(grantedScopes, resource.requiredScopes))
+    .map(({ uri, name, description, mimeType }) => ({ uri, name, description, mimeType }))
+}
+
+export function getAuthorizedPrompts(grantedScopes: readonly ProjectApiScope[]) {
+  return MCP_PROMPTS
+    .filter((prompt) => hasAnyScope(grantedScopes, prompt.requiredScopes))
+    .map(({ name, description, arguments: args }) => ({ name, description, arguments: args }))
 }
 
 export function getMcpPromptContent(name: string, args: Record<string, string> = {}) {
@@ -450,7 +614,7 @@ export function getMcpPromptContent(name: string, args: Record<string, string> =
             role: 'user',
             content: {
               type: 'text',
-              text: 'Call list_actionable_bugs then get_agent_fix_packet on the highest-impact unresolved bug. Summarize root cause clues from the captured console errors & failed requests and lay out a step-by-step fix plan.',
+              text: 'Call list_actionable_bugs (require_telemetry: true, limit: 5), then call get_agent_fix_packet for the #1 highest-impact bug. Inspect the relevant codebase files and produce a concrete fix plan with test cases.',
             },
           },
         ],

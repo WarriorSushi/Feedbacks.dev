@@ -1,6 +1,8 @@
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { hasE2EBypass } from '@/lib/e2e'
-import { createHmac } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
+
+let warnedMissingRateLimitSecret = false
 
 interface RateLimitRpcResult {
   allowed?: unknown
@@ -19,13 +21,7 @@ function parseRateLimitResult(value: unknown, fallbackLimit: number): { allowed:
   return { allowed: result.allowed, remaining }
 }
 
-async function checkRateLimitLegacy(
-  request: Request,
-  route: string,
-  limit: number,
-  windowMinutes: number,
-  scope?: string,
-): Promise<{ allowed: boolean; remaining: number }> {
+function resolveRateLimitIdentity(request: Request, route: string, scope?: string): string | null {
   // Prefer x-vercel-forwarded-for (harder to spoof on Vercel), then x-forwarded-for, then x-real-ip
   const ip =
     request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
@@ -33,11 +29,33 @@ async function checkRateLimitLegacy(
     request.headers.get('x-real-ip') ||
     null
 
-  if (!ip) {
+  if (ip) return ip
+
+  // Authenticated API-key / project-scoped routes can safely rate-limit by scope when proxy headers are absent (e.g. local dev or direct server-to-server calls).
+  if (scope && (route.startsWith('mcp-key-') || route.startsWith('v1-') || route === 'signals-synthesize')) {
+    return `scope:${scope}`
+  }
+
+  if (process.env.NODE_ENV !== 'production') {
+    return 'local-dev'
+  }
+
+  return null
+}
+
+async function checkRateLimitLegacy(
+  request: Request,
+  route: string,
+  limit: number,
+  windowMinutes: number,
+  scope?: string,
+): Promise<{ allowed: boolean; remaining: number }> {
+  const identity = resolveRateLimitIdentity(request, route, scope)
+  if (!identity) {
     return { allowed: false, remaining: 0 }
   }
 
-  const key = buildRateLimitKey(ip, scope)
+  const key = buildRateLimitKey(identity, scope)
   const admin = await createAdminSupabase()
   const now = new Date()
   const windowStart = new Date(now.getTime() - windowMinutes * 60 * 1000).toISOString()
@@ -83,19 +101,13 @@ export async function checkRateLimit(
     return { allowed: true, remaining: limit }
   }
 
-  // Prefer x-vercel-forwarded-for (harder to spoof on Vercel), then x-forwarded-for, then x-real-ip
-  const ip =
-    request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    request.headers.get('x-real-ip') ||
-    null
-
-  // Reject requests with no identifiable IP
-  if (!ip) {
+  const identity = resolveRateLimitIdentity(request, route, scope)
+  // Reject public unauthenticated requests with no identifiable IP in production
+  if (!identity) {
     return { allowed: false, remaining: 0 }
   }
 
-  const key = buildRateLimitKey(ip, scope)
+  const key = buildRateLimitKey(identity, scope)
   const admin = await createAdminSupabase()
   const { data, error } = await admin.rpc('check_rate_limit', {
     p_key: key,
@@ -116,7 +128,15 @@ function buildRateLimitKey(ip: string, scope?: string) {
     process.env.VOTE_HMAC_SECRET ||
     process.env.BOARD_REPORT_SALT ||
     process.env.CRON_SECRET
-  if (!secret) return `missing-secret:${scope || 'global'}`
+  if (!secret) {
+    if (!warnedMissingRateLimitSecret) {
+      warnedMissingRateLimitSecret = true
+      console.warn('[rate-limit] RATE_LIMIT_HMAC_SECRET is not configured; falling back to SHA-256 keyed per caller.')
+    }
+    return createHash('sha256')
+      .update(`fallback\n${ip}\n${scope || 'global'}`)
+      .digest('hex')
+  }
   return createHmac('sha256', secret)
     .update(`${ip}\n${scope || 'global'}`)
     .digest('hex')

@@ -75,8 +75,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       webhookUrl: `${origin}/api/webhooks/${provider}/${id}`,
     })
   } catch (error) {
+    console.error('[closed-loop-secrets] Save failed:', error instanceof Error ? error.message : error)
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to save webhook secret' },
+      { error: 'Failed to save webhook secret' },
       { status: 500 },
     )
   }

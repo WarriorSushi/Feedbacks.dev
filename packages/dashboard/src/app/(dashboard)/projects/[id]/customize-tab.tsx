@@ -11,6 +11,7 @@ import {
   buildRuntimeWidgetConfig,
   buildWidgetEditorConfig,
   getDefaultWidgetTarget,
+  getFormTemplate,
   getWidgetModeLabel,
   type EmbedMode,
   type FormTemplateCategory,
@@ -27,12 +28,33 @@ import { publicEnv } from '@/lib/public-env'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
-import { Loader2, MousePointerClick, PanelTop, Plus, Send, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
+import {
+  Check,
+  Loader2,
+  Monitor,
+  Moon,
+  MousePointerClick,
+  Palette,
+  PanelTop,
+  Plus,
+  Send,
+  ShieldCheck,
+  SlidersHorizontal,
+  Smartphone,
+  Sparkles,
+  Sun,
+  Trash2,
+} from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
-import { WidgetFormPreview } from './widget-form-preview'
+import {
+  WidgetFormPreview,
+  type PreviewBackdrop,
+  type PreviewViewState,
+  type PreviewViewport,
+} from './widget-form-preview'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import { mutationVersionHeaders } from '@/lib/optimistic-concurrency'
 import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
@@ -49,6 +71,20 @@ interface CustomizeTabProps {
   canRemoveBranding?: boolean
 }
 
+type DesignerTab = 'design' | 'templates' | 'fields' | 'placement'
+
+const QUICK_COLOR_SWATCHES = [
+  '#18181B',
+  '#346BCB',
+  '#F386A1',
+  '#03AA5C',
+  '#4F46E5',
+  '#8B6ECD',
+  '#0F766E',
+  '#EA580C',
+  '#DC2626',
+] as const
+
 const TRACKED_WIDGET_FIELDS: Array<[keyof WidgetConfig, string]> = [
   ['embedMode', 'Embed mode'],
   ['target', 'Placement target'],
@@ -57,13 +93,20 @@ const TRACKED_WIDGET_FIELDS: Array<[keyof WidgetConfig, string]> = [
   ['buttonStyle', 'Button style'],
   ['position', 'Launcher position'],
   ['formTitle', 'Form title'],
+  ['formSubtitle', 'Form subtitle'],
+  ['messageLabel', 'Message label'],
   ['messagePlaceholder', 'Message placeholder'],
+  ['submitButtonText', 'Submit button'],
+  ['successTitle', 'Success title'],
+  ['successDescription', 'Success description'],
   ['enableRating', 'Rating stars'],
   ['enableType', 'Feedback type picker'],
   ['enableScreenshot', 'Screenshot capture'],
   ['requireEmail', 'Require email'],
   ['requireCaptcha', 'Human verification'],
   ['captchaProvider', 'Captcha provider'],
+  ['turnstileSiteKey', 'Turnstile site key'],
+  ['hcaptchaSiteKey', 'hCaptcha site key'],
   ['templateId', 'Form template'],
   ['stylePreset', 'Visual style preset'],
   ['headerArt', 'Header artwork'],
@@ -84,6 +127,12 @@ function triggerMarkupForSelector(selector: string): string {
   return `<!-- Make an existing button match this selector: ${trimmed || '#feedback-button'} -->`
 }
 
+function fieldValueEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if ((a == null || a === '') && (b == null || b === '')) return true
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
 export function CustomizeTab({
   project,
   projectKey,
@@ -91,7 +140,13 @@ export function CustomizeTab({
 }: CustomizeTabProps) {
   const appOrigin = publicEnv.NEXT_PUBLIC_APP_ORIGIN
   const previewProjectKey = projectKey
+
+  const [activeTab, setActiveTab] = React.useState<DesignerTab>('design')
   const [templateCategory, setTemplateCategory] = React.useState<'All' | FormTemplateCategory>('All')
+  const [previewBackdrop, setPreviewBackdrop] = React.useState<PreviewBackdrop>('light')
+  const [previewViewport, setPreviewViewport] = React.useState<PreviewViewport>('desktop')
+  const [previewViewState, setPreviewViewState] = React.useState<PreviewViewState>('form')
+
   const [saving, setSaving] = React.useState(false)
   const [saveError, setSaveError] = React.useState('')
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({})
@@ -106,6 +161,23 @@ export function CustomizeTab({
   const [savedConfig, setSavedConfig] = React.useState<WidgetConfig>(serverSavedConfig)
   const [config, setConfig] = React.useState<WidgetConfig>(serverSavedConfig)
   const [projectVersion, setProjectVersion] = React.useState(project.updated_at)
+
+  // Stable UI row keys so editing custom field labels NEVER unmounts inputs or drops focus
+  const customFieldKeyCounter = React.useRef(0)
+  const [customFieldKeys, setCustomFieldKeys] = React.useState<string[]>(() =>
+    (serverSavedConfig.customFields || []).map(() => `cf-row-${++customFieldKeyCounter.current}`),
+  )
+
+  React.useEffect(() => {
+    const count = config.customFields?.length || 0
+    setCustomFieldKeys((prev) => {
+      if (prev.length === count) return prev
+      if (prev.length < count) {
+        return [...prev, ...Array.from({ length: count - prev.length }, () => `cf-row-${++customFieldKeyCounter.current}`)]
+      }
+      return prev.slice(0, count)
+    })
+  }, [config.customFields?.length])
 
   const notifyInstalledWidget = React.useCallback((nextConfig: WidgetConfig) => {
     window.dispatchEvent(new CustomEvent(FEEDBACKS_CONFIG_UPDATE_EVENT, {
@@ -233,12 +305,12 @@ export function CustomizeTab({
   const changedFields = React.useMemo(
     () =>
       TRACKED_WIDGET_FIELDS
-        .filter(([key]) => savedConfig[key] !== config[key])
+        .filter(([key]) => !fieldValueEqual(savedConfig[key], config[key]))
         .map(([, label]) => label),
     [config, savedConfig],
   )
   const changedFieldsSummary = changedFields.length === 0
-    ? 'No local draft changes.'
+    ? 'Draft updated'
     : changedFields.length <= 4
       ? changedFields.join(', ')
       : `${changedFields.slice(0, 4).join(', ')} +${changedFields.length - 4} more`
@@ -276,14 +348,18 @@ export function CustomizeTab({
     setConfig((prev) => ({
       ...prev,
       ...template.config,
+      // Explicitly reset customFields & headerArtUrl so switching to a simpler template never leaks stale fields
+      customFields: template.config.customFields ? template.config.customFields.map((f) => ({ ...f })) : undefined,
+      headerArtUrl: undefined,
       embedMode: prev.embedMode || 'modal',
       target: prev.target,
       position: prev.position || 'bottom-right',
     }))
+    setPreviewViewState('form')
     setSaveError('')
     toast({
-      title: `Applied "${template.name}" template`,
-      description: 'Preview on the right, then click Save changes to publish remotely.',
+      title: `Applied "${template.name}"`,
+      description: 'Review in the live preview on the right, then click Save & publish.',
     })
   }, [])
 
@@ -317,6 +393,7 @@ export function CustomizeTab({
       placeholder: 'e.g. Checkout, Dashboard',
       required: false,
     }
+    setCustomFieldKeys((prev) => [...prev, `cf-row-${++customFieldKeyCounter.current}`])
     updateConfig('customFields', [...existing, next])
   }
 
@@ -331,6 +408,7 @@ export function CustomizeTab({
   const removeCustomField = (index: number) => {
     const existing = [...(config.customFields || [])]
     existing.splice(index, 1)
+    setCustomFieldKeys((prev) => prev.filter((_, idx) => idx !== index))
     updateConfig('customFields', existing.length > 0 ? existing : undefined)
   }
 
@@ -385,6 +463,7 @@ export function CustomizeTab({
     setFieldErrors({})
     const primaryColor = config.primaryColor?.trim() || ''
     if (!HEX_COLOR_RE.test(primaryColor)) {
+      setActiveTab('design')
       setFieldErrors({ primaryColor: 'Enter a hex color such as #6366f1.' })
       setSaveError('Review the highlighted feedback form field.')
       window.requestAnimationFrame(() => document.getElementById('primary-color-hex')?.focus())
@@ -464,12 +543,12 @@ export function CustomizeTab({
       }
       setDraftRestored(false)
       toast({
-        title: 'Feedback form updated',
+        title: 'Feedback form published remotely',
         description: nextSavedConfig.embedMode === 'trigger'
-          ? `The shared embed stays unchanged. Make sure your button matches ${nextSavedConfig.target}.`
+          ? `The shared embed stays unchanged. Make sure your trigger element matches ${nextSavedConfig.target}.`
           : nextSavedConfig.embedMode === 'inline'
-            ? 'The installed host now renders the inline form remotely. Move only the host element if you want the form somewhere else.'
-            : 'Installed embeds will use this floating-button configuration remotely. No code change is required.',
+            ? 'The installed host now renders the inline form remotely.'
+            : 'Installed embeds now use this configuration remotely without redeploying your snippet.',
       })
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Feedback form settings could not be saved. Check your connection and try again.')
@@ -484,271 +563,269 @@ export function CustomizeTab({
   const inlineHostMarkup = `<div data-feedbacks-host="${previewProjectKey}"></div>`
   const triggerSelector = runtimePreviewConfig.target || getDefaultWidgetTarget('trigger', previewProjectKey) || '#feedback-button'
   const triggerMarkup = triggerMarkupForSelector(triggerSelector)
+  const activeTemplate = getFormTemplate(config.templateId)
+
+  const studioTabs: Array<{
+    id: DesignerTab
+    label: string
+    badge?: string
+    icon: React.ComponentType<{ className?: string }>
+  }> = [
+    { id: 'design', label: 'Design', icon: Palette },
+    { id: 'templates', label: 'Templates', badge: String(FORM_TEMPLATES.length), icon: Sparkles },
+    { id: 'fields', label: 'Copy & Fields', badge: config.customFields?.length ? `+${config.customFields.length}` : undefined, icon: SlidersHorizontal },
+    { id: 'placement', label: 'Placement & Security', icon: ShieldCheck },
+  ]
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-5">
       <PageHeader
         eyebrow={project.name}
-        title="Form & Templates"
-        description={hasUnsavedChanges
-          ? 'Preview your draft on the right, then save once to update every installed embed remotely.'
-          : 'Pick a curated template, add custom fields or header artwork, or let your AI agent customize it via MCP.'}
+        title="Form Designer"
+        description="Customize appearance, templates, fields, and placement side-by-side with a live preview. Saving updates every installed embed remotely."
         meta={
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <Badge variant={hasUnsavedChanges ? 'default' : 'secondary'}>{hasUnsavedChanges ? 'Unsaved draft' : 'Saved'}</Badge>
+            <Badge variant={hasUnsavedChanges ? 'default' : 'secondary'}>
+              {hasUnsavedChanges ? 'Unsaved draft' : 'Live & synced'}
+            </Badge>
             <span>Placement: {draftModeLabel}</span>
             {savedModeLabel !== draftModeLabel && <span>(Live: {savedModeLabel})</span>}
-            {draftRestored && hasUnsavedChanges && <span>Local draft restored</span>}
+            {activeTemplate && <span>· Template: {activeTemplate.name}</span>}
+            {draftRestored && hasUnsavedChanges && <span>· Local draft restored</span>}
           </div>
+        }
+        action={
+          hasUnsavedChanges ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={conflictingProject ? () => void reloadSavedSettings() : handleReset}
+                disabled={saving}
+              >
+                {conflictingProject ? 'Reload saved' : 'Discard'}
+              </Button>
+              <Button size="sm" onClick={handleSave} disabled={saving || Boolean(conflictingProject)}>
+                {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                Save &amp; publish
+              </Button>
+            </div>
+          ) : undefined
         }
       />
 
-      {/* Curated Form Templates Library */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Sparkles className="h-4 w-4 text-flamingo" />
-                Curated Form Templates
-              </CardTitle>
-              <CardDescription className="mt-1">
-                One-click templates with pre-tuned copy, button styles, and custom fields. Everything updates remotely without changing your snippet.
-              </CardDescription>
-            </div>
-            <Badge variant="outline">{FORM_TEMPLATES.length} templates · AI MCP ready</Badge>
-          </div>
-          <div className="flex flex-wrap gap-1.5 pt-2" role="tablist" aria-label="Filter form templates">
-            {(['All', ...FORM_TEMPLATE_CATEGORIES] as const).map((cat) => {
-              const active = templateCategory === cat
-              const count = cat === 'All'
-                ? FORM_TEMPLATES.length
-                : FORM_TEMPLATES.filter((t) => t.category === cat).length
+      {saveError && !hasUnsavedChanges && <FormErrorSummary>{saveError}</FormErrorSummary>}
+
+      {/* Studio 2-Column Split Workspace - Starts IMMEDIATELY Above the Fold */}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_440px]">
+        {/* LEFT COLUMN: Tabbed Controls Studio */}
+        <Card data-tour="widget-settings" className="min-w-0">
+          {/* Studio Tab Bar */}
+          <div
+            role="tablist"
+            aria-label="Form designer sections"
+            className="flex flex-wrap items-center gap-1 border-b border-border bg-surface-raised/60 px-3 pt-2.5"
+          >
+            {studioTabs.map((tab) => {
+              const Icon = tab.icon
+              const selected = activeTab === tab.id
               return (
                 <button
-                  key={cat}
+                  key={tab.id}
                   type="button"
                   role="tab"
-                  aria-selected={active}
-                  onClick={() => setTemplateCategory(cat)}
-                  className={`border px-2.5 py-1 font-mono text-[11px] transition-colors ${
-                    active
-                      ? 'border-foreground bg-foreground text-background'
-                      : 'border-border bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground'
+                  aria-selected={selected}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+                    selected
+                      ? 'border-lapis text-foreground'
+                      : 'border-transparent text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {cat} ({count})
-                </button>
-              )
-            })}
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {FORM_TEMPLATES.filter((t) => templateCategory === 'All' || t.category === templateCategory).map((template) => {
-              const isSelected = config.templateId === template.id
-              return (
-                <button
-                  key={template.id}
-                  type="button"
-                  onClick={() => applyFormTemplate(template)}
-                  aria-pressed={isSelected}
-                  className={`flex flex-col justify-between border p-3.5 text-left transition-colors ${
-                    isSelected
-                      ? 'border-foreground bg-flamingo/15 dark:bg-rose/15'
-                      : 'border-border bg-background hover:border-lapis/50 hover:bg-lapis-soft/40'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
-                        {template.badge}
-                      </span>
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 border border-foreground/20"
-                        style={{ backgroundColor: template.config.primaryColor }}
-                      />
-                    </div>
-                    <p className="mt-2 text-xs font-semibold text-foreground">{template.name}</p>
-                    <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{template.tagline}</p>
-                  </div>
-                  <div className="mt-2.5 flex items-center justify-between gap-2 font-mono text-[10px]">
-                    <span className="text-lapis">{template.bestFor}</span>
-                    <span className="shrink-0 whitespace-nowrap border border-border/70 px-1.5 py-0.5 uppercase text-muted-foreground">
-                      {template.config.buttonStyle}
+                  <Icon className={`h-3.5 w-3.5 ${selected ? 'text-lapis' : 'text-muted-foreground'}`} />
+                  <span>{tab.label}</span>
+                  {tab.badge ? (
+                    <span className="border border-border bg-background px-1 font-mono text-[10px] text-muted-foreground">
+                      {tab.badge}
                     </span>
-                  </div>
+                  ) : null}
                 </button>
               )
             })}
           </div>
-        </CardContent>
-      </Card>
 
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <Card data-tour="widget-settings">
-          <CardHeader>
-            <CardTitle className="text-lg">Widget settings</CardTitle>
-            <CardDescription>
-              Choose where feedback appears, then tune the form details below.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-7">
-            <div data-tour="widget-placement" className="space-y-3">
-              <div>
-                <p className="text-sm font-semibold text-foreground">Placement</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Choose how the feedback form appears. The shared embed applies this remotely.
-                </p>
-              </div>
-              <div className="grid gap-3 md:grid-cols-3">
-                {[
-                  {
-                    mode: 'modal',
-                    title: 'Floating button',
-                    body: 'Adds a feedback button to your site.',
-                    Icon: Send,
-                  },
-                  {
-                    mode: 'trigger',
-                    title: 'Custom trigger',
-                    body: 'Connects feedback to your own button.',
-                    Icon: MousePointerClick,
-                  },
-                  {
-                    mode: 'inline',
-                    title: 'Inline form',
-                    body: 'Embeds the full form on a page.',
-                    Icon: PanelTop,
-                  },
-                ].map(({ mode, title, body, Icon }) => (
-                  <button
-                    key={mode}
+          <CardContent className="p-5 sm:p-6">
+            {/* TAB 1: DESIGN & VISUAL STYLE */}
+            {activeTab === 'design' && (
+              <div className="space-y-6">
+                {/* Active Template Quick Switcher Strip (Compact, Non-Intrusive) */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-surface-raised/50 px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-foreground">
+                      {activeTemplate ? `Starting template: ${activeTemplate.name}` : 'Custom form configuration'}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      Want a fast starting point? Browse 12 curated templates side-by-side with the live preview.
+                    </p>
+                  </div>
+                  <Button
                     type="button"
-                    aria-pressed={embedMode === mode}
-                    onClick={() => selectEmbedMode(mode as EmbedMode)}
-                    className={`rounded-lg border p-4 text-left transition-colors ${
-                      embedMode === mode
-                        ? 'border-primary bg-primary/[0.06]'
-                        : 'border-foreground/10 hover:bg-muted/25'
-                    }`}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setActiveTab('templates')}
+                    className="h-8 shrink-0 gap-1.5 text-xs"
                   >
-                    <Icon className="h-4 w-4 text-primary" />
-                    <p className="mt-3 text-sm font-semibold text-foreground">{title}</p>
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">{body}</p>
-                  </button>
-                ))}
-              </div>
+                    <Sparkles className="h-3.5 w-3.5 text-flamingo" />
+                    Browse templates
+                  </Button>
+                </div>
 
-              <div className="border-y bg-muted/20 px-4 py-4">
-                {isFloatingButton ? (
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">No code change needed</p>
-                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                      Save this setting and every installed embed switches to the floating launcher remotely. Keep the original host and script exactly where they are.
-                    </p>
-                  </div>
-                ) : isInlineForm ? (
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">The existing host becomes the inline form</p>
-                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                      Save this setting to switch remotely. You do not replace the script. If the form should appear somewhere else, move only this host element to that location in your page.
-                    </p>
-                    <div className="mt-3 flex items-center gap-2 rounded-md border bg-surface-code p-2 text-surface-code-foreground">
-                      <code className="min-w-0 flex-1 overflow-x-auto px-1 text-xs">{inlineHostMarkup}</code>
-                      <CopyButton value={inlineHostMarkup} label="Copy host" copiedLabel="Copied" variant="secondary" size="sm" />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div>
-                      <p className="text-sm font-semibold text-foreground">Connect feedback to your own button</p>
-                      <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                        Keep the shared host and script installed. Add a button that matches this CSS selector wherever you want the trigger to appear. Until it exists, feedbacks.dev keeps a managed fallback button in the original host.
-                      </p>
-                    </div>
+                {/* Brand Color + Quick Swatches */}
+                <div data-tour="widget-appearance" className="space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
-                      <Label htmlFor="trigger-selector">Trigger selector</Label>
-                      <Input
-                        id="trigger-selector"
-                        value={config.target || triggerSelector}
-                        onChange={(event) => updateConfig('target', event.target.value)}
-                        placeholder="#feedback-button"
-                        maxLength={120}
-                      />
-                      <p className="text-xs leading-5 text-muted-foreground">Use an ID, class, or data attribute selector that uniquely identifies your button.</p>
-                    </div>
-                    <div>
-                      <p className="text-xs font-medium text-foreground">Paste or adapt this where the button should appear</p>
-                      <div className="mt-2 flex items-center gap-2 rounded-md border bg-surface-code p-2 text-surface-code-foreground">
-                        <code className="min-w-0 flex-1 overflow-x-auto px-1 text-xs">{triggerMarkup}</code>
-                        <CopyButton value={triggerMarkup} label="Copy button" copiedLabel="Copied" variant="secondary" size="sm" />
+                      <Label htmlFor="primary-color">Brand accent color</Label>
+                      <div className="flex gap-2">
+                        <input
+                          type="color"
+                          id="primary-color"
+                          value={/^#[0-9a-f]{6}$/i.test(config.primaryColor || '') ? config.primaryColor : '#6366f1'}
+                          onChange={(e) => updateConfig('primaryColor', e.target.value)}
+                          className="h-10 w-10 shrink-0 cursor-pointer border border-border bg-background p-0.5"
+                        />
+                        <Input
+                          id="primary-color-hex"
+                          value={config.primaryColor || ''}
+                          onChange={(e) => updateConfig('primaryColor', e.target.value)}
+                          aria-label="Primary color hex value"
+                          aria-invalid={Boolean(fieldErrors.primaryColor)}
+                          aria-describedby={fieldErrors.primaryColor ? 'primary-color-error' : undefined}
+                          className="font-mono text-xs"
+                        />
                       </div>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        {QUICK_COLOR_SWATCHES.map((hex) => {
+                          const selected = (config.primaryColor || '').toLowerCase() === hex.toLowerCase()
+                          return (
+                            <button
+                              key={hex}
+                              type="button"
+                              onClick={() => updateConfig('primaryColor', hex)}
+                              aria-label={`Set primary color ${hex}`}
+                              aria-pressed={selected}
+                              className={`flex h-5 w-5 items-center justify-center border transition-transform hover:scale-110 ${
+                                selected ? 'border-foreground ring-2 ring-ring/50' : 'border-foreground/20'
+                              }`}
+                              style={{ backgroundColor: hex }}
+                            >
+                              {selected && <Check className="h-3 w-3 text-white drop-shadow" />}
+                            </button>
+                          )
+                        })}
+                      </div>
+                      <FieldError id="primary-color-error">{fieldErrors.primaryColor}</FieldError>
                     </div>
-                  </div>
-                )}
-              </div>
-            </div>
 
-            <Separator />
-
-            <div data-tour="widget-appearance" className="space-y-3">
-              <div>
-                <p className="text-sm font-semibold text-foreground">Appearance</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Keep this light: color, launcher label, and position.
-                </p>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="primary-color">Primary color</Label>
-                  <div className="flex gap-2">
-                    <input
-                      type="color"
-                      id="primary-color"
-                      value={/^#[0-9a-f]{6}$/i.test(config.primaryColor || '') ? config.primaryColor : '#6366f1'}
-                      onChange={(e) => updateConfig('primaryColor', e.target.value)}
-                      className="h-11 w-11 cursor-pointer rounded border"
-                    />
-                    <Input
-                      id="primary-color-hex"
-                      value={config.primaryColor || ''}
-                      onChange={(e) => updateConfig('primaryColor', e.target.value)}
-                      aria-label="Primary color hex value"
-                      aria-invalid={Boolean(fieldErrors.primaryColor)}
-                      aria-describedby={fieldErrors.primaryColor ? 'primary-color-error' : undefined}
-                    />
+                    {isFloatingButton ? (
+                      <div className="space-y-3">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="button-text">Launcher label</Label>
+                          <Input
+                            id="button-text"
+                            value={config.buttonText || ''}
+                            onChange={(e) => updateConfig('buttonText', e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="position-select">Corner position</Label>
+                          <select
+                            id="position-select"
+                            aria-label="Widget position"
+                            className="h-10 w-full border border-border bg-background px-3 text-sm"
+                            value={config.position || 'bottom-right'}
+                            onChange={(e) => updateConfig('position', e.target.value)}
+                          >
+                            <option value="bottom-right">Bottom right</option>
+                            <option value="bottom-left">Bottom left</option>
+                            <option value="top-right">Top right</option>
+                            <option value="top-left">Top left</option>
+                          </select>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center border border-border bg-surface-raised/50 p-3.5 text-xs leading-5 text-muted-foreground">
+                        {isInlineForm
+                          ? 'Inline mode renders directly inside your host element, so launcher label and corner position are not needed.'
+                          : 'Custom trigger mode uses your own app button. Switch to Placement & Security to edit your trigger selector.'}
+                      </div>
+                    )}
                   </div>
-                  <FieldError id="primary-color-error">{fieldErrors.primaryColor}</FieldError>
+                </div>
+
+                <Separator />
+
+                {/* Visual Surface Preset Cards */}
+                <div className="space-y-3">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">Form surface style</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Controls card corners, border contrast, and light/dark form surface.
+                    </p>
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {WIDGET_STYLE_PRESETS.map((preset) => {
+                      const active = (config.stylePreset || 'rounded') === preset.id
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => updateConfig('stylePreset', preset.id as WidgetStylePreset)}
+                          className={`flex items-start justify-between gap-3 border p-3 text-left transition-colors ${
+                            active
+                              ? 'border-lapis bg-lapis-soft/60'
+                              : 'border-border bg-background hover:border-foreground/30 hover:bg-surface-raised'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-foreground">{preset.label}</p>
+                            <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{preset.description}</p>
+                          </div>
+                          <span
+                            aria-hidden="true"
+                            className="mt-0.5 h-6 w-8 shrink-0 border"
+                            style={{
+                              borderRadius: preset.id === 'rounded' ? '6px' : preset.id === 'minimal' ? '3px' : '0px',
+                              backgroundColor: preset.id === 'dark' ? '#1E1E1E' : '#FFFFFF',
+                              borderColor: preset.id === 'sharp' ? '#1E1E1E' : '#D4D4D8',
+                            }}
+                          />
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
 
                 {isFloatingButton && (
                   <>
-                    <div className="space-y-2">
-                      <Label htmlFor="button-text">Button text</Label>
-                      <Input
-                        id="button-text"
-                        value={config.buttonText || ''}
-                        onChange={(e) => updateConfig('buttonText', e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="position-select">Position</Label>
-                      <select
-                        id="position-select"
-                        aria-label="Widget position"
-                        className="h-11 w-full rounded-md border bg-background px-3 text-sm"
-                        value={config.position || 'bottom-right'}
-                        onChange={(e) => updateConfig('position', e.target.value)}
-                      >
-                        <option value="bottom-right">Bottom right</option>
-                        <option value="bottom-left">Bottom left</option>
-                        <option value="top-right">Top right</option>
-                        <option value="top-left">Top left</option>
-                      </select>
-                    </div>
-                    <div className="space-y-2 sm:col-span-2">
-                      <Label>Launcher button style</Label>
+                    <Separator />
+                    {/* 7 Launcher Button Styles */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-semibold text-foreground">Launcher button style</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            Pick how the floating trigger appears on your site.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewViewState(previewViewState === 'launcher' ? 'form' : 'launcher')}
+                          className="font-mono text-[11px] text-lapis hover:underline"
+                        >
+                          {previewViewState === 'launcher' ? 'Show open form' : 'Preview launcher'}
+                        </button>
+                      </div>
                       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                         {WIDGET_BUTTON_STYLES.map((styleOpt) => {
                           const active = (config.buttonStyle || 'pill') === styleOpt.id
@@ -760,28 +837,35 @@ export function CustomizeTab({
                               onClick={() => updateConfig('buttonStyle', styleOpt.id as WidgetButtonStyle)}
                               className={`flex flex-col justify-between border p-2.5 text-left transition-colors ${
                                 active
-                                  ? 'border-foreground bg-flamingo/15 dark:bg-rose/15'
-                                  : 'border-border bg-background hover:border-lapis/40 hover:bg-surface-raised'
+                                  ? 'border-lapis bg-lapis-soft/60'
+                                  : 'border-border bg-background hover:border-foreground/30 hover:bg-surface-raised'
                               }`}
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-xs font-semibold text-foreground">{styleOpt.label}</span>
                                 <span
-                                  className={`h-3.5 w-6 shrink-0 border ${
-                                    styleOpt.id === 'pill'
-                                      ? 'rounded-full border-transparent bg-primary'
-                                      : styleOpt.id === 'rounded'
-                                        ? 'rounded border-transparent bg-primary'
+                                  className="h-3.5 shrink-0 border"
+                                  style={{
+                                    width: styleOpt.id === 'icon' ? '14px' : '24px',
+                                    borderRadius:
+                                      styleOpt.id === 'pill' || styleOpt.id === 'icon'
+                                        ? '9999px'
                                         : styleOpt.id === 'sharp'
-                                          ? 'rounded-none border-foreground bg-primary shadow-[1.5px_1.5px_0_currentColor]'
-                                          : styleOpt.id === 'outline'
-                                            ? 'rounded border-primary bg-background'
-                                            : styleOpt.id === 'soft'
-                                              ? 'rounded border-primary/40 bg-primary/20'
-                                              : styleOpt.id === 'edge-tab'
-                                                ? 'rounded-r-none rounded-l border-transparent bg-primary'
-                                                : 'w-3.5 rounded-full border-transparent bg-primary'
-                                  }`}
+                                          ? '0px'
+                                          : styleOpt.id === 'edge-tab'
+                                            ? '4px 0 0 4px'
+                                            : '4px',
+                                    backgroundColor:
+                                      styleOpt.id === 'outline'
+                                        ? 'transparent'
+                                        : styleOpt.id === 'soft'
+                                          ? `${config.primaryColor || '#6366f1'}33`
+                                          : config.primaryColor || '#6366f1',
+                                    borderColor:
+                                      styleOpt.id === 'sharp'
+                                        ? '#1E1E1E'
+                                        : config.primaryColor || '#6366f1',
+                                  }}
                                   aria-hidden="true"
                                 />
                               </div>
@@ -796,267 +880,481 @@ export function CustomizeTab({
                   </>
                 )}
 
-                {!isFloatingButton && (
-                  <div className="rounded-lg border bg-muted/20 p-3 text-sm text-muted-foreground sm:col-span-2">
-                    {isInlineForm
-                      ? 'Inline forms do not need a launcher label or corner position.'
-                      : 'Your app controls the trigger button label and placement. feedbacks.dev controls the form that opens.'}
+                <Separator />
+
+                {/* Header Artwork Selector */}
+                <div className="space-y-3">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">Header artwork</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Optional emblem or custom brand logo inside the form header.
+                    </p>
                   </div>
-                )}
-              </div>
-            </div>
-
-            <Separator />
-
-            <div data-tour="widget-content" className="space-y-4">
-              <div>
-                <p className="text-sm font-semibold text-foreground">Visual Style &amp; Header Artwork</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Choose a surface style and optional header art or custom brand image inside the feedback form.
-                </p>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="style-preset-select">Style preset</Label>
-                  <select
-                    id="style-preset-select"
-                    className="h-10 w-full border border-border bg-background px-3 text-sm"
-                    value={config.stylePreset || 'rounded'}
-                    onChange={(e) => updateConfig('stylePreset', e.target.value as WidgetStylePreset)}
-                  >
-                    {WIDGET_STYLE_PRESETS.map((preset) => (
-                      <option key={preset.id} value={preset.id}>
-                        {preset.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="header-art-select">Header artwork</Label>
-                  <select
-                    id="header-art-select"
-                    className="h-10 w-full border border-border bg-background px-3 text-sm"
-                    value={config.headerArt || 'none'}
-                    onChange={(e) => updateConfig('headerArt', e.target.value as WidgetHeaderArt)}
-                  >
-                    {WIDGET_HEADER_ART_OPTIONS.map((art) => (
-                      <option key={art.id} value={art.id}>
-                        {art.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {config.headerArt === 'custom' && (
-                  <div className="space-y-2 sm:col-span-2">
-                    <Label htmlFor="header-art-url">Custom header artwork URL (HTTPS)</Label>
-                    <Input
-                      id="header-art-url"
-                      placeholder="https://example.com/logo-mark.png"
-                      value={config.headerArtUrl || ''}
-                      onChange={(e) => updateConfig('headerArtUrl', e.target.value)}
-                    />
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {WIDGET_HEADER_ART_OPTIONS.map((art) => {
+                      const active = (config.headerArt || 'none') === art.id
+                      return (
+                        <button
+                          key={art.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => updateConfig('headerArt', art.id as WidgetHeaderArt)}
+                          className={`border px-3 py-2 text-left transition-colors ${
+                            active
+                              ? 'border-lapis bg-lapis-soft/60'
+                              : 'border-border bg-background hover:border-foreground/30 hover:bg-surface-raised'
+                          }`}
+                        >
+                          <p className="text-xs font-semibold text-foreground">{art.label}</p>
+                          <p className="mt-0.5 text-[10.5px] leading-4 text-muted-foreground">{art.description}</p>
+                        </button>
+                      )
+                    })}
                   </div>
-                )}
-              </div>
-            </div>
-
-            <Separator />
-
-            <div className="space-y-3">
-              <div>
-                <p className="text-sm font-semibold text-foreground">Form content</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Write the title, subtitle, and placeholder users see inside the feedback form.
-                </p>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="form-title">Form title</Label>
-                  <Input
-                    id="form-title"
-                    value={config.formTitle || ''}
-                    onChange={(e) => updateConfig('formTitle', e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="form-subtitle">Form subtitle</Label>
-                  <Input
-                    id="form-subtitle"
-                    value={config.formSubtitle || ''}
-                    onChange={(e) => updateConfig('formSubtitle', e.target.value)}
-                    placeholder="Help us improve by sharing your thoughts"
-                  />
-                </div>
-                <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="msg-placeholder">Message placeholder</Label>
-                  <Input
-                    id="msg-placeholder"
-                    value={config.messagePlaceholder || ''}
-                    onChange={(e) => updateConfig('messagePlaceholder', e.target.value)}
-                  />
+                  {config.headerArt === 'custom' && (
+                    <div className="space-y-1.5 pt-1">
+                      <Label htmlFor="header-art-url">Custom header image URL (HTTPS)</Label>
+                      <Input
+                        id="header-art-url"
+                        placeholder="https://example.com/logo-mark.png"
+                        value={config.headerArtUrl || ''}
+                        onChange={(e) => updateConfig('headerArtUrl', e.target.value)}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
-            </div>
+            )}
 
-            <Separator />
-
-            {/* Custom Fields Builder (up to 3 lightweight fields) */}
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* TAB 2: CURATED FORM TEMPLATES (Right Beside Live Preview!) */}
+            {activeTab === 'templates' && (
+              <div className="space-y-4">
                 <div>
-                  <p className="text-sm font-semibold text-foreground">Custom fields</p>
+                  <p className="text-sm font-semibold text-foreground">Curated form templates</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Add up to 3 structured fields (text, dropdown, or checkbox). Responses appear in Inbox &amp; MCP fix specs.
+                    Click any template to preview it live on the right. Every template tunes copy, button style, accent color, and custom fields in one click.
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={addCustomField}
-                  disabled={(config.customFields?.length || 0) >= 3}
-                  className="gap-1.5"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add field
-                </Button>
-              </div>
 
-              {(config.customFields || []).length > 0 ? (
+                <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter form templates">
+                  {(['All', ...FORM_TEMPLATE_CATEGORIES] as const).map((cat) => {
+                    const active = templateCategory === cat
+                    const count = cat === 'All'
+                      ? FORM_TEMPLATES.length
+                      : FORM_TEMPLATES.filter((t) => t.category === cat).length
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setTemplateCategory(cat)}
+                        className={`border px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                          active
+                            ? 'border-foreground bg-foreground text-background'
+                            : 'border-border bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground'
+                        }`}
+                      >
+                        {cat} ({count})
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {FORM_TEMPLATES.filter((t) => templateCategory === 'All' || t.category === templateCategory).map((template) => {
+                    const isSelected = config.templateId === template.id
+                    return (
+                      <button
+                        key={template.id}
+                        type="button"
+                        onClick={() => applyFormTemplate(template)}
+                        aria-pressed={isSelected}
+                        className={`flex flex-col justify-between border p-3.5 text-left transition-colors ${
+                          isSelected
+                            ? 'border-lapis bg-lapis-soft/60'
+                            : 'border-border bg-background hover:border-foreground/35 hover:bg-surface-raised'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
+                              {template.badge}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              {isSelected && <Check className="h-3.5 w-3.5 text-lapis" />}
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 border border-foreground/20"
+                                style={{ backgroundColor: template.config.primaryColor }}
+                              />
+                            </div>
+                          </div>
+                          <p className="mt-1.5 text-xs font-semibold text-foreground">{template.name}</p>
+                          <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{template.tagline}</p>
+                        </div>
+                        <div className="mt-2.5 flex items-center justify-between gap-2 font-mono text-[10px]">
+                          <span className="truncate text-lapis">{template.bestFor}</span>
+                          <span className="shrink-0 whitespace-nowrap border border-border/70 px-1.5 py-0.5 uppercase text-muted-foreground">
+                            {template.config.buttonStyle}
+                          </span>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: COPY, OPTIONAL FIELDS & CUSTOM FIELDS BUILDER */}
+            {activeTab === 'fields' && (
+              <div className="space-y-6">
+                <div data-tour="widget-content" className="space-y-4">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">Form copy</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Customize every heading, label, placeholder, and post-submit confirmation.
+                    </p>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="form-title">Form title</Label>
+                      <Input
+                        id="form-title"
+                        value={config.formTitle || ''}
+                        onChange={(e) => updateConfig('formTitle', e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="form-subtitle">Form subtitle</Label>
+                      <Input
+                        id="form-subtitle"
+                        value={config.formSubtitle || ''}
+                        onChange={(e) => updateConfig('formSubtitle', e.target.value)}
+                        placeholder="Help us improve by sharing your thoughts"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="message-label">Message label</Label>
+                      <Input
+                        id="message-label"
+                        value={config.messageLabel || ''}
+                        onChange={(e) => updateConfig('messageLabel', e.target.value)}
+                        placeholder="Your feedback"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="submit-button-text">Submit button text</Label>
+                      <Input
+                        id="submit-button-text"
+                        value={config.submitButtonText || ''}
+                        onChange={(e) => updateConfig('submitButtonText', e.target.value)}
+                        placeholder="Send Feedback"
+                      />
+                    </div>
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="msg-placeholder">Message placeholder</Label>
+                      <Input
+                        id="msg-placeholder"
+                        value={config.messagePlaceholder || ''}
+                        onChange={(e) => updateConfig('messagePlaceholder', e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="success-title">Success heading</Label>
+                      <Input
+                        id="success-title"
+                        value={config.successTitle || ''}
+                        onChange={(e) => updateConfig('successTitle', e.target.value)}
+                        placeholder="Thank you!"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="success-desc">Success message</Label>
+                      <Input
+                        id="success-desc"
+                        value={config.successDescription || ''}
+                        onChange={(e) => updateConfig('successDescription', e.target.value)}
+                        placeholder="Your feedback has been sent successfully."
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Standard Optional Fields */}
                 <div className="space-y-3">
-                  {(config.customFields || []).map((field, index) => (
-                    <div key={`${field.id}-${index}`} className="space-y-3 border border-border bg-surface-raised/50 p-3.5">
-                      <div className="grid gap-3 sm:grid-cols-[1fr_130px_auto]">
-                        <Input
-                          aria-label={`Custom field ${index + 1} label`}
-                          value={field.label}
-                          onChange={(e) => updateCustomField(index, {
-                            label: e.target.value,
-                            id: e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 28) || `field_${index + 1}`,
-                          })}
-                          placeholder="Field label"
-                        />
-                        <select
-                          aria-label={`Custom field ${index + 1} type`}
-                          className="h-10 border border-border bg-background px-2.5 text-xs"
-                          value={field.type}
-                          onChange={(e) => {
-                            const nextType = e.target.value as WidgetCustomFieldType
-                            updateCustomField(index, {
-                              type: nextType,
-                              options: nextType === 'select' ? (field.options?.length ? field.options : ['Option A', 'Option B']) : undefined,
-                            })
-                          }}
-                        >
-                          <option value="text">Text input</option>
-                          <option value="select">Dropdown</option>
-                          <option value="checkbox">Checkbox</option>
-                        </select>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => removeCustomField(index)}
-                          aria-label={`Remove field ${field.label}`}
-                          className="text-muted-foreground hover:text-destructive"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                      {field.type === 'select' ? (
-                        <Input
-                          aria-label={`Custom field ${index + 1} options`}
-                          value={(field.options || []).join(', ')}
-                          onChange={(e) => updateCustomField(index, {
-                            options: e.target.value.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 8),
-                          })}
-                          placeholder="Comma-separated options, e.g. Minor, Blocking, Urgent"
-                          className="text-xs"
-                        />
-                      ) : field.type === 'text' ? (
-                        <Input
-                          aria-label={`Custom field ${index + 1} placeholder`}
-                          value={field.placeholder || ''}
-                          onChange={(e) => updateCustomField(index, { placeholder: e.target.value })}
-                          placeholder="Optional placeholder text"
-                          className="text-xs"
-                        />
-                      ) : null}
-                      <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">Optional fields and protection</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Keep required fields minimal so users actually submit.
+                    </p>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {(
+                      [
+                        ['enableType', 'Feedback type picker', 'Bug, Idea, Praise, Question'],
+                        ['enableRating', 'Rating stars (1–5)', 'Quick satisfaction pulse'],
+                        ['enableScreenshot', 'Screenshot capture', 'Viewport capture or image upload'],
+                        ['requireEmail', 'Require email', 'Make contact email mandatory'],
+                      ] as const
+                    ).map(([key, label, hint]) => (
+                      <label
+                        key={key}
+                        className="flex cursor-pointer items-start gap-2.5 border border-border bg-surface-raised/40 p-3 text-sm transition-colors hover:bg-surface-raised"
+                      >
                         <input
                           type="checkbox"
-                          checked={Boolean(field.required)}
-                          onChange={(e) => updateCustomField(index, { required: e.target.checked })}
-                          className="h-3.5 w-3.5 border"
+                          checked={!!config[key]}
+                          onChange={(e) => updateConfig(key, e.target.checked)}
+                          className="mt-0.5 h-4 w-4 border"
                         />
-                        Required field
+                        <span className="min-w-0">
+                          <span className="block text-xs font-medium text-foreground">{label}</span>
+                          <span className="block text-[11px] text-muted-foreground">{hint}</span>
+                        </span>
                       </label>
+                    ))}
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Custom Fields Builder (Stable Keys - Zero Focus Loss) */}
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">Custom fields ({config.customFields?.length || 0}/3)</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Add up to 3 structured fields. Responses appear in Inbox, Signals, and MCP Fix Packets.
+                      </p>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="border border-dashed border-border bg-surface-soft px-3.5 py-3 text-xs text-muted-foreground">
-                  No custom fields yet. Click &quot;Add field&quot; or select a template above.
-                </p>
-              )}
-            </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={addCustomField}
+                      disabled={(config.customFields?.length || 0) >= 3}
+                      className="gap-1.5"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add field
+                    </Button>
+                  </div>
 
-            <Separator />
-
-            <details data-tour="widget-protection" className="group rounded-md border bg-surface-raised/45">
-              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
-                <div>
-                  <p className="text-sm font-semibold text-foreground">Optional fields and protection</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Ratings, screenshots, email, and captcha.</p>
+                  {(config.customFields || []).length > 0 ? (
+                    <div className="space-y-3">
+                      {(config.customFields || []).map((field, index) => (
+                        <div
+                          key={customFieldKeys[index] || `cf-fallback-${index}`}
+                          className="space-y-3 border border-border bg-surface-raised/50 p-3.5"
+                        >
+                          <div className="grid gap-3 sm:grid-cols-[1fr_130px_auto]">
+                            <Input
+                              aria-label={`Custom field ${index + 1} label`}
+                              value={field.label}
+                              onChange={(e) => {
+                                const label = e.target.value
+                                const nextId = label
+                                  .toLowerCase()
+                                  .replace(/[^a-z0-9]+/g, '_')
+                                  .replace(/^_|_$/g, '')
+                                  .slice(0, 28) || `field_${index + 1}`
+                                updateCustomField(index, { label, id: nextId })
+                              }}
+                              placeholder="Field label"
+                            />
+                            <select
+                              aria-label={`Custom field ${index + 1} type`}
+                              className="h-10 border border-border bg-background px-2.5 text-xs"
+                              value={field.type}
+                              onChange={(e) => {
+                                const nextType = e.target.value as WidgetCustomFieldType
+                                updateCustomField(index, {
+                                  type: nextType,
+                                  options: nextType === 'select' ? (field.options?.length ? field.options : ['Option A', 'Option B']) : undefined,
+                                })
+                              }}
+                            >
+                              <option value="text">Text input</option>
+                              <option value="select">Dropdown</option>
+                              <option value="checkbox">Checkbox</option>
+                            </select>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => removeCustomField(index)}
+                              aria-label={`Remove field ${field.label}`}
+                              className="text-muted-foreground hover:text-destructive"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                          {field.type === 'select' ? (
+                            <Input
+                              aria-label={`Custom field ${index + 1} options`}
+                              value={(field.options || []).join(', ')}
+                              onChange={(e) => updateCustomField(index, {
+                                options: e.target.value.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 8),
+                              })}
+                              placeholder="Comma-separated options, e.g. Minor, Blocking, Urgent"
+                              className="text-xs"
+                            />
+                          ) : field.type === 'text' ? (
+                            <Input
+                              aria-label={`Custom field ${index + 1} placeholder`}
+                              value={field.placeholder || ''}
+                              onChange={(e) => updateCustomField(index, { placeholder: e.target.value })}
+                              placeholder="Optional placeholder text"
+                              className="text-xs"
+                            />
+                          ) : null}
+                          <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(field.required)}
+                              onChange={(e) => updateCustomField(index, { required: e.target.checked })}
+                              className="h-3.5 w-3.5 border"
+                            />
+                            Required field
+                          </label>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="border border-dashed border-border bg-surface-soft px-3.5 py-3 text-xs text-muted-foreground">
+                      No custom fields yet. Click &quot;Add field&quot; or pick a template from the Templates tab.
+                    </p>
+                  )}
                 </div>
-                <span className="text-xs font-medium text-primary group-open:hidden">Show</span>
-                <span className="hidden text-xs font-medium text-primary group-open:inline">Hide</span>
-              </summary>
-              <div className="space-y-5 border-t p-4">
-                <div className="grid gap-2 sm:grid-cols-2">
-              {(
-                [
-                  ['enableRating', 'Rating stars'],
-                  ['enableType', 'Feedback type picker'],
-                  ['enableScreenshot', 'Screenshot capture'],
-                  ['requireEmail', 'Require email'],
-                ] as const
-              ).map(([key, label]) => (
-                <label
-                  key={key}
-                  className="flex min-h-11 items-center gap-2 border-b border-foreground/10 px-1 text-sm transition-colors hover:bg-muted/20"
-                >
-                  <input
-                    type="checkbox"
-                    checked={!!config[key]}
-                    onChange={(e) => updateConfig(key, e.target.checked)}
-                    className="h-4 w-4 rounded border"
-                  />
-                  {label}
-                </label>
-              ))}
+              </div>
+            )}
+
+            {/* TAB 4: PLACEMENT & ANTI-SPAM PROTECTION */}
+            {activeTab === 'placement' && (
+              <div className="space-y-6">
+                <div data-tour="widget-placement" className="space-y-3">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">Placement mode</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Choose how users open the feedback form. Saving applies remotely without replacing your script.
+                    </p>
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-3">
+                    {[
+                      {
+                        mode: 'modal',
+                        title: 'Floating button',
+                        body: 'Adds a floating feedback launcher to your site.',
+                        Icon: Send,
+                      },
+                      {
+                        mode: 'trigger',
+                        title: 'Custom trigger',
+                        body: 'Connect feedback to your own button.',
+                        Icon: MousePointerClick,
+                      },
+                      {
+                        mode: 'inline',
+                        title: 'Inline form',
+                        body: 'Embeds the full form directly inside a page section.',
+                        Icon: PanelTop,
+                      },
+                    ].map(({ mode, title, body, Icon }) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        aria-pressed={embedMode === mode}
+                        onClick={() => selectEmbedMode(mode as EmbedMode)}
+                        className={`border p-4 text-left transition-colors ${
+                          embedMode === mode
+                            ? 'border-lapis bg-lapis-soft/60'
+                            : 'border-border hover:bg-surface-raised'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 text-lapis" />
+                        <p className="mt-2.5 text-xs font-semibold text-foreground">{title}</p>
+                        <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{body}</p>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="border border-border bg-surface-raised/50 p-4">
+                    {isFloatingButton ? (
+                      <div>
+                        <p className="text-xs font-semibold text-foreground">No code change needed</p>
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                          Save this setting and every installed embed switches to the floating launcher remotely. Keep your existing host and script right where they are.
+                        </p>
+                      </div>
+                    ) : isInlineForm ? (
+                      <div>
+                        <p className="text-xs font-semibold text-foreground">The existing host becomes the inline form</p>
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                          Save to switch remotely without replacing the script. Move only this host element wherever you want the inline form to appear:
+                        </p>
+                        <div className="mt-3 flex items-center gap-2 border border-border bg-surface-code p-2 text-surface-code-foreground">
+                          <code className="min-w-0 flex-1 overflow-x-auto px-1 text-xs">{inlineHostMarkup}</code>
+                          <CopyButton value={inlineHostMarkup} label="Copy host" copiedLabel="Copied" variant="secondary" size="sm" />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <div>
+                          <p className="text-xs font-semibold text-foreground">Attach to your own trigger button</p>
+                          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                            Keep the shared host and script installed, and add an element matching this CSS selector wherever you want users to open the form. (No floating button is rendered in custom-trigger mode.)
+                          </p>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="trigger-selector">Trigger selector</Label>
+                          <Input
+                            id="trigger-selector"
+                            value={config.target || triggerSelector}
+                            onChange={(event) => updateConfig('target', event.target.value)}
+                            placeholder="#feedback-button"
+                            maxLength={120}
+                            className="font-mono text-xs"
+                          />
+                        </div>
+                        <div className="flex items-center gap-2 border border-border bg-surface-code p-2 text-surface-code-foreground">
+                          <code className="min-w-0 flex-1 overflow-x-auto px-1 text-xs">{triggerMarkup}</code>
+                          <CopyButton value={triggerMarkup} label="Copy button" copiedLabel="Copied" variant="secondary" size="sm" />
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <div className="border-t pt-4">
-                  <label className="flex min-h-11 items-start gap-3 text-sm">
+                <Separator />
+
+                {/* Anti-Spam / Human Verification */}
+                <div data-tour="widget-protection" className="space-y-4">
+                  <label className="flex cursor-pointer items-start gap-3 border border-border bg-surface-raised/40 p-4 text-sm">
                     <input
                       type="checkbox"
                       checked={!!config.requireCaptcha}
                       onChange={(e) => updateConfig('requireCaptcha', e.target.checked)}
-                      className="mt-1 h-4 w-4 rounded border"
+                      className="mt-1 h-4 w-4 border"
                     />
                     <span>
-                      <span className="flex items-center gap-2 font-medium text-foreground"><ShieldCheck className="h-4 w-4 text-muted-foreground" />Require human verification</span>
-                      <span className="mt-1 block text-xs leading-5 text-muted-foreground">Keep this off until the form works. Enable it when a public form needs stronger abuse protection.</span>
+                      <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                        <ShieldCheck className="h-4 w-4 text-lapis" />
+                        Require human verification (Captcha)
+                      </span>
+                      <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                        Keep this off until your first test succeeds (and keep off on projects receiving direct native iOS/Android submissions).
+                      </span>
                     </span>
                   </label>
                   {config.requireCaptcha && (
-                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                      <div className="space-y-2">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
                         <Label htmlFor="captcha-provider">Provider</Label>
                         <select
                           id="captcha-provider"
-                          className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                          className="h-10 w-full border border-border bg-background px-3 text-sm"
                           value={config.captchaProvider || 'turnstile'}
                           onChange={(e) => updateConfig('captchaProvider', e.target.value)}
                         >
@@ -1064,7 +1362,7 @@ export function CustomizeTab({
                           <option value="hcaptcha">hCaptcha</option>
                         </select>
                       </div>
-                      <div className="space-y-2">
+                      <div className="space-y-1.5">
                         <Label htmlFor="captcha-site-key">Site key</Label>
                         <Input
                           id="captcha-site-key"
@@ -1077,26 +1375,65 @@ export function CustomizeTab({
                   )}
                 </div>
               </div>
-            </details>
+            )}
           </CardContent>
         </Card>
 
-        <Card data-tour="widget-preview" className="xl:sticky xl:top-4">
-          <CardHeader>
-            <CardTitle className="text-lg">Live form preview</CardTitle>
-            <CardDescription>
-              Placement, color, copy, and optional fields update as you edit.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4 p-6">
-            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <Badge variant={hasUnsavedChanges ? 'default' : 'secondary'}>
-                {hasUnsavedChanges ? 'Previewing unsaved changes' : 'Showing saved version'}
-              </Badge>
-              <Badge variant="outline">{draftModeLabel}</Badge>
+        {/* RIGHT COLUMN: Sticky Interactive Preview Studio (Clears 44px Topbar with xl:top-14) */}
+        <Card data-tour="widget-preview" className="xl:sticky xl:top-14">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-raised/60 px-4 py-2.5">
+            <div className="flex items-center gap-1" role="group" aria-label="Preview state">
+              {([
+                ['form', 'Form'],
+                ['launcher', 'Launcher'],
+                ['success', 'Success'],
+              ] as const).map(([state, label]) => (
+                <button
+                  key={state}
+                  type="button"
+                  aria-pressed={previewViewState === state}
+                  onClick={() => setPreviewViewState(state)}
+                  className={`px-2 py-1 font-mono text-[10.5px] font-medium transition-colors ${
+                    previewViewState === state
+                      ? 'border border-border bg-card text-foreground'
+                      : 'border border-transparent text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setPreviewBackdrop((b) => (b === 'light' ? 'dark' : 'light'))}
+                title={`Switch preview backdrop to ${previewBackdrop === 'light' ? 'dark' : 'light'} site`}
+                aria-label="Toggle host site backdrop theme"
+                className="inline-flex h-7 w-7 items-center justify-center border border-border bg-card text-muted-foreground hover:text-foreground"
+              >
+                {previewBackdrop === 'light' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewViewport((v) => (v === 'desktop' ? 'mobile' : 'desktop'))}
+                title={`Switch preview to ${previewViewport === 'desktop' ? 'mobile' : 'desktop'} width`}
+                aria-label="Toggle desktop or mobile preview width"
+                className="inline-flex h-7 w-7 items-center justify-center border border-border bg-card text-muted-foreground hover:text-foreground"
+              >
+                {previewViewport === 'desktop' ? <Smartphone className="h-3.5 w-3.5" /> : <Monitor className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+          </div>
 
-            <WidgetFormPreview config={config} showPoweredBy={!canRemoveBranding} />
+          <CardContent className="space-y-4 p-4 sm:p-5">
+            <WidgetFormPreview
+              config={config}
+              showPoweredBy={!canRemoveBranding}
+              viewState={previewViewState}
+              onViewStateChange={setPreviewViewState}
+              backdrop={previewBackdrop}
+              viewport={previewViewport}
+            />
 
             <div className="flex flex-wrap items-center justify-between gap-2 border border-border bg-surface-raised/50 px-3 py-2.5 text-xs">
               <div className="min-w-0">
@@ -1105,14 +1442,14 @@ export function CustomizeTab({
                 </p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {canRemoveBranding
-                    ? 'The Powered by feedbacks.dev footer is automatically removed on your Pro plan.'
+                    ? 'The Powered by footer is hidden automatically on your Pro plan.'
                     : 'Free plan shows "Powered by feedbacks.dev" at the bottom of your form.'}
                 </p>
               </div>
               {!canRemoveBranding && (
                 <Link href="/billing" className="shrink-0">
                   <Button variant="outline" size="sm" className="h-7 text-xs">
-                    Upgrade to remove
+                    Upgrade
                   </Button>
                 </Link>
               )}
@@ -1121,29 +1458,31 @@ export function CustomizeTab({
         </Card>
       </div>
 
+      {/* Unsaved Draft Action Bar */}
       {hasUnsavedChanges && (
-        <div className="sticky bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 rounded-lg border border-amber-300/80 bg-amber-50 p-3 shadow-lg dark:bg-amber-950">
+        <div className="sticky bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 border border-lapis/50 bg-card p-3.5 shadow-[var(--shadow-float)]">
           {conflictingProject ? (
-            <div className="mb-3 rounded-md border border-destructive/40 bg-destructive/10 p-3" role="alert">
+            <div className="mb-3 border border-destructive/40 bg-destructive/10 p-3" role="alert">
               <p className="text-sm font-semibold text-foreground">Saved settings changed</p>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">{saveError}</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">{saveError}</p>
             </div>
           ) : (
             <FormErrorSummary className="mb-3">{saveError}</FormErrorSummary>
           )}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
+            <div className="min-w-0">
               <p className="text-sm font-semibold text-foreground">Publish remote changes</p>
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                Installed embeds keep using the last saved version until you save. Unsaved changes: {changedFieldsSummary}
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                Changed: {changedFieldsSummary}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={handleSave} disabled={saving || Boolean(conflictingProject)}>
-                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Save changes
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <Button size="sm" onClick={handleSave} disabled={saving || Boolean(conflictingProject)}>
+                {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                Save &amp; publish
               </Button>
               <Button
+                size="sm"
                 variant="outline"
                 onClick={conflictingProject ? () => void reloadSavedSettings() : handleReset}
                 disabled={saving}

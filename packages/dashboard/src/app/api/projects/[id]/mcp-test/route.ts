@@ -26,7 +26,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Unknown MCP tool name' }, { status: 400 })
     }
 
-    let apiKeyId = '00000000-0000-0000-0000-000000000000'
+    let apiKeyId: string | null = null
     let keyName = 'Dashboard Playground (Full)'
     let scopes: ProjectApiScope[] = [...PROJECT_API_SCOPES]
     let rateLimitPerMin = 120

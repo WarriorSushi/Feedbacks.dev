@@ -11,10 +11,22 @@ import {
   nextFeedbackCursor,
 } from '@/lib/cursor-pagination'
 
+import { checkRateLimit } from '@/lib/rate-limit'
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, PATCH, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-API-Key',
+  'Access-Control-Allow-Headers': 'Content-Type, X-API-Key, Authorization',
+}
+
+function escapeIlike(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`)
+}
+
+function parsePositiveInt(value: string | null, fallback: number): number {
+  if (!value) return fallback
+  const parsed = Number.parseInt(value, 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
 }
 
 const VALID_TYPES: FeedbackType[] = ['bug', 'idea', 'praise', 'question']
@@ -42,14 +54,16 @@ export async function GET(
     const auth = await authenticateApiKey(request, 'feedback:read')
     if (!auth) return jsonError('Invalid or missing API key', 401)
     if (auth.project.id !== id) return jsonError('Forbidden', 403)
+    const rate = await checkRateLimit(request, 'v1-project-feedback-read', auth.rateLimitPerMin, 1, auth.project.id)
+    if (!rate.allowed) return apiV1Error('Project request limit reached. Try again in a minute.', 429, { ...CORS_HEADERS, 'Retry-After': '60' })
 
     const feature = await assertFeatureAccess(auth.project.owner_user_id, 'apiAccess')
     if (!feature.allowed) return jsonError(feature.message, 403)
 
     const { searchParams } = new URL(request.url)
     const legacyPageValue = searchParams.get('page')
-    const page = Math.max(1, parseInt(legacyPageValue ?? '1'))
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') ?? '20')))
+    const page = parsePositiveInt(legacyPageValue, 1)
+    const limit = Math.min(100, parsePositiveInt(searchParams.get('limit'), 20))
     const offset = (page - 1) * limit
     const cursorValue = searchParams.get('cursor')
     const cursor = decodeFeedbackCursor(cursorValue)
@@ -59,6 +73,7 @@ export async function GET(
     const type = searchParams.get('type') as FeedbackType | null
     const agentName = searchParams.get('agent_name')
     const search = searchParams.get('search')?.slice(0, 200) ?? null
+    const includeArchived = searchParams.get('include_archived') === 'true'
 
     const admin = await createAdminSupabase()
     const summary = await getBillingSummaryForUser(auth.project.owner_user_id)
@@ -70,10 +85,11 @@ export async function GET(
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
 
+    if (!includeArchived) query = query.eq('is_archived', false)
     if (status && VALID_STATUSES.includes(status)) query = query.eq('status', status)
     if (type && VALID_TYPES.includes(type)) query = query.eq('type', type)
     if (agentName) query = query.eq('agent_name', agentName)
-    if (search) query = query.ilike('message', `%${search}%`)
+    if (search) query = query.ilike('message', `%${escapeIlike(search)}%`)
     if (historyCutoff) query = query.gte('created_at', historyCutoff)
     if (cursor) query = query.or(feedbackCursorFilter(cursor))
 
@@ -112,6 +128,8 @@ export async function PATCH(
     const auth = await authenticateApiKey(request, 'feedback:write')
     if (!auth) return jsonError('Invalid or missing API key', 401)
     if (auth.project.id !== id) return jsonError('Forbidden', 403)
+    const rate = await checkRateLimit(request, 'v1-project-feedback-write', auth.rateLimitPerMin, 1, auth.project.id)
+    if (!rate.allowed) return apiV1Error('Project request limit reached. Try again in a minute.', 429, { ...CORS_HEADERS, 'Retry-After': '60' })
 
     const feature = await assertFeatureAccess(auth.project.owner_user_id, 'apiAccess')
     if (!feature.allowed) return jsonError(feature.message, 403)
@@ -132,7 +150,7 @@ export async function PATCH(
     if (body.status) {
       if (!VALID_STATUSES.includes(body.status)) return jsonError('Invalid status', 400)
       updates.status = body.status
-      if (body.status === 'closed') updates.resolved_at = new Date().toISOString()
+      updates.resolved_at = body.status === 'closed' ? new Date().toISOString() : null
     }
     if (body.priority) {
       if (!VALID_PRIORITIES.includes(body.priority)) return jsonError('Invalid priority', 400)

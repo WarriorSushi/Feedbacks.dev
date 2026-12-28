@@ -1,4 +1,4 @@
-import { createServerSupabase } from '@/lib/supabase-server'
+import { createServerSupabase, getRequestUser } from '@/lib/supabase-server'
 import { cookies } from 'next/headers'
 import { getCurrentUserBillingSummary, getHistoryCutoff } from '@/lib/billing'
 import { Button } from '@/components/ui/button'
@@ -49,7 +49,7 @@ function HeroPulseGraphic() {
         <Image src="/new_logo_feedbacks.dev.svg" alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
         <div className="border border-border bg-card px-2.5 py-1.5 font-mono">
           <p className="text-[9px] uppercase tracking-[0.08em] text-muted-foreground">REMOTE MCP</p>
-          <p className="text-[10px] font-bold text-live">● 23 TOOLS LIVE</p>
+          <p className="text-[10px] font-bold text-live">● 28 TOOLS LIVE</p>
         </div>
       </div>
       <svg viewBox="0 0 220 72" className="h-16 w-full max-w-[220px] text-foreground" fill="none">
@@ -106,10 +106,10 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<{ project?: string; scope?: string }>
 }) {
-  const supabase = await createServerSupabase()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const [supabase, user] = await Promise.all([
+    createServerSupabase(),
+    getRequestUser(),
+  ])
   const [billingSummary, cookieStore, requestedParams, { data: ownedProjects }] = await Promise.all([
     getCurrentUserBillingSummary(),
     cookies(),
@@ -301,9 +301,9 @@ export default async function DashboardPage({
             </div>
             <ol className="divide-y divide-border border-t border-border bg-surface-soft/60 lg:border-l lg:border-t-0">
               {[
-                ['01', 'Name project', 'Creates publishable + private keys'],
+                ['01', 'Name project', 'Creates a browser-safe project key'],
                 ['02', 'Install widget', 'Captures errors, failed APIs & MRR'],
-                ['03', 'Connect MCP', '23 tools for agents & chatbots'],
+                ['03', 'Connect MCP', '28 tools for agents & chatbots'],
               ].map(([step, label, desc], index) => (
                 <li key={step} className="flex items-start gap-3 px-5 py-4">
                   <span className={cn(
@@ -384,8 +384,24 @@ export default async function DashboardPage({
 
             <div data-tour="dashboard-actions" className="mt-6 flex flex-wrap items-center gap-2.5">
               <Button asChild size="default" className="gap-2">
-                <Link href={unread > 0 ? feedbackHref : projectApiHref}>
-                  {unread > 0 ? `Open Inbox (${unread})` : 'MCP Playground'}
+                <Link
+                  href={
+                    unread > 0
+                      ? feedbackHref
+                      : total === 0 && primaryProject
+                        ? embedInstallation
+                          ? `/projects/${encodeURIComponent(primaryProject.id)}/verify`
+                          : projectInstallHref
+                        : feedbackHref
+                  }
+                >
+                  {unread > 0
+                    ? `Open Inbox (${unread})`
+                    : total === 0 && primaryProject
+                      ? embedInstallation
+                        ? 'Send test submission'
+                        : 'Install snippet'
+                      : 'Open Inbox'}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </Button>
@@ -403,12 +419,14 @@ export default async function DashboardPage({
 
         {/* Spacious 4-Column Metric Strip */}
         <div className="grid grid-cols-2 border-t border-border bg-surface-raised/60 lg:grid-cols-4">
-          {statCards.map((stat) => (
+          {statCards.map((stat, idx) => (
             <Link
               key={stat.id}
               href={stat.href}
               className={cn(
-                'block border-b border-r border-border px-6 py-4 transition-colors hover:bg-lapis-soft/50 lg:border-b-0',
+                'block border-b border-border px-5 py-4 transition-colors hover:bg-lapis-soft/50 sm:px-6 lg:border-b-0 lg:border-r',
+                idx % 2 === 0 && 'border-r',
+                idx === 2 && 'border-b-0',
                 stat.urgent && 'bg-flamingo/15',
               )}
             >
@@ -423,7 +441,7 @@ export default async function DashboardPage({
           ))}
           <Link
             href="/signals"
-            className="block border-b border-border px-6 py-4 transition-colors hover:bg-lapis-soft/50 lg:border-b-0"
+            className="block px-5 py-4 transition-colors hover:bg-lapis-soft/50 sm:px-6"
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">7-day volume</p>

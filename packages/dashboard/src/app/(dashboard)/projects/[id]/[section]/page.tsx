@@ -5,6 +5,9 @@ import type { Project } from '@/lib/types'
 import { PROJECT_ROUTE_SECTIONS, type ProjectRouteSection } from '@/lib/project-routes'
 import { getGuidedTutorial } from '@/lib/guided-tutorials'
 import { ProjectTabs, type ProjectTab } from '../project-tabs'
+import { SAFE_PROJECT_COLUMNS } from '@/lib/api-auth'
+import { toSafeWebhookConfig } from '@/lib/integration-secrets'
+import { normalizeWebhookConfig } from '@/lib/webhook-config'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,11 +33,20 @@ export default async function ProjectSectionPage({
   if (id === 'new') recoverTour()
 
   const supabase = await createServerSupabase()
-  const { data: project } = await supabase.from('projects').select('*').eq('id', id).single()
+  const [{ data: project }, billingSummary] = await Promise.all([
+    supabase.from('projects').select(SAFE_PROJECT_COLUMNS).eq('id', id).single(),
+    getCurrentUserBillingSummary(),
+  ])
   if (!project) {
     if (getGuidedTutorial(guidedTour)) recoverTour()
     notFound()
   }
+
+  const safeProject = {
+    ...project,
+    api_key: null,
+    webhooks: toSafeWebhookConfig(normalizeWebhookConfig(project.webhooks)),
+  } as Project
 
   const initialTab: ProjectTab = section === 'feedback-form'
     ? 'customize'
@@ -43,6 +55,5 @@ export default async function ProjectSectionPage({
       : section === 'install' && view === 'customize'
         ? 'customize'
         : section as ProjectTab
-  const billingSummary = await getCurrentUserBillingSummary()
-  return <ProjectTabs project={project as Project} billingSummary={billingSummary} initialTab={initialTab} />
+  return <ProjectTabs project={safeProject} billingSummary={billingSummary} initialTab={initialTab} />
 }
