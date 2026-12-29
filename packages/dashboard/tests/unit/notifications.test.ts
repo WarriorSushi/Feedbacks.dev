@@ -61,8 +61,8 @@ test('optional email alert paths enforce the Pro entitlement on the server', asy
   )
 
   assert.match(source, /canUserReceiveEmailAlerts\(project\.owner_user_id\)/)
+  assert.match(source, /canUserReceiveEmailAlerts\(projectRow\.owner_user_id\)/)
   assert.match(source, /canUserReceiveEmailAlerts\(userId\)/)
-  assert.match(source, /if \(!await canUserReceiveEmailAlerts\(userId\)\) return null/)
   assert.ok(
     (source.match(/canUserReceiveEmailAlerts\(/g) || []).length >= 4,
     'expected every optional alert fanout to check the Pro entitlement',

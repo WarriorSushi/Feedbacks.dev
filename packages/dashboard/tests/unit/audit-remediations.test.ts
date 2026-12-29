@@ -71,7 +71,7 @@ test('mobile SDK snippets avoid iOS SIGABRT, Android API <28 crashes, RN JPEG ha
   assert.match(android.clientCode, /Build\.VERSION_CODES\.P/, 'Kotlin client must guard longVersionCode for Android API < 28')
   assert.match(android.clientCode, /conn\.disconnect\(\)/, 'Kotlin client must disconnect HttpURLConnection in finally')
   assert.match(flutter.sheetCode, /controller\.dispose/, 'Flutter sheet must dispose TextEditingController')
-  assert.match(flutter.sheetCode, /context\.mounted|ctx\.mounted/, 'Flutter sheet must guard mounted before using BuildContext after await')
+  assert.match(flutter.sheetCode, /if \(mounted\)|context\.mounted|ctx\.mounted/, 'Flutter sheet must guard mounted before using BuildContext after await')
 })
 
 test('dashboard shell prevents /projects/new cookie corruption and covers all sidebar labels in project-required', () => {

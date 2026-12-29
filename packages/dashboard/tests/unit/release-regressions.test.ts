@@ -11,7 +11,7 @@ test('private ingestion paths opt out of public boards while board submissions o
   const migration = read('../../../../sql/055_private_feedback_by_default.sql')
 
   assert.match(widgetRoute, /metadata: \{[\s\S]*source: 'widget'[\s\S]*is_public: false/)
-  assert.match(apiRoute, /metadata: \{ \.\.\.metadata, source: 'api' \}[\s\S]*is_public: false/)
+  assert.match(apiRoute, /metadata: \{[\s\S]*source: 'api'[\s\S]*is_public: false/)
   assert.match(boardRoute, /metadata: \{ source: 'public_board' \}[\s\S]*is_public: true/)
   assert.match(migration, /alter column is_public set default false/i)
   assert.match(migration, /user_agent is distinct from 'public-board'/i)

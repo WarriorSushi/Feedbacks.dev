@@ -48,8 +48,8 @@ test('AI Copilot rail docks at xl:, removes duplicate templates, auto-fills key,
   assert.match(rail, /embed-status/)
   assert.match(rail, /setPendingChangelogDraft/)
   assert.match(apiDocs, /publishConsoleActiveApiKey/)
-  assert.match(apiDocs, /params\.get\('newKey'\)/)
-  assert.match(apiDocs, /params\.get\('playground'\)/)
+  assert.match(apiDocs, /searchParams\.get\('newKey'\)/)
+  assert.match(apiDocs, /searchParams\.get\('playground'\)/)
 })
 
 test('command palette includes instant actions and deep-link setting shortcuts', () => {
