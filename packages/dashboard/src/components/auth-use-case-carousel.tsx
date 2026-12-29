@@ -149,25 +149,37 @@ export function AuthUseCaseCarousel({
                 data-active={active}
                 style={{ '--auth-card-hue': useCase.hue } as React.CSSProperties}
               >
+                {!compact && (
+                  <>
+                    <span aria-hidden="true" className="pointer-events-none absolute top-0 left-0 h-[7px] w-[7px] border-t border-l border-flamingo/45" />
+                    <span aria-hidden="true" className="pointer-events-none absolute top-0 right-0 h-[7px] w-[7px] border-t border-r border-white/20" />
+                    <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 h-[7px] w-[7px] border-b border-l border-white/20" />
+                    <span aria-hidden="true" className="pointer-events-none absolute right-0 bottom-0 h-[7px] w-[7px] border-r border-b border-flamingo/45" />
+                  </>
+                )}
                 <div className="auth-use-case-copy relative z-[1] flex h-full flex-col justify-between">
                   <div className="flex items-start justify-between gap-5">
                     <div className="min-w-0 flex-1">
                       <p className={cn(
                         'mb-2.5 inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em]',
-                        compact ? 'text-muted-foreground' : 'text-[#A02B51]',
+                        compact ? 'text-muted-foreground' : 'text-[#B4B4C2]',
                       )}>
-                        <span aria-hidden="true" className="h-1.5 w-1.5 bg-flamingo" />
-                        <span>{String(index + 1).padStart(2, '0')} / {String(useCases.length).padStart(2, '0')}</span>
+                        <span aria-hidden="true" className="h-1.5 w-1.5 bg-flamingo/85" />
+                        <span>
+                          {compact
+                            ? `${String(index + 1).padStart(2, '0')} / ${String(useCases.length).padStart(2, '0')}`
+                            : `[ ${String(index + 1).padStart(2, '0')} / ${String(useCases.length).padStart(2, '0')} ]`}
+                        </span>
                       </p>
                       <h2 className={cn(
                         'auth-use-case-title max-w-md font-display text-[1.45rem] font-semibold leading-[1.12] tracking-[-0.03em] xl:text-[1.6rem]',
-                        compact ? 'text-foreground' : 'text-[#111111]',
+                        compact ? 'text-foreground' : 'text-[#ECECF1]',
                       )}>
                         {useCase.title}
                       </h2>
                       <p className={cn(
                         'auth-use-case-body mt-2.5 max-w-md text-[13.5px] leading-6',
-                        compact ? 'text-muted-foreground' : 'text-[#4B4B52]',
+                        compact ? 'text-muted-foreground' : 'text-[#9696A4]',
                       )}>
                         {useCase.body}
                       </p>
@@ -189,7 +201,7 @@ export function AuthUseCaseCarousel({
         <div
           className={cn(
             'flex items-center gap-1.5 px-2.5 py-2',
-            !compact && 'border border-white/20 bg-black/45 backdrop-blur-md',
+            !compact && 'border border-white/12 bg-[#0E0E13]/80 backdrop-blur-md',
           )}
           aria-label="Choose a use case"
         >
@@ -207,14 +219,14 @@ export function AuthUseCaseCarousel({
                     ? 'w-8 bg-foreground/20'
                     : 'w-2.5 bg-foreground/15 hover:bg-foreground/30'
                   : activeIndex === index
-                    ? 'w-9 bg-white/30'
-                    : 'w-2.5 bg-white/25 hover:bg-white/50',
+                    ? 'w-9 bg-white/20'
+                    : 'w-2.5 bg-white/15 hover:bg-white/40',
               )}
             >
               {activeIndex === index && (
                 <span
                   key={`${activeIndex}-${rotationEnabled}`}
-                  className="auth-carousel-dot-progress absolute inset-y-0 left-0 w-full origin-left bg-flamingo"
+                  className="auth-carousel-dot-progress absolute inset-y-0 left-0 w-full origin-left bg-flamingo/85"
                   style={{ animationPlayState: rotating ? 'running' : 'paused' }}
                 />
               )}
@@ -237,7 +249,7 @@ export function AuthUseCaseCarousel({
               'auth-rotation-control inline-flex h-8 w-8 items-center justify-center border transition-colors disabled:cursor-default disabled:opacity-50',
               compact
                 ? 'border-border bg-card text-foreground hover:bg-surface-raised'
-                : 'border-white/25 bg-black/50 text-white backdrop-blur-md hover:border-flamingo hover:bg-black/75',
+                : 'border-white/12 bg-[#0E0E13]/80 text-[#D4D4DC] backdrop-blur-md hover:border-flamingo/60 hover:bg-[#16161E] hover:text-white',
             )}
           >
             {rotationEnabled && !reducedMotion ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
@@ -250,7 +262,7 @@ export function AuthUseCaseCarousel({
               'inline-flex h-8 w-8 items-center justify-center border transition-colors',
               compact
                 ? 'border-border bg-card text-foreground hover:bg-surface-raised'
-                : 'border-white/25 bg-black/50 text-white backdrop-blur-md hover:border-flamingo hover:bg-black/75',
+                : 'border-white/12 bg-[#0E0E13]/80 text-[#D4D4DC] backdrop-blur-md hover:border-flamingo/60 hover:bg-[#16161E] hover:text-white',
             )}
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -263,7 +275,7 @@ export function AuthUseCaseCarousel({
               'inline-flex h-8 w-8 items-center justify-center border transition-colors',
               compact
                 ? 'border-border bg-card text-foreground hover:bg-surface-raised'
-                : 'border-white/25 bg-black/50 text-white backdrop-blur-md hover:border-flamingo hover:bg-black/75',
+                : 'border-white/12 bg-[#0E0E13]/80 text-[#D4D4DC] backdrop-blur-md hover:border-flamingo/60 hover:bg-[#16161E] hover:text-white',
             )}
           >
             <ArrowRight className="h-3.5 w-3.5" />
