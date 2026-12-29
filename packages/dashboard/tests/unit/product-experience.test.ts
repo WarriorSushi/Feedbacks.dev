@@ -424,7 +424,10 @@ test('sign-in stays concise while showing the rotating use-case carousel', () =>
   const showcase = read('../../src/components/auth-showcase-art.tsx')
   const carousel = read('../../src/components/auth-use-case-carousel.tsx')
 
-  assert.match(showcase, /\/images\/auth-material-art\.webp/)
+  assert.match(showcase, /<canvas/)
+  assert.match(showcase, /WASHOUT = 1\.1/)
+  assert.match(showcase, /prefers-reduced-motion/)
+  assert.match(showcase, /MCP · SYNC/)
   assert.doesNotMatch(showcase, /FIG\. 01/)
   assert.match(source, /role="tablist"/)
   assert.match(source, /Sign in/)
