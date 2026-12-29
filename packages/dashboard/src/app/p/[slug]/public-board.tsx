@@ -170,10 +170,27 @@ export function PublicBoard({
 
   const handleVote = async (feedbackId: string) => {
     if (votingId) return
+    const wasVoted = votedIds.has(feedbackId)
+    const prevFeedback = feedback
+    const prevVotedIds = new Set(votedIds)
+    const optimisticVoted = !wasVoted
+    const optimisticSet = new Set(votedIds)
+    if (optimisticVoted) optimisticSet.add(feedbackId)
+    else optimisticSet.delete(feedbackId)
+
     setVotingId(feedbackId)
     setVoteError(null)
     setActionError(null)
     setActionErrorId(null)
+    setVotedIds(optimisticSet)
+    setFeedback((prev) =>
+      prev.map((entry) =>
+        entry.id === feedbackId
+          ? { ...entry, vote_count: Math.max(0, entry.vote_count + (optimisticVoted ? 1 : -1)) }
+          : entry,
+      ),
+    )
+
     try {
       const response = await fetch(`/api/boards/${board.slug}/vote`, {
         method: 'POST',
@@ -182,22 +199,27 @@ export function PublicBoard({
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
+        setFeedback(prevFeedback)
+        setVotedIds(prevVotedIds)
         setVoteError(data.error || 'Your vote could not be saved. Please try again.')
         return
       }
-      setFeedback((prev) =>
-        prev.map((entry) =>
+      const serverVoted = Boolean(data.voted)
+      setFeedback(
+        prevFeedback.map((entry) =>
           entry.id === feedbackId
-            ? { ...entry, vote_count: entry.vote_count + (data.voted ? 1 : -1) }
+            ? { ...entry, vote_count: Math.max(0, entry.vote_count + (serverVoted === wasVoted ? 0 : serverVoted ? 1 : -1)) }
             : entry,
         ),
       )
-      const next = new Set(votedIds)
-      if (data.voted) next.add(feedbackId)
+      const next = new Set(prevVotedIds)
+      if (serverVoted) next.add(feedbackId)
       else next.delete(feedbackId)
       setVotedIds(next)
       writeSetStorage(votesKey, next)
     } catch {
+      setFeedback(prevFeedback)
+      setVotedIds(prevVotedIds)
       setVoteError('Your vote could not be saved. Check your connection and try again.')
     } finally {
       setVotingId(null)
@@ -403,6 +425,7 @@ export function PublicBoard({
               </div>
             )}
 
+            <h2 className="sr-only">Feedback requests</h2>
             <BoardFeedbackList
               emptyTitle={board.branding.emptyStateTitle || 'No public requests yet'}
               emptyDescription={
@@ -520,6 +543,7 @@ export function PublicBoard({
         <BoardSubmitForm
           slug={board.slug}
           showTypes={board.show_types}
+          initialVotedIds={votedIds}
           onClose={() => setShowSubmit(false)}
           onSubmitted={() => void handleSubmitted()}
           onVotedExisting={(feedbackId, voted) => {

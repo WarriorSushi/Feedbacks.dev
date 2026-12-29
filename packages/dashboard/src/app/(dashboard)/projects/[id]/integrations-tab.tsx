@@ -371,12 +371,22 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
         }
       }
 
+      const payload = await response.json().catch(() => null) as { status?: string; error?: string } | null
       setFeatureLocked(false)
-      setLastTestResult((prev) => ({
-        ...prev,
-        [key]: { ok: true, message: 'Test webhook delivered. Check the delivery log below for status details.', at: new Date().toLocaleTimeString() },
-      }))
-      toast({ title: 'Test sent', description: 'Check the delivery log below for the result.' })
+      if (payload?.status === 'failed') {
+        const failMsg = payload.error || 'Remote endpoint rejected the test webhook. Check the delivery log below.'
+        setLastTestResult((prev) => ({
+          ...prev,
+          [key]: { ok: false, message: failMsg, at: new Date().toLocaleTimeString() },
+        }))
+        toast({ title: 'Test delivery failed', description: failMsg, variant: 'destructive' })
+      } else {
+        setLastTestResult((prev) => ({
+          ...prev,
+          [key]: { ok: true, message: 'Test webhook delivered. Check the delivery log below for status details.', at: new Date().toLocaleTimeString() },
+        }))
+        toast({ title: 'Test sent', description: 'Check the delivery log below for the result.' })
+      }
       await loadOperations()
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to send test webhook'

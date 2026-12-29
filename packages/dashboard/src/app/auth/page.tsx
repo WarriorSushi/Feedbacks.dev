@@ -160,7 +160,10 @@ function AuthPageInner() {
           },
         })
         if (authError) {
-          if (/signups not allowed|user not found|otp/i.test(authError.message)) {
+          if (
+            /signups not allowed|user not found/i.test(authError.message)
+            || (/otp/i.test(authError.message) && !/rate limit|too many requests|security purposes|wait/i.test(authError.message))
+          ) {
             setModeHint({
               target: 'signup',
               message: "We couldn't find an account for this email.",
@@ -366,6 +369,11 @@ function AuthPageInner() {
 
             {sent ? (
               <div className="space-y-4">
+                {error && (
+                  <p role="alert" aria-live="assertive" className="border border-destructive/60 bg-destructive/10 px-3.5 py-2.5 text-xs leading-5 text-destructive dark:border-red-400/60 dark:bg-red-500/15 dark:text-red-200">
+                    {error}
+                  </p>
+                )}
                 <div className="flex items-start gap-3 border border-border bg-flamingo/15 p-4 dark:border-flamingo/40 dark:bg-flamingo/10">
                   <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary dark:text-flamingo" />
                   <div>
@@ -519,18 +527,6 @@ function AuthPageInner() {
                     </div>
                   )}
 
-                  {/* Silent background bot verification (triggers visible challenge only if needed) */}
-                  {captchaProvider && captchaSiteKey && (
-                    <AuthCaptcha
-                      ref={captchaRef}
-                      invisible
-                      provider={captchaProvider}
-                      siteKey={captchaSiteKey}
-                      resetKey={captchaResetKey}
-                      onToken={setCaptchaToken}
-                    />
-                  )}
-
                   <Button
                     type="submit"
                     disabled={submitDisabled}
@@ -544,6 +540,20 @@ function AuthPageInner() {
                     {submitLabel}
                   </Button>
                 </form>
+              </div>
+            )}
+
+            {/* Keep bot verification mounted across sent/resend transitions so Resend always has a live handle. */}
+            {captchaProvider && captchaSiteKey && (
+              <div className="mt-3">
+                <AuthCaptcha
+                  ref={captchaRef}
+                  invisible
+                  provider={captchaProvider}
+                  siteKey={captchaSiteKey}
+                  resetKey={captchaResetKey}
+                  onToken={setCaptchaToken}
+                />
               </div>
             )}
 

@@ -48,7 +48,9 @@ export function KeyboardShortcutsModal() {
       const target = event.target as HTMLElement | null
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
       if (event.key === '?') {
-        const hasOpenDialog = Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'))
+        const hasOpenDialog = Boolean(
+          document.querySelector('[role="dialog"][aria-modal="true"]:not([data-copilot-drawer="true"])'),
+        )
         if (hasOpenDialog && !open) return
         event.preventDefault()
         setOpen((prev) => !prev)

@@ -55,13 +55,21 @@ export function FeedbackTelemetryPanel({
     customFieldEntries.length > 0
 
   const handleCopySpec = async () => {
-    await navigator.clipboard.writeText(fixSpecMarkdown)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-    toast({
-      title: 'Agent Fix Spec copied',
-      description: 'Paste into Claude Code, Cursor, Codex, or Devin to fix with full context.',
-    })
+    try {
+      await navigator.clipboard.writeText(fixSpecMarkdown)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+      toast({
+        title: 'Agent Fix Spec copied',
+        description: 'Paste into Claude Code, Cursor, Codex, or Devin to fix with full context.',
+      })
+    } catch {
+      toast({
+        title: 'Copy failed',
+        description: 'Clipboard permission was denied by the browser.',
+        variant: 'destructive',
+      })
+    }
   }
 
   return (
@@ -218,6 +226,23 @@ export function FeedbackTelemetryPanel({
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {(telemetry?.viewport || telemetry?.appVersion) && (
+              <div className="flex flex-wrap items-center gap-3 border border-border bg-surface-raised px-3 py-2 font-mono text-[11px] text-muted-foreground">
+                {telemetry.viewport && (
+                  <span>
+                    <strong className="text-foreground">Viewport:</strong>{' '}
+                    {telemetry.viewport.width}x{telemetry.viewport.height}
+                  </span>
+                )}
+                {telemetry.appVersion && (
+                  <span>
+                    <strong className="text-foreground">App version:</strong>{' '}
+                    {telemetry.appVersion}
+                  </span>
+                )}
               </div>
             )}
 

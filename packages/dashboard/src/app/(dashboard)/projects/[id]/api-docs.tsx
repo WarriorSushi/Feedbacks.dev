@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useSearchParams } from 'next/navigation'
 import {
   Bot,
   Check,
@@ -115,14 +116,15 @@ export function ApiDocs({
     payload: string
   } | null>(null)
 
+  const searchParams = useSearchParams()
+
   React.useEffect(() => {
     if (typeof window !== 'undefined') {
       setOrigin(window.location.origin)
-      const params = new URLSearchParams(window.location.search)
-      if (params.get('newKey') === '1') setShowCreateForm(true)
-      if (params.get('playground') === '1') setShowPlayground(true)
     }
-  }, [])
+    if (searchParams.get('newKey') === '1') setShowCreateForm(true)
+    if (searchParams.get('playground') === '1') setShowPlayground(true)
+  }, [searchParams])
 
   React.useEffect(() => {
     publishConsoleActiveApiKey(revealedKey?.key || projectKey || null)

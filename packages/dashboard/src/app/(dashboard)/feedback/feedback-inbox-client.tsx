@@ -314,11 +314,16 @@ export function FeedbackInboxClient({
         const payload = await response.json().catch(() => null) as { error?: string } | null
         throw new Error(payload?.error || 'Could not update status')
       }
+      const removedFromView = Boolean(status && fb.status === status && nextStatus !== status)
       setFeedbacks((current) =>
         current
           .map((item) => (item.id === fb.id ? { ...item, status: nextStatus } : item))
           .filter((item) => !status || item.status === status),
       )
+      if (removedFromView) {
+        setTotal((prev) => Math.max(0, prev - 1))
+      }
+      window.dispatchEvent(new Event('feedbacks:unread-count-changed'))
       toast({
         title: nextStatus === 'closed' ? 'Marked Shipped' : `Marked ${statusMeta[nextStatus].label}`,
         description: 'Status updated in triage inbox.',
@@ -344,7 +349,14 @@ export function FeedbackInboxClient({
       ) {
         return
       }
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+      // Ignore non-blocking desktop-hidden copilot drawer and the triage preview drawer itself.
+      if (
+        document.querySelector(
+          '[role="dialog"][aria-modal="true"]:not([data-copilot-drawer="true"]):not([data-triage-drawer="true"])',
+        )
+      ) {
+        return
+      }
       if (event.metaKey || event.ctrlKey || event.altKey) return
 
       if (event.key === '/' && !event.shiftKey) {

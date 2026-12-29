@@ -50,8 +50,9 @@ export function BoardAnnouncements({ announcements }: BoardAnnouncementsProps) {
           </article>
         ))}
 
-        {hiddenCount > 0 && (
+        {announcements.length > 2 && (
           <button
+            type="button"
             onClick={() => setExpanded((value) => !value)}
             className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >

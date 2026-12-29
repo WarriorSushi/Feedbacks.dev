@@ -94,6 +94,7 @@ export function ConsoleContextRail({
     if (!open) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (document.querySelector('[role="dialog"][aria-modal="true"]:not([data-copilot-drawer="true"])')) return
         event.preventDefault()
         onClose()
       }
@@ -775,6 +776,7 @@ export function ConsoleContextRail({
           <aside
             role="dialog"
             aria-modal="true"
+            data-copilot-drawer="true"
             aria-label="AI Copilot sidebar"
             className="fixed inset-y-0 right-0 z-[65] w-[308px] max-w-[90vw] border-l border-border bg-surface-sidebar shadow-[var(--shadow-float)]"
           >

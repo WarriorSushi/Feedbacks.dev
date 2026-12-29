@@ -91,16 +91,24 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
   const [issueIdInput, setIssueIdInput] = React.useState('')
   const [issueUrlInput, setIssueUrlInput] = React.useState('')
   const [savingLink, setSavingLink] = React.useState(false)
+  const [loadError, setLoadError] = React.useState<string | null>(null)
 
   const loadSignals = React.useCallback(async () => {
     setLoading(true)
+    setLoadError(null)
     try {
       const res = await fetch(`/api/projects/${projectId}/signals`)
-      if (!res.ok) return
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => null) as { error?: string } | null
+        setLoadError(errBody?.error || 'Could not load signals right now.')
+        return
+      }
       const data = await res.json()
       setSignals(Array.isArray(data.signals) ? data.signals : [])
       if (data.metrics) setMetrics(data.metrics)
       setAiEnabled(Boolean(data.ai_enabled))
+    } catch {
+      setLoadError('Network error while loading signals.')
     } finally {
       setLoading(false)
     }
@@ -136,13 +144,21 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
   const handleCopyFixSpec = async (signal: EnrichedSignal) => {
     const spec = signal.fix_spec_markdown
     if (!spec) return
-    await navigator.clipboard.writeText(spec)
-    setCopiedId(signal.id)
-    setTimeout(() => setCopiedId((curr) => (curr === signal.id ? null : curr)), 2000)
-    toast({
-      title: 'Agent Fix Spec copied',
-      description: 'Paste directly into Claude Code, Cursor, Codex, or Devin.',
-    })
+    try {
+      await navigator.clipboard.writeText(spec)
+      setCopiedId(signal.id)
+      setTimeout(() => setCopiedId((curr) => (curr === signal.id ? null : curr)), 2000)
+      toast({
+        title: 'Agent Fix Spec copied',
+        description: 'Paste directly into Claude Code, Cursor, Codex, or Devin.',
+      })
+    } catch {
+      toast({
+        title: 'Copy failed',
+        description: 'Clipboard permission was denied by the browser.',
+        variant: 'destructive',
+      })
+    }
   }
 
   const handleShipAndCloseLoop = async (signal: EnrichedSignal) => {
@@ -153,6 +169,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           signal_id: signal.id,
+          title: signal.title,
           status: 'shipped',
           draft_release_note: true,
           feedback_ids: signal.linked_items.map((f) => f.id),
@@ -373,7 +390,16 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
       </div>
 
       {/* Signals list */}
-      {loading ? (
+      {loadError ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+            <p className="text-sm font-semibold text-destructive">{loadError}</p>
+            <Button size="sm" variant="outline" onClick={() => void loadSignals()}>
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
+      ) : loading ? (
         <div className="border border-border bg-card px-6 py-12 text-center font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">
           Analyzing project signals…
         </div>

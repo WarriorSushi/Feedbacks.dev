@@ -160,7 +160,18 @@ export const AuthCaptcha = React.forwardRef<AuthCaptchaHandle, AuthCaptchaProps>
           if (!api || !widgetId) return null
 
           return new Promise<string | null>((resolve) => {
-            pendingResolveRef.current = resolve
+            const timeoutId = window.setTimeout(() => {
+              if (pendingResolveRef.current === resolve) {
+                pendingResolveRef.current = null
+                onToken(null)
+                resolve(null)
+              }
+            }, 20_000)
+            const wrappedResolve = (token: string | null) => {
+              window.clearTimeout(timeoutId)
+              resolve(token)
+            }
+            pendingResolveRef.current = wrappedResolve
             try {
               const maybePromise = api.execute(widgetId, { async: true })
               if (maybePromise && typeof maybePromise.then === 'function') {
@@ -231,6 +242,8 @@ export const AuthCaptcha = React.forwardRef<AuthCaptchaHandle, AuthCaptchaProps>
     }, [getApi, onToken, resetKey])
 
     if (invisible) {
+      // Keep Turnstile interaction-only containers visible in flow so interactive challenges stay clickable.
+      const keepVisible = provider === 'turnstile'
       return (
         <>
           {scriptReady ? (
@@ -238,8 +251,12 @@ export const AuthCaptcha = React.forwardRef<AuthCaptchaHandle, AuthCaptchaProps>
           ) : null}
           <div
             ref={hostRef}
-            aria-hidden="true"
-            className="pointer-events-none fixed -left-[9999px] top-0 h-0 w-0 overflow-hidden"
+            aria-hidden={!keepVisible}
+            className={
+              keepVisible
+                ? 'flex min-h-0 w-full justify-center'
+                : 'pointer-events-none fixed -left-[9999px] top-0 h-0 w-0 overflow-hidden'
+            }
           />
         </>
       )

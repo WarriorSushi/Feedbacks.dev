@@ -189,6 +189,9 @@ export function FeedbackActions({
     mutationInFlightRef.current = false
   }
 
+  const handleStatusChangeRef = React.useRef(handleStatusChange)
+  handleStatusChangeRef.current = handleStatusChange
+
   React.useEffect(() => {
     const handleKeyboardAction = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
@@ -196,17 +199,18 @@ export function FeedbackActions({
         event.metaKey ||
         event.ctrlKey ||
         event.altKey ||
-        target?.matches('input, textarea, select, button, [contenteditable="true"]')
+        target?.closest('input, textarea, select, button, [contenteditable="true"]')
       ) return
+      if (document.querySelector('[role="dialog"][aria-modal="true"]:not([data-copilot-drawer="true"])')) return
       const statusIndex = Number(event.key) - 1
       if (statusIndex >= 0 && statusIndex < statuses.length) {
         event.preventDefault()
-        void handleStatusChange(statuses[statusIndex])
+        void handleStatusChangeRef.current(statuses[statusIndex])
       }
     }
     window.addEventListener('keydown', handleKeyboardAction)
     return () => window.removeEventListener('keydown', handleKeyboardAction)
-  })
+  }, [])
 
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault()

@@ -379,6 +379,7 @@ export function FeedbackTriagePreviewPane({
       open={open}
       onClose={onClose}
       size="md"
+      drawerKind="triage"
       eyebrow={`TRIAGE // ${(feedback.type || "feedback").toUpperCase()}`}
       title={truncate(feedback.message.split("\n")[0] || feedback.message, 64)}
       headerAction={
@@ -415,7 +416,7 @@ export function FeedbackTriagePreviewPane({
                 size="sm"
                 variant="outline"
                 disabled={updatingStatus}
-                onClick={() => {
+                onClick={async () => {
                   const firstLine = feedback.message.split("\n")[0].trim();
                   setPendingChangelogDraft({
                     title: `Resolved: ${firstLine.slice(0, 80)}`,
@@ -423,7 +424,7 @@ export function FeedbackTriagePreviewPane({
                     highlights: [firstLine.slice(0, 110)],
                     sourceFeedbackIds: [feedback.id],
                   });
-                  onQuickStatus(feedback, "closed");
+                  await Promise.resolve(onQuickStatus(feedback, "closed"));
                   onClose();
                   router.push(`/projects/${encodeURIComponent(feedback.project_id)}/release-notes/new`);
                 }}

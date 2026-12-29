@@ -19,7 +19,9 @@ export function getPublicBoardDisplayName(board: PublicBoardNotificationBoard) {
 
 export function getPublicBoardUrl(appOrigin: string, slug: string, feedbackId?: string) {
   const url = new URL(`/p/${slug}`, appOrigin)
-  if (feedbackId) url.hash = feedbackId
+  if (feedbackId) {
+    url.hash = feedbackId.startsWith('feedback-') ? feedbackId : `feedback-${feedbackId}`
+  }
   return url.toString()
 }
 

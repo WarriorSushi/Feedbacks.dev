@@ -104,7 +104,7 @@ function buildDiscordBody(payload: WebhookDeliveryPayload) {
 async function createGitHubIssue(endpoint: GitHubEndpoint, payload: WebhookDeliveryPayload) {
   if (isDigestPayload(payload)) {
     const [owner, repo] = endpoint.repo.split('/')
-    const labels = endpoint.labels ? endpoint.labels.split(',').map(l => l.trim()) : []
+    const labels = endpoint.labels ? endpoint.labels.split(',').map((l) => l.trim()).filter(Boolean) : []
     labels.push('feedback')
 
     const body = [
@@ -135,7 +135,7 @@ async function createGitHubIssue(endpoint: GitHubEndpoint, payload: WebhookDeliv
 
   const f = payload.feedback
   const [owner, repo] = endpoint.repo.split('/')
-  const labels = endpoint.labels ? endpoint.labels.split(',').map(l => l.trim()) : []
+  const labels = endpoint.labels ? endpoint.labels.split(',').map((l) => l.trim()).filter(Boolean) : []
   if (f.type) labels.push(f.type)
 
   const e2eSecret = getE2EBypassSecret()
@@ -426,9 +426,16 @@ export async function enqueueWebhookJobs(
 
   if (digestRows.length > 0) {
     const digestDate = new Date().toISOString().slice(0, 10)
+    // Schedule daily digests for the next 09:00 UTC window instead of flushing on the 5-min cron tick.
+    const nextDigestAt = new Date()
+    nextDigestAt.setUTCHours(9, 0, 0, 0)
+    if (nextDigestAt.getTime() <= Date.now()) {
+      nextDigestAt.setUTCDate(nextDigestAt.getUTCDate() + 1)
+    }
+    const nextDigestIso = nextDigestAt.toISOString()
     const { error } = await admin
       .from('webhook_digest_items')
-      .insert(digestRows.map((row) => ({ ...row, digest_date: digestDate })))
+      .insert(digestRows.map((row) => ({ ...row, digest_date: digestDate, next_attempt_at: nextDigestIso })))
     if (error) throw new Error(error.message)
   }
 

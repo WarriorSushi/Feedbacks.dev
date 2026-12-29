@@ -331,12 +331,29 @@ export function buildAgentFixPacket(input: {
   markdownSpec: string
 } {
   const primary = input.items[0]
-  const title = input.signal?.title || (primary?.message ? primary.message.slice(0, 96).replace(/\s+\S*$/, '') : 'Product Issue')
+  const rawPrimaryMsg = primary?.message?.trim() || ''
+  const title =
+    input.signal?.title
+    || (rawPrimaryMsg
+      ? (rawPrimaryMsg.length > 96
+          ? rawPrimaryMsg.slice(0, 96).replace(/\s+\S*$/, '')
+          : rawPrimaryMsg)
+      : 'Product Issue')
   const priority = (input.signal?.priority || primary?.priority || 'medium') as FeedbackPriority
   const category = (input.signal?.category || primary?.type || 'bug') as FeedbackType
 
+  const readItemMrrCents = (item: Feedback): number => {
+    if (typeof item.customer_mrr_cents === 'number' && item.customer_mrr_cents > 0) return item.customer_mrr_cents
+    const metaMrr = item.metadata && typeof item.metadata === 'object'
+      ? Number((item.metadata as Record<string, unknown>).customer_mrr_usd)
+      : NaN
+    return Number.isFinite(metaMrr) && metaMrr > 0 ? Math.round(metaMrr * 100) : 0
+  }
+  const readItemTelemetry = (item: Feedback) =>
+    item.telemetry || sanitizeTelemetryPayload((item.metadata as Record<string, unknown> | undefined)?.telemetry)
+
   const totalMrrCents = input.signal?.total_mrr_cents
-    ?? input.items.reduce((sum, item) => sum + (item.customer_mrr_cents || 0), 0)
+    ?? input.items.reduce((sum, item) => sum + readItemMrrCents(item), 0)
   const totalMrrUsd = Math.round(totalMrrCents / 100)
   const reportCount = Math.max(input.signal?.feedback_count || 0, input.items.length)
   const voteCount = Math.max(
@@ -370,15 +387,15 @@ export function buildAgentFixPacket(input: {
   }
 
   const consoleErrors = input.items
-    .flatMap((item) => item.telemetry?.consoleErrors || [])
+    .flatMap((item) => readItemTelemetry(item)?.consoleErrors || [])
     .slice(0, 15)
 
   const failedRequests = input.items
-    .flatMap((item) => item.telemetry?.failedRequests || [])
+    .flatMap((item) => readItemTelemetry(item)?.failedRequests || [])
     .slice(0, 15)
 
   const breadcrumbs = input.items
-    .flatMap((item) => item.telemetry?.breadcrumbs || [])
+    .flatMap((item) => readItemTelemetry(item)?.breadcrumbs || [])
     .slice(0, 12)
 
   const stackTraces = input.items
@@ -574,7 +591,16 @@ export function clusterFeedbackDeterministic(items: Feedback[]): Array<{
         const pIdx = priorityOrder.indexOf((it.priority || 'medium') as FeedbackPriority)
         if (pIdx > maxPriorityIdx) maxPriorityIdx = pIdx
         voteCount += it.vote_count || 0
-        totalMrrCents += it.customer_mrr_cents || 0
+        const itemMrr =
+          typeof it.customer_mrr_cents === 'number' && it.customer_mrr_cents > 0
+            ? it.customer_mrr_cents
+            : (() => {
+                const raw = it.metadata && typeof it.metadata === 'object'
+                  ? Number((it.metadata as Record<string, unknown>).customer_mrr_usd)
+                  : NaN
+                return Number.isFinite(raw) && raw > 0 ? Math.round(raw * 100) : 0
+              })()
+        totalMrrCents += itemMrr
         if (it.created_at > latestIso) latestIso = it.created_at
       }
 

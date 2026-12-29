@@ -134,13 +134,17 @@ export async function closeFeedbackLoop(input: {
   }
 
   let publicReplyPosted = false
-  if (closedFeedbackIds.length > 0 && summary) {
-    const { error: noteErr } = await input.admin.from('feedback_notes').insert({
-      feedback_id: closedFeedbackIds[0],
-      user_id: input.actorUserId || input.project.owner_user_id,
-      content: `Shipped: ${summary}`,
-      is_public: true,
-    })
+  const publicTargetIds = targetItems.filter((item) => item.is_public).slice(0, 10).map((item) => item.id)
+  const replyIds = publicTargetIds.length > 0 ? publicTargetIds : closedFeedbackIds.slice(0, 1)
+  if (replyIds.length > 0 && summary) {
+    const { error: noteErr } = await input.admin.from('feedback_notes').insert(
+      replyIds.map((fid) => ({
+        feedback_id: fid,
+        user_id: input.actorUserId || input.project.owner_user_id,
+        content: `Shipped: ${summary}`,
+        is_public: true,
+      })),
+    )
     publicReplyPosted = !noteErr
   }
 
@@ -204,6 +208,7 @@ export async function closeFeedbackLoop(input: {
   }
 
   const requesterEmails = targetItems
+    .filter((item) => item.status !== 'closed')
     .map((item) => item.email)
     .filter((email): email is string => Boolean(email))
 

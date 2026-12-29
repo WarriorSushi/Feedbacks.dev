@@ -12,6 +12,7 @@ import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-
 interface BoardSubmitFormProps {
   slug: string
   showTypes: string[]
+  initialVotedIds?: Set<string>
   onClose: () => void
   onSubmitted: () => void
   onVotedExisting?: (feedbackId: string, voted: boolean) => void
@@ -39,6 +40,7 @@ function mapMatchToSuggestion(match: SimilarMatch): BoardSuggestion {
 export function BoardSubmitForm({
   slug,
   showTypes,
+  initialVotedIds,
   onClose,
   onSubmitted,
   onVotedExisting,
@@ -55,7 +57,7 @@ export function BoardSubmitForm({
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({})
   const [suggestions, setSuggestions] = React.useState<BoardSuggestion[]>([])
   const [upvotingId, setUpvotingId] = React.useState<string | null>(null)
-  const [upvotedIds, setUpvotedIds] = React.useState<Set<string>>(() => new Set())
+  const [upvotedIds, setUpvotedIds] = React.useState<Set<string>>(() => new Set(initialVotedIds))
   const message = [title.trim(), details.trim()].filter(Boolean).join('\n')
   const deferredMessage = React.useDeferredValue(message)
 
@@ -150,8 +152,9 @@ export function BoardSubmitForm({
   }, [deferredMessage, slug])
 
   const handleUpvoteSuggestion = async (suggestionId: string) => {
-    if (upvotingId) return
+    if (upvotingId || upvotedIds.has(suggestionId)) return
     setUpvotingId(suggestionId)
+    setError(null)
     try {
       const response = await fetch(`/api/boards/${slug}/vote`, {
         method: 'POST',
@@ -159,7 +162,10 @@ export function BoardSubmitForm({
         body: JSON.stringify({ feedback_id: suggestionId }),
       })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) return
+      if (!response.ok) {
+        setError(data.error || 'Could not record your upvote right now. Please try again.')
+        return
+      }
       const voted = Boolean(data.voted)
       setSuggestions((prev) =>
         prev.map((item) =>
@@ -175,6 +181,8 @@ export function BoardSubmitForm({
         return next
       })
       onVotedExisting?.(suggestionId, voted)
+    } catch {
+      setError('Network error while recording your upvote. Please try again.')
     } finally {
       setUpvotingId(null)
     }

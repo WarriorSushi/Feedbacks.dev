@@ -24,6 +24,7 @@ export interface RightDrawerProps {
   footer?: React.ReactNode
   size?: RightDrawerSize
   disableScrimClose?: boolean
+  drawerKind?: 'triage' | 'modal'
   children: React.ReactNode
   className?: string
 }
@@ -43,6 +44,7 @@ export function RightDrawer({
   footer,
   size = 'md',
   disableScrimClose = false,
+  drawerKind,
   children,
   className,
 }: RightDrawerProps) {
@@ -129,6 +131,7 @@ export function RightDrawer({
         ref={panelRef}
         role="dialog"
         aria-modal="true"
+        data-triage-drawer={drawerKind === 'triage' ? 'true' : undefined}
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}

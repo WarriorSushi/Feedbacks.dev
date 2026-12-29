@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import {
   buildFeedbackApiUrl,
   buildRuntimeWidgetConfig,
@@ -50,11 +51,13 @@ export function InstallTab({
   const [hasCopiedSnippet, setHasCopiedSnippet] = React.useState(false)
   const otherMenuRef = React.useRef<HTMLDetailsElement>(null)
 
+  const searchParams = useSearchParams()
+
   React.useEffect(() => {
-    if (typeof window === 'undefined') return
-    const p = new URLSearchParams(window.location.search).get('platform')
+    const p = searchParams.get('platform')
     if (p === 'mobile') setActivePlatform('mobile')
-  }, [])
+    else if (p === 'website' || p === 'both') setActivePlatform('website')
+  }, [searchParams])
   const appOrigin = publicEnv.NEXT_PUBLIC_APP_ORIGIN
   const savedConfig = React.useMemo(
     () => project.settings?.widget_config || {},

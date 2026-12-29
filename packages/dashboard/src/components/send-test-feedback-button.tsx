@@ -100,7 +100,7 @@ export function SendTestFeedbackButton({
             </Link>
           </Button>
           <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
-            <Link href={`/signals?projectId=${encodeURIComponent(projectId)}`}>
+            <Link href={`/signals?project=${encodeURIComponent(projectId)}`}>
               <Sparkles className="h-3.5 w-3.5" />
               View AI Signals
             </Link>

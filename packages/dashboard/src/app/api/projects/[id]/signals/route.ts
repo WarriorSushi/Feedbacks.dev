@@ -242,20 +242,40 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       .select('*')
       .eq('project_id', project.id)
       .eq('is_archived', false)
+      .neq('status', 'closed')
       .order('created_at', { ascending: false })
       .limit(300)
 
-    const items = (feedbackRows || []) as Feedback[]
+    const allItems = (feedbackRows || []) as Feedback[]
+    // Preserve signals that are shipped or manually linked/triaged (never wipe external issue links).
+    const probe = await admin.from('feedback_signals').select('id, status, external_issue_id').eq('project_id', project.id)
+    const protectedSignalIds = new Set<string>()
+    const replaceableSignalIds: string[] = []
+    if (!probe.error && probe.data) {
+      for (const row of probe.data as Array<{ id: string; status: string; external_issue_id: string | null }>) {
+        if (row.status !== 'open' || Boolean(row.external_issue_id)) {
+          protectedSignalIds.add(row.id)
+        } else {
+          replaceableSignalIds.push(row.id)
+        }
+      }
+    }
+
+    const items = allItems.filter((item) => !item.signal_id || !protectedSignalIds.has(item.signal_id))
     const baseClusters = clusterFeedbackDeterministic(items).slice(0, 30)
     const clusters = await enhanceClustersWithAi(baseClusters)
 
     const now = new Date().toISOString()
     const createdSignals: FeedbackSignal[] = []
 
-    // Clear old unshipped auto-signals and persist fresh clusters if feedback_signals table exists
-    const probe = await admin.from('feedback_signals').select('id').eq('project_id', project.id).limit(1)
     if (!probe.error) {
-      await admin.from('feedback_signals').delete().eq('project_id', project.id).neq('status', 'shipped')
+      if (replaceableSignalIds.length > 0) {
+        await admin
+          .from('feedback_signals')
+          .delete()
+          .eq('project_id', project.id)
+          .in('id', replaceableSignalIds)
+      }
 
       for (const cluster of clusters) {
         const { data: inserted } = await admin
@@ -302,7 +322,10 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 }
 
 type PatchSignalBody = {
+  action?: 'merge'
+  target_signal_id?: string
   signal_id?: string
+  title?: string
   status?: 'open' | 'planned' | 'in_progress' | 'shipped' | 'closed'
   priority?: FeedbackPriority
   external_issue_provider?: 'github' | 'linear' | null
@@ -353,12 +376,67 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       ? body.feedback_ids.filter((fid): fid is string => typeof fid === 'string' && UUID_RE.test(fid)).slice(0, 100)
       : undefined
 
+    // Handle signal merge action cleanly
+    if (body.action === 'merge') {
+      const sourceId = body.signal_id?.trim() || ''
+      const targetId = body.target_signal_id?.trim() || ''
+      if (!UUID_RE.test(sourceId) || !UUID_RE.test(targetId) || sourceId === targetId) {
+        return NextResponse.json({ error: 'Valid distinct source and target signal IDs are required' }, { status: 400 })
+      }
+      const [{ data: sourceSig }, { data: targetSig }] = await Promise.all([
+        admin.from('feedback_signals').select('*').eq('id', sourceId).eq('project_id', project.id).maybeSingle(),
+        admin.from('feedback_signals').select('*').eq('id', targetId).eq('project_id', project.id).maybeSingle(),
+      ])
+      if (!sourceSig || !targetSig) {
+        return NextResponse.json({ error: 'One or both signals were not found' }, { status: 404 })
+      }
+      await admin
+        .from('feedback')
+        .update({ signal_id: targetId, updated_at: now })
+        .eq('signal_id', sourceId)
+        .eq('project_id', project.id)
+
+      const { data: mergedItems } = await admin
+        .from('feedback')
+        .select('id, vote_count, customer_mrr_cents')
+        .eq('signal_id', targetId)
+        .eq('project_id', project.id)
+
+      const rows = (mergedItems || []) as Array<{ id: string; vote_count: number | null; customer_mrr_cents: number | null }>
+      const nextFeedbackCount = Math.max(rows.length, (targetSig.feedback_count || 0) + (sourceSig.feedback_count || 0))
+      const nextVoteCount = rows.reduce((sum, r) => sum + (r.vote_count || 0), 0)
+      const nextMrrCents = rows.reduce((sum, r) => sum + (r.customer_mrr_cents || 0), 0)
+      const nextImpact = computeImpactScore({
+        feedbackCount: nextFeedbackCount,
+        voteCount: nextVoteCount,
+        totalMrrCents: nextMrrCents,
+        priority: (targetSig.priority || 'medium') as FeedbackPriority,
+        lastActivityIso: now,
+      })
+
+      await admin
+        .from('feedback_signals')
+        .update({
+          feedback_count: nextFeedbackCount,
+          vote_count: nextVoteCount,
+          total_mrr_cents: nextMrrCents,
+          impact_score: nextImpact,
+          updated_at: now,
+        })
+        .eq('id', targetId)
+        .eq('project_id', project.id)
+
+      await admin.from('feedback_signals').delete().eq('id', sourceId).eq('project_id', project.id)
+      return NextResponse.json({ merged: true, target_signal_id: targetId })
+    }
+
     // Support both persisted signals and synthetic live signals (via feedback_ids)
     const isSynthetic = !body.signal_id || body.signal_id.startsWith('live-')
     if (!isSynthetic && body.signal_id && !UUID_RE.test(body.signal_id)) {
       return NextResponse.json({ error: 'Invalid signal ID' }, { status: 400 })
     }
-    let updatedTitle = 'Product update'
+    const providedTitle = typeof body.title === 'string' && body.title.trim() ? body.title.trim().slice(0, 110) : null
+    let updatedTitle = providedTitle || 'Product update'
 
     if (!isSynthetic && body.signal_id) {
       const updates: Record<string, unknown> = { updated_at: now }

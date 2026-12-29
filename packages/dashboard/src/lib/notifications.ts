@@ -378,6 +378,26 @@ async function getPublicBoardRecipientEmails(input: {
   excludeUserId?: string | null
 }) {
   const admin = await createAdminSupabase()
+  // Check the board/project owner's Pro entitlement (NOT each end-user watcher/follower).
+  const { data: boardRow } = await admin
+    .from('public_board_settings')
+    .select('project_id')
+    .eq('id', input.boardId)
+    .maybeSingle()
+
+  if (boardRow?.project_id) {
+    const { data: projectRow } = await admin
+      .from('projects')
+      .select('owner_user_id')
+      .eq('id', boardRow.project_id)
+      .maybeSingle()
+    if (!projectRow?.owner_user_id || !(await canUserReceiveEmailAlerts(projectRow.owner_user_id))) {
+      return []
+    }
+  } else {
+    return []
+  }
+
   const [{ data: follows }, { data: watches }] = await Promise.all([
     admin.from('board_follows').select('user_id').eq('board_id', input.boardId),
     admin.from('feedback_watches').select('user_id').eq('feedback_id', input.feedbackId),
@@ -391,7 +411,6 @@ async function getPublicBoardRecipientEmails(input: {
 
   const emailResults = await Promise.all(
     userIds.map(async (userId) => {
-      if (!await canUserReceiveEmailAlerts(userId)) return null
       const { data: settingsRow } = await admin
         .from('user_settings')
         .select('notification_settings')
