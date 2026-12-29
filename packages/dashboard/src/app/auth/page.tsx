@@ -10,7 +10,7 @@ import { Separator } from '@/components/ui/separator'
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Github, Loader2, Mail } from 'lucide-react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { AuthCaptcha } from '@/components/auth-captcha'
+import { AuthCaptcha, type AuthCaptchaHandle } from '@/components/auth-captcha'
 import { AuthShowcaseArt } from '@/components/auth-showcase-art'
 import { AuthUseCaseCarousel } from '@/components/auth-use-case-carousel'
 import { BrandWordmark } from '@/components/brand-wordmark'
@@ -60,7 +60,6 @@ function AuthPageInner() {
   const [showPasswordText, setShowPasswordText] = React.useState(false)
   const [email, setEmail] = React.useState('')
   const [password, setPassword] = React.useState('')
-  const [emailEngaged, setEmailEngaged] = React.useState(false)
   const [loading, setLoading] = React.useState(false)
   const [oauthLoading, setOauthLoading] = React.useState<OAuthProvider | null>(null)
   const [sent, setSent] = React.useState(false)
@@ -69,7 +68,7 @@ function AuthPageInner() {
   const [resendSeconds, setResendSeconds] = React.useState(0)
   const [captchaToken, setCaptchaToken] = React.useState<string | null>(null)
   const [captchaResetKey, setCaptchaResetKey] = React.useState(0)
-  const [showCaptchaPrompt, setShowCaptchaPrompt] = React.useState(false)
+  const captchaRef = React.useRef<AuthCaptchaHandle>(null)
 
   const hcaptchaSiteKey = process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY
   const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
@@ -123,23 +122,25 @@ function AuthPageInner() {
       return
     }
 
-    if (captchaProvider && !captchaToken) {
-      setShowCaptchaPrompt(true)
-      setEmailEngaged(true)
-      setError('Complete the quick verification check below, then continue.')
-      return
-    }
-
     setLoading(true)
     const emailRedirectTo = `${window.location.origin}/auth/callback?redirect=${encodedRedirect}`
 
     try {
+      let resolvedToken = captchaToken
+      if (captchaProvider && !resolvedToken) {
+        resolvedToken = (await captchaRef.current?.execute()) || null
+        if (!resolvedToken) {
+          setError('Security verification could not complete. Please try again.')
+          return
+        }
+      }
+
       if (mode === 'signin') {
         if (usePassword) {
           const { error: authError } = await supabase.auth.signInWithPassword({
             email,
             password,
-            options: { captchaToken: captchaToken || undefined },
+            options: { captchaToken: resolvedToken || undefined },
           })
           if (authError) {
             setError('Email or password was not accepted. Check both fields, switch to a magic link, or create an account.')
@@ -155,7 +156,7 @@ function AuthPageInner() {
           options: {
             shouldCreateUser: false,
             emailRedirectTo,
-            captchaToken: captchaToken || undefined,
+            captchaToken: resolvedToken || undefined,
           },
         })
         if (authError) {
@@ -182,7 +183,7 @@ function AuthPageInner() {
           password,
           options: {
             emailRedirectTo,
-            captchaToken: captchaToken || undefined,
+            captchaToken: resolvedToken || undefined,
           },
         })
         if (authError) {
@@ -220,7 +221,7 @@ function AuthPageInner() {
         options: {
           shouldCreateUser: true,
           emailRedirectTo,
-          captchaToken: captchaToken || undefined,
+          captchaToken: resolvedToken || undefined,
         },
       })
       if (authError) {
@@ -267,10 +268,6 @@ function AuthPageInner() {
     }
   }
 
-  const showCaptcha = Boolean(
-    captchaProvider && captchaSiteKey && (emailEngaged || email.trim().length > 0 || usePassword || showCaptchaPrompt),
-  )
-
   const submitLabel =
     mode === 'signin'
       ? usePassword
@@ -287,24 +284,25 @@ function AuthPageInner() {
     <main className="auth-shell relative min-h-screen overflow-hidden bg-background">
       <Link
         href={marketingHomeHref}
-        className="auth-back-home group absolute left-5 top-5 z-30 inline-flex h-8 items-center gap-1.5 border border-border bg-background px-3 font-mono text-xs text-foreground transition-colors hover:bg-surface-raised sm:left-8 sm:top-8 lg:border-white/25 lg:bg-black/50 lg:text-white lg:backdrop-blur-md lg:hover:border-flamingo lg:hover:bg-black/70 lg:hover:text-flamingo"
+        className="auth-back-home group absolute left-5 top-5 z-30 inline-flex h-8 items-center gap-1.5 border border-border bg-background px-3 font-mono text-xs text-foreground transition-colors hover:bg-surface-raised sm:left-8 sm:top-8 dark:border-white/20 dark:bg-[#16161A] dark:text-white dark:hover:border-white/40 lg:border-white/25 lg:bg-black/50 lg:text-white lg:backdrop-blur-md lg:hover:border-flamingo lg:hover:bg-black/70 lg:hover:text-flamingo"
       >
         <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" />
         Back to home
       </Link>
 
       <div className="relative grid min-h-screen w-full lg:grid-cols-2">
-        <section className="auth-story-pane relative hidden min-w-0 overflow-hidden border-r border-border px-10 pb-10 pt-24 text-white lg:flex lg:flex-col xl:px-14">
+        <section className="auth-story-pane relative hidden min-w-0 overflow-hidden border-r border-border px-10 pb-10 pt-24 text-white lg:flex lg:flex-col dark:border-white/10 xl:px-14">
           <AuthShowcaseArt />
           <div className="relative z-10 mx-auto mt-auto flex w-full max-w-[540px]">
             <AuthUseCaseCarousel displayMode="desktop" />
           </div>
         </section>
 
-        <section className="auth-form-pane relative flex min-w-0 flex-col px-5 pb-6 pt-20 sm:px-8 sm:pt-20 lg:justify-center lg:px-12 lg:py-8 xl:px-20">
-          <div className="auth-form-wrap mx-auto my-auto w-full max-w-[400px]">
-            <div className="mb-5">
-              <div className="mb-4">
+        <section className="auth-form-pane relative flex min-w-0 flex-col px-5 pb-6 pt-20 sm:px-8 sm:pt-24 lg:justify-center lg:px-12 lg:py-10 xl:px-20">
+          <div className="auth-form-wrap mx-auto my-auto w-full max-w-[392px]">
+            {/* Clean Editorial Header */}
+            <div className="mb-7">
+              <div className="mb-8">
                 <BrandWordmark className="text-[15px]" markClassName="h-7 w-7" uppercase priority />
               </div>
 
@@ -312,7 +310,7 @@ function AuthPageInner() {
                 <div
                   role="tablist"
                   aria-label="Authentication mode"
-                  className="mb-4 grid grid-cols-2 border border-border bg-surface-soft p-1"
+                  className="mb-6 flex items-center gap-6 border-b border-border dark:border-white/15"
                 >
                   <button
                     type="button"
@@ -320,10 +318,10 @@ function AuthPageInner() {
                     aria-selected={mode === 'signin'}
                     onClick={() => switchMode('signin')}
                     className={cn(
-                      'h-9 cursor-pointer text-xs font-semibold transition-all',
+                      '-mb-px cursor-pointer border-b-2 pb-2.5 text-sm font-medium transition-colors',
                       mode === 'signin'
-                        ? 'border border-border bg-card text-foreground shadow-sm'
-                        : 'border border-transparent text-muted-foreground hover:text-foreground',
+                        ? 'border-foreground text-foreground dark:border-flamingo dark:text-white'
+                        : 'border-transparent text-muted-foreground hover:text-foreground dark:text-zinc-400 dark:hover:text-zinc-200',
                     )}
                   >
                     Sign in
@@ -334,10 +332,10 @@ function AuthPageInner() {
                     aria-selected={mode === 'signup'}
                     onClick={() => switchMode('signup')}
                     className={cn(
-                      'h-9 cursor-pointer text-xs font-semibold transition-all',
+                      '-mb-px cursor-pointer border-b-2 pb-2.5 text-sm font-medium transition-colors',
                       mode === 'signup'
-                        ? 'border border-border bg-card text-foreground shadow-sm'
-                        : 'border border-transparent text-muted-foreground hover:text-foreground',
+                        ? 'border-foreground text-foreground dark:border-flamingo dark:text-white'
+                        : 'border-transparent text-muted-foreground hover:text-foreground dark:text-zinc-400 dark:hover:text-zinc-200',
                     )}
                   >
                     Create account
@@ -345,22 +343,22 @@ function AuthPageInner() {
                 </div>
               ) : null}
 
-              <h1 className="font-display text-2xl font-medium tracking-[-0.03em] text-foreground sm:text-[1.75rem]">
+              <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-[-0.03em] text-foreground dark:text-white">
                 {sent
                   ? 'Check your inbox'
                   : mode === 'signin'
                     ? 'Welcome back'
-                    : 'Create your free account'}
+                    : 'Start shipping from signal'}
               </h1>
-              <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
+              <p className="mt-1.5 text-sm leading-6 text-muted-foreground dark:text-zinc-400">
                 {sent
                   ? `We sent a secure link to ${email}.`
                   : mode === 'signin'
-                    ? 'Sign in to your workspace with Google, GitHub, or email.'
-                    : 'Start on the Free plan with Google, GitHub, or email.'}
+                    ? 'Sign in with Google, GitHub, or your email.'
+                    : 'Free for up to 2 projects. No card required.'}
               </p>
               {invited && !sent && (
-                <p className="mt-3 border border-border bg-flamingo/20 px-3 py-2 text-xs leading-5 text-foreground">
+                <p className="mt-3 border border-flamingo/50 bg-flamingo/15 px-3 py-2 text-xs leading-5 text-foreground dark:text-white">
                   You were invited by another feedbacks.dev user. Their invite qualifies after you verify your email and activate your first project.
                 </p>
               )}
@@ -368,13 +366,13 @@ function AuthPageInner() {
 
             {sent ? (
               <div className="space-y-4">
-                <div className="flex items-start gap-3 border border-border bg-flamingo/15 p-4 shadow-[var(--shadow-card)]">
-                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <div className="flex items-start gap-3 border border-border bg-flamingo/15 p-4 dark:border-flamingo/40 dark:bg-flamingo/10">
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary dark:text-flamingo" />
                   <div>
-                    <p className="text-sm font-semibold text-foreground">
+                    <p className="text-sm font-semibold text-foreground dark:text-white">
                       {mode === 'signup' ? 'Verification link sent' : 'Magic link sent'}
                     </p>
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground dark:text-zinc-300">
                       Open the newest email in this browser and device. The link expires in 24 hours and can be used once.
                     </p>
                   </div>
@@ -382,7 +380,7 @@ function AuthPageInner() {
                 <p aria-live="polite" className="sr-only">A secure link was sent to {email}.</p>
                 <Button
                   variant="secondary"
-                  className="h-11 w-full"
+                  className="h-11 w-full dark:border-white/20 dark:bg-[#1E1E24] dark:text-white dark:hover:bg-[#272730]"
                   disabled={loading || resendSeconds > 0}
                   onClick={(event) => void handleEmailSubmit(event as unknown as React.FormEvent)}
                 >
@@ -390,7 +388,7 @@ function AuthPageInner() {
                 </Button>
                 <Button
                   variant="outline"
-                  className="h-11 w-full"
+                  className="h-11 w-full dark:border-white/20 dark:text-zinc-200 dark:hover:bg-[#16161A]"
                   onClick={() => {
                     setSent(false)
                     setEmail('')
@@ -402,20 +400,20 @@ function AuthPageInner() {
                 </Button>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-5">
                 {error && (
-                  <p role="alert" aria-live="assertive" className="border border-destructive/60 bg-destructive/10 px-3.5 py-2.5 text-xs leading-5 text-destructive">
+                  <p role="alert" aria-live="assertive" className="border border-destructive/60 bg-destructive/10 px-3.5 py-2.5 text-xs leading-5 text-destructive dark:border-red-400/60 dark:bg-red-500/15 dark:text-red-200">
                     {error}
                   </p>
                 )}
 
                 {modeHint && (
-                  <div role="status" className="flex flex-col gap-2.5 border border-lapis/45 bg-lapis-soft/45 p-3.5 text-xs text-foreground">
+                  <div role="status" className="flex flex-col gap-2 border border-lapis/50 bg-lapis-soft/50 p-3.5 text-xs text-foreground dark:border-[#93B8F8]/50 dark:bg-[#346BCB]/15 dark:text-white">
                     <p className="font-medium leading-5">{modeHint.message}</p>
                     <button
                       type="button"
                       onClick={() => switchMode(modeHint.target)}
-                      className="inline-flex w-fit cursor-pointer items-center gap-1.5 font-semibold text-lapis hover:underline"
+                      className="inline-flex w-fit cursor-pointer items-center gap-1.5 font-semibold text-[#2554B0] hover:underline dark:text-[#93B8F8]"
                     >
                       {modeHint.action}
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -423,10 +421,11 @@ function AuthPageInner() {
                   </div>
                 )}
 
+                {/* OAuth Providers */}
                 <div className="grid grid-cols-2 gap-2.5">
                   <Button
                     variant="outline"
-                    className="h-11 border-border bg-card font-medium hover:border-foreground/35 hover:bg-surface-raised"
+                    className="h-11 border-border bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-foreground/40 hover:bg-surface-raised dark:border-white/20 dark:bg-[#16161A] dark:text-white dark:hover:border-white/40 dark:hover:bg-[#1E1E24]"
                     type="button"
                     onClick={() => void handleOAuth('google')}
                     disabled={oauthLoading !== null || loading}
@@ -436,7 +435,7 @@ function AuthPageInner() {
                   </Button>
                   <Button
                     variant="outline"
-                    className="h-11 border-border bg-card font-medium hover:border-foreground/35 hover:bg-surface-raised"
+                    className="h-11 border-border bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-foreground/40 hover:bg-surface-raised dark:border-white/20 dark:bg-[#16161A] dark:text-white dark:hover:border-white/40 dark:hover:bg-[#1E1E24]"
                     type="button"
                     onClick={() => void handleOAuth('github')}
                     disabled={oauthLoading !== null || loading}
@@ -446,18 +445,20 @@ function AuthPageInner() {
                   </Button>
                 </div>
 
+                {/* Minimal Hairline Divider */}
                 <div className="flex items-center gap-3">
-                  <Separator className="flex-1" />
-                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
-                    or continue with email
-                  </span>
-                  <Separator className="flex-1" />
+                  <Separator className="flex-1 dark:bg-white/15" />
+                  <span className="text-xs text-muted-foreground dark:text-zinc-400">or</span>
+                  <Separator className="flex-1 dark:bg-white/15" />
                 </div>
 
+                {/* Unified Email Form */}
                 <form onSubmit={handleEmailSubmit} className="space-y-4">
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <Label htmlFor="email">Email address</Label>
+                      <Label htmlFor="email" className="text-xs font-medium text-foreground dark:text-zinc-200">
+                        Email address
+                      </Label>
                       <button
                         type="button"
                         onClick={() => {
@@ -465,7 +466,7 @@ function AuthPageInner() {
                           setError('')
                           setModeHint(null)
                         }}
-                        className="cursor-pointer font-mono text-[11px] font-medium text-lapis hover:underline"
+                        className="cursor-pointer text-xs font-medium text-[#2554B0] transition-colors hover:underline dark:text-[#93B8F8]"
                       >
                         {usePassword ? 'Use magic link' : 'Use password'}
                       </button>
@@ -476,12 +477,11 @@ function AuthPageInner() {
                       autoComplete="email"
                       placeholder="you@company.com"
                       value={email}
-                      onFocus={() => setEmailEngaged(true)}
                       onChange={(event) => {
                         setEmail(event.target.value)
                         if (modeHint) setModeHint(null)
                       }}
-                      className="h-11"
+                      className="h-11 border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:border-foreground dark:border-white/20 dark:bg-[#151519] dark:text-white dark:placeholder:text-zinc-500 dark:focus-visible:border-white/60"
                       required
                       autoFocus
                     />
@@ -489,7 +489,9 @@ function AuthPageInner() {
 
                   {usePassword && (
                     <div className="space-y-1.5">
-                      <Label htmlFor="password">Password</Label>
+                      <Label htmlFor="password" className="text-xs font-medium text-foreground dark:text-zinc-200">
+                        Password
+                      </Label>
                       <div className="relative">
                         <Input
                           id="password"
@@ -498,7 +500,7 @@ function AuthPageInner() {
                           placeholder={mode === 'signup' ? 'Create a password' : 'Your password'}
                           value={password}
                           onChange={(event) => setPassword(event.target.value)}
-                          className="h-11 pr-10"
+                          className="h-11 border-border bg-background pr-10 text-foreground placeholder:text-muted-foreground focus-visible:border-foreground dark:border-white/20 dark:bg-[#151519] dark:text-white dark:placeholder:text-zinc-500 dark:focus-visible:border-white/60"
                           required
                           minLength={mode === 'signup' ? 8 : undefined}
                         />
@@ -506,35 +508,33 @@ function AuthPageInner() {
                           type="button"
                           onClick={() => setShowPasswordText((current) => !current)}
                           aria-label={showPasswordText ? 'Hide password' : 'Show password'}
-                          className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+                          className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:text-foreground dark:text-zinc-400 dark:hover:text-white"
                         >
                           {showPasswordText ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
                       </div>
                       {mode === 'signup' && (
-                        <p className="text-[11px] text-muted-foreground">At least 8 characters.</p>
+                        <p className="text-[11px] text-muted-foreground dark:text-zinc-400">At least 8 characters.</p>
                       )}
                     </div>
                   )}
 
-                  {showCaptcha && captchaProvider && captchaSiteKey && (
-                    <div className={cn(showCaptchaPrompt && !captchaToken && 'ring-1 ring-destructive/50')}>
-                      <AuthCaptcha
-                        provider={captchaProvider}
-                        siteKey={captchaSiteKey}
-                        resetKey={captchaResetKey}
-                        onToken={(token) => {
-                          setCaptchaToken(token)
-                          if (token) setShowCaptchaPrompt(false)
-                        }}
-                      />
-                    </div>
+                  {/* Silent background bot verification (triggers visible challenge only if needed) */}
+                  {captchaProvider && captchaSiteKey && (
+                    <AuthCaptcha
+                      ref={captchaRef}
+                      invisible
+                      provider={captchaProvider}
+                      siteKey={captchaSiteKey}
+                      resetKey={captchaResetKey}
+                      onToken={setCaptchaToken}
+                    />
                   )}
 
                   <Button
-                    className="h-11 w-full font-medium disabled:border disabled:border-border disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
                     type="submit"
                     disabled={submitDisabled}
+                    className="h-11 w-full bg-[#111111] font-semibold text-white transition-all hover:bg-[#242429] disabled:bg-[#111111]/40 disabled:text-white/90 disabled:opacity-100 dark:bg-white dark:text-[#09090B] dark:hover:bg-zinc-200 dark:disabled:bg-white/25 dark:disabled:text-zinc-400"
                   >
                     {loading ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -544,31 +544,30 @@ function AuthPageInner() {
                     {submitLabel}
                   </Button>
                 </form>
-
-                <p className="pt-1 text-center text-xs text-muted-foreground">
-                  {mode === 'signin' ? 'New to feedbacks.dev? ' : 'Already have an account? '}
-                  <button
-                    type="button"
-                    onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}
-                    className="cursor-pointer font-semibold text-foreground underline underline-offset-4 transition-colors hover:text-lapis"
-                  >
-                    {mode === 'signin' ? 'Create a free account' : 'Sign in'}
-                  </button>
-                </p>
               </div>
             )}
 
-            <p className="mt-5 text-center text-[11px] leading-5 text-muted-foreground">
+            <p className="mt-7 text-center text-[11px] leading-5 text-muted-foreground dark:text-zinc-400">
               By continuing, you agree to our{' '}
-              <Link href="/terms" prefetch={false} className="underline underline-offset-2 hover:text-foreground">Terms</Link>
+              <Link href="/terms" prefetch={false} className="text-foreground/85 underline underline-offset-2 hover:text-foreground dark:text-zinc-200 dark:hover:text-white">Terms</Link>
               {' '}and{' '}
-              <Link href="/privacy" prefetch={false} className="underline underline-offset-2 hover:text-foreground">Privacy Policy</Link>.
+              <Link href="/privacy" prefetch={false} className="text-foreground/85 underline underline-offset-2 hover:text-foreground dark:text-zinc-200 dark:hover:text-white">Privacy Policy</Link>.
               {' '}Need help?{' '}
-              <a className="underline underline-offset-2 hover:text-foreground" href="mailto:pashaseenainc@gmail.com">Contact support</a>.
+              <a className="text-foreground/85 underline underline-offset-2 hover:text-foreground dark:text-zinc-200 dark:hover:text-white" href="mailto:pashaseenainc@gmail.com">Contact support</a>.
+              {captchaProvider === 'hcaptcha' ? (
+                <>
+                  <br />
+                  Protected by hCaptcha (
+                  <a href="https://www.hcaptcha.com/privacy" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground dark:hover:text-white">Privacy</a>
+                  {' · '}
+                  <a href="https://www.hcaptcha.com/terms" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground dark:hover:text-white">Terms</a>
+                  ).
+                </>
+              ) : null}
             </p>
           </div>
 
-          <div className="mx-auto mt-4 w-full max-w-[440px] pb-4 lg:hidden">
+          <div className="mx-auto mt-5 w-full max-w-[440px] pb-4 lg:hidden">
             <AuthUseCaseCarousel compact displayMode="mobile" />
           </div>
         </section>
