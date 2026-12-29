@@ -1,32 +1,41 @@
 'use client'
 
 import * as React from 'react'
-import Image from 'next/image'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { FORM_TEMPLATES } from '@feedbacks/shared'
 import {
   AlertCircle,
   ArrowUpRight,
   BookOpen,
-  Bot,
   Check,
+  CheckCircle2,
   Code2,
   Copy,
   DollarSign,
   FileCode2,
+  Globe,
   KeyRound,
   ListChecks,
+  Loader2,
+  Megaphone,
+  RefreshCw,
   Smartphone,
   Sparkles,
   Terminal,
+  TriangleAlert,
   Webhook,
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatMrr } from '@/lib/signals-engine'
+import { getProjectPublishableKey } from '@/lib/project-api-keys'
+import { createClient } from '@/lib/supabase-browser'
+import { SendTestFeedbackButton } from '@/components/send-test-feedback-button'
+import { toast } from '@/hooks/use-toast'
 import {
-  dispatchApplyFormTemplate,
+  setPendingChangelogDraft,
+  subscribeConsoleActiveApiKey,
   subscribeConsoleFormSelection,
   subscribeConsoleTriageSelection,
   type ConsoleFormSelection,
@@ -52,6 +61,11 @@ type RailContext = {
   links: Array<{ label: string; href: string; icon: React.ComponentType<{ className?: string }>; external?: boolean }>
 }
 
+type EmbedHealth = {
+  state: 'loading' | 'connected' | 'stale' | 'not_detected' | 'error'
+  lastSeenAt: string | null
+}
+
 export function ConsoleContextRail({
   projectId,
   projectName,
@@ -61,14 +75,21 @@ export function ConsoleContextRail({
   onClose,
 }: ConsoleContextRailProps) {
   const pathname = usePathname()
+  const router = useRouter()
   const [copied, setCopied] = React.useState(false)
+  const [copiedKeyChip, setCopiedKeyChip] = React.useState<string | null>(null)
   const [copiedSelectionSpec, setCopiedSelectionSpec] = React.useState(false)
   const [mcpClient, setMcpClient] = React.useState<'claude' | 'cursor' | 'antigravity'>('claude')
   const [triageSelection, setTriageSelection] = React.useState<ConsoleTriageSelection | null>(null)
   const [formSelection, setFormSelection] = React.useState<ConsoleFormSelection | null>(null)
+  const [activeApiKey, setActiveApiKey] = React.useState<string | null>(null)
+  const [embedHealth, setEmbedHealth] = React.useState<EmbedHealth>({ state: 'loading', lastSeenAt: null })
+  const [draftingChangelog, setDraftingChangelog] = React.useState(false)
 
   React.useEffect(() => subscribeConsoleTriageSelection(setTriageSelection), [])
   React.useEffect(() => subscribeConsoleFormSelection(setFormSelection), [])
+  React.useEffect(() => subscribeConsoleActiveApiKey(setActiveApiKey), [])
+
   React.useEffect(() => {
     if (!open) return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -81,17 +102,53 @@ export function ConsoleContextRail({
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [open, onClose])
 
+  const isInstallOrVerify = pathname.includes('/install') || pathname.includes('/verify')
+  const isFormPage = pathname.includes('/feedback-form')
+  const isTriagePage = pathname.startsWith('/signals') || pathname.startsWith('/feedback')
+  const isChangelogPage = pathname.includes('/release-notes') || pathname.includes('/updates')
+  const isApiPage = pathname.includes('/api')
+
+  const refreshEmbedHealth = React.useCallback(async () => {
+    if (!projectId) return
+    setEmbedHealth((curr) => ({ ...curr, state: 'loading' }))
+    try {
+      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/embed-status`, { cache: 'no-store' })
+      if (!response.ok) throw new Error('status failed')
+      const data = (await response.json()) as { state?: EmbedHealth['state']; lastSeenAt?: string | null }
+      setEmbedHealth({
+        state: data.state === 'connected' || data.state === 'stale' ? data.state : 'not_detected',
+        lastSeenAt: data.lastSeenAt || null,
+      })
+    } catch {
+      setEmbedHealth({ state: 'error', lastSeenAt: null })
+    }
+  }, [projectId])
+
+  React.useEffect(() => {
+    if (open && isInstallOrVerify && projectId) {
+      void refreshEmbedHealth()
+    }
+  }, [isInstallOrVerify, open, projectId, refreshEmbedHealth])
+
   const mcpUrl = `${appOrigin}/api/mcp`
   const pid = projectId ? encodeURIComponent(projectId) : null
+  const publishableKey = React.useMemo(() => {
+    if (!projectId) return null
+    try {
+      return getProjectPublishableKey(projectId)
+    } catch {
+      return null
+    }
+  }, [projectId])
   const apiHref = pid ? `/projects/${pid}/api` : '/projects/new'
   const installHref = pid ? `/projects/${pid}/install` : '/projects/new'
   const verifyHref = pid ? `/projects/${pid}/verify` : '/projects/new'
   const formHref = pid ? `/projects/${pid}/feedback-form` : '/projects/new'
   const integrationsHref = pid ? `/projects/${pid}/integrations` : '/projects/new'
   const safeName = projectName || 'my-app'
+  const liveBoardUrl = boardSlug ? `https://www.feedbacks.dev/p/${boardSlug}` : null
+  const effectiveKeyToken = activeApiKey || 'fb_live_YOUR_KEY'
 
-  const isFormPage = pathname.includes('/feedback-form')
-  const isTriagePage = pathname.startsWith('/signals') || pathname.startsWith('/feedback')
   const activeTriage = isTriagePage
     && triageSelection
     && ((pathname.startsWith('/signals') && triageSelection.source === 'signal')
@@ -110,11 +167,11 @@ export function ConsoleContextRail({
         : 'none yet'
 
       return {
-        eyebrow: 'FORM DESIGN COPILOT',
-        title: selectedTemplate ? `Template: ${selectedTemplate.name}` : 'Design with your AI agent',
-        summary: 'Pick a curated template below or copy a scoped MCP prompt so your coding agent applies this exact form remotely.',
+        eyebrow: 'FORM COPILOT',
+        title: selectedTemplate ? selectedTemplate.name : 'Design with your AI agent',
+        summary: 'Saved changes sync remotely to every installed embed. Copy this prompt to tune the form via Remote MCP.',
         promptTitle: 'AI MCP Form Prompt',
-        copyLabel: 'Copy MCP prompt',
+        copyLabel: 'Copy prompt',
         promptCode: `Connect to feedbacks.dev MCP (${mcpUrl}).\nCall configure_feedback_form for "${formSelection?.projectName || safeName}" with:\n- template_id: "${selectedTemplate?.id || 'bug-flight-recorder'}"\n- style_preset: "${stylePreset}"\n- header_art: "${headerArt}"\n- custom_fields: ${fieldList}\nKeep the installed embed script unchanged.`,
         links: [
           { label: 'Install & SDK snippets', href: installHref, icon: Code2 },
@@ -127,12 +184,12 @@ export function ConsoleContextRail({
       return {
         eyebrow: 'LIVE VERIFICATION',
         title: 'Listening for your first ping',
-        summary: 'Open your app, send one test submission, and verify that Flight-Recorder errors, mobile context, and customer MRR arrive.',
+        summary: 'Verify on your real app or trigger a 1-click sample bug below to preview Inbox, Signals, and Fix Specs.',
         promptTitle: 'AI Verify Prompt',
         promptCode: `Verify feedbacks.dev in "${safeName}":\n1. Confirm the single shared embed is mounted in the root shell.\n2. Send one test feedback item and check ${appOrigin}${verifyHref}.`,
         links: [
           { label: 'Install & Mobile SDKs', href: installHref, icon: Code2 },
-          { label: 'Customize form templates', href: formHref, icon: Sparkles },
+          { label: 'Open Form Studio', href: formHref, icon: Sparkles },
         ],
       }
     }
@@ -141,11 +198,12 @@ export function ConsoleContextRail({
       return {
         eyebrow: 'INSTALL ASSISTANT',
         title: 'Hand setup to your agent',
-        summary: 'Works for Web (HTML, React, Next.js, Vue) and Mobile (React Native, Flutter, SwiftUI, Jetpack Compose) with zero manual wiring.',
+        summary: 'Works for Web (HTML, React, Next.js, Vue) and Mobile (React Native, Flutter, SwiftUI, Compose) with zero manual wiring.',
         promptTitle: 'AI Install + Verify Prompt',
+        copyLabel: 'Copy prompt',
         promptCode: `Add feedbacks.dev to "${safeName}".\n1. Install the snippet or mobile helper from ${appOrigin}${installHref}.\n2. Wire Feedbacks.identify({ userId, email, plan, mrr }).\n3. Trigger one test submission and verify it arrives.`,
         links: [
-          { label: 'Customize form templates', href: formHref, icon: Sparkles },
+          { label: 'Customize in Form Studio', href: formHref, icon: Sparkles },
           { label: 'Mobile SDK docs', href: 'https://www.feedbacks.dev/docs/install/mobile', icon: Smartphone, external: true },
         ],
       }
@@ -153,10 +211,11 @@ export function ConsoleContextRail({
 
     if (isTriagePage) {
       return {
-        eyebrow: 'AGENT TRIAGE COPILOT',
+        eyebrow: 'TRIAGE COPILOT',
         title: 'Turn feedback into PRs',
-        summary: 'Pull MRR-ranked signals, mobile telemetry, custom fields, and Flight-Recorder errors straight into Claude Code, Cursor, or Antigravity.',
+        summary: 'Pull MRR-ranked signals, mobile telemetry, custom fields, and Flight-Recorder errors straight into Claude Code or Cursor.',
         promptTitle: 'Fix Top Bug Prompt',
+        copyLabel: 'Copy prompt',
         promptCode: `Using feedbacks.dev MCP (${mcpUrl}):\n1. Call list_top_signals and list_actionable_bugs.\n2. Call get_agent_fix_packet on the #1 highest-MRR bug.\n3. Implement the fix, run tests, then call mark_shipped_and_notify.`,
         links: [
           { label: 'Open Remote MCP Hub', href: apiHref, icon: KeyRound },
@@ -165,17 +224,19 @@ export function ConsoleContextRail({
       }
     }
 
-    if (pathname.includes('/api')) {
+    if (isApiPage) {
       const clientSnippet = mcpClient === 'claude'
-        ? `claude mcp add --transport http feedbacks \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer fb_live_YOUR_KEY"`
+        ? `claude mcp add --transport http feedbacks \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer ${effectiveKeyToken}"`
         : mcpClient === 'cursor'
-          ? `{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer fb_live_YOUR_KEY" }\n    }\n  }\n}`
-          : `{\n  "mcpServers": {\n    "feedbacks": {\n      "serverUrl": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer fb_live_YOUR_KEY" }\n    }\n  }\n}`
+          ? `{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer ${effectiveKeyToken}" }\n    }\n  }\n}`
+          : `{\n  "mcpServers": {\n    "feedbacks": {\n      "serverUrl": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer ${effectiveKeyToken}" }\n    }\n  }\n}`
 
       return {
         eyebrow: 'REMOTE MCP · 28 TOOLS',
-        title: 'Quick Client Config',
-        summary: 'Every scoped key is SHA-256 hashed at rest and supports least-privilege presets for chatbots, coding agents, and analytics.',
+        title: activeApiKey ? 'Ready with your active key' : 'Quick Client Config',
+        summary: activeApiKey
+          ? 'Your newly revealed scoped key is auto-filled below. Copy into your coding agent before closing this view.'
+          : 'Create a scoped key to auto-fill these configs. Every key is SHA-256 hashed at rest and individually revocable.',
         promptTitle: `${mcpClient.toUpperCase()} Config`,
         promptCode: clientSnippet,
         links: [
@@ -185,12 +246,13 @@ export function ConsoleContextRail({
       }
     }
 
-    if (pathname.includes('/release-notes') || pathname.includes('/updates')) {
+    if (isChangelogPage) {
       return {
-        eyebrow: 'IN-APP CHANGELOG',
-        title: 'Announce without a 2nd script',
-        summary: 'Published release notes stream through your existing shared embed. Draft updates manually or let your coding agent write them after shipping.',
+        eyebrow: 'CHANGELOG COPILOT',
+        title: 'Ship updates in 1 click',
+        summary: 'Release notes stream through your existing shared embed with zero extra script. Draft from shipped items below.',
         promptTitle: 'Auto-Draft Release Note Prompt',
+        copyLabel: 'Copy prompt',
         promptCode: `Using feedbacks.dev MCP (${mcpUrl}):\nReview shipped feedback from this week via list_feedback(status: "closed") and call draft_release_note with a crisp What's New update.`,
         links: [
           { label: 'Install & SDKs', href: installHref, icon: Code2 },
@@ -203,11 +265,12 @@ export function ConsoleContextRail({
       return {
         eyebrow: 'CLOSED-LOOP SHIPPING',
         title: 'Auto-ship & notify users',
-        summary: 'Connect your own GitHub or Linear webhook secret so closing an issue automatically drafts a Changelog note and notifies voters.',
+        summary: 'Connect GitHub or Linear webhooks so closing an issue drafts a Changelog note and alerts voters automatically.',
         promptTitle: 'Auto-Draft Release Note Prompt',
+        copyLabel: 'Copy prompt',
         promptCode: `Using feedbacks.dev MCP (${mcpUrl}):\nReview shipped feedback from this week via list_feedback(status: "closed") and call draft_release_note with a crisp What's New update.`,
         links: [
-          ...(boardSlug ? [{ label: `Open live board (/p/${boardSlug})`, href: `/p/${boardSlug}`, icon: ArrowUpRight, external: true }] : []),
+          ...(liveBoardUrl ? [{ label: `Open live board (/p/${boardSlug})`, href: liveBoardUrl, icon: ArrowUpRight, external: true }] : []),
           { label: 'Remote MCP & API keys', href: apiHref, icon: KeyRound },
         ],
       }
@@ -218,7 +281,7 @@ export function ConsoleContextRail({
       title: 'Connect your AI coding agent',
       summary: 'Offload widget installation, form templates, bug triage, and changelog drafting to Claude Code, Cursor, or Antigravity.',
       promptTitle: 'Claude Code / Cursor MCP',
-      promptCode: `claude mcp add --transport http feedbacks \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer fb_live_YOUR_KEY"`,
+      promptCode: `claude mcp add --transport http feedbacks \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer ${effectiveKeyToken}"`,
       links: [
         { label: 'Install & Mobile SDKs', href: installHref, icon: Code2 },
         { label: 'MCP Hub (28 tools)', href: apiHref, icon: KeyRound },
@@ -226,7 +289,7 @@ export function ConsoleContextRail({
         { label: 'Docs', href: 'https://www.feedbacks.dev/docs', icon: BookOpen, external: true },
       ],
     }
-  }, [apiHref, appOrigin, boardSlug, formHref, formSelection, installHref, integrationsHref, isFormPage, isTriagePage, mcpClient, mcpUrl, pathname, safeName, verifyHref])
+  }, [activeApiKey, apiHref, appOrigin, boardSlug, effectiveKeyToken, formHref, formSelection, installHref, integrationsHref, isApiPage, isChangelogPage, isFormPage, isTriagePage, liveBoardUrl, mcpClient, mcpUrl, pathname, safeName, verifyHref])
 
   const handleCopy = async () => {
     try {
@@ -235,6 +298,16 @@ export function ConsoleContextRail({
       window.setTimeout(() => setCopied(false), 1800)
     } catch {
       // Clipboard unavailable.
+    }
+  }
+
+  const handleCopyChip = async (label: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopiedKeyChip(label)
+      window.setTimeout(() => setCopiedKeyChip((curr) => (curr === label ? null : curr)), 1600)
+    } catch {
+      toast({ title: `Could not copy ${label}`, variant: 'destructive' })
     }
   }
 
@@ -249,46 +322,216 @@ export function ConsoleContextRail({
     }
   }
 
+  const handleDraftChangelogFromShipped = async () => {
+    if (!projectId || draftingChangelog) return
+    setDraftingChangelog(true)
+    try {
+      const supabase = createClient()
+      const { data } = await supabase
+        .from('feedback')
+        .select('id, message, type')
+        .eq('project_id', projectId)
+        .eq('status', 'closed')
+        .order('updated_at', { ascending: false })
+        .limit(5)
+
+      const rows = (data as Array<{ id: string; message: string; type: string | null }> | null) || []
+      const highlights = rows.length > 0
+        ? rows.map((row) => {
+            const firstLine = row.message.split('\n')[0].trim()
+            return firstLine.length > 100 ? `${firstLine.slice(0, 97)}...` : firstLine
+          })
+        : ['Improved reliability and fixed issues reported by users']
+
+      setPendingChangelogDraft({
+        title: rows.length > 0 ? `Shipped ${rows.length} ${rows.length === 1 ? 'fix' : 'improvements'} from feedback` : "What's new this week",
+        summary: rows.length > 0
+          ? 'Thanks for sending feedback! We resolved the latest items you flagged and rolled out these improvements.'
+          : 'A quick summary of the latest fixes and improvements now live.',
+        highlights,
+        sourceFeedbackIds: rows.map((row) => row.id),
+      })
+      router.push(`/projects/${encodeURIComponent(projectId)}/release-notes/new`)
+      toast({
+        title: rows.length > 0 ? `Pre-filled from ${rows.length} shipped ${rows.length === 1 ? 'item' : 'items'}` : 'Opened new draft',
+        description: 'Review the wording and publish when ready.',
+      })
+    } catch {
+      toast({ title: 'Could not load shipped feedback', description: 'Opening a blank draft instead.', variant: 'destructive' })
+      router.push(`/projects/${encodeURIComponent(projectId)}/release-notes/new`)
+    } finally {
+      setDraftingChangelog(false)
+    }
+  }
+
+  const handleDraftFromSelection = () => {
+    if (!projectId || !activeTriage) return
+    const firstLine = activeTriage.title.split('\n')[0].trim()
+    setPendingChangelogDraft({
+      title: `Resolved: ${firstLine.slice(0, 80)}`,
+      summary: `We shipped an update addressing "${firstLine}". Thank you to everyone who reported or voted on this.`,
+      highlights: [firstLine.slice(0, 110)],
+      sourceFeedbackIds: [activeTriage.id],
+    })
+    router.push(`/projects/${encodeURIComponent(projectId)}/release-notes/new`)
+  }
+
   const railBody = (
     <div className="flex h-full flex-col bg-surface-sidebar">
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-4">
-        <div className="flex items-center gap-2">
-          <Bot className="h-3.5 w-3.5 text-lapis" />
-          <span className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-            {context.eyebrow}
+        <div className="flex items-center gap-2 min-w-0">
+          <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-live" />
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-lapis" />
+          <span className="truncate font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground">
+            AI Copilot
+          </span>
+          <span className="hidden truncate font-mono text-[9.5px] uppercase tracking-[0.06em] text-muted-foreground sm:inline">
+            · {context.eyebrow}
           </span>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Hide context panel"
-          className="flex h-7 w-7 items-center justify-center text-muted-foreground transition-colors hover:bg-lapis-soft hover:text-foreground"
+          aria-label="Hide AI Copilot"
+          title="Hide AI Copilot (⌘.)"
+          className="flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-lapis-soft hover:text-foreground"
         >
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="flex-1 space-y-3.5 overflow-y-auto p-3.5">
         {/* Contextual Summary */}
-        <div className="border border-border bg-card p-4 shadow-[var(--shadow-card)]">
-          <div className="flex items-start gap-3">
-            <Image
-              src="/new_logo_feedbacks.dev.svg"
-              alt=""
-              width={32}
-              height={32}
-              className="mt-0.5 h-8 w-8 shrink-0"
-            />
-            <div className="min-w-0">
-              <h2 className="text-sm font-medium tracking-[-0.015em] text-foreground">
-                {context.title}
-              </h2>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                {context.summary}
-              </p>
+        <div className="border border-border bg-card p-3.5 shadow-[var(--shadow-card)]">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">
+              {context.title}
+            </h2>
+            {isApiPage && activeApiKey ? (
+              <span className="inline-flex shrink-0 items-center gap-1 border border-live/40 bg-live/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-live">
+                <Check className="h-2.5 w-2.5" />
+                Key filled
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            {context.summary}
+          </p>
+        </div>
+
+        {/* Live Embed Status + Instant Test Card on /install and /verify */}
+        {isInstallOrVerify && projectId ? (
+          <div className="border border-border bg-card shadow-[var(--shadow-card)]">
+            <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-raised/70 px-3.5 py-2">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-foreground">
+                {embedHealth.state === 'connected' ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-live" />
+                ) : embedHealth.state === 'stale' ? (
+                  <TriangleAlert className="h-3.5 w-3.5 text-amber-500" />
+                ) : embedHealth.state === 'loading' ? (
+                  <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+                ) : (
+                  <span className="h-2 w-2 rounded-full bg-muted-foreground/60" />
+                )}
+                Embed status
+              </span>
+              <button
+                type="button"
+                onClick={() => void refreshEmbedHealth()}
+                aria-label="Refresh embed status"
+                className="flex h-6 w-6 items-center justify-center text-muted-foreground transition-colors hover:bg-lapis-soft hover:text-lapis"
+              >
+                <RefreshCw className={cn('h-3 w-3', embedHealth.state === 'loading' && 'animate-spin')} />
+              </button>
+            </div>
+            <div className="space-y-3 p-3.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className={cn(
+                  'font-medium',
+                  embedHealth.state === 'connected' ? 'text-live' : embedHealth.state === 'stale' ? 'text-amber-600 dark:text-amber-400' : 'text-foreground',
+                )}>
+                  {embedHealth.state === 'connected'
+                    ? 'Connected & live'
+                    : embedHealth.state === 'stale'
+                      ? 'Ping is stale'
+                      : embedHealth.state === 'loading'
+                        ? 'Checking...'
+                        : 'Waiting for first ping'}
+                </span>
+                {embedHealth.lastSeenAt ? (
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    {new Date(embedHealth.lastSeenAt).toLocaleDateString()}
+                  </span>
+                ) : null}
+              </div>
+              <SendTestFeedbackButton projectId={projectId} variant="compact" />
             </div>
           </div>
-        </div>
+        ) : null}
+
+        {/* Compact Live Form Config Summary on /feedback-form (no duplicate template list!) */}
+        {isFormPage && formSelection ? (
+          <div className="border border-border bg-card shadow-[var(--shadow-card)]">
+            <div className="border-b border-border bg-surface-raised/70 px-3.5 py-2">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                Active config
+              </p>
+            </div>
+            <div className="divide-y divide-border/60 text-xs">
+              <div className="flex items-center justify-between px-3.5 py-2">
+                <span className="text-muted-foreground">Style preset</span>
+                <span className="font-mono text-[11px] font-semibold uppercase text-foreground">
+                  {formSelection.stylePreset || 'sharp'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between px-3.5 py-2">
+                <span className="text-muted-foreground">Header art</span>
+                <span className="font-mono text-[11px] font-semibold uppercase text-foreground">
+                  {formSelection.headerArt || 'none'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between px-3.5 py-2">
+                <span className="text-muted-foreground">Custom fields</span>
+                <span className="font-mono text-[11px] font-semibold text-foreground">
+                  {formSelection.customFields.length} / 3
+                </span>
+              </div>
+              <div className="flex items-center justify-between px-3.5 py-2">
+                <span className="text-muted-foreground">Delivery</span>
+                <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-live">
+                  <span className="h-1.5 w-1.5 rounded-full bg-live" />
+                  Remote sync
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {/* 1-Click Draft Changelog from Shipped Feedback on /release-notes */}
+        {isChangelogPage && projectId ? (
+          <div className="border border-lapis/35 bg-lapis-soft/35 p-3.5">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+              <Megaphone className="h-3.5 w-3.5 text-lapis" />
+              Close the loop in 1 click
+            </p>
+            <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
+              Pull your latest shipped feedback items into a pre-filled release note draft.
+            </p>
+            <button
+              type="button"
+              disabled={draftingChangelog}
+              onClick={() => void handleDraftChangelogFromShipped()}
+              className="mt-2.5 flex h-8 w-full items-center justify-center gap-1.5 border border-lapis bg-lapis px-3 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+            >
+              {draftingChangelog ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              {draftingChangelog ? 'Building draft...' : 'Draft changelog from shipped'}
+            </button>
+          </div>
+        ) : null}
 
         {/* Live Selection Sync Card for Inbox & Signals */}
         {activeTriage ? (
@@ -305,7 +548,7 @@ export function ConsoleContextRail({
                 </span>
               ) : null}
             </div>
-            <div className="space-y-3 p-3.5">
+            <div className="space-y-2.5 p-3.5">
               <p className="line-clamp-2 text-xs font-medium leading-5 text-foreground">
                 {activeTriage.title}
               </p>
@@ -356,45 +599,21 @@ export function ConsoleContextRail({
                   </>
                 )}
               </button>
+              {projectId ? (
+                <button
+                  type="button"
+                  onClick={handleDraftFromSelection}
+                  className="flex h-8 w-full items-center justify-center gap-1.5 border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:border-lapis/50 hover:bg-lapis-soft hover:text-lapis"
+                >
+                  <Megaphone className="h-3.5 w-3.5" />
+                  Draft changelog note
+                </button>
+              ) : null}
             </div>
           </div>
         ) : null}
 
-        {/* Quick Form Template Shortcuts on /feedback-form */}
-        {isFormPage ? (
-          <div className="border border-border bg-card shadow-[var(--shadow-card)]">
-            <div className="border-b border-border bg-surface-raised/60 px-3.5 py-2">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Quick Form Templates
-              </p>
-            </div>
-            <div className="grid grid-cols-1 divide-y divide-border">
-              {FORM_TEMPLATES.map((tpl) => {
-                const isSelected = formSelection?.templateId === tpl.id
-                return (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => dispatchApplyFormTemplate(tpl.id)}
-                    className={cn(
-                      'flex items-center justify-between gap-2 px-3.5 py-2 text-left text-xs transition-colors',
-                      isSelected
-                        ? 'bg-lapis-soft font-semibold text-lapis'
-                        : 'text-foreground hover:bg-surface-raised',
-                    )}
-                  >
-                    <span className="truncate">{tpl.name}</span>
-                    <span className="shrink-0 font-mono text-[10px] uppercase text-muted-foreground">
-                      {isSelected ? 'Active' : tpl.badge}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        ) : null}
-
-        {/* Non-overlapping Code / AI Prompt Box */}
+        {/* Code / AI Prompt Box */}
         <div className="overflow-hidden border border-border bg-surface-code text-surface-code-foreground">
           <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#222224] px-3 py-2">
             <span className="truncate font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-300">
@@ -409,7 +628,7 @@ export function ConsoleContextRail({
               {copied ? 'Copied' : context.copyLabel || 'Copy'}
             </button>
           </div>
-          {pathname.includes('/api') ? (
+          {isApiPage ? (
             <div className="flex border-b border-white/10 bg-[#1a1a1c] px-2 pt-1.5">
               {(['claude', 'cursor', 'antigravity'] as const).map((client) => (
                 <button
@@ -428,9 +647,51 @@ export function ConsoleContextRail({
               ))}
             </div>
           ) : null}
-          <pre className="max-h-[220px] overflow-auto p-3.5 font-mono text-[11px] leading-[1.6] text-surface-code-foreground whitespace-pre-wrap break-words">
+          <pre className="max-h-[210px] overflow-auto p-3 font-mono text-[11px] leading-[1.6] text-surface-code-foreground whitespace-pre-wrap break-words">
             {context.promptCode}
           </pre>
+        </div>
+
+        {/* 1-Click Copyable Essentials */}
+        <div className="border border-border bg-card shadow-[var(--shadow-card)]">
+          <div className="border-b border-border bg-surface-raised/60 px-3.5 py-2">
+            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
+              Quick copy
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5 p-2.5">
+            {publishableKey ? (
+              <button
+                type="button"
+                onClick={() => void handleCopyChip('Key', publishableKey)}
+                className="inline-flex h-7 items-center gap-1 border border-border bg-background px-2 font-mono text-[10px] font-medium text-foreground transition-colors hover:border-lapis/50 hover:bg-lapis-soft hover:text-lapis"
+                title={publishableKey}
+              >
+                {copiedKeyChip === 'Key' ? <Check className="h-3 w-3 text-live" /> : <Copy className="h-3 w-3" />}
+                {copiedKeyChip === 'Key' ? 'Copied' : 'fb_pub_ key'}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => void handleCopyChip('MCP URL', mcpUrl)}
+              className="inline-flex h-7 items-center gap-1 border border-border bg-background px-2 font-mono text-[10px] font-medium text-foreground transition-colors hover:border-lapis/50 hover:bg-lapis-soft hover:text-lapis"
+              title={mcpUrl}
+            >
+              {copiedKeyChip === 'MCP URL' ? <Check className="h-3 w-3 text-live" /> : <Copy className="h-3 w-3" />}
+              {copiedKeyChip === 'MCP URL' ? 'Copied' : '/api/mcp'}
+            </button>
+            {liveBoardUrl ? (
+              <button
+                type="button"
+                onClick={() => void handleCopyChip('Board URL', liveBoardUrl)}
+                className="inline-flex h-7 items-center gap-1 border border-border bg-background px-2 font-mono text-[10px] font-medium text-foreground transition-colors hover:border-lapis/50 hover:bg-lapis-soft hover:text-lapis"
+                title={liveBoardUrl}
+              >
+                {copiedKeyChip === 'Board URL' ? <Check className="h-3 w-3 text-live" /> : <Globe className="h-3 w-3" />}
+                {copiedKeyChip === 'Board URL' ? 'Copied' : `/p/${boardSlug}`}
+              </button>
+            ) : null}
+          </div>
         </div>
 
         {/* Contextual Quick Links */}
@@ -449,7 +710,7 @@ export function ConsoleContextRail({
                   <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground group-hover:text-lapis">
                     {item.label}
                   </span>
-                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-lapis" />
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-lapis" />
                 </>
               )
               if (item.external) {
@@ -485,7 +746,7 @@ export function ConsoleContextRail({
             <span className="h-1.5 w-1.5 rounded-full bg-live" />
             MCP 28 tools live
           </span>
-          <span>&lt;20KB widget</span>
+          <span>⌘. toggle</span>
         </p>
       </div>
     </div>
@@ -493,19 +754,19 @@ export function ConsoleContextRail({
 
   return (
     <>
-      {/* Desktop docked right contextual sidebar (only >=1536px so 1280-1440px laptops stay spacious) */}
+      {/* Desktop docked right AI Copilot sidebar (>=1280px / xl:) */}
       {open ? (
         <aside
-          aria-label="Context sidebar"
-          className="hidden shrink-0 border-l border-border bg-surface-sidebar min-[1536px]:block min-[1536px]:w-[316px]"
+          aria-label="AI Copilot sidebar"
+          className="hidden shrink-0 border-l border-border bg-surface-sidebar xl:block xl:w-[308px]"
         >
           {railBody}
         </aside>
       ) : null}
 
-      {/* Slide-over drawer for screens < 1536px when user explicitly opens the context rail */}
+      {/* Slide-over drawer for screens < 1280px when user explicitly opens AI Copilot */}
       {open ? (
-        <div className="min-[1536px]:hidden">
+        <div className="xl:hidden">
           <div
             className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm"
             onClick={onClose}
@@ -514,8 +775,8 @@ export function ConsoleContextRail({
           <aside
             role="dialog"
             aria-modal="true"
-            aria-label="Context sidebar"
-            className="fixed inset-y-0 right-0 z-[65] w-[316px] max-w-[90vw] border-l border-border bg-surface-sidebar shadow-[var(--shadow-float)]"
+            aria-label="AI Copilot sidebar"
+            className="fixed inset-y-0 right-0 z-[65] w-[308px] max-w-[90vw] border-l border-border bg-surface-sidebar shadow-[var(--shadow-float)]"
           >
             {railBody}
           </aside>

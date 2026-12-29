@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   Bug,
   Check,
   CheckCircle2,
+  ChevronRight,
   CircleHelp,
   Copy,
   DollarSign,
@@ -17,6 +19,7 @@ import {
   Lightbulb,
   ListChecks,
   Loader2,
+  Megaphone,
   MessageSquare,
   Rocket,
   Search,
@@ -26,6 +29,8 @@ import {
   Terminal,
   X,
 } from "lucide-react";
+import { SendTestFeedbackButton } from "@/components/send-test-feedback-button";
+import { setPendingChangelogDraft } from "@/lib/console-context-bridge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RightDrawer } from "@/components/ui/right-drawer";
@@ -317,6 +322,7 @@ export function FeedbackInboxRow({
             ))}
           </div>
         )}
+        <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 self-center text-muted-foreground/40 transition-transform group-hover:translate-x-0.5 group-hover:text-lapis" />
       </div>
     </div>
   );
@@ -341,6 +347,7 @@ export function FeedbackTriagePreviewPane({
   onCopyFixSpec: (fb: Feedback) => void;
   onQuickStatus: (fb: Feedback, nextStatus: FeedbackStatus) => void;
 }) {
+  const router = useRouter();
   if (!feedback) return null;
 
   const telemetry =
@@ -400,6 +407,30 @@ export function FeedbackTriagePreviewPane({
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Review [r]
+              </Button>
+            )}
+            {feedback.status !== "closed" && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={updatingStatus}
+                onClick={() => {
+                  const firstLine = feedback.message.split("\n")[0].trim();
+                  setPendingChangelogDraft({
+                    title: `Resolved: ${firstLine.slice(0, 80)}`,
+                    summary: `We shipped an update addressing "${firstLine}". Thanks for reporting this!`,
+                    highlights: [firstLine.slice(0, 110)],
+                    sourceFeedbackIds: [feedback.id],
+                  });
+                  onQuickStatus(feedback, "closed");
+                  onClose();
+                  router.push(`/projects/${encodeURIComponent(feedback.project_id)}/release-notes/new`);
+                }}
+                className="h-8 gap-1.5 font-mono text-[11px]"
+              >
+                <Megaphone className="h-3.5 w-3.5 text-lapis" />
+                Ship &amp; Draft
               </Button>
             )}
             {feedback.status !== "closed" && (
@@ -672,25 +703,29 @@ export function FeedbackInboxEmptyState({
           ? "Open a project, finish Setup, then send one test from your site. New feedback will appear here with page and browser context."
           : "Create one project first. Then choose the form style, install the code, and send one test."}
       </p>
-      <Link
-        href={
-          selectedProjectId
-            ? `/projects/${selectedProjectId}/verify`
-            : hasProjects
-              ? "/projects"
-              : "/projects/new"
-        }
-        className="mt-4"
-      >
-        <Button variant="outline" size="sm" className="h-10 gap-1.5 text-xs">
-          <Inbox className="h-3.5 w-3.5" />
-          {selectedProjectId
-            ? "Verify this project"
-            : hasProjects
-              ? "Open projects"
-              : "Create project"}
-        </Button>
-      </Link>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+        {selectedProjectId ? (
+          <SendTestFeedbackButton projectId={selectedProjectId} variant="default" />
+        ) : null}
+        <Link
+          href={
+            selectedProjectId
+              ? `/projects/${selectedProjectId}/verify`
+              : hasProjects
+                ? "/projects"
+                : "/projects/new"
+          }
+        >
+          <Button variant="outline" size="default" className="gap-1.5">
+            <Inbox className="h-3.5 w-3.5" />
+            {selectedProjectId
+              ? "Verify this project"
+              : hasProjects
+                ? "Open projects"
+                : "Create project"}
+          </Button>
+        </Link>
+      </div>
     </div>
   );
 }

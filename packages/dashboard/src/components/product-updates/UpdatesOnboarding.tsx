@@ -198,6 +198,7 @@ export function UpdatesOnboarding({
           />
           <ChoiceButton
             active={choice === "both"}
+            recommended
             title="Collect + close the loop"
             description="Use one embed for both user experiences."
             onClick={() => setChoice("both")}
@@ -323,11 +324,13 @@ function ChoiceButton({
   active,
   title,
   description,
+  recommended = false,
   onClick,
 }: {
   active: boolean;
   title: string;
   description: string;
+  recommended?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -335,10 +338,33 @@ function ChoiceButton({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`min-h-28 rounded-lg border p-4 text-left transition-colors ${active ? "border-primary bg-primary/[0.06]" : "border-border bg-[oklch(var(--surface-raised))] hover:bg-muted/30"}`}
+      className={`group relative flex min-h-28 cursor-pointer flex-col justify-between border p-4 text-left transition-all active:scale-[0.99] ${
+        active
+          ? "border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25"
+          : "border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/30"
+      }`}
     >
-      <span className="block font-medium">{title}</span>
-      <span className="mt-1 block text-sm leading-5 text-muted-foreground">
+      <div className="flex w-full items-start justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold text-foreground">{title}</span>
+          {recommended ? (
+            <span className="bg-flamingo/35 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-foreground">
+              Best
+            </span>
+          ) : null}
+        </div>
+        <span
+          aria-hidden="true"
+          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
+            active
+              ? "border-lapis bg-lapis text-white"
+              : "border-muted-foreground/45 bg-background group-hover:border-lapis/70"
+          }`}
+        >
+          {active ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
+        </span>
+      </div>
+      <span className="mt-2 block text-xs leading-5 text-muted-foreground">
         {description}
       </span>
     </button>

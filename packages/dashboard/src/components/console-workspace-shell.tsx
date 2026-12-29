@@ -4,8 +4,22 @@ import * as React from 'react'
 import { usePathname } from 'next/navigation'
 import { DashboardTopbar } from '@/components/dashboard-topbar'
 import { ConsoleContextRail } from '@/components/console-context-rail'
+import { subscribeRightDrawerState } from '@/lib/console-context-bridge'
 
-const STORAGE_KEY = 'fb_console_right_rail_open_v2'
+const STORAGE_KEY = 'fb_console_copilot_pref_v3'
+
+function shouldAutoOpenCopilot(pathname: string): boolean {
+  if (pathname.includes('/feedback-form')) return false
+  if (pathname.startsWith('/dashboard')) return true
+  if (pathname.startsWith('/signals')) return true
+  if (pathname.startsWith('/feedback')) return true
+  if (pathname.includes('/install')) return true
+  if (pathname.includes('/verify')) return true
+  if (pathname.includes('/api')) return true
+  if (pathname.includes('/release-notes') || pathname.includes('/updates')) return true
+  if (pathname.includes('/integrations')) return true
+  return false
+}
 
 interface ShellProject {
   id: string
@@ -32,7 +46,9 @@ export function ConsoleWorkspaceShell({
   children,
 }: ConsoleWorkspaceShellProps) {
   const pathname = usePathname()
-  const [railOpen, setRailOpen] = React.useState(false)
+  const [userPref, setUserPref] = React.useState<'auto' | 'open' | 'closed'>('auto')
+  const [isWideDesktop, setIsWideDesktop] = React.useState(false)
+  const [drawerCount, setDrawerCount] = React.useState(0)
   const [knownProjects, setKnownProjects] = React.useState<ShellProject[]>(projects)
   const [selectedId, setSelectedId] = React.useState<string | undefined>(projectId)
 
@@ -50,6 +66,46 @@ export function ConsoleWorkspaceShell({
       setSelectedId(raw)
     }
   }, [pathname])
+
+  React.useEffect(() => subscribeRightDrawerState(setDrawerCount), [])
+
+  React.useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY)
+      if (saved === 'open' || saved === 'closed') {
+        setUserPref(saved)
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+
+    const media = window.matchMedia('(min-width: 1280px)')
+    setIsWideDesktop(media.matches)
+    const onChange = (event: MediaQueryListEvent) => setIsWideDesktop(event.matches)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
+
+  const persistPref = React.useCallback((next: 'open' | 'closed') => {
+    setUserPref(next)
+    try {
+      window.localStorage.setItem(STORAGE_KEY, next)
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [])
+
+  const autoOpen = isWideDesktop && shouldAutoOpenCopilot(pathname)
+  const baseOpen = userPref === 'auto' ? autoOpen : userPref === 'open'
+  const effectiveRailOpen = drawerCount > 0 ? false : baseOpen
+
+  const toggleRail = React.useCallback(() => {
+    persistPref(baseOpen ? 'closed' : 'open')
+  }, [baseOpen, persistPref])
+
+  const closeRail = React.useCallback(() => {
+    persistPref('closed')
+  }, [persistPref])
 
   React.useEffect(() => {
     const onSelected = (event: Event) => {
@@ -87,15 +143,22 @@ export function ConsoleWorkspaceShell({
       })
     }
     const onToggleRail = () => {
-      setRailOpen((prev) => {
-        const next = !prev
+      setUserPref((prev) => {
+        const currentlyOpen = prev === 'auto' ? (window.matchMedia('(min-width: 1280px)').matches && shouldAutoOpenCopilot(pathname)) : prev === 'open'
+        const next: 'open' | 'closed' = currentlyOpen ? 'closed' : 'open'
         try {
-          window.localStorage.setItem(STORAGE_KEY, next ? '1' : '0')
+          window.localStorage.setItem(STORAGE_KEY, next)
         } catch {
           // Ignore storage errors.
         }
         return next
       })
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === '.') {
+        event.preventDefault()
+        onToggleRail()
+      }
     }
 
     window.addEventListener('feedbacks:project-selected', onSelected)
@@ -103,52 +166,16 @@ export function ConsoleWorkspaceShell({
     window.addEventListener('feedbacks:project-updated', onUpdated)
     window.addEventListener('feedbacks:project-deleted', onDeleted)
     window.addEventListener('feedbacks:toggle-context-rail', onToggleRail)
+    window.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener('feedbacks:project-selected', onSelected)
       window.removeEventListener('feedbacks:project-created', onCreated)
       window.removeEventListener('feedbacks:project-updated', onUpdated)
       window.removeEventListener('feedbacks:project-deleted', onDeleted)
       window.removeEventListener('feedbacks:toggle-context-rail', onToggleRail)
+      window.removeEventListener('keydown', onKeyDown)
     }
-  }, [])
-
-  React.useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY)
-      if (saved === '1') {
-        setRailOpen(true)
-        return
-      }
-      if (saved === '0') {
-        setRailOpen(false)
-        return
-      }
-    } catch {
-      // Ignore storage errors.
-    }
-    setRailOpen(false)
-  }, [])
-
-  const toggleRail = React.useCallback(() => {
-    setRailOpen((prev) => {
-      const next = !prev
-      try {
-        window.localStorage.setItem(STORAGE_KEY, next ? '1' : '0')
-      } catch {
-        // Ignore storage errors.
-      }
-      return next
-    })
-  }, [])
-
-  const closeRail = React.useCallback(() => {
-    setRailOpen(false)
-    try {
-      window.localStorage.setItem(STORAGE_KEY, '0')
-    } catch {
-      // Ignore storage errors.
-    }
-  }, [])
+  }, [pathname])
 
   const activeProject = knownProjects.find((p) => p.id === selectedId) || knownProjects[0]
   const activeProjectId = activeProject?.id ?? selectedId ?? projectId
@@ -161,7 +188,7 @@ export function ConsoleWorkspaceShell({
         <DashboardTopbar
           projectId={activeProjectId}
           projectName={activeProjectName}
-          contextRailOpen={railOpen}
+          contextRailOpen={effectiveRailOpen}
           onToggleContextRail={toggleRail}
         />
         <div className="workspace-route-enter mx-auto w-full max-w-[1220px] px-4 py-6 pb-20 sm:px-6 md:px-8 md:py-7">
@@ -173,7 +200,7 @@ export function ConsoleWorkspaceShell({
         projectName={activeProjectName}
         boardSlug={activeBoardSlug}
         appOrigin={appOrigin}
-        open={railOpen}
+        open={effectiveRailOpen}
         onClose={closeRail}
       />
     </div>

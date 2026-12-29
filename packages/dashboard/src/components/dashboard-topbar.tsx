@@ -3,8 +3,10 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { MessageSquareText, PanelRight, PanelRightClose, Search } from 'lucide-react'
+import { Keyboard, MessageSquareText, Search, Sparkles } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { dispatchOpenShortcutsModal } from '@/lib/console-context-bridge'
+import { cn } from '@/lib/utils'
 
 function resolveTopbarSection(pathname: string): { label: string; hideProject?: boolean } | null {
   if (pathname === '/dashboard') return { label: 'Home' }
@@ -18,14 +20,14 @@ function resolveTopbarSection(pathname: string): { label: string; hideProject?: 
   if (pathname === '/invites' || pathname.startsWith('/invites/')) return { label: 'Pro for free', hideProject: true }
   if (pathname === '/feedback' || pathname.startsWith('/feedback/')) return { label: 'Inbox' }
   if (pathname === '/signals' || pathname.startsWith('/signals/')) return { label: 'AI Signals' }
-  if (pathname.includes('/feedback-form')) return { label: 'Form & templates' }
+  if (pathname.includes('/feedback-form')) return { label: 'Form Studio' }
   if (pathname.includes('/install')) return { label: 'Install & SDKs' }
   if (pathname.includes('/verify')) return { label: 'Verify' }
-  if (pathname.includes('/board')) return { label: 'Public board' }
+  if (pathname.includes('/board')) return { label: 'Public Board' }
   if (pathname.includes('/release-notes') || pathname.includes('/updates')) return { label: 'Changelog' }
   if (pathname.includes('/api')) return { label: 'Remote MCP & API' }
   if (pathname.includes('/integrations')) return { label: 'Integrations' }
-  if (/^\/projects\/[^/]+\/settings(?:\/|$)/.test(pathname)) return { label: 'Project settings' }
+  if (/^\/projects\/[^/]+\/settings(?:\/|$)/.test(pathname)) return { label: 'Project Settings' }
   return null
 }
 
@@ -92,7 +94,7 @@ export function DashboardTopbar({
           className="inline-flex h-8 items-center gap-2 border border-border bg-surface-raised px-2.5 text-xs text-muted-foreground transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-foreground"
         >
           <Search className="h-3.5 w-3.5" />
-          <span className="hidden lg:inline">Jump to inbox, signals, MCP...</span>
+          <span className="hidden lg:inline">Search actions, keys, settings...</span>
           <kbd className="border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
             ⌘K
           </kbd>
@@ -101,13 +103,16 @@ export function DashboardTopbar({
         {/* 1-click Light / Dark / System Theme Toggle always accessible */}
         <ThemeToggle className="h-8" />
 
-        <Link
-          href={projectId ? `/projects/${encodeURIComponent(projectId)}/api` : '/projects/new'}
-          className="hidden h-8 items-center gap-1.5 border border-border bg-background px-2.5 font-mono text-[11px] text-foreground transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-lapis lg:inline-flex"
+        <button
+          type="button"
+          onClick={dispatchOpenShortcutsModal}
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts (?)"
+          className="hidden h-8 items-center gap-1 border border-border bg-background px-2 font-mono text-[11px] font-medium text-muted-foreground transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-foreground lg:inline-flex"
         >
-          <span className="h-1.5 w-1.5 rounded-full bg-live" />
-          <span>MCP · 28</span>
-        </Link>
+          <Keyboard className="h-3.5 w-3.5" />
+          <span>?</span>
+        </button>
 
         <button
           type="button"
@@ -124,11 +129,21 @@ export function DashboardTopbar({
             type="button"
             onClick={onToggleContextRail}
             aria-pressed={contextRailOpen}
-            aria-label={contextRailOpen ? 'Hide right context panel' : 'Show right context panel'}
-            title={contextRailOpen ? 'Hide AI & Context panel' : 'Show AI & Context panel'}
-            className="inline-flex h-8 w-8 items-center justify-center border border-border bg-background text-muted-foreground transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-foreground"
+            aria-label={contextRailOpen ? 'Hide AI Copilot' : 'Show AI Copilot'}
+            title={contextRailOpen ? 'Hide AI Copilot (⌘.)' : 'Show AI Copilot (⌘.)'}
+            className={cn(
+              'inline-flex h-8 items-center gap-1.5 border px-2.5 text-xs font-medium transition-colors',
+              contextRailOpen
+                ? 'border-lapis bg-lapis-soft text-lapis'
+                : 'border-border bg-background text-foreground hover:border-lapis/50 hover:bg-lapis-soft hover:text-lapis',
+            )}
           >
-            {contextRailOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRight className="h-4 w-4" />}
+            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-live" />
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            <span>AI Copilot</span>
+            <kbd className="hidden border border-border/70 bg-background/80 px-1 py-0.5 font-mono text-[9.5px] text-muted-foreground lg:inline">
+              ⌘.
+            </kbd>
           </button>
         ) : null}
       </div>

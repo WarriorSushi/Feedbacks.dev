@@ -8,7 +8,8 @@ import { CopyButton } from '@/components/copy-button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ExternalLink, Loader2, PanelsTopLeft, Rocket } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowRight, CheckCircle2, ExternalLink, Loader2, PanelsTopLeft, Rocket } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import { BoardIdentitySection } from './BoardIdentitySection'
@@ -108,6 +109,8 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
   const [saving, setSaving] = React.useState(false)
   const [activeTab, setActiveTab] = React.useState<TabId>('identity')
   const [settings, setSettings] = React.useState<BoardSettingsState>(createDefaultSettings(project))
+  const [savedSettings, setSavedSettings] = React.useState<BoardSettingsState>(createDefaultSettings(project))
+  const [justPublished, setJustPublished] = React.useState(false)
   const [reports, setReports] = React.useState<BoardReport[]>([])
   const [stats, setStats] = React.useState<BoardStats>({ followerCount: 0, watchCount: 0, openReportCount: 0 })
   const [reportBusyId, setReportBusyId] = React.useState<string | null>(null)
@@ -130,23 +133,25 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
 
         if (data?.board) {
           const defaults = createDefaultSettings(project)
-          setSettings({
-          id: data.board.id,
-          enabled: data.board.enabled,
-          slug: data.board.slug,
-          display_name: data.board.display_name || '',
-          title: data.board.title || '',
-          description: data.board.description || '',
-          show_types: data.board.show_types || ['idea', 'bug'],
-          allow_submissions: data.board.allow_submissions,
-          require_email_to_vote: data.board.require_email_to_vote,
-          custom_css: data.board.custom_css || '',
-          branding: {
-            ...defaults.branding,
-            ...data.board.profile,
-          },
-          announcements: data.board.announcements || [],
-        })
+          const loaded: BoardSettingsState = {
+            id: data.board.id,
+            enabled: data.board.enabled,
+            slug: data.board.slug,
+            display_name: data.board.display_name || '',
+            title: data.board.title || '',
+            description: data.board.description || '',
+            show_types: data.board.show_types || ['idea', 'bug'],
+            allow_submissions: data.board.allow_submissions,
+            require_email_to_vote: data.board.require_email_to_vote,
+            custom_css: data.board.custom_css || '',
+            branding: {
+              ...defaults.branding,
+              ...data.board.profile,
+            },
+            announcements: data.board.announcements || [],
+          }
+          setSettings(loaded)
+          setSavedSettings(loaded)
           setReports(data.reports || [])
           setStats(data.stats || { followerCount: 0, watchCount: 0, openReportCount: 0 })
 
@@ -230,7 +235,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
 
       if (payload?.board) {
         const defaults = createDefaultSettings(project)
-        setSettings({
+        const updated: BoardSettingsState = {
           id: payload.board.id,
           enabled: payload.board.enabled,
           slug: payload.board.slug,
@@ -246,7 +251,9 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
             ...payload.board.profile,
           },
           announcements: payload.board.announcements || [],
-        })
+        }
+        setSettings(updated)
+        setSavedSettings(updated)
         setReports(payload.reports || [])
         setStats(payload.stats || { followerCount: 0, watchCount: 0, openReportCount: 0 })
       }
@@ -274,7 +281,13 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
     }
     setSettings(nextSettings)
     await persistSettings(nextSettings, 'Public board enabled')
+    setJustPublished(true)
   }
+
+  const isDirty = React.useMemo(
+    () => JSON.stringify(settings) !== JSON.stringify(savedSettings),
+    [savedSettings, settings],
+  )
 
   const updateAnnouncement = (index: number, patch: Partial<BoardAnnouncement>) => {
     const nextAnnouncements = [...settings.announcements]
@@ -406,7 +419,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
                   </a>
                 </Button>
               ) : (
-                <Button variant="outline" disabled>
+                <Button variant="outline" disabled title="Publish the board first to open its public URL">
                   <ExternalLink className="mr-2 h-4 w-4" />
                   Open page
                 </Button>
@@ -414,6 +427,28 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
           </div>
         }
       />
+      {justPublished && canOpenBoard ? (
+        <div role="status" className="flex flex-col gap-3 border border-live/45 bg-live/10 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-live" />
+            <div>
+              <p className="text-sm font-semibold text-foreground">Your public board is live!</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                What&apos;s next? Share the link or mark items public from your Inbox so customers can vote.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <CopyButton value={boardUrl} label="Copy URL" copiedLabel="Copied" variant="outline" size="sm" />
+            <Button asChild size="sm">
+              <Link href={`/feedback?projectId=${encodeURIComponent(project.id)}`}>
+                Go to Inbox
+                <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-3 rounded-lg border bg-surface-raised/55 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="min-w-0 truncate font-mono text-xs text-muted-foreground">{boardUrl}</p>
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
@@ -489,12 +524,32 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
         />
       )}
 
-      <div className="sticky bottom-4 rounded-lg border bg-card p-3 shadow-[var(--shadow-float)]">
+      <div className="sticky bottom-4 border border-border bg-card p-3 shadow-[var(--shadow-float)]">
         <FormErrorSummary className="mb-3">{saveError}</FormErrorSummary>
-        <div className="flex justify-end"><Button onClick={() => void handleSave()} disabled={saving}>
-          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Save changes
-        </Button></div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="px-1 font-mono text-[11px] text-muted-foreground">
+            {isDirty ? 'Unsaved changes' : canOpenBoard ? 'Published · all changes saved' : 'Draft · publish to make public URL active'}
+          </span>
+          <div className="flex items-center gap-2">
+            {isDirty ? (
+              <Button
+                variant="outline"
+                disabled={saving}
+                onClick={() => {
+                  setSettings(savedSettings)
+                  setSaveError('')
+                  setFieldErrors({})
+                }}
+              >
+                Discard
+              </Button>
+            ) : null}
+            <Button onClick={() => void handleSave()} disabled={saving || !isDirty}>
+              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save changes
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
   )

@@ -34,6 +34,7 @@ import { RightDrawer } from '@/components/ui/right-drawer'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import { toast } from '@/hooks/use-toast'
 import { formatRelativeTime } from '@/lib/utils'
+import { publishConsoleActiveApiKey } from '@/lib/console-context-bridge'
 import type { McpToolLogEntry, Project, ProjectApiKeySummary } from '@/lib/types'
 
 const DEFAULT_TOOL_ARGS: Record<string, string> = {
@@ -117,8 +118,16 @@ export function ApiDocs({
   React.useEffect(() => {
     if (typeof window !== 'undefined') {
       setOrigin(window.location.origin)
+      const params = new URLSearchParams(window.location.search)
+      if (params.get('newKey') === '1') setShowCreateForm(true)
+      if (params.get('playground') === '1') setShowPlayground(true)
     }
   }, [])
+
+  React.useEffect(() => {
+    publishConsoleActiveApiKey(revealedKey?.key || projectKey || null)
+    return () => publishConsoleActiveApiKey(null)
+  }, [projectKey, revealedKey])
 
   const fetchKeysAndLogs = React.useCallback(async () => {
     setLoadingKeys(true)
@@ -591,16 +600,24 @@ curl -X DELETE "${origin}/api/v1/feedback/FEEDBACK_UUID" \\
                   <button
                     key={preset.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => handleSelectPreset(preset.id)}
-                    className={`border p-3 text-left transition-colors ${
+                    className={`group cursor-pointer border p-3 text-left transition-all active:scale-[0.99] ${
                       active
-                        ? 'border-lapis bg-lapis-soft text-foreground'
-                        : 'border-border hover:border-lapis/40 hover:bg-surface-raised'
+                        ? 'border-lapis bg-lapis-soft/65 text-foreground ring-1 ring-lapis/25'
+                        : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-foreground">{preset.label}</span>
-                      {active && <Check className="h-3.5 w-3.5 text-lapis" />}
+                      <span
+                        aria-hidden="true"
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                          active ? 'border-lapis bg-lapis text-white' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
+                        }`}
+                      >
+                        {active ? <Check className="h-2.5 w-2.5" /> : null}
+                      </span>
                     </div>
                     <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
                       {preset.recommendedFor}

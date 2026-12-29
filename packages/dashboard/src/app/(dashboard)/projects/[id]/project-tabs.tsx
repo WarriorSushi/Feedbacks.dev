@@ -11,7 +11,9 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { parseAllowedOrigins } from '@/lib/origin-allowlist'
+import Link from 'next/link'
 import { Loader2, Trash2 } from 'lucide-react'
+import { CopyButton } from '@/components/copy-button'
 import { toast } from '@/hooks/use-toast'
 import { Suspense } from 'react'
 import { InstallTab } from './install-tab'
@@ -163,6 +165,7 @@ function ProjectTabsInner({ project, billingSummary, initialTab, updatesView, up
 }
 
 function SettingsTab({ project }: { project: Project }) {
+  const publishableKey = React.useMemo(() => getProjectPublishableKey(project.id), [project.id])
   const [name, setName] = React.useState(project.name)
   const [domain, setDomain] = React.useState(project.domain || '')
   const [restrictOrigins, setRestrictOrigins] = React.useState(
@@ -170,6 +173,19 @@ function SettingsTab({ project }: { project: Project }) {
   )
   const [allowedOriginsText, setAllowedOriginsText] = React.useState(
     (project.settings?.widget_origin_restriction?.origins || []).join('\n'),
+  )
+  const [savedSnapshot, setSavedSnapshot] = React.useState(() =>
+    JSON.stringify({
+      name: project.name,
+      domain: project.domain || '',
+      restrictOrigins: Boolean(project.settings?.widget_origin_restriction?.enabled),
+      allowedOriginsText: (project.settings?.widget_origin_restriction?.origins || []).join('\n'),
+    }),
+  )
+  const isDirty = React.useMemo(
+    () =>
+      JSON.stringify({ name, domain, restrictOrigins, allowedOriginsText }) !== savedSnapshot,
+    [allowedOriginsText, domain, name, restrictOrigins, savedSnapshot],
   )
   const [saving, setSaving] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
@@ -218,6 +234,14 @@ function SettingsTab({ project }: { project: Project }) {
         return
       }
       setProjectVersion(payload.updated_at)
+      setSavedSnapshot(
+        JSON.stringify({
+          name: payload.name || name.trim(),
+          domain: domain.trim(),
+          restrictOrigins,
+          allowedOriginsText,
+        }),
+      )
       window.dispatchEvent(new CustomEvent('feedbacks:project-updated', {
         detail: { projectId: project.id, name: payload.name || name.trim() },
       }))
@@ -275,7 +299,24 @@ function SettingsTab({ project }: { project: Project }) {
             />
             <FieldError id="project-settings-domain-error">{fieldErrors.domain}</FieldError>
           </div>
-          <div className="rounded-lg border border-border/80 bg-muted/30 p-4">
+          <div className="space-y-2 border border-border bg-surface-raised/60 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold text-foreground">Publishable project key (browser-safe)</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Used in your website embed and Mobile SDKs. Cannot read your private inbox. For server or AI agent access, manage private <code className="font-mono text-[11px]">fb_live_</code> keys in{' '}
+                  <Link href={`/projects/${encodeURIComponent(project.id)}/api`} className="font-medium text-lapis hover:underline">
+                    Remote MCP &amp; API
+                  </Link>.
+                </p>
+              </div>
+              <CopyButton value={publishableKey} label="Copy key" copiedLabel="Copied" variant="outline" size="sm" />
+            </div>
+            <code className="block break-all border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-foreground">
+              {publishableKey}
+            </code>
+          </div>
+          <div id="origin-restriction" className="scroll-mt-16 border border-border bg-surface-raised/40 p-4">
             <div className="flex items-start gap-3">
               <input
                 id="restrict-widget-origins"
@@ -309,10 +350,40 @@ function SettingsTab({ project }: { project: Project }) {
             </div>
           </div>
           <FormErrorSummary>{saveError}</FormErrorSummary>
-          <Button onClick={handleSave} disabled={saving}>
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Save
-          </Button>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+            <span className="font-mono text-[11px] text-muted-foreground">
+              {isDirty ? 'Unsaved changes' : 'All settings saved'}
+            </span>
+            <div className="flex items-center gap-2">
+              {isDirty ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => {
+                    const parsed = JSON.parse(savedSnapshot) as {
+                      name: string
+                      domain: string
+                      restrictOrigins: boolean
+                      allowedOriginsText: string
+                    }
+                    setName(parsed.name)
+                    setDomain(parsed.domain)
+                    setRestrictOrigins(parsed.restrictOrigins)
+                    setAllowedOriginsText(parsed.allowedOriginsText)
+                    setFieldErrors({})
+                    setSaveError('')
+                  }}
+                >
+                  Discard
+                </Button>
+              ) : null}
+              <Button onClick={handleSave} disabled={saving || !isDirty}>
+                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save
+              </Button>
+            </div>
+          </div>
         </CardContent>
       </Card>
 

@@ -170,14 +170,25 @@ export default function NewProjectPage() {
                       onClick={() => setPlatform(id)}
                       aria-pressed={selected}
                       className={cn(
-                        'border p-3 text-left transition-colors',
+                        'group cursor-pointer border p-3.5 text-left transition-all active:scale-[0.99]',
                         selected
-                          ? 'border-foreground bg-lapis-soft/70 text-foreground'
-                          : 'border-border bg-background text-muted-foreground hover:border-lapis/40 hover:text-foreground',
+                          ? 'border-lapis bg-lapis-soft/65 text-foreground ring-1 ring-lapis/25'
+                          : 'border-border bg-background text-muted-foreground hover:border-lapis/55 hover:bg-lapis-soft/25 hover:text-foreground',
                       )}
                     >
-                      <Icon className={cn('h-4 w-4', selected ? 'text-lapis' : 'text-muted-foreground')} />
-                      <p className="mt-2 text-xs font-semibold text-foreground">{label}</p>
+                      <div className="flex items-center justify-between gap-2">
+                        <Icon className={cn('h-4 w-4', selected ? 'text-lapis' : 'text-muted-foreground group-hover:text-lapis')} />
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors',
+                            selected ? 'border-lapis bg-lapis' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70',
+                          )}
+                        >
+                          {selected ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
+                        </span>
+                      </div>
+                      <p className="mt-2.5 text-xs font-semibold text-foreground">{label}</p>
                       <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{desc}</p>
                     </button>
                   )
@@ -210,18 +221,29 @@ export default function NewProjectPage() {
                         onClick={() => setTemplateId(template.id)}
                         aria-pressed={selected}
                         className={cn(
-                          'border p-3 text-left transition-colors',
+                          'group cursor-pointer border p-3 text-left transition-all active:scale-[0.99]',
                           selected
-                            ? 'border-foreground bg-flamingo/15 dark:bg-rose/15'
-                            : 'border-border bg-background hover:border-foreground/30',
+                            ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
+                            : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25',
                         )}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-foreground">{template.name}</span>
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 border border-foreground/20"
+                              style={{ backgroundColor: template.config.primaryColor }}
+                            />
+                            <span className="truncate text-xs font-semibold text-foreground">{template.name}</span>
+                          </div>
                           <span
-                            className="h-2.5 w-2.5 shrink-0 border border-foreground/20"
-                            style={{ backgroundColor: template.config.primaryColor }}
-                          />
+                            aria-hidden="true"
+                            className={cn(
+                              'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors',
+                              selected ? 'border-lapis bg-lapis text-white' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70',
+                            )}
+                          >
+                            {selected ? <Check className="h-2.5 w-2.5" /> : null}
+                          </span>
                         </div>
                         <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
                           {template.tagline}

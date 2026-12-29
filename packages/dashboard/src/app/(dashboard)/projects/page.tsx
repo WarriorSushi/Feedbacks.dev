@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { formatDate } from '@/lib/utils'
 import type { Project } from '@/lib/types'
 import Link from 'next/link'
-import { AlertTriangle, ArrowRight, CheckCircle2, Code2, FolderOpen, Inbox, LockKeyhole, Plus, Settings, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronRight, Code2, FolderOpen, Inbox, LockKeyhole, Plus, Settings, Trash2 } from 'lucide-react'
 import { cookies } from 'next/headers'
 import { CURRENT_PROJECT_COOKIE, getSelectedProject } from '@/lib/project-selection'
 import { PageHeader } from '@/components/ui/workspace-shell'
@@ -133,30 +133,33 @@ export default async function ProjectsPage() {
             >
               <Link
                 href={next.href}
-                className="group min-w-0 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="group flex min-w-0 items-center justify-between gap-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
-                <div className="flex min-w-0 items-center gap-2">
-                  <FolderOpen className="h-4 w-4 shrink-0 text-primary" />
-                  <h2 className="truncate text-base font-semibold">{project.name}</h2>
-                  {project.id === currentProjectId && <Badge variant="outline">Current</Badge>}
-                  {project.plan_frozen_at && <Badge variant="secondary"><LockKeyhole className="mr-1 h-3 w-3" />Frozen</Badge>}
+                <div className="min-w-0">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <FolderOpen className="h-4 w-4 shrink-0 text-lapis" />
+                    <h2 className="truncate text-base font-semibold transition-colors group-hover:text-lapis">{project.name}</h2>
+                    {project.id === currentProjectId && <Badge variant="outline">Current</Badge>}
+                    {project.plan_frozen_at && <Badge variant="secondary"><LockKeyhole className="mr-1 h-3 w-3" />Frozen</Badge>}
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    <span>{project.domain || 'No domain set'}</span>
+                    <span className="hidden h-1 w-1 rounded-full bg-border sm:inline-block" />
+                    <span>Created {formatDate(project.created_at)}</span>
+                    <span className="hidden h-1 w-1 rounded-full bg-border sm:inline-block" />
+                    <span className="inline-flex items-center gap-1">
+                      {health?.embed_last_seen_at
+                        ? <><CheckCircle2 className="h-3 w-3 text-emerald-500" /> Embed seen {formatDate(health.embed_last_seen_at)}</>
+                        : <><Code2 className="h-3 w-3" /> Embed not detected</>}
+                    </span>
+                    {health?.board_enabled && (
+                      <span>{health.board_listed ? 'Board listed' : 'Board unlisted'}</span>
+                    )}
+                    {health?.updates_enabled && <span>Updates active</span>}
+                    {project.plan_frozen_at && <span>Data preserved, public collection paused</span>}
+                  </div>
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                  <span>{project.domain || 'No domain set'}</span>
-                  <span className="hidden h-1 w-1 rounded-full bg-border sm:inline-block" />
-                  <span>Created {formatDate(project.created_at)}</span>
-                  <span className="hidden h-1 w-1 rounded-full bg-border sm:inline-block" />
-                  <span className="inline-flex items-center gap-1">
-                    {health?.embed_last_seen_at
-                      ? <><CheckCircle2 className="h-3 w-3 text-emerald-500" /> Embed seen {formatDate(health.embed_last_seen_at)}</>
-                      : <><Code2 className="h-3 w-3" /> Embed not detected</>}
-                  </span>
-                  {health?.board_enabled && (
-                    <span>{health.board_listed ? 'Board listed' : 'Board unlisted'}</span>
-                  )}
-                  {health?.updates_enabled && <span>Updates active</span>}
-                  {project.plan_frozen_at && <span>Data preserved, public collection paused</span>}
-                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/45 transition-transform group-hover:translate-x-0.5 group-hover:text-lapis" />
               </Link>
 
               <div className="flex flex-wrap items-center gap-2 md:justify-end">

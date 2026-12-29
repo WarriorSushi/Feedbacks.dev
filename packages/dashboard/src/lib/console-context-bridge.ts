@@ -28,12 +28,26 @@ export type ConsoleFormSelection = {
   customFields: WidgetCustomField[]
 }
 
+export type PendingChangelogDraft = {
+  title: string
+  summary: string
+  highlights: string[]
+  versionLabel?: string
+  sourceFeedbackIds?: string[]
+}
+
 const TRIAGE_EVENT = 'feedbacks:console-triage-selection'
 const FORM_EVENT = 'feedbacks:console-form-selection'
 const APPLY_TEMPLATE_EVENT = 'feedbacks:apply-form-template'
+const ACTIVE_API_KEY_EVENT = 'feedbacks:console-active-api-key'
+const RIGHT_DRAWER_STATE_EVENT = 'feedbacks:right-drawer-state'
+const SHORTCUTS_MODAL_EVENT = 'feedbacks:open-shortcuts-modal'
 
 let latestTriageSelection: ConsoleTriageSelection | null = null
 let latestFormSelection: ConsoleFormSelection | null = null
+let latestActiveApiKey: string | null = null
+let pendingChangelogDraft: PendingChangelogDraft | null = null
+let openDrawerCount = 0
 
 export function publishConsoleTriageSelection(selection: ConsoleTriageSelection | null) {
   latestTriageSelection = selection
@@ -84,4 +98,60 @@ export function subscribeApplyFormTemplate(listener: (templateId: string) => voi
   }
   window.addEventListener(APPLY_TEMPLATE_EVENT, handler)
   return () => window.removeEventListener(APPLY_TEMPLATE_EVENT, handler)
+}
+
+export function publishConsoleActiveApiKey(key: string | null) {
+  latestActiveApiKey = key
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent<string | null>(ACTIVE_API_KEY_EVENT, { detail: key }))
+}
+
+export function subscribeConsoleActiveApiKey(
+  listener: (key: string | null) => void,
+): () => void {
+  listener(latestActiveApiKey)
+  if (typeof window === 'undefined') return () => undefined
+  const handler = (event: Event) => {
+    listener((event as CustomEvent<string | null>).detail ?? null)
+  }
+  window.addEventListener(ACTIVE_API_KEY_EVENT, handler)
+  return () => window.removeEventListener(ACTIVE_API_KEY_EVENT, handler)
+}
+
+export function dispatchRightDrawerState(delta: 1 | -1) {
+  openDrawerCount = Math.max(0, openDrawerCount + delta)
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent<number>(RIGHT_DRAWER_STATE_EVENT, { detail: openDrawerCount }))
+}
+
+export function subscribeRightDrawerState(listener: (count: number) => void): () => void {
+  listener(openDrawerCount)
+  if (typeof window === 'undefined') return () => undefined
+  const handler = (event: Event) => {
+    const count = (event as CustomEvent<number>).detail
+    listener(typeof count === 'number' ? Math.max(0, count) : 0)
+  }
+  window.addEventListener(RIGHT_DRAWER_STATE_EVENT, handler)
+  return () => window.removeEventListener(RIGHT_DRAWER_STATE_EVENT, handler)
+}
+
+export function setPendingChangelogDraft(draft: PendingChangelogDraft | null) {
+  pendingChangelogDraft = draft
+}
+
+export function consumePendingChangelogDraft(): PendingChangelogDraft | null {
+  const draft = pendingChangelogDraft
+  pendingChangelogDraft = null
+  return draft
+}
+
+export function dispatchOpenShortcutsModal() {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent(SHORTCUTS_MODAL_EVENT))
+}
+
+export function subscribeOpenShortcutsModal(listener: () => void): () => void {
+  if (typeof window === 'undefined') return () => undefined
+  window.addEventListener(SHORTCUTS_MODAL_EVENT, listener)
+  return () => window.removeEventListener(SHORTCUTS_MODAL_EVENT, listener)
 }

@@ -190,6 +190,14 @@ export function CustomizeTab({
   }, [serverSavedConfig])
 
   React.useEffect(() => {
+    if (typeof window === 'undefined') return
+    const tab = new URLSearchParams(window.location.search).get('tab')
+    if (tab === 'design' || tab === 'templates' || tab === 'fields' || tab === 'placement') {
+      setActiveTab(tab)
+    }
+  }, [])
+
+  React.useEffect(() => {
     setProjectVersion(project.updated_at)
   }, [project.id, project.updated_at])
 
@@ -781,15 +789,25 @@ export function CustomizeTab({
                           type="button"
                           aria-pressed={active}
                           onClick={() => updateConfig('stylePreset', preset.id as WidgetStylePreset)}
-                          className={`flex items-start justify-between gap-3 border p-3 text-left transition-colors ${
+                          className={`group flex cursor-pointer items-start justify-between gap-3 border p-3 text-left transition-all active:scale-[0.99] ${
                             active
-                              ? 'border-lapis bg-lapis-soft/60'
-                              : 'border-border bg-background hover:border-foreground/30 hover:bg-surface-raised'
+                              ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
+                              : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25'
                           }`}
                         >
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold text-foreground">{preset.label}</p>
-                            <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{preset.description}</p>
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                aria-hidden="true"
+                                className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                                  active ? 'border-lapis bg-lapis' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
+                                }`}
+                              >
+                                {active ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
+                              </span>
+                              <p className="text-xs font-semibold text-foreground">{preset.label}</p>
+                            </div>
+                            <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{preset.description}</p>
                           </div>
                           <span
                             aria-hidden="true"
@@ -835,14 +853,24 @@ export function CustomizeTab({
                               type="button"
                               aria-pressed={active}
                               onClick={() => updateConfig('buttonStyle', styleOpt.id as WidgetButtonStyle)}
-                              className={`flex flex-col justify-between border p-2.5 text-left transition-colors ${
+                              className={`group flex cursor-pointer flex-col justify-between border p-2.5 text-left transition-all active:scale-[0.99] ${
                                 active
-                                  ? 'border-lapis bg-lapis-soft/60'
-                                  : 'border-border bg-background hover:border-foreground/30 hover:bg-surface-raised'
+                                  ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
+                                  : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25'
                               }`}
                             >
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-semibold text-foreground">{styleOpt.label}</span>
+                                <span className="flex min-w-0 items-center gap-1.5">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                                      active ? 'border-lapis bg-lapis' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
+                                    }`}
+                                  >
+                                    {active ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
+                                  </span>
+                                  <span className="truncate text-xs font-semibold text-foreground">{styleOpt.label}</span>
+                                </span>
                                 <span
                                   className="h-3.5 shrink-0 border"
                                   style={{
@@ -899,13 +927,23 @@ export function CustomizeTab({
                           type="button"
                           aria-pressed={active}
                           onClick={() => updateConfig('headerArt', art.id as WidgetHeaderArt)}
-                          className={`border px-3 py-2 text-left transition-colors ${
+                          className={`group cursor-pointer border px-3 py-2.5 text-left transition-all active:scale-[0.99] ${
                             active
-                              ? 'border-lapis bg-lapis-soft/60'
-                              : 'border-border bg-background hover:border-foreground/30 hover:bg-surface-raised'
+                              ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
+                              : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25'
                           }`}
                         >
-                          <p className="text-xs font-semibold text-foreground">{art.label}</p>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-foreground">{art.label}</p>
+                            <span
+                              aria-hidden="true"
+                              className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                                active ? 'border-lapis bg-lapis' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
+                              }`}
+                            >
+                              {active ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
+                            </span>
+                          </div>
                           <p className="mt-0.5 text-[10.5px] leading-4 text-muted-foreground">{art.description}</p>
                         </button>
                       )
@@ -970,10 +1008,10 @@ export function CustomizeTab({
                         type="button"
                         onClick={() => applyFormTemplate(template)}
                         aria-pressed={isSelected}
-                        className={`flex flex-col justify-between border p-3.5 text-left transition-colors ${
+                        className={`group flex cursor-pointer flex-col justify-between border p-3.5 text-left transition-all active:scale-[0.99] ${
                           isSelected
-                            ? 'border-lapis bg-lapis-soft/60'
-                            : 'border-border bg-background hover:border-foreground/35 hover:bg-surface-raised'
+                            ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
+                            : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25'
                         }`}
                       >
                         <div>
@@ -982,11 +1020,18 @@ export function CustomizeTab({
                               {template.badge}
                             </span>
                             <div className="flex items-center gap-1.5">
-                              {isSelected && <Check className="h-3.5 w-3.5 text-lapis" />}
                               <span
                                 className="h-2.5 w-2.5 shrink-0 border border-foreground/20"
                                 style={{ backgroundColor: template.config.primaryColor }}
                               />
+                              <span
+                                aria-hidden="true"
+                                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                  isSelected ? 'border-lapis bg-lapis text-white' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
+                                }`}
+                              >
+                                {isSelected ? <Check className="h-2.5 w-2.5" /> : null}
+                              </span>
                             </div>
                           </div>
                           <p className="mt-1.5 text-xs font-semibold text-foreground">{template.name}</p>
@@ -1261,23 +1306,36 @@ export function CustomizeTab({
                         body: 'Embeds the full form directly inside a page section.',
                         Icon: PanelTop,
                       },
-                    ].map(({ mode, title, body, Icon }) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        aria-pressed={embedMode === mode}
-                        onClick={() => selectEmbedMode(mode as EmbedMode)}
-                        className={`border p-4 text-left transition-colors ${
-                          embedMode === mode
-                            ? 'border-lapis bg-lapis-soft/60'
-                            : 'border-border hover:bg-surface-raised'
-                        }`}
-                      >
-                        <Icon className="h-4 w-4 text-lapis" />
-                        <p className="mt-2.5 text-xs font-semibold text-foreground">{title}</p>
-                        <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{body}</p>
-                      </button>
-                    ))}
+                    ].map(({ mode, title, body, Icon }) => {
+                      const active = embedMode === mode
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => selectEmbedMode(mode as EmbedMode)}
+                          className={`group cursor-pointer border p-4 text-left transition-all active:scale-[0.99] ${
+                            active
+                              ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
+                              : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <Icon className="h-4 w-4 text-lapis" />
+                            <span
+                              aria-hidden="true"
+                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                active ? 'border-lapis bg-lapis' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
+                              }`}
+                            >
+                              {active ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
+                            </span>
+                          </div>
+                          <p className="mt-2.5 text-xs font-semibold text-foreground">{title}</p>
+                          <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{body}</p>
+                        </button>
+                      )
+                    })}
                   </div>
 
                   <div className="border border-border bg-surface-raised/50 p-4">

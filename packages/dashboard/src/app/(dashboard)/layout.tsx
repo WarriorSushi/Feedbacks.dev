@@ -10,6 +10,7 @@ import { ProActivationCelebrationHost } from '@/components/pro-activation-celebr
 import { getProActivationKey, hasActivePro } from '@/lib/pro-activation'
 import { FeedbacksWidgetScript } from '@/components/feedbacks-widget-script'
 import { CommandPalette } from '@/components/command-palette'
+import { KeyboardShortcutsModal } from '@/components/keyboard-shortcuts-modal'
 import { ConsoleAnnouncementBar } from '@/components/console-announcement-bar'
 import { ConsoleWorkspaceShell } from '@/components/console-workspace-shell'
 import { getCurrentUserBillingSummary } from '@/lib/billing'
@@ -161,7 +162,10 @@ export default async function DashboardLayout({
       <CommandPalette
         currentProjectId={currentProjectId}
         projects={projectList.map((p) => ({ id: p.id, name: p.name }))}
+        boardSlugs={boardSlugs}
+        appOrigin={publicEnv.NEXT_PUBLIC_APP_ORIGIN}
       />
+      <KeyboardShortcutsModal />
     </div>
   )
 }

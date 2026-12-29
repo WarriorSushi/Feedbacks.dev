@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { CodeSnippet } from '@/components/code-snippet'
 import { Badge } from '@/components/ui/badge'
 import { PageHeader, SectionPanel } from '@/components/ui/workspace-shell'
+import { SendTestFeedbackButton } from '@/components/send-test-feedback-button'
 import { ArrowRight, Bot, CheckCircle2, KeyRound, Loader2, RefreshCw, Smartphone, XCircle } from 'lucide-react'
 import { buildMobileStackGuides, type MobileStackId } from '@/lib/mobile-snippets'
 
@@ -457,14 +458,27 @@ export function FeedbacksWidgetScript() {
         <div className="flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 gap-2.5 text-sm text-muted-foreground">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            <p><span className="font-medium text-foreground">The snippet stays the same.</span> Form and product-update changes publish remotely.</p>
+            <p>
+              <span className="font-medium text-foreground">The snippet stays the same.</span> Form and changelog updates publish remotely. Configure{' '}
+              <Link href={`/projects/${encodeURIComponent(project.id)}/settings#origin-restriction`} className="font-medium text-lapis hover:underline">
+                origin restrictions
+              </Link>{' '}
+              or{' '}
+              <Link href={`/projects/${encodeURIComponent(project.id)}/feedback-form?tab=placement`} className="font-medium text-lapis hover:underline">
+                human verification
+              </Link>{' '}
+              after verifying.
+            </p>
           </div>
-          <Button asChild className="min-h-11 shrink-0 gap-2">
-            <Link href={`/projects/${project.id}/verify`}>
-              {hasCopiedSnippet ? 'Test in your product' : 'Continue to product test'}
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <SendTestFeedbackButton projectId={project.id} variant="outline" />
+            <Button asChild className="min-h-10 shrink-0 gap-2">
+              <Link href={`/projects/${project.id}/verify`}>
+                {hasCopiedSnippet ? 'Test in your product' : 'Continue to product test'}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
         </div>
       </SectionPanel>
 
@@ -478,8 +492,14 @@ export function FeedbacksWidgetScript() {
         </summary>
         <div className="grid gap-5 border-t bg-surface-inset/60 p-5 sm:grid-cols-2">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground">Project key</p>
+            <p className="text-xs font-medium text-muted-foreground">Publishable project key (browser-safe)</p>
             <p className="mt-1 break-all font-mono text-xs text-foreground">{projectKey}</p>
+            <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+              Safe in browser HTML and mobile binaries. It can submit feedback but cannot read your inbox. For private server or MCP access, create a scoped <code className="font-mono text-[11px]">fb_live_</code> key in{' '}
+              <Link href={`/projects/${encodeURIComponent(project.id)}/api`} className="font-medium text-lapis hover:underline">
+                Remote MCP &amp; API
+              </Link>.
+            </p>
           </div>
           <div>
             <p className="text-xs font-medium text-muted-foreground">Current form</p>

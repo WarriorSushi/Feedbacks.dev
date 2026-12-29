@@ -76,14 +76,14 @@ const MOAT_CARDS = [
   {
     code: '01',
     eyebrow: 'Remote MCP Hub',
-    title: 'Streamable HTTP MCP with scoped multi-keys',
+    title: '28 Streamable HTTP MCP tools with scoped multi-keys',
     body: 'Issue least-privilege keys for Support Chatbots (check known issues & upvote duplicates), Claude Code/Cursor (pull bug telemetry & fix specs), and Analytics Bots with a live browser playground.',
   },
   {
     code: '02',
     eyebrow: 'Flight-Recorder Widget',
     title: 'Console errors, failed APIs & MRR in <20KB gzip',
-    body: 'Every bug report arrives with recent console errors, failed HTTP status codes, click breadcrumbs, viewport screenshot, and customer plan/MRR via Feedbacks.identify().',
+    body: 'Includes 12 Form Studio templates and lightweight Mobile SDKs (React Native, Flutter, SwiftUI, Jetpack Compose). Every report attaches console errors, failed HTTP calls, breadcrumbs, and customer MRR.',
   },
   {
     code: '03',
@@ -323,7 +323,7 @@ export default function LandingPage() {
                   </ul>
                   <Link
                     href={authHref}
-                    className="mt-auto inline-flex h-11 w-full items-center justify-center gap-2 border-[1.2px] border-border bg-background font-mono text-xs font-bold uppercase tracking-[0.08em] text-foreground transition-colors hover:bg-flamingo hover:text-ink mt-8"
+                    className="mt-8 inline-flex h-11 w-full items-center justify-center gap-2 border-[1.2px] border-border bg-background font-mono text-xs font-bold uppercase tracking-[0.08em] text-foreground transition-colors hover:bg-flamingo hover:text-ink"
                   >
                     Start free
                     <ArrowRight className="h-4 w-4" />

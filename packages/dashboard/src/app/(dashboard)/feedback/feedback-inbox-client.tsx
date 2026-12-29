@@ -40,8 +40,10 @@ import {
   Trash2,
   SlidersHorizontal,
   ArrowUpDown,
+  Keyboard,
   RefreshCw,
 } from 'lucide-react'
+import { dispatchOpenShortcutsModal } from '@/lib/console-context-bridge'
 import {
   FeedbackFilterPill,
   FeedbackInboxEmptyState,
@@ -865,9 +867,21 @@ export function FeedbackInboxClient({
                     : `Select all on this page`}
                 </span>
               </div>
-              <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline">
-                Click row to inspect · [j/k] move · [c] fix spec · [s] ship
-              </span>
+              <div className="hidden items-center gap-2 sm:flex">
+                <span className="font-mono text-[10px] text-muted-foreground">
+                  Click row to inspect · [j/k] move · [c] fix spec · [s] ship
+                </span>
+                <button
+                  type="button"
+                  onClick={dispatchOpenShortcutsModal}
+                  aria-label="Open keyboard shortcuts"
+                  title="Keyboard shortcuts (?)"
+                  className="inline-flex h-6 items-center gap-1 border border-border bg-background px-1.5 font-mono text-[10px] font-medium text-muted-foreground transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-lapis"
+                >
+                  <Keyboard className="h-3 w-3" />
+                  ?
+                </button>
+              </div>
             </div>
 
             {feedbacks.map((fb, index) => (

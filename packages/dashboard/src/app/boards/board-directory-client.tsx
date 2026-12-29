@@ -263,7 +263,7 @@ export function BoardDirectoryClient({
           <Link
             key={entry.slug}
             href={`/p/${entry.slug}`}
-            className="group min-w-0 border-[1.2px] border-border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:bg-surface-selected/35 sm:p-5"
+            className="group min-w-0 cursor-pointer border-[1.2px] border-border bg-card p-4 shadow-[var(--shadow-card)] transition-all hover:border-lapis/60 hover:bg-lapis-soft/20 active:scale-[0.99] sm:p-5"
           >
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0 flex items-start gap-3">
@@ -316,9 +316,9 @@ export function BoardDirectoryClient({
                   <span className="font-semibold text-foreground">{entry.publicReplyCount}</span> replies
                 </span>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground transition-transform group-hover:translate-x-0.5">
+              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground transition-colors group-hover:text-lapis">
                 Open board
-                <ArrowUpRight className="h-4 w-4" />
+                <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
               </span>
             </div>
           </Link>

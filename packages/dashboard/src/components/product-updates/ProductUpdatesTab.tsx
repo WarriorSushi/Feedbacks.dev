@@ -4,15 +4,25 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowRight,
   CalendarClock,
-  Eye,
   ImagePlus,
   Loader2,
+  Monitor,
+  Moon,
   Plus,
   RefreshCw,
   Settings2,
+  Smartphone,
+  Sparkles,
+  Sun,
   Trash2,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase-browser";
+import {
+  consumePendingChangelogDraft,
+  setPendingChangelogDraft,
+} from "@/lib/console-context-bridge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -93,6 +103,7 @@ export function ProductUpdatesTab({
   const [refreshing, setRefreshing] = React.useState(false);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
+  const [draftingFromShipped, setDraftingFromShipped] = React.useState(false);
   const [pendingListActions, setPendingListActions] = React.useState<
     Record<string, "archive" | "restore" | "delete" | "visibility">
   >({});
@@ -226,6 +237,74 @@ export function ProductUpdatesTab({
       edit(update);
     }
   }, [updateId, updates, view]);
+
+  React.useEffect(() => {
+    if (view !== "composer" || updateId || selectedId) return;
+    const pending = consumePendingChangelogDraft();
+    if (!pending) return;
+    setForm((current) => ({
+      ...current,
+      versionLabel: pending.versionLabel || current.versionLabel,
+      title: pending.title,
+      summary: pending.summary,
+      highlights: pending.highlights.join("\n"),
+    }));
+    toast({
+      title: "Draft pre-filled from shipped feedback",
+      description: "Review and save when ready.",
+    });
+  }, [selectedId, updateId, view]);
+
+  async function draftFromShippedFeedback(openNewRoute: boolean) {
+    setDraftingFromShipped(true);
+    try {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from("feedback")
+        .select("id, message, type")
+        .eq("project_id", projectId)
+        .eq("status", "closed")
+        .order("updated_at", { ascending: false })
+        .limit(5);
+      const rows = (data as Array<{ id: string; message: string; type: string | null }> | null) || [];
+      const highlights = rows.length > 0
+        ? rows.map((row) => {
+            const firstLine = row.message.split("\n")[0].trim();
+            return firstLine.length > 100 ? `${firstLine.slice(0, 97)}...` : firstLine;
+          })
+        : ["Improved reliability and addressed recent user feedback"];
+      const draft = {
+        title: rows.length > 0 ? `Shipped ${rows.length} ${rows.length === 1 ? "fix" : "improvements"} from feedback` : "What's new this week",
+        summary: rows.length > 0
+          ? "Thanks for sending feedback! We resolved the latest items you flagged and rolled out these improvements."
+          : "A quick summary of the latest fixes and improvements now live.",
+        highlights,
+      };
+      if (openNewRoute) {
+        setPendingChangelogDraft(draft);
+        router.push(`/projects/${projectId}/release-notes/new`);
+      } else {
+        setForm((current) => ({
+          ...current,
+          title: draft.title,
+          summary: draft.summary,
+          highlights: draft.highlights.join("\n"),
+        }));
+        toast({
+          title: rows.length > 0 ? `Pre-filled from ${rows.length} shipped ${rows.length === 1 ? "item" : "items"}` : "Draft template loaded",
+          description: "Edit any wording before saving or publishing.",
+        });
+      }
+    } catch {
+      toast({
+        title: "Could not load shipped feedback",
+        description: "Check your connection and try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setDraftingFromShipped(false);
+    }
+  }
 
   const updateForm = (
     key: Exclude<keyof FormValues, "ctas">,
@@ -925,6 +1004,8 @@ export function ProductUpdatesTab({
         <ProductUpdatesOverview
           updates={updates}
           onNew={() => router.push(`/projects/${projectId}/release-notes/new`)}
+          onDraftFromShipped={() => void draftFromShippedFeedback(true)}
+          draftingFromShipped={draftingFromShipped}
           onEdit={(id) =>
             router.push(`/projects/${projectId}/release-notes/${id}`)
           }
@@ -1030,6 +1111,20 @@ export function ProductUpdatesTab({
               Return to updates for users
             </Button>
           </div>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-border bg-surface-raised/60 px-4 py-3 text-xs">
+            <span className="text-muted-foreground">
+              What&apos;s next? Confirm your widget is live or review remaining feedback in your inbox.
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="gap-1.5 text-lapis hover:bg-lapis-soft hover:text-lapis"
+              onClick={() => router.push(`/feedback?projectId=${encodeURIComponent(projectId)}`)}
+            >
+              Open Inbox
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
         {privateTestOpen && (
           <ProductUpdatePrivateTestDialog
@@ -1088,6 +1183,25 @@ export function ProductUpdatesTab({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {!selected ? (
+            <Button
+              variant="outline"
+              disabled={draftingFromShipped || saving}
+              onClick={() => void draftFromShippedFeedback(false)}
+            >
+              {draftingFromShipped ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="mr-2 h-4 w-4 text-lapis" />
+              )}
+              Draft from shipped
+            </Button>
+          ) : null}
+          {selected && hasUnsavedEditorChanges() ? (
+            <span className="inline-flex h-10 items-center border border-amber-500/40 bg-amber-500/10 px-2.5 font-mono text-[11px] font-medium text-amber-700 dark:text-amber-300">
+              Unsaved changes
+            </span>
+          ) : null}
           {selected ? (
             <div className="flex min-h-10 items-center rounded-md border bg-background px-3">
               <ProductUpdateVisibilityToggle
@@ -1551,69 +1665,95 @@ export function ProductUpdatesTab({
           </section>
         </div>
 
-        <aside className="space-y-6 xl:sticky xl:top-6 xl:self-start">
-          <section className="rounded-lg border bg-card p-5 shadow-[var(--shadow-card)]">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold">Preview</h3>
-              <div className="flex gap-1">
-                <Button
-                  size="sm"
-                  variant={previewMobile ? "outline" : "secondary"}
+        <aside className="space-y-6 xl:sticky xl:top-14 xl:self-start">
+          <section className="overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-raised/60 px-4 py-2.5">
+              <div className="flex items-center gap-1" role="group" aria-label="Preview viewport">
+                <button
+                  type="button"
+                  aria-pressed={!previewMobile}
                   onClick={() => setPreviewMobile(false)}
+                  className={`inline-flex items-center gap-1 px-2 py-1 font-mono text-[10.5px] font-medium transition-colors ${
+                    !previewMobile
+                      ? "border border-border bg-card text-foreground"
+                      : "border border-transparent text-muted-foreground hover:text-foreground"
+                  }`}
                 >
+                  <Monitor className="h-3 w-3" />
                   Desktop
-                </Button>
-                <Button
-                  size="sm"
-                  variant={previewMobile ? "secondary" : "outline"}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={previewMobile}
                   onClick={() => setPreviewMobile(true)}
+                  className={`inline-flex items-center gap-1 px-2 py-1 font-mono text-[10.5px] font-medium transition-colors ${
+                    previewMobile
+                      ? "border border-border bg-card text-foreground"
+                      : "border border-transparent text-muted-foreground hover:text-foreground"
+                  }`}
                 >
+                  <Smartphone className="h-3 w-3" />
                   Mobile
-                </Button>
+                </button>
+              </div>
+              <div className="flex items-center gap-1" role="group" aria-label="Preview theme">
+                <button
+                  type="button"
+                  aria-pressed={!previewDark}
+                  onClick={() => setPreviewDark(false)}
+                  className={`inline-flex h-7 w-7 items-center justify-center transition-colors ${
+                    !previewDark
+                      ? "border border-border bg-card text-foreground"
+                      : "border border-transparent text-muted-foreground hover:text-foreground"
+                  }`}
+                  aria-label="Light preview"
+                >
+                  <Sun className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={previewDark}
+                  onClick={() => setPreviewDark(true)}
+                  className={`inline-flex h-7 w-7 items-center justify-center transition-colors ${
+                    previewDark
+                      ? "border border-border bg-card text-foreground"
+                      : "border border-transparent text-muted-foreground hover:text-foreground"
+                  }`}
+                  aria-label="Dark preview"
+                >
+                  <Moon className="h-3.5 w-3.5" />
+                </button>
               </div>
             </div>
-            <div className="mt-3 flex items-center justify-between">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span>
-                  {settings?.theme === "auto"
-                    ? "Auto theme"
-                    : `${settings?.theme || "Auto"} theme`}
-                </span>
-                {pendingImagePreviewUrl ? (
+            <div className="p-4">
+              {pendingImagePreviewUrl ? (
+                <div className="mb-3">
                   <span
-                    className="rounded-sm border border-primary/40 bg-primary/10 px-2 py-1 font-medium text-foreground"
+                    className="inline-block border border-primary/40 bg-primary/10 px-2 py-1 text-xs font-medium text-foreground"
                     role="status"
                   >
                     Previewing unsaved crop
                   </span>
-                ) : null}
-              </div>
+                </div>
+              ) : null}
+              <ProductUpdatePreview
+                form={
+                  pendingImagePreviewUrl
+                    ? { ...form, imageUrl: pendingImagePreviewUrl }
+                    : form
+                }
+                dark={previewDark}
+                mobile={previewMobile}
+                accent={settings?.accentColor || "#6366f1"}
+              />
               <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setPreviewDark((value) => !value)}
+                className="mt-3 w-full"
+                variant="outline"
+                onClick={openPrivateTest}
               >
-                <Eye className="mr-1 h-3.5 w-3.5" />
-                {previewDark ? "Light" : "Dark"}
+                Open private test
               </Button>
             </div>
-            <ProductUpdatePreview
-              form={
-                pendingImagePreviewUrl
-                  ? { ...form, imageUrl: pendingImagePreviewUrl }
-                  : form
-              }
-              dark={previewDark}
-              mobile={previewMobile}
-              accent={settings?.accentColor || "#6366f1"}
-            />
-            <Button
-              className="mt-3 w-full"
-              variant="outline"
-              onClick={openPrivateTest}
-            >
-              Open private test
-            </Button>
           </section>
           {selected && (
             <section className="rounded-lg border bg-card p-5 shadow-[var(--shadow-card)]">

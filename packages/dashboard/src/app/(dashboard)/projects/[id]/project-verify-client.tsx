@@ -27,6 +27,7 @@ import {
 import { WidgetPreviewSurface } from './widget-preview-surface'
 import { SetupProgress } from './project-flow-nav'
 import { PageHeader } from '@/components/ui/workspace-shell'
+import { SendTestFeedbackButton } from '@/components/send-test-feedback-button'
 
 interface ProjectVerifyClientProps {
   appOrigin: string
@@ -375,6 +376,11 @@ export function ProjectVerifyClient({
                 {checkingFeedback ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
                 Check inbox now
               </Button>
+              <SendTestFeedbackButton
+                projectId={projectId}
+                variant="outline"
+                onCreated={(created) => markProductVerification({ id: created.id, url: null })}
+              />
             </div>
             {!projectUrl ? (
               <p className="mt-3 text-xs leading-5 text-muted-foreground">

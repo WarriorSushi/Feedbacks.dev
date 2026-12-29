@@ -31,10 +31,10 @@ function UpvoteButton({
       disabled={loading}
       aria-pressed={voted}
       className={cn(
-        'flex w-14 shrink-0 flex-col items-center justify-center border border-border px-2 py-2.5 text-sm transition-colors sm:w-[60px]',
+        'flex w-14 shrink-0 cursor-pointer flex-col items-center justify-center border border-border px-2 py-2.5 text-sm transition-all active:scale-[0.96] sm:w-[60px]',
         voted
           ? 'bg-flamingo text-ink shadow-[2px_2px_0_#1E1E1E]'
-          : 'bg-background text-foreground hover:bg-surface-selected',
+          : 'bg-background text-foreground hover:border-lapis/60 hover:bg-lapis-soft/45',
         loading && 'cursor-not-allowed opacity-60',
       )}
     >

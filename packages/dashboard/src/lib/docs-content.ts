@@ -51,9 +51,11 @@ export const DOCS_PAGES: DocsPage[] = [
       { type: 'callout', tone: 'success', title: 'A successful first install has one proof', body: 'A known test message appears in the correct project inbox with its page URL and browser context.' },
       { type: 'heading', id: 'choose-path', title: 'Choose the path you need' },
       { type: 'table', columns: ['Goal', 'Start here'], rows: [
-        ['Add the in-product form', 'Quickstart, then Website installation'],
+        ['Add the in-product form (12 templates, <20KB gzip)', 'Quickstart, then Website installation'],
         ['Use React, Next.js, Vue, or WordPress', 'Framework installation'],
-        ['Send feedback from a backend or agent', 'REST API or MCP server'],
+        ['Add native iOS, Android, React Native, or Flutter', 'Mobile apps (iOS & Android)'],
+        ['Connect AI agents & chatbots (28 MCP tools)', 'Hosted Remote MCP (28 tools)'],
+        ['Send feedback from a backend or script', 'REST API'],
         ['Publish requests and collect votes', 'Public boards'],
         ['Notify another system', 'Webhooks and routing'],
         ['Diagnose an install', 'Verification and troubleshooting'],

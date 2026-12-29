@@ -160,6 +160,7 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
   const [saving, setSaving] = React.useState(false)
   const [saveError, setSaveError] = React.useState('')
   const [testingKey, setTestingKey] = React.useState<string | null>(null)
+  const [lastTestResult, setLastTestResult] = React.useState<Record<string, { ok: boolean; message: string; at: string }>>({})
   const [resendingId, setResendingId] = React.useState<string | null>(null)
   const [activeChannelKind, setActiveChannelKind] = React.useState<WebhookKind | null>(null)
   const [featureLocked, setFeatureLocked] = React.useState(initialBillingSummary?.entitlements.webhooks === false)
@@ -371,12 +372,21 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
       }
 
       setFeatureLocked(false)
+      setLastTestResult((prev) => ({
+        ...prev,
+        [key]: { ok: true, message: 'Test webhook delivered. Check the delivery log below for status details.', at: new Date().toLocaleTimeString() },
+      }))
       toast({ title: 'Test sent', description: 'Check the delivery log below for the result.' })
       await loadOperations()
     } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to send test webhook'
+      setLastTestResult((prev) => ({
+        ...prev,
+        [key]: { ok: false, message: errorMessage, at: new Date().toLocaleTimeString() },
+      }))
       toast({
         title: 'Test failed',
-        description: error instanceof Error ? error.message : 'Failed to send test webhook',
+        description: errorMessage,
         variant: 'destructive',
       })
     } finally {
@@ -477,11 +487,11 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
             const hasAttention = sectionStates.some((s) => s?.health === 'attention')
             const hasHealthy = sectionStates.some((s) => s?.health === 'healthy')
             const healthBadge = hasFailing
-              ? { label: 'Failing', variant: 'destructive' as const }
+              ? { label: 'Failing', dot: 'bg-destructive', tone: 'border-destructive/40 bg-destructive/10 text-destructive' }
               : hasAttention
-                ? { label: 'Needs attention', variant: 'destructive' as const }
+                ? { label: 'Needs attention', dot: 'bg-amber-500', tone: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300' }
                 : hasHealthy
-                  ? { label: 'Healthy', variant: 'secondary' as const }
+                  ? { label: 'Healthy', dot: 'bg-live', tone: 'border-live/40 bg-live/10 text-live' }
                   : null
 
             return (
@@ -489,31 +499,33 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
                 key={section.kind}
                 data-webhook-kind={section.kind}
                 data-tour="integration-endpoint"
-                className="flex flex-col justify-between gap-4 border border-border bg-card p-5 transition-colors hover:border-foreground/30"
+                className="group flex flex-col justify-between gap-4 border border-border bg-card p-5 transition-colors hover:border-lapis/55"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-surface-raised">
-                        <Icon className="h-4 w-4 text-primary" />
+                        <Icon className="h-4 w-4 text-lapis" />
                       </span>
                       <div>
                         <h3 className="text-sm font-semibold text-foreground">{section.title}</h3>
                         <p className="font-mono text-[11px] text-muted-foreground">
                           {endpoints.length > 0
                             ? `${enabledCount}/${endpoints.length} active`
-                            : 'Not connected'}
+                            : 'Not configured'}
                         </p>
                       </div>
                     </div>
                     {healthBadge ? (
-                      <Badge variant={healthBadge.variant} className="text-[11px]">
+                      <span className={`inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${healthBadge.tone}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${healthBadge.dot}`} />
                         {healthBadge.label}
-                      </Badge>
+                      </span>
                     ) : (
-                      <Badge variant="outline" className="text-[11px]">
-                        {endpoints.length > 0 ? 'Configured' : 'Available'}
-                      </Badge>
+                      <span className="inline-flex items-center gap-1.5 border border-border bg-surface-raised px-2 py-0.5 font-mono text-[10px] font-medium uppercase text-muted-foreground">
+                        <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50" />
+                        {endpoints.length > 0 ? 'Configured' : 'Not configured'}
+                      </span>
                     )}
                   </div>
                   <p className="text-xs leading-relaxed text-muted-foreground">{section.description}</p>
@@ -528,7 +540,7 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
                   >
                     <Settings2 className="h-3.5 w-3.5" />
                     {endpoints.length > 0 ? 'Configure' : 'Set up'}
-                    <ChevronRight className="h-3.5 w-3.5 opacity-70" />
+                    <ChevronRight className="h-3.5 w-3.5 opacity-70 transition-transform group-hover:translate-x-0.5" />
                   </Button>
                   <Button
                     variant="ghost"
@@ -545,6 +557,15 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
                     Add endpoint
                   </Button>
                 </div>
+                {endpointLimitReached && endpoints.length === 0 ? (
+                  <p className="font-mono text-[10.5px] text-muted-foreground">
+                    Free plan limit (1 active endpoint).{' '}
+                    <Link href="/billing" className="font-semibold text-lapis hover:underline">
+                      Upgrade to Pro
+                    </Link>{' '}
+                    for unlimited routing.
+                  </p>
+                ) : null}
               </div>
             )
           })}
@@ -775,6 +796,24 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
                           endpoint={endpoint}
                           onChange={(nextEndpoint) => updateEndpoint(activeSection.kind, index, nextEndpoint)}
                         />
+
+                        {(() => {
+                          const testFeedback = lastTestResult[endpointKey(activeSection.kind, endpoint)]
+                          if (!testFeedback) return null
+                          return (
+                            <div
+                              role={testFeedback.ok ? 'status' : 'alert'}
+                              className={`border px-3 py-2 text-xs ${
+                                testFeedback.ok
+                                  ? 'border-live/40 bg-live/10 text-foreground'
+                                  : 'border-destructive/40 bg-destructive/10 text-destructive'
+                              }`}
+                            >
+                              <span className="font-mono text-[10px] font-semibold uppercase">{testFeedback.ok ? 'Test OK' : 'Test Failed'} · {testFeedback.at}</span>
+                              <p className="mt-0.5 leading-5">{testFeedback.message}</p>
+                            </div>
+                          )
+                        })()}
 
                         <div className="flex flex-wrap gap-2">
                           <Button

@@ -3,14 +3,17 @@
 import * as React from "react";
 import {
   Archive,
+  ChevronRight,
   Pencil,
   Plus,
   RotateCcw,
   Settings2,
+  Sparkles,
   Trash2,
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/workspace-shell";
 import {
   productUpdateStateLabel,
@@ -21,6 +24,8 @@ import { ProductUpdateVisibilityToggle } from "./ProductUpdateVisibilityToggle";
 export function ProductUpdatesOverview({
   updates,
   onNew,
+  onDraftFromShipped,
+  draftingFromShipped = false,
   onEdit,
   onSettings,
   onAction,
@@ -30,6 +35,8 @@ export function ProductUpdatesOverview({
 }: {
   updates: ProductUpdate[];
   onNew: () => void;
+  onDraftFromShipped?: () => void;
+  draftingFromShipped?: boolean;
   onEdit: (id: string) => void;
   onSettings: () => void;
   onAction: (
@@ -44,37 +51,53 @@ export function ProductUpdatesOverview({
 
   if (!updates.length) {
     return (
-      <div className="mx-auto max-w-3xl space-y-5">
-        <div className="flex justify-end">
-          <Button variant="outline" onClick={onSettings}>
-            <Settings2 className="mr-2 h-4 w-4" />
-            Display settings
-          </Button>
-        </div>
-        <section className="rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
-          <p className="text-xs font-semibold text-primary">
-            Updates for your users
+      <div className="space-y-5">
+        <PageHeader
+          eyebrow="Changelog"
+          title="Updates for your users"
+          description="Publish concise “What’s new” announcements directly inside your product through the existing shared embed."
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={onSettings}>
+                <Settings2 className="mr-2 h-4 w-4" />
+                Display settings
+              </Button>
+              {onDraftFromShipped ? (
+                <Button variant="outline" disabled={draftingFromShipped} onClick={onDraftFromShipped}>
+                  {draftingFromShipped ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4 text-lapis" />}
+                  Draft from shipped
+                </Button>
+              ) : null}
+              <Button onClick={onNew}>
+                <Plus className="mr-2 h-4 w-4" />
+                Create first release note
+              </Button>
+            </div>
+          }
+        />
+        <section className="border border-border bg-card p-6 shadow-[var(--shadow-card)] sm:p-8">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-lapis">
+            Zero extra scripts
           </p>
-          <h2 className="mt-2 text-2xl font-semibold tracking-[-0.035em]">
+          <h2 className="mt-2 font-display text-xl font-medium tracking-[-0.02em] text-foreground">
             Tell users what just improved
           </h2>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Publish a “What’s new” popup inside your product. Your shared embed
-            is already connected, so publishing here requires no code change.
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+            Start with a title and short summary, or auto-draft straight from your recently closed feedback items.
+            Publishing here updates your installed widget remotely with no snippet changes.
           </p>
-        </section>
-        <section className="rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
-          <h3 className="text-lg font-semibold">
-            Create the first release note
-          </h3>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Start with a title and summary. Add an image or delivery rules only
-            if they help.
-          </p>
-          <Button className="mt-5" onClick={onNew}>
-            <Plus className="mr-2 h-4 w-4" />
-            Create first release note
-          </Button>
+          <div className="mt-6 flex flex-wrap items-center gap-2.5">
+            <Button onClick={onNew}>
+              <Plus className="mr-2 h-4 w-4" />
+              Create first release note
+            </Button>
+            {onDraftFromShipped ? (
+              <Button variant="outline" disabled={draftingFromShipped} onClick={onDraftFromShipped}>
+                {draftingFromShipped ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4 text-lapis" />}
+                Draft from shipped feedback
+              </Button>
+            ) : null}
+          </div>
         </section>
       </div>
     );
@@ -83,7 +106,7 @@ export function ProductUpdatesOverview({
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Inside your product"
+        eyebrow="Changelog"
         title="Updates for your users"
         description="Publish concise “What’s new” messages through the connected embed."
         meta={refreshing ? (
@@ -93,11 +116,17 @@ export function ProductUpdatesOverview({
           </span>
         ) : null}
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={onSettings}>
               <Settings2 className="mr-2 h-4 w-4" />
               Display settings
             </Button>
+            {onDraftFromShipped ? (
+              <Button variant="outline" disabled={draftingFromShipped} onClick={onDraftFromShipped}>
+                {draftingFromShipped ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4 text-lapis" />}
+                Draft from shipped
+              </Button>
+            ) : null}
             <Button onClick={onNew}>
               <Plus className="mr-2 h-4 w-4" />
               New release note
@@ -105,41 +134,51 @@ export function ProductUpdatesOverview({
           </div>
         }
       />
-      <div className="divide-y overflow-hidden rounded-lg border bg-card shadow-[var(--shadow-card)]">
+      <div className="divide-y divide-border overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
         {updates.map((update) => {
           const pending = pendingActions[update.id] || null;
           const rowBusy = Boolean(pending);
+          const stateLabel = productUpdateStateLabel(update);
           return (
           <div
             key={update.id}
             aria-busy={rowBusy}
             data-pending-action={pending || undefined}
-            className="flex min-h-20 items-center gap-2 p-2 transition-[opacity,transform,background-color] duration-200 [transition-timing-function:var(--ease-out-quint)] data-[pending-action=delete]:scale-[0.995] data-[pending-action=delete]:bg-muted/25 data-[pending-action=delete]:opacity-55 sm:p-3"
+            className="flex min-h-20 flex-col gap-2 p-2 transition-[opacity,transform,background-color] duration-200 [transition-timing-function:var(--ease-out-quint)] data-[pending-action=delete]:scale-[0.995] data-[pending-action=delete]:bg-muted/25 data-[pending-action=delete]:opacity-55 sm:flex-row sm:items-center sm:p-3"
           >
             <button
-              className="min-w-0 flex-1 rounded-md p-2 text-left hover:bg-muted/40"
+              type="button"
+              className="group flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 px-2.5 py-2 text-left transition-colors hover:bg-lapis-soft/45"
               onClick={() => onEdit(update.id)}
             >
-              <span className="flex items-center gap-2">
-                <span className="truncate font-medium">
-                  {update.version_label ? `${update.version_label} · ` : ""}
-                  {update.title}
+              <div className="min-w-0">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-lapis">
+                    {update.version_label ? `${update.version_label} · ` : ""}
+                    {update.title}
+                  </span>
+                  <Badge
+                    variant={update.status === "published" && update.is_enabled ? "secondary" : "outline"}
+                    className="font-mono text-[10px] uppercase"
+                  >
+                    {stateLabel}
+                  </Badge>
+                  <Pencil className="h-3 w-3 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-lapis" />
                 </span>
-                <Pencil className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              </span>
-              <span className="mt-1 block text-xs text-muted-foreground">
-                {productUpdateStateLabel(update)} ·{" "}
-                {update.published_at
-                  ? new Date(update.published_at).toLocaleDateString()
-                  : "Not published"}{" "}
-                · {update.metrics.impressions} views ·{" "}
-                {update.metrics.ctaClicks} CTA clicks ·{" "}
-                {update.metrics.dismissals} dismissals
-              </span>
+                <span className="mt-1 block font-mono text-[11px] text-muted-foreground">
+                  {update.published_at
+                    ? new Date(update.published_at).toLocaleDateString()
+                    : "Not published"}{" "}
+                  · {update.metrics.impressions} views ·{" "}
+                  {update.metrics.ctaClicks} CTA clicks ·{" "}
+                  {update.metrics.dismissals} dismissals
+                </span>
+              </div>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/45 transition-transform group-hover:translate-x-0.5 group-hover:text-lapis" />
             </button>
-            <div className="flex shrink-0 flex-wrap justify-end gap-1">
+            <div className="flex shrink-0 flex-wrap justify-end gap-1 px-2 sm:px-0">
               {confirmDeleteId === update.id ? (
-                <div className="flex items-center gap-1 rounded-md border border-destructive/30 bg-destructive/5 p-1" role="alert">
+                <div className="flex items-center gap-1 border border-destructive/40 bg-destructive/5 p-1" role="alert">
                   <span className="px-1 text-xs font-medium text-destructive">Delete?</span>
                   <Button
                     size="sm"
@@ -193,6 +232,7 @@ export function ProductUpdatesOverview({
                 disabled={rowBusy}
                 aria-label={`Delete ${update.title}`}
                 onClick={() => setConfirmDeleteId(update.id)}
+                className="text-muted-foreground hover:text-destructive"
               >
                 <Trash2 className="h-4 w-4" />
               </Button>

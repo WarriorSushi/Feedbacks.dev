@@ -32,7 +32,8 @@ import {
   extractMobileContext,
   formatMrr,
 } from '@/lib/signals-engine'
-import { publishConsoleTriageSelection } from '@/lib/console-context-bridge'
+import { useRouter } from 'next/navigation'
+import { publishConsoleTriageSelection, setPendingChangelogDraft } from '@/lib/console-context-bridge'
 import { formatRelativeTime } from '@/lib/utils'
 import type { Feedback, FeedbackSignal } from '@/lib/types'
 
@@ -70,6 +71,7 @@ function CategoryIcon({ category }: { category: FeedbackSignal['category'] }) {
 }
 
 export function SignalsClient({ projectId, projectName }: { projectId: string; projectName: string }) {
+  const router = useRouter()
   const [signals, setSignals] = React.useState<EnrichedSignal[]>([])
   const [metrics, setMetrics] = React.useState<SignalMetrics>({
     totalSignals: 0,
@@ -159,12 +161,25 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to ship signal')
       await loadSignals()
-      toast({
-        title: 'Loop closed - marked Shipped',
-        description: data.drafted_release_note_id
-          ? 'Linked feedback closed, public reply posted, and a What’s New release note draft was created.'
-          : 'Linked feedback items have been marked closed.',
-      })
+      if (data.drafted_release_note_id) {
+        toast({
+          title: 'Loop closed - marked Shipped',
+          description: 'Opening the drafted release note so you can review & publish it.',
+        })
+        router.push(`/projects/${encodeURIComponent(projectId)}/release-notes/${encodeURIComponent(String(data.drafted_release_note_id))}`)
+      } else {
+        setPendingChangelogDraft({
+          title: `Shipped: ${signal.title.slice(0, 80)}`,
+          summary: signal.summary || `Resolved "${signal.title}" reported by ${signal.feedback_count} ${signal.feedback_count === 1 ? 'user' : 'users'}.`,
+          highlights: [signal.title.slice(0, 110)],
+          sourceFeedbackIds: signal.linked_items.map((f) => f.id),
+        })
+        toast({
+          title: 'Loop closed - marked Shipped',
+          description: 'Linked feedback closed. Opening a pre-filled changelog draft.',
+        })
+        router.push(`/projects/${encodeURIComponent(projectId)}/release-notes/new`)
+      }
     } catch (err) {
       toast({
         title: 'Could not mark shipped',
@@ -406,7 +421,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                     setSelectedSignalId(signal.id)
                   }
                 }}
-                className={`cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${isInspected ? 'bg-lapis-soft/45' : 'hover:bg-muted/20'}`}
+                className={`group cursor-pointer border-l-[3px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-lapis-soft/60 ${isInspected ? 'border-l-lapis bg-lapis-soft/45' : 'border-l-transparent hover:border-l-lapis/40 hover:bg-lapis-soft/20'}`}
               >
                 <div className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
                   <div className="flex min-w-0 items-start gap-3">
@@ -476,7 +491,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                       className="h-8 gap-1 text-xs text-lapis hover:bg-lapis-soft hover:text-lapis"
                     >
                       Inspect
-                      <ChevronRight className="h-3.5 w-3.5" />
+                      <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                     </Button>
                   </div>
                 </div>

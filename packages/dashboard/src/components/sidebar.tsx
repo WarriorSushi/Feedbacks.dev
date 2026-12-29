@@ -9,15 +9,16 @@ import { Button } from '@/components/ui/button'
 import { BrandWordmark } from '@/components/brand-wordmark'
 import {
   House,
-  LayoutDashboard,
   ClipboardPenLine,
   Inbox,
   CreditCard,
   Settings,
+  SlidersHorizontal,
   LogOut,
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  ArrowUpRight,
   Menu,
   X,
   PanelLeftClose,
@@ -72,7 +73,7 @@ type NavGroup = {
 
 const primaryNavGroups: NavGroup[] = [
   {
-    label: 'Core',
+    label: 'Daily Triage',
     items: [
       { href: '/dashboard', label: 'Home', icon: House, exact: true, tourId: 'nav-dashboard' },
       { href: '/feedback', label: 'Inbox', icon: Inbox, tourId: 'nav-feedback' },
@@ -80,23 +81,30 @@ const primaryNavGroups: NavGroup[] = [
     ],
   },
   {
-    label: 'Collect & Ship',
+    label: 'Surfaces',
     items: [
-      { href: '/install', label: 'Install & SDKs', icon: Code2, tourId: 'nav-install', projectTab: 'install' },
-      { href: '/feedback-form', label: 'Form & templates', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form' },
-      { href: '/board', label: 'Public board', icon: Globe, tourId: 'nav-boards', projectTab: 'board' },
+      { href: '/feedback-form', label: 'Form Studio', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form' },
+      { href: '/board', label: 'Public Board', icon: Globe, tourId: 'nav-boards', projectTab: 'board' },
       { href: '/release-notes', label: 'Changelog', icon: Megaphone, tourId: 'nav-updates', projectTab: 'release-notes' },
     ],
   },
   {
-    label: 'Connect',
+    label: 'Developers',
     items: [
+      { href: '/install', label: 'Install & SDKs', icon: Code2, tourId: 'nav-install', projectTab: 'install' },
       { href: '/api', label: 'Remote MCP & API', icon: KeyRound, tourId: 'nav-api', projectTab: 'api' },
       { href: '/integrations', label: 'Integrations', icon: Webhook, tourId: 'nav-integrations', projectTab: 'integrations' },
-      { href: '/project-overview', label: 'Project settings', icon: LayoutDashboard, tourId: 'nav-project-overview', projectTab: 'settings' },
     ],
   },
 ]
+
+const projectSettingsNavItem: NavItem = {
+  href: '/project-overview',
+  label: 'Project Settings',
+  icon: SlidersHorizontal,
+  tourId: 'nav-project-overview',
+  projectTab: 'settings',
+}
 
 const accountMenuItems: NavItem[] = [
   { href: '/billing', label: 'Billing', icon: CreditCard, tourId: 'nav-billing' },
@@ -627,7 +635,9 @@ export function Sidebar({
                     : item.exact
                       ? pathname === item.href
                       : pathname === item.href || pathname.startsWith(item.href + '/')
-                  return (
+                  const isBoardRow = projectTab === 'board'
+                  const liveBoardSlug = isBoardRow && currentProject ? boardSlugs[currentProject.id] : undefined
+                  const rowContent = (
                     <Link
                       key={item.href}
                       href={scopedHref}
@@ -646,12 +656,12 @@ export function Sidebar({
                       onMouseEnter={() => { if (!item.external) router.prefetch(scopedHref) }}
                       onFocus={() => { if (!item.external) router.prefetch(scopedHref) }}
                       className={cn(
-                        'group relative flex min-h-9 items-center gap-2.5 rounded-[6px] py-1.5 text-[13.5px] md:min-h-8',
+                        'group relative flex min-h-9 flex-1 min-w-0 items-center gap-2.5 py-1.5 text-[13.5px] md:min-h-8',
                         'transition-colors duration-150',
                         collapsed ? 'justify-center px-2' : 'px-2.5',
                         isActive
                           ? 'bg-foreground/[0.08] font-medium text-foreground dark:bg-lapis-soft dark:text-lapis'
-                          : 'text-foreground/70 hover:bg-lapis-soft hover:text-lapis',
+                          : 'text-foreground/75 hover:bg-lapis-soft hover:text-lapis',
                         collapsed && groupIndex > 0 && group.items[0] === item && 'mt-2',
                       )}
                     >
@@ -678,32 +688,68 @@ export function Sidebar({
                       {!collapsed && item.external ? <ExternalLink className="ml-auto h-3 w-3 shrink-0 opacity-60" /> : null}
                     </Link>
                   )
+
+                  if (liveBoardSlug && !collapsed) {
+                    return (
+                      <div key={item.href} className="flex items-center gap-0.5">
+                        {rowContent}
+                        <a
+                          href={`/p/${liveBoardSlug}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`View live board (/p/${liveBoardSlug})`}
+                          title={`Open live board (/p/${liveBoardSlug})`}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-lapis-soft hover:text-lapis"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    )
+                  }
+                  return rowContent
                 }) : null}
               </div>
             )
           })}
-
-          {(() => {
-            const slug = currentProject ? boardSlugs[currentProject.id] : undefined
-            if (!slug || collapsed) return null
-            return (
-              <a
-                href={`/p/${slug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group ml-6 flex items-center gap-2 rounded-[6px] px-2.5 py-1 text-xs text-muted-foreground transition-colors duration-150 hover:bg-lapis-soft hover:text-lapis"
-              >
-                <span className="truncate">View live board</span>
-                <ExternalLink className="ml-auto h-3 w-3 opacity-60" />
-              </a>
-            )
-          })()}
         </div>
       </nav>
 
-      {/* Secondary Links + Active Early Adopter Banner */}
+      {/* Bottom-Anchored Project Settings + Secondary Links + Active Early Adopter Banner */}
       <div className="mt-auto shrink-0 border-t border-border/70 px-2 pb-1 pt-2">
         <div className="space-y-0.5">
+          {(() => {
+            const settingsHref = currentProject
+              ? getProjectRoute(currentProject.id, 'settings')
+              : `/project-required?feature=${encodeURIComponent(projectSettingsNavItem.label)}`
+            const settingsActive = getProjectRouteSection(pathname) === 'settings'
+            return (
+              <Link
+                href={settingsHref}
+                data-tour={projectSettingsNavItem.tourId}
+                data-active={settingsActive ? 'true' : undefined}
+                title={collapsed ? projectSettingsNavItem.label : undefined}
+                aria-label={collapsed ? projectSettingsNavItem.label : undefined}
+                aria-current={settingsActive ? 'page' : undefined}
+                onClick={() => beginNavigation(settingsHref)}
+                onMouseEnter={() => router.prefetch(settingsHref)}
+                onFocus={() => router.prefetch(settingsHref)}
+                className={cn(
+                  'group mb-1 flex min-h-9 items-center gap-2.5 border-b border-border/60 pb-2 pt-1.5 text-[13px] transition-colors duration-150 md:min-h-8',
+                  collapsed ? 'justify-center px-2' : 'px-2.5',
+                  settingsActive
+                    ? 'bg-foreground/[0.08] font-medium text-foreground dark:bg-lapis-soft dark:text-lapis'
+                    : 'text-foreground/75 hover:bg-lapis-soft hover:text-lapis',
+                )}
+              >
+                {pendingHref === settingsHref ? (
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-lapis" />
+                ) : (
+                  <projectSettingsNavItem.icon className={cn('h-4 w-4 shrink-0 transition-colors', settingsActive ? 'text-foreground dark:text-lapis' : 'text-muted-foreground group-hover:text-lapis')} />
+                )}
+                {!collapsed && <span className="truncate">{projectSettingsNavItem.label}</span>}
+              </Link>
+            )
+          })()}
           {earlyAdopterProgramme && programmeSummary && !['removed', 'completed'].includes(earlyAdopterProgramme.status) ? (
             <Link
               href="/early-adopter"
@@ -763,17 +809,30 @@ export function Sidebar({
           <Link
             href="/billing"
             onClick={() => beginNavigation('/billing')}
-            className="block border border-border bg-card px-3 py-2.5 transition-colors hover:border-lapis/40 hover:bg-surface-raised"
+            className="group block border border-border bg-card px-3 py-2.5 transition-all hover:border-lapis/60 hover:bg-surface-raised active:scale-[0.99]"
           >
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-              <span>{planUsage?.planLabel || (showProBrand ? 'Pro' : 'Free')} plan</span>
-              <span className="font-mono text-[10px] text-lapis">{showProBrand ? 'Active' : 'Upgrade'}</span>
+            <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <span className="font-medium">{planUsage?.planLabel || (showProBrand ? 'Pro' : 'Free')} plan</span>
+              {showProBrand ? (
+                <span className="inline-flex items-center gap-1 border border-live/40 bg-live/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-live">
+                  Active
+                  <ArrowUpRight className="h-2.5 w-2.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 border border-lapis bg-lapis px-2 py-0.5 font-mono text-[10px] font-semibold text-white transition-opacity group-hover:opacity-90">
+                  Upgrade
+                  <ArrowUpRight className="h-2.5 w-2.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </span>
+              )}
             </div>
-            <p className="mt-1 text-base font-medium tracking-[-0.02em] text-foreground tabular-nums">
-              {planUsage?.feedbackMonthlyLimit
-                ? `${planUsage.feedbackThisMonth} / ${planUsage.feedbackMonthlyLimit} mo`
-                : 'Unlimited'}
-            </p>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <p className="text-base font-medium tracking-[-0.02em] text-foreground tabular-nums">
+                {planUsage?.feedbackMonthlyLimit
+                  ? `${planUsage.feedbackThisMonth} / ${planUsage.feedbackMonthlyLimit} mo`
+                  : 'Unlimited'}
+              </p>
+              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-lapis" />
+            </div>
           </Link>
         )}
 
@@ -963,13 +1022,15 @@ export function Sidebar({
           <ThemeToggle className="h-8" />
           <Button
             variant="ghost"
-            size="icon"
-            className="h-8 w-8"
+            size="sm"
+            className="h-8 gap-1.5 border border-border bg-background px-2 font-mono text-[10px] font-semibold uppercase tracking-[0.04em] text-foreground hover:border-lapis/50 hover:bg-lapis-soft hover:text-lapis"
             onClick={() => window.dispatchEvent(new CustomEvent('feedbacks:toggle-context-rail'))}
-            aria-label="Toggle AI & Context panel"
-            title="AI & Context panel"
+            aria-label="Toggle AI Copilot"
+            title="AI Copilot"
           >
-            <PanelRight className="h-4 w-4" />
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-live" />
+            <PanelRight className="h-3.5 w-3.5" />
+            <span>AI</span>
           </Button>
         </div>
       </div>

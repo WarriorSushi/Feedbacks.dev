@@ -155,7 +155,7 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
   const testPayments = billingMode === 'test'
 
   return (
-    <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+    <div className="overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
       <section>
         <header className="border-b bg-surface-raised px-5 py-5 sm:px-6">
           <div className="flex flex-wrap items-center gap-2">

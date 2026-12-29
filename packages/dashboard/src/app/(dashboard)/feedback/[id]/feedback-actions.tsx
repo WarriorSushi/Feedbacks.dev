@@ -9,7 +9,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import type { FeedbackPriority, FeedbackStatus } from '@/lib/types'
 import { useRouter } from 'next/navigation'
-import { AlertCircle, Archive, CheckCircle2, Loader2, RotateCcw, Trash2, X } from 'lucide-react'
+import Link from 'next/link'
+import { AlertCircle, Archive, ArrowRight, CheckCircle2, Loader2, Megaphone, RotateCcw, Trash2, X } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { mutationVersionHeaders } from '@/lib/optimistic-concurrency'
 import { useFeedbackLiveActions, type FeedbackActivity } from './feedback-live-state'
@@ -355,6 +356,22 @@ export function FeedbackActions({
           </Button>
         )}
       </div>}
+
+      {status === 'closed' ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border border-live/35 bg-live/10 px-3 py-2.5 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+            <Megaphone className="h-3.5 w-3.5 text-live" />
+            Marked Shipped. Tell users what changed?
+          </span>
+          <Link
+            href={`/projects/${encodeURIComponent(projectId)}/release-notes/new`}
+            className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-lapis hover:underline"
+          >
+            Draft changelog note
+            <ArrowRight className="h-3 w-3" />
+          </Link>
+        </div>
+      ) : null}
 
       {/* Status changer */}
       <div className="grid gap-3 sm:grid-cols-2">

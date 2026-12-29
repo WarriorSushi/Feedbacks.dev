@@ -4,6 +4,8 @@ import { getCurrentUserBillingSummary, getHistoryCutoff } from '@/lib/billing'
 import { Button } from '@/components/ui/button'
 import Image from 'next/image'
 import { DashboardRefresher } from '@/components/dashboard-refresher'
+import { SetupActivationRail } from '@/components/setup-activation-rail'
+import { SendTestFeedbackButton } from '@/components/send-test-feedback-button'
 import { isFeedbackUnread } from '@/lib/feedback-read-state'
 import { cn, formatRelativeTime, truncate, getStatusColor } from '@/lib/utils'
 import type { Feedback } from '@/lib/types'
@@ -14,6 +16,7 @@ import {
   Star,
   ArrowRight,
   ArrowUpRight,
+  ChevronRight,
   Inbox,
   Bot,
   Code2,
@@ -125,13 +128,30 @@ export default async function DashboardPage({
     ownedProjects || [],
     requestedParams.project || cookieStore.get(CURRENT_PROJECT_COOKIE)?.value,
   )
-  const { data: embedInstallation } = selectedProject
-    ? await supabase
-        .from('project_embed_installations')
-        .select('last_seen_at')
-        .eq('project_id', selectedProject.id)
-        .maybeSingle()
-    : { data: null }
+  const [{ data: embedInstallation }, { count: boardEnabledCount }, { count: updatesEnabledCount }, { count: apiKeysCount }] = selectedProject
+    ? await Promise.all([
+        supabase
+          .from('project_embed_installations')
+          .select('last_seen_at')
+          .eq('project_id', selectedProject.id)
+          .maybeSingle(),
+        supabase
+          .from('public_board_settings')
+          .select('*', { count: 'exact', head: true })
+          .eq('project_id', selectedProject.id)
+          .eq('enabled', true),
+        supabase
+          .from('product_updates')
+          .select('*', { count: 'exact', head: true })
+          .eq('project_id', selectedProject.id)
+          .eq('status', 'published'),
+        supabase
+          .from('project_api_keys')
+          .select('*', { count: 'exact', head: true })
+          .eq('project_id', selectedProject.id)
+          .is('revoked_at', null),
+      ])
+    : [{ data: null }, { count: 0 }, { count: 0 }, { count: 0 }]
   const showingAllProjects = requestedParams.scope === 'all'
   const scopedProjectId = showingAllProjects ? undefined : selectedProject?.id
   const feedbackHref = showingAllProjects
@@ -424,13 +444,16 @@ export default async function DashboardPage({
               key={stat.id}
               href={stat.href}
               className={cn(
-                'block border-b border-border px-5 py-4 transition-colors hover:bg-lapis-soft/50 sm:px-6 lg:border-b-0 lg:border-r',
+                'group block border-b border-border px-5 py-4 transition-colors hover:bg-lapis-soft/55 sm:px-6 lg:border-b-0 lg:border-r',
                 idx % 2 === 0 && 'border-r',
                 idx === 2 && 'border-b-0',
                 stat.urgent && 'bg-flamingo/15',
               )}
             >
-              <p className="text-xs text-muted-foreground">{stat.label}</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground group-hover:text-lapis">{stat.label}</p>
+                <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/45 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-lapis" />
+              </div>
               <div className="mt-1.5 flex items-baseline justify-between gap-2">
                 <p className="text-2xl font-medium tracking-[-0.03em] text-foreground tabular-nums">
                   {stat.value}
@@ -441,11 +464,14 @@ export default async function DashboardPage({
           ))}
           <Link
             href="/signals"
-            className="block px-5 py-4 transition-colors hover:bg-lapis-soft/50 sm:px-6"
+            className="group block px-5 py-4 transition-colors hover:bg-lapis-soft/55 sm:px-6"
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">7-day volume</p>
-              <p className="whitespace-nowrap font-mono text-[11px] text-lapis">Signals</p>
+              <p className="text-xs text-muted-foreground group-hover:text-lapis">7-day volume</p>
+              <span className="inline-flex items-center gap-0.5 whitespace-nowrap font-mono text-[11px] text-lapis">
+                Signals
+                <ArrowUpRight className="h-3 w-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              </span>
             </div>
             <div className="mt-2.5 flex h-6 items-end gap-1" aria-label="7-day trend">
               {days7.map((day, i) => {
@@ -465,6 +491,18 @@ export default async function DashboardPage({
         </div>
       </section>
 
+      {/* Evolving Setup Activation Rail (auto-hides when complete or dismissed) */}
+      {primaryProject && !showingAllProjects ? (
+        <SetupActivationRail
+          projectId={primaryProject.id}
+          projectName={primaryProject.name}
+          embedConnected={Boolean(embedInstallation)}
+          hasFeedback={total > 0}
+          hasCustomizedForm={Boolean(primaryProject.settings?.widget_config?.templateId)}
+          hasConnectedLoop={Boolean((apiKeysCount || 0) > 0 || (boardEnabledCount || 0) > 0 || (updatesEnabledCount || 0) > 0)}
+        />
+      ) : null}
+
       {/* First-Run Action Callout or Full-Width Refresher */}
       {total === 0 && primaryProject ? (
         <div
@@ -482,16 +520,19 @@ export default async function DashboardPage({
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
                 {embedInstallation
                   ? 'The embed has connected. Send one recognizable test and confirm it lands in your inbox.'
-                  : 'Paste the publishable snippet into your app shell, then load the page once to verify.'}
+                  : 'Paste the snippet into your app, or send a 1-click live test bug right now to experience Inbox -> Signal -> Fix Spec -> Changelog.'}
               </p>
             </div>
           </div>
-          <Button asChild className="shrink-0">
-            <Link href={embedInstallation ? `/projects/${primaryProject.id}/verify` : projectInstallHref}>
-              {embedInstallation ? 'Send test' : 'Install embed'}
-              <ArrowRight className="ml-2 h-3.5 w-3.5" />
-            </Link>
-          </Button>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <SendTestFeedbackButton projectId={primaryProject.id} variant="outline" />
+            <Button asChild className="shrink-0">
+              <Link href={embedInstallation ? `/projects/${primaryProject.id}/verify` : projectInstallHref}>
+                {embedInstallation ? 'Verify embed' : 'Install embed'}
+                <ArrowRight className="ml-2 h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          </div>
         </div>
       ) : (
         <DashboardRefresher />
@@ -587,6 +628,7 @@ export default async function DashboardPage({
                       ))}
                     </div>
                   )}
+                  <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/45 transition-transform group-hover:translate-x-0.5 group-hover:text-lapis" />
                 </Link>
               ))}
             </div>
@@ -656,7 +698,7 @@ export default async function DashboardPage({
             <div className="grid gap-3">
               <Link
                 href={projectInstallHref}
-                className="group flex items-center justify-between gap-4 border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:border-lapis/50"
+                className="group flex cursor-pointer items-center justify-between gap-4 border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-all hover:border-lapis/60 hover:bg-lapis-soft/20 active:scale-[0.99]"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
@@ -666,6 +708,7 @@ export default async function DashboardPage({
                     <span className="border border-teal/40 bg-teal/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-foreground">
                       SDK
                     </span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/50 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-lapis" />
                   </div>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
                     Capture console errors, failed APIs &amp; MRR in &lt;20KB gzip.
@@ -675,7 +718,7 @@ export default async function DashboardPage({
               </Link>
               <Link
                 href="/signals"
-                className="group flex items-center justify-between gap-4 border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:border-lapis/50"
+                className="group flex cursor-pointer items-center justify-between gap-4 border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-all hover:border-lapis/60 hover:bg-lapis-soft/20 active:scale-[0.99]"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
@@ -685,6 +728,7 @@ export default async function DashboardPage({
                     <span className="border border-rose/40 bg-flamingo/25 px-1.5 py-0.5 font-mono text-[10px] font-bold text-foreground">
                       MRR
                     </span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/50 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-lapis" />
                   </div>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
                     Rank clusters by revenue, copy Fix Specs &amp; auto-draft changelogs.

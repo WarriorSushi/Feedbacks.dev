@@ -4,6 +4,7 @@ import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { dispatchRightDrawerState } from '@/lib/console-context-bridge'
 
 export type RightDrawerSize = 'sm' | 'md' | 'lg'
 
@@ -102,7 +103,9 @@ export function RightDrawer({
     }
 
     document.addEventListener('keydown', handleKeyDown)
+    dispatchRightDrawerState(1)
     return () => {
+      dispatchRightDrawerState(-1)
       window.cancelAnimationFrame(frame)
       document.removeEventListener('keydown', handleKeyDown)
       if (main) main.style.overflow = prevMainOverflow
