@@ -553,9 +553,13 @@
 
 .auth-use-case-viewport {
   overflow: hidden;
-  margin-block: 0.5rem 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 28px 64px -16px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.auth-use-case-carousel[data-compact="true"] .auth-use-case-viewport {
+  border: 1px solid oklch(var(--border));
+  box-shadow: var(--shadow-card);
 }
 
 .auth-use-case-track {
@@ -567,13 +571,13 @@
 .auth-use-case-card {
   position: relative;
   flex: 0 0 100%;
-  min-height: 11.25rem;
+  min-height: 11rem;
   overflow: hidden;
-  padding: clamp(1.25rem, 2.5vw, 1.6rem);
-  background: rgba(12, 14, 20, 0.8);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  color: #F8F8F2;
+  padding: clamp(1.35rem, 2.5vw, 1.75rem);
+  background: rgba(251, 251, 248, 0.94);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  color: #141414;
 }
 
 .auth-use-case-card[data-active="true"] {
@@ -582,8 +586,8 @@
 
 .auth-card-signal {
   position: relative;
-  width: 3.75rem;
-  height: 3.75rem;
+  width: 3rem;
+  height: 3rem;
 }
 
 .auth-card-signal-glow,
@@ -593,27 +597,23 @@
 
 .auth-card-signal-disc {
   position: absolute;
-  inset: 0.35rem;
+  inset: 0;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(243, 134, 161, 0.55);
-  background: rgba(243, 134, 161, 0.16);
+  background: #18181B;
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.35);
 }
 
 .auth-card-signal-ring {
-  position: absolute;
-  inset: 0.25rem;
-  border: 1px dashed rgba(255, 255, 255, 0.25);
+  display: none;
 }
 
 .auth-card-signal-core {
   position: relative;
   display: grid;
-  width: 2rem;
-  height: 2rem;
+  width: 100%;
+  height: 100%;
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: #171717;
   color: #F386A1;
 }
 
@@ -639,12 +639,9 @@
 }
 
 .auth-use-case-carousel[data-compact="true"] .auth-use-case-body {
-  margin-top: 0.65rem;
-  overflow: hidden;
-  font-size: 0.72rem;
-  line-height: 1.15rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+  line-height: 1.25rem;
 }
 
 .auth-use-case-carousel[data-compact="true"] .auth-card-signal {

@@ -138,12 +138,12 @@ export function AuthCaptcha({
   }, [getApi, onToken, resetKey])
 
   return (
-    <div className="relative flex min-h-[78px] w-full items-center justify-center">
+    <div className="relative flex min-h-[78px] w-full items-center justify-center overflow-hidden border border-border bg-surface-soft/60 px-2 py-2">
       {scriptReady ? <Script src={providerScripts[provider]} strategy="afterInteractive" onReady={renderCachedScript} /> : null}
       {!widgetReady ? (
         <div
           aria-live="polite"
-          className="flex h-[74px] w-full items-center justify-center gap-2 border border-dashed border-border bg-surface-soft/75 px-3 font-mono text-[11px] text-muted-foreground"
+          className="flex h-[62px] w-full items-center justify-center gap-2 px-3 font-mono text-[11px] text-muted-foreground"
         >
           <span className="h-2 w-2 animate-pulse bg-flamingo" aria-hidden="true" />
           <span>Loading verification check...</span>
@@ -151,7 +151,7 @@ export function AuthCaptcha({
       ) : null}
       <div
         ref={hostRef}
-        className={widgetReady ? 'flex min-h-[78px] w-full items-center justify-center' : 'sr-only'}
+        className={widgetReady ? 'flex min-h-[62px] w-full items-center justify-center' : 'sr-only'}
       />
     </div>
   )

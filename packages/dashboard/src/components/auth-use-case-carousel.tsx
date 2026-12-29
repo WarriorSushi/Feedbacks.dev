@@ -149,25 +149,31 @@ export function AuthUseCaseCarousel({
                 data-active={active}
                 style={{ '--auth-card-hue': useCase.hue } as React.CSSProperties}
               >
-                <div className="auth-use-case-copy relative z-[1] flex h-full flex-col">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-flamingo">
-                        {String(index + 1).padStart(2, '0')} / {String(useCases.length).padStart(2, '0')} · WORKFLOW
+                <div className="auth-use-case-copy relative z-[1] flex h-full flex-col justify-between">
+                  <div className="flex items-start justify-between gap-5">
+                    <div className="min-w-0 flex-1">
+                      <p className={cn(
+                        'mb-2.5 inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em]',
+                        compact ? 'text-muted-foreground' : 'text-[#A02B51]',
+                      )}>
+                        <span aria-hidden="true" className="h-1.5 w-1.5 bg-flamingo" />
+                        <span>{String(index + 1).padStart(2, '0')} / {String(useCases.length).padStart(2, '0')}</span>
                       </p>
-                      <h2 className="auth-use-case-title max-w-xl text-2xl font-semibold leading-[1.1] tracking-[-0.035em] xl:text-[1.7rem]">
+                      <h2 className={cn(
+                        'auth-use-case-title max-w-md font-display text-[1.45rem] font-semibold leading-[1.12] tracking-[-0.03em] xl:text-[1.6rem]',
+                        compact ? 'text-foreground' : 'text-[#111111]',
+                      )}>
                         {useCase.title}
                       </h2>
                       <p className={cn(
-                        'auth-use-case-body mt-2.5 max-w-xl text-sm leading-6',
-                        compact ? 'truncate text-muted-foreground' : 'text-white/75',
+                        'auth-use-case-body mt-2.5 max-w-md text-[13.5px] leading-6',
+                        compact ? 'text-muted-foreground' : 'text-[#4B4B52]',
                       )}>
                         {useCase.body}
                       </p>
                     </div>
                     <div className="auth-card-signal shrink-0" aria-hidden="true">
                       <span className="auth-card-signal-disc">
-                        <span className="auth-card-signal-ring" />
                         <span className="auth-card-signal-core"><Icon className="h-5 w-5" /></span>
                       </span>
                     </div>
@@ -179,8 +185,14 @@ export function AuthUseCaseCarousel({
         </div>
       </div>
 
-      <div className="mt-5 flex items-center justify-between gap-5">
-        <div className="flex items-center gap-1.5" aria-label="Choose a use case">
+      <div className="mt-4 flex items-center justify-between gap-5">
+        <div
+          className={cn(
+            'flex items-center gap-1.5 px-2.5 py-2',
+            !compact && 'border border-white/20 bg-black/45 backdrop-blur-md',
+          )}
+          aria-label="Choose a use case"
+        >
           {useCases.map((useCase, index) => (
             <button
               key={useCase.title}
@@ -189,10 +201,14 @@ export function AuthUseCaseCarousel({
               aria-pressed={activeIndex === index}
               onClick={() => setActiveIndex(index)}
               className={cn(
-                'auth-carousel-dot relative h-1.5 overflow-hidden rounded-full',
-                activeIndex === index
-                  ? 'w-9 bg-white/25'
-                  : 'w-3 bg-white/20 hover:bg-white/40',
+                'auth-carousel-dot relative h-1.5 overflow-hidden rounded-full transition-all',
+                compact
+                  ? activeIndex === index
+                    ? 'w-8 bg-foreground/20'
+                    : 'w-2.5 bg-foreground/15 hover:bg-foreground/30'
+                  : activeIndex === index
+                    ? 'w-9 bg-white/30'
+                    : 'w-2.5 bg-white/25 hover:bg-white/50',
               )}
             >
               {activeIndex === index && (
@@ -205,7 +221,7 @@ export function AuthUseCaseCarousel({
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             data-rotation-control
@@ -217,7 +233,12 @@ export function AuthUseCaseCarousel({
                 ? 'Stop automatic story rotation'
                 : 'Start automatic story rotation'}
             title={reducedMotion ? 'Motion reduced' : rotationEnabled ? 'Pause stories' : 'Play stories'}
-            className="auth-rotation-control inline-flex h-8 w-8 items-center justify-center border border-white/15 bg-white/5 text-white/85 transition-colors hover:bg-white/15 disabled:cursor-default disabled:opacity-50"
+            className={cn(
+              'auth-rotation-control inline-flex h-8 w-8 items-center justify-center border transition-colors disabled:cursor-default disabled:opacity-50',
+              compact
+                ? 'border-border bg-card text-foreground hover:bg-surface-raised'
+                : 'border-white/25 bg-black/50 text-white backdrop-blur-md hover:border-flamingo hover:bg-black/75',
+            )}
           >
             {rotationEnabled && !reducedMotion ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
           </button>
@@ -225,7 +246,12 @@ export function AuthUseCaseCarousel({
             type="button"
             onClick={showPrevious}
             aria-label="Show previous use case"
-            className="inline-flex h-8 w-8 items-center justify-center border border-white/15 bg-white/5 text-white/85 transition-colors hover:bg-white/15"
+            className={cn(
+              'inline-flex h-8 w-8 items-center justify-center border transition-colors',
+              compact
+                ? 'border-border bg-card text-foreground hover:bg-surface-raised'
+                : 'border-white/25 bg-black/50 text-white backdrop-blur-md hover:border-flamingo hover:bg-black/75',
+            )}
           >
             <ArrowLeft className="h-3.5 w-3.5" />
           </button>
@@ -233,7 +259,12 @@ export function AuthUseCaseCarousel({
             type="button"
             onClick={showNext}
             aria-label="Show next use case"
-            className="inline-flex h-8 w-8 items-center justify-center border border-white/15 bg-white/5 text-white/85 transition-colors hover:bg-white/15"
+            className={cn(
+              'inline-flex h-8 w-8 items-center justify-center border transition-colors',
+              compact
+                ? 'border-border bg-card text-foreground hover:bg-surface-raised'
+                : 'border-white/25 bg-black/50 text-white backdrop-blur-md hover:border-flamingo hover:bg-black/75',
+            )}
           >
             <ArrowRight className="h-3.5 w-3.5" />
           </button>

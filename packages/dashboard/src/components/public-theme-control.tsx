@@ -30,7 +30,7 @@ export function PublicThemeControl() {
 
   if (pathname === '/auth') {
     return (
-      <div className="auth-theme-control fixed right-5 top-5 z-[70] sm:right-8 sm:top-8">
+      <div className="auth-theme-control absolute right-5 top-5 z-[70] sm:right-8 sm:top-8">
         <ThemeToggle landing />
       </div>
     )
