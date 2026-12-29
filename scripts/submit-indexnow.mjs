@@ -5,11 +5,19 @@ const keyLocation = `${origin}/${key}.txt`
 
 const defaultPaths = [
   '/',
+  '/pricing',
+  '/boards',
+  '/early-access',
   '/feedback-widget',
   '/feedback-widget/nextjs',
   '/canny-alternative',
+  '/docs',
   '/docs/quickstart',
-  '/sitemap.xml',
+  '/docs/api/mcp',
+  '/docs/api/rest',
+  '/docs/install/website',
+  '/docs/install/frameworks',
+  '/docs/install/mobile',
 ]
 
 const requestedPaths = process.argv.slice(2)

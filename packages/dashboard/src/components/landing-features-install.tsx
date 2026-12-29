@@ -4,7 +4,7 @@ import * as React from 'react'
 
 type StageTab = 'context' | 'revenue' | 'mcp' | 'changelog'
 type StackTab = 'nextjs' | 'html' | 'identify' | 'rn' | 'flutter'
-type McpTab = 'claude' | 'cursor' | 'cli' | 'prompt'
+type McpTab = 'claude' | 'cursor' | 'codex' | 'prompt'
 
 const RANKS = [
   {
@@ -34,7 +34,7 @@ const RANKS = [
 ] as const
 
 const PINGS = [
-  `// 200 OK · 34ms\n{\n  "tool": "get_agent_fix_spec",\n  "issue": "Large Export Timeout",\n  "revenue_usd": 6800\n}`,
+  `// 200 OK · 34ms\n{\n  "tool": "get_agent_fix_packet",\n  "issue": "Large Export Timeout",\n  "revenue_usd": 6800\n}`,
   `// 200 OK · 19ms\n{\n  "tool": "list_top_signals",\n  "top_request": "Enterprise Single Sign-On"\n}`,
   `// 200 OK · 27ms\n{\n  "tool": "draft_release_note",\n  "voters_notified": 14\n}`,
 ] as const
@@ -43,12 +43,12 @@ const MOAT_CARDS = [
   {
     eyebrow: 'Remote MCP Hub',
     title: '28 Streamable HTTP MCP tools with scoped multi-keys',
-    body: 'Issue least-privilege keys for Support Chatbots (check known issues and upvote duplicates), Claude Code/Cursor (pull bug telemetry and fix specs), and Analytics Bots with a live browser playground.',
+    body: 'Issue least-privilege keys for Support Chatbots (check known issues and upvote duplicates), Claude Code/Cursor (pull bug telemetry and fix packets), and Analytics Bots with a live browser playground.',
   },
   {
-    eyebrow: 'Form Studio + Mobile SDKs',
-    title: '12 templates plus native SDKs and <20KB web widget',
-    body: 'Includes 12 Form Studio templates and lightweight Mobile SDKs (React Native, Flutter, SwiftUI, Jetpack Compose). Every report attaches console errors, failed HTTP calls, breadcrumbs, and customer MRR.',
+    eyebrow: 'Form Studio + Mobile Helpers',
+    title: '12 templates plus mobile SDK helpers and <20KB web widget',
+    body: 'Includes 12 Form Studio templates and zero-dependency Mobile SDK helpers (React Native, Flutter, SwiftUI, Jetpack Compose). Every report attaches console errors, failed HTTP calls, breadcrumbs, and customer MRR.',
   },
   {
     eyebrow: 'Revenue Signal Engine',
@@ -93,15 +93,15 @@ export function LandingFeaturesInstall({
       htmlSnippet ||
       `<script\n  src="${appOrigin}/widget/latest.js"\n  data-project="fb_pub_your_project_key"\n  defer\n></script>`,
     identify: `window.Feedbacks?.identify({\n  userId: user.id,\n  email: user.email,\n  company: org.name,\n  plan: org.plan,\n  mrr: org.mrrDollars,\n});`,
-    rn: `await fetch('${appOrigin}/api/v1/feedback', {\n  method: 'POST',\n  headers: { 'x-project-key': 'fb_pub_your_project_key' },\n  body: JSON.stringify({ message, type: 'bug', device: Platform.OS }),\n});`,
-    flutter: `await http.post(\n  Uri.parse('${appOrigin}/api/v1/feedback'),\n  headers: {'x-project-key': 'fb_pub_your_project_key'},\n  body: jsonEncode({'message': message, 'type': 'bug'}),\n);`,
+    rn: `await fetch('${appOrigin}/api/feedback', {\n  method: 'POST',\n  headers: { 'Content-Type': 'application/json' },\n  body: JSON.stringify({\n    apiKey: 'fb_pub_your_project_key',\n    message,\n    type: 'bug',\n    mobile: { platform: Platform.OS },\n  }),\n});`,
+    flutter: `await http.post(\n  Uri.parse('${appOrigin}/api/feedback'),\n  headers: {'Content-Type': 'application/json'},\n  body: jsonEncode({\n    'apiKey': 'fb_pub_your_project_key',\n    'message': message,\n    'type': 'bug',\n    'mobile': {'platform': 'ios'},\n  }),\n);`,
   }
 
   const mcpSnippets: Record<McpTab, string> = {
     claude: `claude mcp add --transport http feedbacks \\\n  ${appOrigin}/api/mcp \\\n  --header "Authorization: Bearer fb_live_YOUR_KEY"`,
     cursor: `{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${appOrigin}/api/mcp",\n      "headers": { "Authorization": "Bearer fb_live_YOUR_KEY" }\n    }\n  }\n}`,
-    cli: 'npx feedbacks init --project fb_pub_your_project_key',
-    prompt: `Install feedbacks.dev in this app:\n1. Add the 18.8 KB widget script with my public key\n2. Connect Remote MCP at ${appOrigin}/api/mcp`,
+    codex: `[mcp_servers.feedbacks]\nurl = "${appOrigin}/api/mcp"\nbearer_token_env_var = "FEEDBACKS_API_KEY"`,
+    prompt: `Install feedbacks.dev in this app:\n1. Add the 18.9 KB gzip widget script with my public key\n2. Connect Remote MCP at ${appOrigin}/api/mcp`,
   }
 
   const copyCode = async (target: 'widget' | 'mcp', text: string) => {
@@ -136,15 +136,25 @@ export function LandingFeaturesInstall({
                   ['mcp', 'AI Agent MCP'],
                   ['changelog', 'Auto Changelog'],
                 ] as const
-              ).map(([tab, label]) => {
+              ).map(([tab, label], idx, arr) => {
                 const active = stageTab === tab
                 return (
                   <button
                     key={tab}
+                    id={`stage-tab-${tab}`}
                     type="button"
                     role="tab"
+                    tabIndex={active ? 0 : -1}
                     aria-selected={active}
+                    aria-controls={`stage-panel-${tab}`}
                     onClick={() => setStageTab(tab)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                        e.preventDefault()
+                        const next = e.key === 'ArrowRight' ? (idx + 1) % arr.length : (idx - 1 + arr.length) % arr.length
+                        setStageTab(arr[next][0])
+                      }
+                    }}
                     className={`lp-btn-3d lp-btn-sm ${active ? 'lp-btn-pink is-pressed' : ''}`}
                   >
                     {label}
@@ -154,13 +164,13 @@ export function LandingFeaturesInstall({
             </div>
 
             {stageTab === 'context' && (
-              <div className="grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_1.15fr]">
+              <div id="stage-panel-context" role="tabpanel" aria-labelledby="stage-tab-context" className="grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_1.15fr]">
                 <div>
                   <h3 className="font-display text-2xl font-bold leading-[1.1] tracking-[-0.03em] sm:text-[1.95rem]">
                     Every report arrives ready to debug.
                   </h3>
                   <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                    Console errors, failed requests, screenshots, and customer revenue attach automatically in under 19 KB so you never chase reproduction steps.
+                    Console errors, failed requests, screenshots, and customer revenue attach automatically in under 20 KB gzip (~18.9 KB) so you never chase reproduction steps.
                   </p>
                 </div>
                 <div className="flex flex-col gap-3.5">
@@ -185,7 +195,7 @@ export function LandingFeaturesInstall({
             )}
 
             {stageTab === 'revenue' && (
-              <div className="grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_1.15fr]">
+              <div id="stage-panel-revenue" role="tabpanel" aria-labelledby="stage-tab-revenue" className="grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_1.15fr]">
                 <div>
                   <h3 className="font-display text-2xl font-bold leading-[1.1] tracking-[-0.03em] sm:text-[1.95rem]">
                     Fix what moves revenue first.
@@ -223,7 +233,7 @@ export function LandingFeaturesInstall({
             )}
 
             {stageTab === 'mcp' && (
-              <div className="grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_1.15fr]">
+              <div id="stage-panel-mcp" role="tabpanel" aria-labelledby="stage-tab-mcp" className="grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_1.15fr]">
                 <div>
                   <h3 className="font-display text-2xl font-bold leading-[1.1] tracking-[-0.03em] sm:text-[1.95rem]">
                     Stream feedbacks straight into AI editors.
@@ -417,7 +427,7 @@ export function LandingFeaturesInstall({
                   [
                     ['claude', 'Claude Code'],
                     ['cursor', 'Cursor'],
-                    ['cli', 'CLI'],
+                    ['codex', 'Codex CLI'],
                     ['prompt', 'Vibe Prompt'],
                   ] as const
                 ).map(([key, label]) => {

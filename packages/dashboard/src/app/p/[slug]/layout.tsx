@@ -3,7 +3,7 @@ import { Sidebar } from '@/components/sidebar'
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase-server'
 
 export const metadata: Metadata = {
-  title: 'Feature Board | feedbacks.dev',
+  title: 'Feature Board',
   description: 'Vote on features and share your feedback',
 }
 
@@ -80,7 +80,7 @@ async function PublicBoardShell({
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white dark:from-gray-950 dark:to-gray-900">
-      {children}
+      <main>{children}</main>
     </div>
   )
 }

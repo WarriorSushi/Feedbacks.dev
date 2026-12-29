@@ -14,6 +14,9 @@ const APP_SURFACE_PREFIXES = [
   '/api-docs',
   '/project-required',
   '/invites',
+  '/early-adopter',
+  '/tutorials',
+  '/updates',
 ]
 
 const PROTECTED_APP_PREFIXES = APP_SURFACE_PREFIXES.filter((prefix) => prefix !== '/auth')
@@ -24,7 +27,11 @@ const MARKETING_SURFACE_PREFIXES = [
   '/docs',
   '/early-access',
   '/feedback-widget',
+  '/llms.txt',
+  '/llms-full.txt',
   '/p',
+  '/pricing',
+  '/pricing.md',
   '/privacy',
   '/r',
   '/terms',

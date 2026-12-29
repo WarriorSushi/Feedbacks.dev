@@ -2,16 +2,31 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
+import { SITE_ORIGIN } from '@/lib/site'
 
 export const metadata: Metadata = {
-  title: 'Terms of Service',
-  description: 'The terms that apply when using feedbacks.dev.',
+  title: 'Terms of Service & Usage Policy',
+  description: 'Read the feedbacks.dev Terms of Service covering accounts, Free and Pro billing, public boards, API and Remote MCP access, and acceptable use.',
   alternates: { canonical: '/terms' },
+  openGraph: {
+    type: 'website',
+    url: `${SITE_ORIGIN}/terms`,
+    siteName: 'feedbacks.dev',
+    title: 'Terms of Service | feedbacks.dev',
+    description: 'Terms governing accounts, billing, public boards, API, and Remote MCP usage on feedbacks.dev.',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'feedbacks.dev Terms of Service' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Terms of Service | feedbacks.dev',
+    description: 'Terms of Service for feedbacks.dev accounts, billing, and APIs.',
+    images: ['/opengraph-image'],
+  },
 }
 
 export default function TermsPage() {
   return (
-    <div className="legal-shell min-h-screen bg-background">
+    <main className="legal-shell min-h-screen bg-background">
       <div className="container mx-auto max-w-3xl px-4 py-8">
         <Button variant="ghost" asChild className="mb-6 gap-2">
           <Link href="/">
@@ -120,6 +135,6 @@ export default function TermsPage() {
           </p>
         </div>
       </div>
-    </div>
+    </main>
   )
 }

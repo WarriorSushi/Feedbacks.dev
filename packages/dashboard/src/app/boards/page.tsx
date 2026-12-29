@@ -4,19 +4,50 @@ import { ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BrandWordmark } from '@/components/brand-wordmark'
 import { publicEnv } from '@/lib/public-env'
+import { SITE_ORIGIN } from '@/lib/site'
 import { BoardDirectorySurface } from './board-directory-surface'
 
 export const metadata: Metadata = {
-  title: 'Public Product Boards',
-  description: 'Browse public boards from teams that collect feedback in private and share priorities in public.',
+  title: 'Public Product Boards & Feature Voting Directory',
+  description:
+    'Browse public feedback boards and product roadmaps from SaaS and developer teams using feedbacks.dev to collect feedback, vote on ideas, and ship changelogs.',
   alternates: { canonical: '/boards' },
   openGraph: {
     type: 'website',
-    url: '/boards',
-    title: 'Public Product Boards',
-    description: 'Browse public boards from teams that collect feedback in private and share priorities in public.',
+    url: `${SITE_ORIGIN}/boards`,
+    title: 'Public Product Boards & Feature Voting Directory',
+    description:
+      'Browse public feedback boards and product roadmaps from SaaS and developer teams using feedbacks.dev.',
     siteName: 'feedbacks.dev',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'feedbacks.dev Public Product Boards' }],
   },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Public Product Boards & Feature Voting Directory',
+    description:
+      'Browse public feedback boards and feature roadmaps built on feedbacks.dev.',
+    images: ['/opengraph-image'],
+  },
+}
+
+const boardsJsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'CollectionPage',
+      name: 'Public Product Boards',
+      description: metadata.description,
+      url: `${SITE_ORIGIN}/boards`,
+      isPartOf: { '@type': 'WebSite', name: 'feedbacks.dev', url: SITE_ORIGIN },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_ORIGIN },
+        { '@type': 'ListItem', position: 2, name: 'Public Boards', item: `${SITE_ORIGIN}/boards` },
+      ],
+    },
+  ],
 }
 
 // Directory membership and activity change continuously after deployment.
@@ -32,12 +63,16 @@ export default async function BoardsPage({
 
   return (
     <div className="board-directory-shell min-h-screen bg-background text-foreground">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(boardsJsonLd).replace(/</g, '\\u003c') }}
+      />
       <header className="landing-header sticky top-0 z-40">
         <div className="mx-auto flex h-12 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="font-bold transition-opacity active:opacity-70">
             <BrandWordmark className="text-base" priority />
           </Link>
-          <div className="flex items-center gap-2">
+          <nav className="flex items-center gap-2" aria-label="Public boards navigation">
             <Link href={authHref}>
               <Button variant="ghost" size="sm" className="hidden sm:inline-flex">
                 Sign in
@@ -49,7 +84,7 @@ export default async function BoardsPage({
                 <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
               </Button>
             </Link>
-          </div>
+          </nav>
         </div>
       </header>
 

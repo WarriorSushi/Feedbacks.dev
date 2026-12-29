@@ -6,7 +6,6 @@ import { AuthenticatedRedirect } from './authenticated-redirect'
 import { BrandWordmark } from '@/components/brand-wordmark'
 import { LandingMobileMenu } from '@/components/landing-mobile-menu'
 import { LandingScrollHeader } from '@/components/landing-scroll-header'
-import { LandingRetroPreloader } from '@/components/landing-retro-preloader'
 import { LandingYcHero } from '@/components/landing-yc-hero'
 import { LandingFeaturesInstall } from '@/components/landing-features-install'
 import { LandingCannyCalculator } from '@/components/landing-canny-calculator'
@@ -45,47 +44,84 @@ export const metadata: Metadata = {
   },
 }
 
-const softwareApplicationJsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'SoftwareApplication',
-  name: 'feedbacks.dev',
-  applicationCategory: 'DeveloperApplication',
-  operatingSystem: 'Web',
-  url: SITE_ORIGIN,
-  description:
-    'Agent-native feedbacks widget with Flight Recorder telemetry, MRR-weighted signal clustering, public voting boards, changelogs, and Hosted Remote MCP.',
-  offers: [
-    { '@type': 'Offer', name: 'Free', price: freePlan.monthlyPrice, priceCurrency: 'USD' },
-    { '@type': 'Offer', name: 'Pro', price: proPlan.monthlyPrice, priceCurrency: 'USD' },
-  ],
-  featureList: [
-    'Sub-20KB Flight-Recorder feedbacks widget',
-    'Hosted Remote Streamable HTTP MCP server with multi-key scoping',
-    'MRR-weighted AI signal clustering & duplicate deflection',
-    '1-click Agent Fix Specs for Claude Code, Cursor & Codex',
-    "Public voting boards & in-app What's New changelog",
-    'Two-way Linear, GitHub Issues, Slack, Discord & signed webhooks',
-  ],
-}
-
 const FAQ_ITEMS = [
   [
     'How do chatbots and AI coding agents connect over MCP?',
-    'Generate a named, scoped key in your project Remote MCP Hub and point any MCP client to https://app.feedbacks.dev/api/mcp with Authorization: Bearer fb_live_.... No local npm package required.',
+    'Generate a named, scoped key in your project Remote MCP Hub and point any MCP client to https://app.feedbacks.dev/api/mcp with Authorization: Bearer fb_live_.... All 28 Streamable HTTP MCP tools work with zero local npm package required.',
   ],
   [
     'Will the Flight-Recorder widget slow down my app or leak secrets?',
-    'No. The widget stays under a CI-enforced 20 KB gzip budget (18.8 KB), loads asynchronously, strips query strings and tokens from failed requests, and never exposes private keys in browser code.',
+    'No. The widget stays under a CI-enforced 20 KB gzip budget (18.9 KB / 19,305 bytes), loads asynchronously, strips query strings, JWTs, and JSON tokens from captured errors/requests, and never exposes private keys in browser code.',
   ],
   [
     'Why is pricing flat instead of per tracked user?',
-    'Legacy boards meter every user who votes or comments, raising your bill as adoption grows. Flat pricing ($0 Free / $19 Pro) lets every customer participate without surprise invoices.',
+    'Legacy boards meter every user who votes or comments, raising your bill as adoption grows. Flat pricing ($0 Free / $19 Pro) lets unlimited tracked voters participate without surprise invoices.',
   ],
   [
     'Can we keep GitHub Issues and Linear in sync?',
-    'Yes. Connect GitHub Issues or Linear webhooks for two-way status sync, or query items directly via REST API and the 28 Remote MCP tools.',
+    'Yes. Connect per-project GitHub Issues or Linear closed-loop webhooks to mark linked signals Shipped and draft What\'s New notes automatically, or query items directly via REST API v1 and the 28 Remote MCP tools.',
   ],
 ] as const
+
+const landingGraphJsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${SITE_ORIGIN}/#organization`,
+      name: 'feedbacks.dev',
+      url: SITE_ORIGIN,
+      logo: {
+        '@type': 'ImageObject',
+        url: `${SITE_ORIGIN}/new_logo_feedbacks.dev.png`,
+        width: 512,
+        height: 512,
+      },
+      sameAs: ['https://github.com/WarriorSushi/Feedbacks.dev'],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE_ORIGIN}/#website`,
+      name: 'feedbacks.dev',
+      url: SITE_ORIGIN,
+      publisher: { '@id': `${SITE_ORIGIN}/#organization` },
+    },
+    {
+      '@type': 'SoftwareApplication',
+      '@id': `${SITE_ORIGIN}/#software`,
+      name: 'feedbacks.dev',
+      applicationCategory: 'DeveloperApplication',
+      operatingSystem: 'Web, iOS, Android',
+      url: SITE_ORIGIN,
+      publisher: { '@id': `${SITE_ORIGIN}/#organization` },
+      description:
+        'Agent-native feedbacks widget (18.9 KB gzip) with Flight-Recorder telemetry, 12 Form Studio templates, MRR-weighted AI Signals, public voting boards, changelogs, and a 28-tool Hosted Remote MCP server.',
+      offers: [
+        { '@type': 'Offer', name: 'Free', price: freePlan.monthlyPrice, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
+        { '@type': 'Offer', name: 'Pro', price: proPlan.monthlyPrice, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
+      ],
+      featureList: [
+        '18.9 KB gzip Flight-Recorder feedbacks widget (<20 KB CI budget)',
+        '12 Form Studio templates, 4 style presets, 7 button styles, and up to 3 custom fields',
+        '28-tool Hosted Remote Streamable HTTP MCP server with scoped fb_live_ keys',
+        'MRR-weighted AI signal clustering & live duplicate deflection',
+        '1-click Agent Fix Packets for Claude Code, Cursor, Codex & Windsurf',
+        'Public voting boards & in-app What\'s New changelog from one script',
+        'Zero-dependency Mobile SDK helpers for React Native, Flutter, SwiftUI & Jetpack Compose',
+        'GitHub Issues & Linear closed-loop webhooks plus Slack, Discord & signed webhooks',
+      ],
+    },
+    {
+      '@type': 'FAQPage',
+      '@id': `${SITE_ORIGIN}/#faq`,
+      mainEntity: FAQ_ITEMS.map(([name, text]) => ({
+        '@type': 'Question',
+        name,
+        acceptedAnswer: { '@type': 'Answer', text },
+      })),
+    },
+  ],
+}
 
 export default function LandingPage() {
   return (
@@ -93,7 +129,7 @@ export default function LandingPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(softwareApplicationJsonLd).replace(/</g, '\\u003c'),
+          __html: JSON.stringify(landingGraphJsonLd).replace(/</g, '\\u003c'),
         }}
       />
       <AuthenticatedRedirect appOrigin={appOrigin} />
@@ -144,8 +180,6 @@ export default function LandingPage() {
       </LandingScrollHeader>
 
       <main>
-        <LandingRetroPreloader />
-
         {/* Textured 2-Column A3 Hero + Off-White Outcome Ticker + Flamingo Velocity-Clamped Scroll Flowchart */}
         <LandingYcHero authHref={authHref} />
 
@@ -179,15 +213,16 @@ export default function LandingPage() {
                   {[
                     `${freePlan.projectLimit} projects`,
                     `${freePlan.feedbackMonthlyLimit} feedbacks / month`,
+                    'Full feedbacks history',
                     'Unlimited tracked voters',
-                    '18.8 KB Flight-Recorder widget',
-                    'Hosted Remote MCP + scoped keys',
-                    'Public board + changelog',
-                    'MRR Signal clustering',
-                    '1 webhook destination',
+                    '18.9 KB gzip Flight-Recorder widget + 12 templates',
+                    '28-tool Hosted Remote MCP + scoped keys',
+                    'AI Signals, Agent Fix Packets & public board',
+                    `${freePlan.webhookEndpointLimit} webhook endpoint (${freePlan.webhookDeliveryLogLimit} logs)`,
+                    `${freePlan.productUpdateActiveLimit} active What's New updates (7-day stats)`,
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-2">
-                      <span className="font-mono font-bold text-[#03A658]">+</span>
+                      <span className="font-mono font-bold text-[#047843]">+</span>
                       <span>{item}</span>
                     </li>
                   ))}
@@ -208,15 +243,15 @@ export default function LandingPage() {
                 </p>
                 <ul className="my-6 grid gap-2.5 text-[13.5px] text-muted-foreground">
                   {[
-                    'Unlimited projects, feedbacks & tracked users',
-                    'Multiple scoped Remote MCP keys + audit logs',
-                    'AI-synthesized Signals & 1-click Agent Fix Specs',
-                    'Two-way Linear, GitHub, Slack & Discord sync',
-                    'Instant email alerts, digests & voter notifications',
-                    'Custom branding & zero attribution',
+                    'Unlimited projects, feedbacks & tracked voters',
+                    'Unlimited webhooks & delivery logs',
+                    'Instant email alerts, daily digests & voter notifications',
+                    'Custom branding & zero attribution badge',
+                    "Unlimited What's New updates + scheduling & 90-day stats",
+                    'Everything in Free (28 MCP tools, Signals & Fix Packets)',
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-2">
-                      <span className="font-mono font-bold text-[#03A658]">+</span>
+                      <span className="font-mono font-bold text-[#047843]">+</span>
                       <span>{item}</span>
                     </li>
                   ))}
@@ -272,14 +307,29 @@ export default function LandingPage() {
             <span>&copy; {new Date().getFullYear()} feedbacks.dev</span>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Link href="/pricing" className="hover:text-foreground hover:underline">
+              Pricing
+            </Link>
+            <Link href="/feedback-widget" className="hover:text-foreground hover:underline">
+              Feedback Widget
+            </Link>
+            <Link href="/feedback-widget/nextjs" className="hover:text-foreground hover:underline">
+              Next.js Guide
+            </Link>
             <Link href="/docs" className="hover:text-foreground hover:underline">
               Docs
+            </Link>
+            <Link href="/docs/api/mcp" className="hover:text-foreground hover:underline">
+              Remote MCP
             </Link>
             <Link href="/boards" className="hover:text-foreground hover:underline">
               Public Boards
             </Link>
             <Link href="/early-access" className="hover:text-foreground hover:underline">
               Join the Early Adopter Programme
+            </Link>
+            <Link href="/llms.txt" className="hover:text-foreground hover:underline">
+              llms.txt
             </Link>
             <Link href="/privacy" className="hover:text-foreground hover:underline">
               Privacy

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import { ArrowLeft, ArrowRight, BookOpen, ExternalLink, Menu, TriangleAlert, Info, CheckCircle2 } from 'lucide-react'
 import { BrandWordmark } from '@/components/brand-wordmark'
 import { MascotSpotlight } from '@/components/mascot-spotlight'
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { DOCS_CATEGORIES, DOCS_PAGES, DOCS_REVISION, getDocsPage, type DocsBlock } from '@/lib/docs-content'
 import { publicEnv } from '@/lib/public-env'
+import { SITE_ORIGIN } from '@/lib/site'
 import { getDocsMascot } from '@/lib/docs-mascots'
 import { DocsCodeBlock, DocsSearch } from '../docs-client'
 
@@ -19,11 +20,26 @@ export async function generateMetadata({ params }: { params: Promise<{ slug?: st
   const { slug } = await params
   const page = getDocsPage(slug?.join('/'))
   if (!page) return { title: 'Documentation', robots: { index: false, follow: false } }
-  const canonical = page.slug === 'overview' ? '/docs' : `/docs/${page.slug}`
+  const canonicalPath = page.slug === 'overview' ? '/docs' : `/docs/${page.slug}`
+  const title = page.title === 'Documentation' ? 'Documentation: Widget, REST API & Remote MCP' : `${page.title} Docs`
   return {
-    title: page.title === 'Documentation' ? 'Documentation' : `${page.title} documentation`,
+    title,
     description: page.description,
-    alternates: { canonical },
+    alternates: { canonical: canonicalPath },
+    openGraph: {
+      type: 'article',
+      url: `${SITE_ORIGIN}${canonicalPath}`,
+      siteName: 'feedbacks.dev',
+      title: `${title} | feedbacks.dev`,
+      description: page.description,
+      images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'feedbacks.dev documentation' }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${title} | feedbacks.dev`,
+      description: page.description,
+      images: ['/opengraph-image'],
+    },
   }
 }
 
@@ -85,7 +101,7 @@ function renderBlock(block: DocsBlock, index: number) {
   const CalloutIcon = block.tone === 'warning' ? TriangleAlert : block.tone === 'success' ? CheckCircle2 : Info
   return (
     <div key={index} className={cn('my-6 flex max-w-[72ch] gap-3 border p-4 shadow-[var(--shadow-card)]', block.tone === 'warning' ? 'border-amber-600 bg-amber-500/10' : block.tone === 'success' ? 'border-live bg-live/10' : 'border-border bg-surface-raised')}>
-      <CalloutIcon className={cn('mt-0.5 h-4 w-4 shrink-0', block.tone === 'warning' ? 'text-amber-600 dark:text-amber-400' : block.tone === 'success' ? 'text-live' : 'text-foreground')} />
+      <CalloutIcon className={cn('mt-0.5 h-4 w-4 shrink-0', block.tone === 'warning' ? 'text-amber-700 dark:text-amber-400' : block.tone === 'success' ? 'text-emerald-700 dark:text-emerald-400' : 'text-foreground')} />
       <div><p className="text-sm font-semibold">{block.title}</p><p className="mt-1 text-sm leading-6 text-muted-foreground">{block.body}</p></div>
     </div>
   )
@@ -93,8 +109,44 @@ function renderBlock(block: DocsBlock, index: number) {
 
 export default async function DocsPage({ params }: { params: Promise<{ slug?: string[] }> }) {
   const { slug } = await params
+  if (slug?.join('/') === 'overview') {
+    permanentRedirect('/docs')
+  }
   const page = getDocsPage(slug?.join('/'))
   if (!page) notFound()
+  const canonicalPath = page.slug === 'overview' ? '/docs' : `/docs/${page.slug}`
+  const canonicalUrl = `${SITE_ORIGIN}${canonicalPath}`
+  const docsJsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'TechArticle',
+        headline: page.title,
+        description: page.description,
+        url: canonicalUrl,
+        dateModified: DOCS_REVISION,
+        articleSection: page.category,
+        author: { '@type': 'Organization', name: 'feedbacks.dev', url: SITE_ORIGIN },
+        publisher: {
+          '@type': 'Organization',
+          name: 'feedbacks.dev',
+          url: SITE_ORIGIN,
+          logo: { '@type': 'ImageObject', url: `${SITE_ORIGIN}/new_logo_feedbacks.dev.png`, width: 512, height: 512 },
+        },
+        mainEntityOfPage: canonicalUrl,
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_ORIGIN },
+          { '@type': 'ListItem', position: 2, name: 'Docs', item: `${SITE_ORIGIN}/docs` },
+          ...(page.slug === 'overview'
+            ? []
+            : [{ '@type': 'ListItem', position: 3, name: page.title, item: canonicalUrl }]),
+        ],
+      },
+    ],
+  }
   const index = DOCS_PAGES.findIndex((candidate) => candidate.slug === page.slug)
   const previous = DOCS_PAGES[index - 1]
   const next = DOCS_PAGES[index + 1]
@@ -103,6 +155,10 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
 
   return (
     <div className="docs-shell min-h-screen bg-background text-foreground">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(docsJsonLd).replace(/</g, '\\u003c') }}
+      />
       <header className="docs-titlebar sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-[1480px] items-center gap-4 px-4 sm:px-6">
           <Link href="/" className="shrink-0"><BrandWordmark className="text-lg" priority /></Link>

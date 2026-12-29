@@ -35,7 +35,7 @@ export function DocsSearch({ pages }: { pages: SearchPage[] }) {
         <button
           type="button"
           onClick={() => setQuery('')}
-          className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="absolute right-1 top-0.5 flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
           aria-label="Clear documentation search"
         >
           <X className="h-4 w-4" />
@@ -46,7 +46,7 @@ export function DocsSearch({ pages }: { pages: SearchPage[] }) {
           {results.length > 0 ? results.map((page) => (
             <Link
               key={page.slug}
-              href={`/docs/${page.slug}`}
+              href={page.slug === 'overview' ? '/docs' : `/docs/${page.slug}`}
               onClick={() => setQuery('')}
               className="block border-b px-4 py-3 last:border-b-0 hover:bg-accent"
             >

@@ -5,14 +5,29 @@ import { BrandWordmark } from '@/components/brand-wordmark'
 import { MascotSpotlight } from '@/components/mascot-spotlight'
 import { BackgroundBeams } from '@/components/ui/background-beams'
 import { getEarlyAdopterAvailability } from '@/lib/early-adopter'
+import { SITE_ORIGIN } from '@/lib/site'
 import { LeadForm } from './lead-form'
 
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'feedbacks.dev Early Adopter Programme',
+  title: 'Early Adopter Programme (Up to 12 Months Pro)',
   description: 'Join the 100-member feedbacks.dev Early Adopter Programme. Complete guided onboarding, share monthly product feedback, and earn up to 12 months of Pro.',
   alternates: { canonical: '/early-access' },
+  openGraph: {
+    type: 'website',
+    url: `${SITE_ORIGIN}/early-access`,
+    siteName: 'feedbacks.dev',
+    title: 'Early Adopter Programme (Up to 12 Months Pro) | feedbacks.dev',
+    description: 'Join the 100-member Early Adopter cohort and earn up to 12 months of feedbacks.dev Pro with 5-year price protection.',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'feedbacks.dev Early Adopter Programme' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Early Adopter Programme (Up to 12 Months Pro) | feedbacks.dev',
+    description: 'Earn up to 12 months of feedbacks.dev Pro by sharing monthly product feedback.',
+    images: ['/opengraph-image'],
+  },
 }
 
 const benefits = [
@@ -26,7 +41,7 @@ const benefits = [
 export default async function EarlyAccessPage() {
   const availability = await getEarlyAdopterAvailability()
   return (
-    <main className="early-adopter-shell relative min-h-screen overflow-hidden bg-background font-sans text-foreground antialiased">
+    <div className="early-adopter-shell relative min-h-screen overflow-hidden bg-background font-sans text-foreground antialiased">
       <BackgroundBeams />
       <header className="relative z-20 border-b border-border/80 bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-5 sm:h-16 sm:px-8">
@@ -35,7 +50,7 @@ export default async function EarlyAccessPage() {
         </div>
       </header>
 
-      <div className="relative z-10 mx-auto grid max-w-7xl gap-9 px-5 py-8 sm:px-8 sm:py-10 lg:grid-cols-[minmax(0,1fr)_460px] lg:items-start lg:gap-16 lg:py-12">
+      <main className="relative z-10 mx-auto grid max-w-7xl gap-9 px-5 py-8 sm:px-8 sm:py-10 lg:grid-cols-[minmax(0,1fr)_460px] lg:items-start lg:gap-16 lg:py-12">
         <section>
           <h1 className="max-w-4xl text-4xl font-semibold leading-[0.98] tracking-[-0.05em] sm:text-5xl lg:text-6xl">Use Pro for a year by helping us make it better.</h1>
           <p className="mt-5 max-w-2xl text-base leading-7 text-foreground/75 sm:text-lg">Complete guided onboarding, then share one honest check-in near each month&apos;s end. Each completed check-in earns the next Pro month, up to 12.</p>
@@ -67,7 +82,7 @@ export default async function EarlyAccessPage() {
           </div>
           <LeadForm open={availability.open} />
         </aside>
-      </div>
-    </main>
+      </main>
+    </div>
   )
 }

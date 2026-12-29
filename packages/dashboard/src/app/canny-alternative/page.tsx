@@ -31,15 +31,17 @@ export const metadata: Metadata = {
   alternates: { canonical: canonicalPath },
   openGraph: {
     type: 'article',
-    url: canonicalPath,
+    url: `${SITE_ORIGIN}${canonicalPath}`,
     title: 'Collect feedback where the problem happens',
-    description: 'Compare feedbacks.dev and Canny on the four advantages that matter to a small developer-led SaaS team.',
+    description: 'Compare feedbacks.dev and Canny on Flight-Recorder telemetry, flat $19/mo Pro pricing, 28-tool Remote MCP, and AI Signals.',
     siteName: 'feedbacks.dev',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'feedbacks.dev vs Canny comparison' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Canny Alternative for In-Product Feedback',
-    description: 'Context-rich feedback, predictable pricing, and a lightweight embed for developer-led products.',
+    description: 'Flight-Recorder telemetry, flat $19/mo Pro pricing, 28-tool Remote MCP, and unlimited tracked voters.',
+    images: ['/opengraph-image'],
   },
 }
 
@@ -47,26 +49,26 @@ const advantages = [
   {
     Icon: Route,
     title: 'The report arrives ready to reproduce',
-    body: 'Every submission can include its page URL, title, referrer, browser, device, viewport, language, and time zone. The user can add a visible-viewport screenshot without leaving your app.',
-    proof: 'Message + technical context + optional screenshot',
+    body: 'Every submission can attach its sanitized page URL (origin and path), viewport, user agent, up to 12 secret-scrubbed console errors/rejections, up to 10 failed HTTP traces, up to 10 navigation/click breadcrumbs, optional Feedbacks.identify() customer MRR, and a user-triggered visible-viewport screenshot.',
+    proof: 'Flight-Recorder telemetry + MRR + optional screenshot',
   },
   {
     Icon: CircleDollarSign,
     title: 'More participation does not raise your price',
-    body: `feedbacks.dev Pro is $${proPlan.monthlyPrice} per month with unlimited projects and feedback. The price is not tied to how many users post, vote, or comment.`,
+    body: `feedbacks.dev Pro is $${proPlan.monthlyPrice} per month flat with unlimited projects, feedbacks, and tracked voters. The price never rises as more users post, vote, or comment.`,
     proof: `$${proPlan.monthlyPrice} monthly, no annual commitment`,
   },
   {
     Icon: Gauge,
     title: 'The widget stays deliberately small',
-    body: 'The production embed is under 20KB gzip, loads asynchronously, and has a CI size budget. Your feedback tool should not become the performance problem users report.',
-    proof: 'Under 20KB gzip, enforced in CI',
+    body: 'The production embed is 18.9 KB gzip (19,305 bytes), under a strict CI-enforced 20 KB budget, loads asynchronously, and lazy-loads screenshot capture on demand.',
+    proof: '18.9 KB gzip (<20 KB CI budget)',
   },
   {
     Icon: Code2,
-    title: 'Developer workflows start on Free',
-    body: 'REST API, project-scoped MCP, a webhook endpoint, public boards, and Product Updates are included on Free. You can prove the full loop before paying for more capacity.',
-    proof: 'API + webhooks + MCP on Free',
+    title: 'Developer & AI workflows start on Free',
+    body: 'REST API v1, all 28 Streamable HTTP Remote MCP tools with scoped fb_live_ keys, AI Signals, 1-click Agent Fix Packets, 1 webhook endpoint, public boards, and What\'s New Product Updates are included on Free.',
+    proof: '28 MCP tools + AI Signals + Fix Packets on Free',
   },
 ] as const
 
@@ -78,31 +80,47 @@ const comparisonRows = [
   },
   {
     label: 'What makes the price grow',
-    feedbacks: 'Not user participation. Pro includes unlimited projects and feedback.',
+    feedbacks: 'Not user participation. Pro includes unlimited projects, feedbacks, and tracked voters.',
     canny: 'Tracked-user tiers. Canny says the price automatically increases when a tier is exceeded.',
   },
   {
-    label: 'Primary in-product job',
-    feedbacks: 'A compact feedback form that attaches page and browser context to the report',
+    label: 'In-product telemetry',
+    feedbacks: 'Flight-Recorder widget (18.9 KB gzip): console errors, failed HTTP traces, breadcrumbs, screenshot, and customer MRR',
     canny: 'An embedded feedback board for users to post, vote, and comment',
   },
   {
-    label: 'Developer access on Free',
-    feedbacks: 'REST API, one webhook endpoint, and project-scoped MCP',
+    label: 'AI agents & MCP',
+    feedbacks: '28-tool Hosted Remote MCP server, scoped keys, MRR-ranked AI Signals & 1-click Agent Fix Packets on Free & Pro',
     canny: 'Open API on all plans; MCP connectors are listed with Pro features',
   },
 ] as const
 
 const articleJsonLd = {
   '@context': 'https://schema.org',
-  '@type': 'TechArticle',
-  headline: 'feedbacks.dev: a focused Canny alternative for in-product feedback',
-  description: metadata.description,
-  datePublished: '2026-08-20',
-  dateModified: '2026-08-20',
-  author: { '@type': 'Organization', name: 'feedbacks.dev', url: SITE_ORIGIN },
-  publisher: { '@type': 'Organization', name: 'feedbacks.dev', url: SITE_ORIGIN },
-  mainEntityOfPage: `${SITE_ORIGIN}${canonicalPath}`,
+  '@graph': [
+    {
+      '@type': 'TechArticle',
+      headline: 'feedbacks.dev: a focused Canny alternative for in-product feedback',
+      description: metadata.description,
+      datePublished: '2026-08-20',
+      dateModified: '2026-12-30',
+      author: { '@type': 'Organization', name: 'feedbacks.dev', url: SITE_ORIGIN },
+      publisher: {
+        '@type': 'Organization',
+        name: 'feedbacks.dev',
+        url: SITE_ORIGIN,
+        logo: { '@type': 'ImageObject', url: `${SITE_ORIGIN}/new_logo_feedbacks.dev.png`, width: 512, height: 512 },
+      },
+      mainEntityOfPage: `${SITE_ORIGIN}${canonicalPath}`,
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_ORIGIN },
+        { '@type': 'ListItem', position: 2, name: 'Canny Alternative', item: `${SITE_ORIGIN}${canonicalPath}` },
+      ],
+    },
+  ],
 }
 
 export default function CannyAlternativePage() {

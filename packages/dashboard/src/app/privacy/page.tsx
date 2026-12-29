@@ -3,16 +3,31 @@ import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
 import { PrivacyChoicesButton } from '@/components/privacy-choices-button'
+import { SITE_ORIGIN } from '@/lib/site'
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy',
-  description: 'How feedbacks.dev collects, uses, stores, and protects personal information.',
+  title: 'Privacy Policy & Data Handling',
+  description: 'How feedbacks.dev collects, stores, protects, and deletes account data, widget telemetry, screenshots, and consent-gated marketing measurements.',
   alternates: { canonical: '/privacy' },
+  openGraph: {
+    type: 'website',
+    url: `${SITE_ORIGIN}/privacy`,
+    siteName: 'feedbacks.dev',
+    title: 'Privacy Policy | feedbacks.dev',
+    description: 'How feedbacks.dev collects, stores, protects, and deletes account data and widget telemetry.',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'feedbacks.dev Privacy Policy' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Privacy Policy | feedbacks.dev',
+    description: 'How feedbacks.dev handles account data, widget telemetry, and privacy controls.',
+    images: ['/opengraph-image'],
+  },
 }
 
 export default function PrivacyPage() {
   return (
-    <div className="legal-shell min-h-screen bg-background">
+    <main className="legal-shell min-h-screen bg-background">
       <div className="container mx-auto max-w-3xl px-4 py-8">
         <Button variant="ghost" asChild className="mb-6 gap-2">
           <Link href="/">
@@ -139,6 +154,6 @@ export default function PrivacyPage() {
           </p>
         </div>
       </div>
-    </div>
+    </main>
   )
 }

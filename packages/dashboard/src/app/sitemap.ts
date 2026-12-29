@@ -1,32 +1,41 @@
 import type { MetadataRoute } from 'next'
-import { DOCS_PAGES } from '@/lib/docs-content'
+import { DOCS_PAGES, DOCS_REVISION } from '@/lib/docs-content'
 import { SITE_ORIGIN } from '@/lib/site'
 import { createAdminSupabase } from '@/lib/supabase-server'
 
 export const revalidate = 3600
 
+const SITE_CONTENT_UPDATED = '2026-12-30'
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const docs = DOCS_PAGES.map((page) => ({
     url: page.slug === 'overview' ? `${SITE_ORIGIN}/docs` : `${SITE_ORIGIN}/docs/${page.slug}`,
+    lastModified: DOCS_REVISION,
     changeFrequency: 'monthly' as const,
-    priority: page.slug === 'quickstart' ? 0.85 : 0.7,
+    priority: page.slug === 'quickstart' || page.slug === 'api/mcp' ? 0.85 : 0.7,
   }))
   const acquisitionPages: MetadataRoute.Sitemap = [
     {
+      url: `${SITE_ORIGIN}/pricing`,
+      lastModified: SITE_CONTENT_UPDATED,
+      changeFrequency: 'monthly',
+      priority: 0.9,
+    },
+    {
       url: `${SITE_ORIGIN}/feedback-widget`,
-      lastModified: '2026-08-23',
+      lastModified: SITE_CONTENT_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.9,
     },
     {
       url: `${SITE_ORIGIN}/feedback-widget/nextjs`,
-      lastModified: '2026-08-23',
+      lastModified: SITE_CONTENT_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.85,
     },
     {
       url: `${SITE_ORIGIN}/canny-alternative`,
-      lastModified: '2026-08-23',
+      lastModified: SITE_CONTENT_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.8,
     },
@@ -61,11 +70,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     {
       url: SITE_ORIGIN,
+      lastModified: SITE_CONTENT_UPDATED,
       changeFrequency: 'weekly',
       priority: 1,
     },
     {
       url: `${SITE_ORIGIN}/boards`,
+      lastModified: SITE_CONTENT_UPDATED,
       changeFrequency: 'daily',
       priority: 0.75,
     },
@@ -73,6 +84,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...publicBoards,
     {
       url: `${SITE_ORIGIN}/early-access`,
+      lastModified: SITE_CONTENT_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.7,
     },

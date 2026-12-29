@@ -49,6 +49,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       title,
       description,
       siteName: 'feedbacks.dev',
+      images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: title }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: ['/opengraph-image'],
     },
   }
 }
@@ -142,8 +149,37 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
   const directoryEntries = await loadBoardDirectoryEntries()
   const recommendations = recommendBoards(directoryEntries, board.slug, branding.categories || [], 3)
 
+  const boardJsonLd = isBoardListedInDirectory(board)
+    ? {
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'CollectionPage',
+            name: branding.heroTitle || board.title || board.slug,
+            description: branding.heroDescription || board.description || 'Public feature board and voting roadmap.',
+            url: `${SITE_ORIGIN}/p/${board.slug}`,
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_ORIGIN },
+              { '@type': 'ListItem', position: 2, name: 'Public Boards', item: `${SITE_ORIGIN}/boards` },
+              { '@type': 'ListItem', position: 3, name: board.display_name || board.title || board.slug, item: `${SITE_ORIGIN}/p/${board.slug}` },
+            ],
+          },
+        ],
+      }
+    : null
+
   return (
-    <PublicBoard
+    <>
+      {boardJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(boardJsonLd).replace(/</g, '\\u003c') }}
+        />
+      )}
+      <PublicBoard
       board={{
         projectId: board.project_id,
         title: board.title,
@@ -181,5 +217,6 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
       initialWatchedIds={initialWatchedIds}
       recommendations={recommendations}
     />
+    </>
   )
 }

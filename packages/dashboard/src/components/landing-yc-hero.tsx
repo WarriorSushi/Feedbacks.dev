@@ -150,7 +150,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         ? {
             bg: '#0F0F12',
             ink: '#F4F4F0',
-            dim: '#52525B',
+            dim: '#8E8E98',
             faint: 'rgba(255,255,255,0.10)',
             pink: '#F78DA7',
             blue: '#93C5FD',
@@ -692,11 +692,11 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             <div className="min-w-0">
               <div className="mb-4 inline-flex max-w-full items-center gap-1.5 border-[1.5px] border-[#9E2449] bg-[#F386A1]/15 px-2.5 py-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.025em] text-[#9E2449] dark:border-[#F79BB2] dark:text-[#F79BB2] sm:gap-2 sm:text-[10.5px] sm:tracking-[0.05em]">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
-                <span className="whitespace-nowrap">AI-first feedbacks · let your agent handle it</span>
+                <span className="sm:whitespace-nowrap">AI-first feedbacks · let your agent handle it</span>
               </div>
 
               <h1 className="lp-hero-h1 font-display text-foreground">
-                <span className="flex flex-nowrap items-baseline gap-[0.24em] whitespace-nowrap">
+                <span className="flex flex-wrap items-baseline gap-[0.24em] sm:flex-nowrap sm:whitespace-nowrap">
                   <span>Turn</span>
                   <span className="lp-rotator-wrap">
                     <span className="lp-rotator-sizer" aria-hidden="true">
@@ -710,8 +710,8 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
                 <span className="mt-[0.04em] block">into what you ship next.</span>
               </h1>
 
-              <p className="mt-4 max-w-[480px] text-[15px] leading-relaxed text-muted-foreground sm:text-[17px]">
-                Skip the endless back-and-forth and manual triage. Capture real customer feedbacks and hand fix specs straight to your AI coding agent.
+              <p className="mt-4 max-w-[490px] text-[15px] leading-relaxed text-muted-foreground sm:text-[17px]">
+                A 18.9 KB gzip Flight-Recorder feedbacks widget, MRR-ranked AI Signals, public voting boards, and a 28-tool Hosted Remote MCP server for $0 Free or $19/mo flat.
               </p>
 
               <div ref={heroCtasRef} className="mt-7 flex flex-wrap items-center gap-4">
@@ -736,23 +736,16 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         </section>
 
         {/* OFF-WHITE LIVE OUTCOME TICKER */}
-        <section id="termTicker" className="lp-term-ticker relative z-[2] px-4 py-4 sm:px-8 sm:py-5" aria-live="polite">
-          <div
-            role="button"
-            tabIndex={0}
+        <section id="termTicker" className="lp-term-ticker relative z-[2] px-4 py-4 sm:px-8 sm:py-5">
+          <button
+            type="button"
             title="Click to view next outcome"
             onClick={advanceTicker}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                advanceTicker()
-              }
-            }}
-            className="mx-auto flex max-w-[1180px] cursor-pointer flex-wrap items-baseline justify-start gap-x-3 gap-y-2 font-mono text-[12.5px] leading-snug text-foreground sm:text-[13px]"
+            className="mx-auto flex w-full max-w-[1180px] cursor-pointer flex-wrap items-baseline justify-start gap-x-3 gap-y-2 text-left font-mono text-[12.5px] leading-snug text-foreground sm:text-[13px]"
           >
             <span className="inline-flex min-w-0 max-w-full items-start gap-2">
               <span
-                className="lp-term-live-dot mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#03A658]"
+                className="lp-term-live-dot mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#047843]"
                 aria-hidden="true"
               />
               <span className="shrink-0 font-bold text-[#9E2449] dark:text-[#F79BB2]">$</span>
@@ -779,7 +772,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             <span
               ref={termMetaRef}
               id="termMeta"
-              className="whitespace-nowrap font-sans text-[14px] font-bold tracking-[-0.015em] text-[#DC2626] dark:text-[#F87171]"
+              className="whitespace-nowrap font-sans text-[14px] font-bold tracking-[-0.015em] text-[#B91C1C] dark:text-[#F87171]"
             >
               {activeTicker.meta}
             </span>
@@ -789,14 +782,14 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             <span
               ref={termBadgeRef}
               id="termBadge"
-              className="whitespace-nowrap font-sans text-[14px] font-bold tracking-[-0.015em] text-[#047857] dark:text-[#34D399]"
+              className="whitespace-nowrap font-sans text-[14px] font-bold tracking-[-0.015em] text-[#046C3A] dark:text-[#34D399]"
             >
               {activeTicker.badge}
             </span>
-            <span className="select-none text-[11px] text-muted-foreground/75 md:ml-auto" aria-hidden="true">
+            <span className="select-none text-[11px] text-muted-foreground md:ml-auto" aria-hidden="true">
               [{tickerIdx + 1}/{TICKER_ITEMS.length}]
             </span>
-          </div>
+          </button>
         </section>
       </div>
 
@@ -818,7 +811,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
           <div className="lp-flow-stage-row lp-flow-row-center">
             <div className="lp-flow-sketch-note pos-left is-visible" data-for-threshold="0" aria-hidden="true">
               <span>
-                only 18.8 KB + 2 lines
+                only 18.9 KB + 2 lines
                 <br />
                 smaller than a favicon
               </span>
@@ -830,7 +823,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
 
             <article className="lp-fnode accent-pink is-lit" data-threshold="0" data-exit="0.06">
               <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-[14.5px] font-bold tracking-[-0.02em]">User clicks widget (18.8 KB)</span>
+                <span className="text-[14.5px] font-bold tracking-[-0.02em]">User clicks widget (18.9 KB)</span>
                 <span className="lp-fnode-dot" />
               </div>
               <pre className="lp-fnode-ascii relative z-[1]">{`┌─ app.yoursite.com/billing ────────┐

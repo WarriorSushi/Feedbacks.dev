@@ -15,7 +15,7 @@ export interface DocsPage {
   blocks: DocsBlock[]
 }
 
-export const DOCS_REVISION = '2026-07-30'
+export const DOCS_REVISION = '2026-12-30'
 
 const websiteSnippet = `<div data-feedbacks-host="YOUR_PROJECT_KEY"></div>
 
@@ -39,7 +39,7 @@ const apiRequest = `curl https://app.feedbacks.dev/api/v1/feedback \\
 export const DOCS_PAGES: DocsPage[] = [
   {
     slug: 'overview', category: 'Start', title: 'Documentation',
-    description: 'Install feedback collection, verify the loop, and route useful signal without building a feedback system from scratch.',
+    description: 'Complete developer docs for feedbacks.dev: 18.9 KB Flight-Recorder widget, 12 Form Studio templates, Mobile SDK helpers, REST API v1, and 28-tool Remote MCP.',
     blocks: [
       { type: 'heading', id: 'fast-path', title: 'The fast path' },
       { type: 'steps', items: [
@@ -168,22 +168,26 @@ export const DOCS_PAGES: DocsPage[] = [
         ['iOS (Swift / SwiftUI)', 'FeedbacksClient.swift + FeedbackSheetView + UIDevice/Bundle context'],
         ['Android (Kotlin / Compose)', 'FeedbacksClient.kt + FeedbackBottomSheet + Build/PackageInfo context'],
       ] },
+      { type: 'callout', tone: 'warning', title: 'Origin restrictions and captcha for direct mobile calls', body: 'Disable origin restrictions and captcha on projects receiving direct iOS/Android calls to POST /api/feedback (native apps do not send browser Origin headers). If you require origin restrictions or captcha, proxy submissions through your backend using POST /api/v1/feedback with a private fb_live_ key.' },
       { type: 'callout', tone: 'success', title: 'Offload mobile setup to your AI agent', body: 'Open Install & SDKs -> Mobile (iOS / Android), choose your framework, and copy the AI Install Prompt straight into Cursor, Claude Code, or Antigravity.' },
     ],
   },
   {
     slug: 'install/customize', category: 'Install', title: 'Customize the widget',
-    description: 'Change placement, fields, labels, colors, screenshots, attachments, and abuse protection.',
+    description: 'Configure 12 Form Studio templates, 4 style presets, 7 button styles, 6 header artwork options, up to 3 custom fields, screenshots, and captcha remotely.',
     blocks: [
       { type: 'heading', id: 'dashboard-first', title: 'Prefer dashboard configuration' },
-      { type: 'paragraph', text: 'Feedback form saves one canonical remote configuration. Every installed embed receives it from the public bootstrap, so you do not maintain attributes or replace snippets across sites.' },
+      { type: 'paragraph', text: 'Form Studio saves one canonical remote configuration. Every installed embed receives it from GET /api/widget/bootstrap, so you do not maintain attributes or replace snippets across sites.' },
       { type: 'heading', id: 'options', title: 'Common options' },
       { type: 'table', columns: ['Option', 'What it changes'], rows: [
+        ['12 Form Templates', 'Curated starters across Bugs & QA, Product & Growth, Customer & Support, and Mobile & Docs'],
+        ['4 Style Presets & 7 Button Styles', 'sharp, rounded, minimal, dark presets plus pill, rounded, sharp, outline, soft, edge-tab, icon launchers'],
+        ['6 Header Artwork Options', 'none, terminal, bug-radar, spark, roadmap, or custom HTTPS image'],
+        ['Up to 3 Custom Fields', 'text, select (up to 8 options), and checkbox fields surfaced in Inbox and MCP Fix Packets'],
         ['Placement and mode', 'Floating corner, custom trigger, or inline container'],
         ['Type and rating', 'Bug, idea, praise, question, and 1-5 rating controls'],
         ['Email', 'Optional or required contact field'],
-        ['Screenshot', 'Optional visible-viewport JPEG capture'],
-        ['Attachment', 'Optional file upload within project limits'],
+        ['Screenshot & Attachment', 'Optional visible-viewport JPEG capture and image upload within project limits'],
         ['Labels and success copy', 'Form title, prompts, buttons, and completion message'],
         ['Captcha', 'Cloudflare Turnstile or hCaptcha for public forms'],
       ] },
@@ -264,10 +268,15 @@ export const DOCS_PAGES: DocsPage[] = [
   },
   {
     slug: 'integrations/webhooks', category: 'Use feedback', title: 'Webhooks and routing',
-    description: 'Send selected feedback to Slack, Discord, GitHub Issues, or a generic HTTP endpoint.',
+    description: 'Route feedback to Slack, Discord, GitHub Issues, or signed generic webhooks, and connect two-way GitHub/Linear closed-loop webhooks to auto-ship signals.',
     blocks: [
       { type: 'heading', id: 'current-project', title: 'Routing uses the selected project' },
       { type: 'paragraph', text: 'Choose the project at the top of the dashboard sidebar, then open Integrations. Endpoints, rules, delivery logs, retries, and digests belong to that project.' },
+      { type: 'heading', id: 'closed-loop', title: 'Closed-loop GitHub & Linear inbound webhooks' },
+      { type: 'table', columns: ['Provider', 'Inbound Webhook URL', 'Behavior'], rows: [
+        ['GitHub Issues', 'POST https://app.feedbacks.dev/api/webhooks/github/{projectId}', 'Verifies x-hub-signature-256; marks linked signal Shipped, posts public reply, drafts What\'s New note'],
+        ['Linear', 'POST https://app.feedbacks.dev/api/webhooks/linear/{projectId}', 'Verifies linear-signature; marks linked signal Shipped, posts public reply, drafts What\'s New note'],
+      ] },
       { type: 'heading', id: 'delivery', title: 'Choose immediate or digest delivery' },
       { type: 'table', columns: ['Mode', 'Use it for'], rows: [
         ['Immediate', 'Urgent bugs, high-priority signal, or low-volume channels'],
@@ -285,22 +294,24 @@ export const DOCS_PAGES: DocsPage[] = [
   },
   {
     slug: 'api/rest', category: 'Developers', title: 'REST API',
-    description: 'Submit, list, search, and update project feedback from trusted server-side code.',
+    description: 'Submit, list, search, annotate, and triage feedbacks over REST API v1 using Authorization: Bearer or X-API-Key with full customer MRR and telemetry parity.',
     blocks: [
       { type: 'heading', id: 'authentication', title: 'Authentication' },
-      { type: 'paragraph', text: 'Send the project API key in X-API-Key. Keep this key on a trusted server. The key scopes every request to one project.' },
+      { type: 'paragraph', text: 'Send your private project key (fb_live_...) in Authorization: Bearer fb_live_... (recommended) or X-API-Key: fb_live_.... Keep this key strictly on a trusted server. Every key is SHA-256 hashed at rest and scoped to one project.' },
       { type: 'code', label: 'Submit feedback', language: 'bash', code: apiRequest },
       { type: 'heading', id: 'endpoints', title: 'Core endpoints' },
       { type: 'table', columns: ['Method', 'Path', 'Purpose'], rows: [
         ['GET', '/api/v1/projects', 'Return the project available to the key'],
         ['GET', '/api/v1/projects/:id', 'Project details and feedback statistics'],
         ['GET', '/api/v1/projects/:id/setup-packet', 'Exact snippets and verification guidance'],
-        ['POST', '/api/v1/feedback', 'Create feedback'],
-        ['GET', '/api/v1/feedback', 'List or search feedback with filters and pagination'],
-        ['PATCH', '/api/v1/projects/:id/feedback?feedback_id=:id', 'Update status, priority, or tags'],
+        ['POST', '/api/v1/feedback', 'Create feedback (supports optional customer, telemetry, mobile, and customFields)'],
+        ['GET', '/api/v1/feedback', 'List or search feedback with filters and cursor pagination'],
+        ['GET/PATCH/DELETE', '/api/v1/feedback/:id', 'Inspect, triage, or archive a specific feedback item'],
+        ['POST', '/api/v1/feedback/:id/notes', 'Attach an internal note or public team reply'],
+        ['GET/PATCH', '/api/v1/projects/:id/feedback', 'Project-scoped list and update compatibility route'],
       ] },
       { type: 'heading', id: 'validation', title: 'Submission validation' },
-      { type: 'list', items: ['message: required, 2 to 5000 characters.', 'type: bug, idea, praise, or question.', 'priority: low, medium, high, or critical.', 'rating: integer from 1 to 5.', 'tags: up to 10 unique values.', 'metadata: up to 4 KB.', 'structured_data: up to 10 KB.', 'url: HTTP or HTTPS only.'] },
+      { type: 'list', items: ['message: required, 2 to 5000 characters (2000 characters on public widget/mobile POST /api/feedback).', 'type: bug, idea, praise, or question.', 'priority: low, medium, high, or critical.', 'rating: integer from 1 to 5.', 'tags: up to 10 unique values.', 'metadata: up to 4 KB.', 'structured_data: up to 10 KB.', 'customer, telemetry, mobile, customFields: optional sanitized objects matching widget ingestion.', 'url: HTTP or HTTPS only.'] },
       { type: 'heading', id: 'errors', title: 'Handle errors by status' },
       { type: 'table', columns: ['Status', 'Action'], rows: [
         ['400', 'Correct invalid request data before retrying.'],
@@ -320,7 +331,7 @@ export const DOCS_PAGES: DocsPage[] = [
       { type: 'code', label: 'Claude Code CLI', language: 'bash', code: `claude mcp add --transport http feedbacks \\
   https://app.feedbacks.dev/api/mcp \\
   --header "Authorization: Bearer fb_live_YOUR_SCOPED_KEY"` },
-      { type: 'code', label: 'Cursor / Windsurf / Antigravity JSON', language: 'json', code: `{
+      { type: 'code', label: 'Cursor (~/.cursor/mcp.json)', language: 'json', code: `{
   "mcpServers": {
     "feedbacks": {
       "url": "https://app.feedbacks.dev/api/mcp",
@@ -330,6 +341,30 @@ export const DOCS_PAGES: DocsPage[] = [
     }
   }
 }` },
+      { type: 'code', label: 'Windsurf / Antigravity JSON (uses serverUrl)', language: 'json', code: `{
+  "mcpServers": {
+    "feedbacks": {
+      "serverUrl": "https://app.feedbacks.dev/api/mcp",
+      "headers": {
+        "Authorization": "Bearer fb_live_YOUR_SCOPED_KEY"
+      }
+    }
+  }
+}` },
+      { type: 'code', label: 'VS Code (.vscode/mcp.json)', language: 'json', code: `{
+  "servers": {
+    "feedbacks": {
+      "type": "http",
+      "url": "https://app.feedbacks.dev/api/mcp",
+      "headers": {
+        "Authorization": "Bearer fb_live_YOUR_SCOPED_KEY"
+      }
+    }
+  }
+}` },
+      { type: 'code', label: 'Codex CLI (~/.codex/config.toml)', language: 'toml', code: `[mcp_servers.feedbacks]
+url = "https://app.feedbacks.dev/api/mcp"
+bearer_token_env_var = "FEEDBACKS_API_KEY"` },
       { type: 'heading', id: 'tools', title: '28 Available MCP Tools' },
       { type: 'table', columns: ['Category', 'Tools'], rows: [
         ['Coding Agents & Fix Specs', 'list_actionable_bugs, get_agent_fix_packet, mark_shipped_and_notify'],
@@ -349,10 +384,31 @@ export const DOCS_PAGES: DocsPage[] = [
   },
   {
     slug: 'api/context', category: 'Developers', title: 'Captured context and payloads',
-    description: 'Know what the widget records and how to add structured context safely.',
+    description: 'Inspect Flight-Recorder console errors, failed HTTP traces, breadcrumbs, viewport, window.Feedbacks.identify() MRR, custom fields, and mobile metadata.',
     blocks: [
-      { type: 'heading', id: 'automatic', title: 'Automatic browser context' },
-      { type: 'list', items: ['Page origin and path (query strings and fragments are removed)', 'Browser user agent', 'Submission timestamp', 'Selected type and rating', 'Optional email', 'Optional visible-viewport screenshot', 'Optional image attachment within configured limits'] },
+      { type: 'heading', id: 'automatic', title: 'Automatic Flight-Recorder browser context' },
+      { type: 'list', items: [
+        'Page origin and path (query strings and fragments are removed)',
+        'Browser user agent and viewport dimensions (width x height)',
+        'Up to 12 secret-scrubbed console errors and unhandled promise rejections (JWTs, Bearer tokens, and JSON secrets redacted)',
+        'Up to 10 failed fetch/XHR requests (status >= 400 or network error; intentional aborts ignored; path and duration only)',
+        'Up to 10 navigation, click, and custom breadcrumbs',
+        'Submission timestamp, selected type, rating, and optional email',
+        'Up to 3 Form Studio custom field responses',
+        'Optional user-triggered visible-viewport screenshot and image attachment',
+      ] },
+      { type: 'heading', id: 'identify', title: 'Customer identity & SDK methods' },
+      { type: 'code', label: 'Browser global API', language: 'ts', code: `window.Feedbacks?.identify({
+  userId: user.id,
+  email: user.email,
+  name: user.name,
+  company: org.name,
+  plan: org.plan,
+  mrr: org.mrrDollars,
+})
+window.Feedbacks?.recordBreadcrumb('Opened billing upgrade dialog')
+window.Feedbacks?.clearIdentity() // call on logout
+window.Feedbacks?.open()          // open widget programmatically` },
       { type: 'heading', id: 'structured', title: 'Server and agent context' },
       { type: 'paragraph', text: 'REST and MCP submissions can include tags, agent_name, agent_session_id, metadata, and structured_data. Use these fields for reproducible technical context, not secrets or unrestricted logs.' },
       { type: 'callout', tone: 'warning', title: 'Minimize sensitive data', body: 'Do not place passwords, tokens, payment data, private keys, or full user records in messages, metadata, structured data, screenshots, or attachments.' },
@@ -376,7 +432,7 @@ export const DOCS_PAGES: DocsPage[] = [
     blocks: [
       { type: 'heading', id: 'request-limits', title: 'Request limits' },
       { type: 'table', columns: ['Data', 'Limit'], rows: [
-        ['Feedback message', '5000 characters'],
+        ['Feedback message', '2000 characters via widget/mobile POST /api/feedback; 5000 characters via REST POST /api/v1/feedback'],
         ['Tags', '10 unique values'],
         ['Metadata', '4 KB JSON'],
         ['Structured data', '10 KB JSON'],
@@ -401,7 +457,7 @@ export const DOCS_PAGES: DocsPage[] = [
       { type: 'heading', id: 'webhook', title: 'A webhook is failing' },
       { type: 'list', items: ['Open delivery history and inspect the HTTP status and response.', 'Confirm the endpoint is public HTTPS and responds quickly.', 'Verify signatures using the raw body.', 'Return 2xx before slow downstream work.', 'Replay after fixing the endpoint; keep the handler idempotent.'] },
       { type: 'heading', id: 'api', title: 'REST or MCP authentication fails' },
-      { type: 'list', items: ['Use the private project API key, not the browser-safe widget key.', 'Send X-API-Key for REST requests.', 'Set FEEDBACKS_API_KEY for MCP.', 'Confirm the key belongs to the selected project and has not been rotated.', 'Check API entitlement on the current plan.'] },
+      { type: 'list', items: ['Use a private fb_live_ key, not the browser-safe fb_pub_ widget key.', 'Send Authorization: Bearer fb_live_... (or X-API-Key: fb_live_...) for both Hosted Remote MCP (https://app.feedbacks.dev/api/mcp) and REST API v1.', 'FEEDBACKS_API_KEY env var is only needed for Codex bearer_token_env_var or the legacy local stdio bridge.', 'Confirm the key belongs to the selected project, has the required scope, and has not been revoked or rotated.', 'Check API entitlement and project freeze status on the current plan.'] },
     ],
   },
 ]

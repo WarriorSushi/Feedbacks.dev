@@ -137,7 +137,7 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
               <div className="mt-6">
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-[clamp(16px,1.85vw,20px)] font-bold tracking-[-0.02em]">
                   <span>
-                    <span className="font-extrabold text-[#F386A1]">feedbacks</span>.dev Pro
+                    <span className="font-extrabold text-[#B82552]">feedbacks</span>.dev Pro
                   </span>
                   <span ref={priceRef} className="lp-pro-pulse-price tabular-nums">
                     ${feedbacksMonthly}/mo flat
@@ -169,12 +169,12 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
                 ].map(([cap, us, legacy]) => (
                   <div key={String(cap)} className="grid grid-cols-[1fr_44px_74px] items-center gap-2 py-2.5">
                     <span>{cap}</span>
-                    <span className="text-center font-extrabold text-[#03A658]">{us ? '✓' : '–'}</span>
+                    <span className="text-center font-extrabold text-[#047843]">{us ? '✓' : '–'}</span>
                     <span
                       className={`text-center ${
                         String(legacy).length > 2
                           ? 'font-mono text-[10px] text-[#52524A]'
-                          : 'text-[#8A8A82]'
+                          : 'text-[#666661]'
                       }`}
                     >
                       {legacy}

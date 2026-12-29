@@ -16,55 +16,65 @@ const installSnippet = generateInstallSnippets({
 }).find((snippet) => snippet.label === 'Website')?.code || ''
 
 export const metadata: Metadata = {
-  title: 'Feedback Widget for SaaS and Web Apps',
-  description: 'Add a lightweight feedback widget that captures the page, browser, device, and optional screenshot with every useful report.',
+  title: 'Feedback Widget for SaaS & Web Apps (<20KB Gzip)',
+  description: 'Embed an 18.9 KB gzip Flight-Recorder feedback widget capturing console errors, failed HTTP traces, screenshots, customer MRR, and 28-tool Remote MCP.',
   alternates: { canonical: canonicalPath },
   openGraph: {
     type: 'website',
-    url: canonicalPath,
+    url: `${SITE_ORIGIN}${canonicalPath}`,
     title: 'A feedback widget that arrives with the page attached',
-    description: 'Collect contextual in-product feedback, triage it, and close the loop with one lightweight embed.',
+    description: 'Collect contextual in-product feedback, console/HTTP telemetry, customer MRR, and close the loop with one 18.9 KB embed.',
     siteName: 'feedbacks.dev',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'feedbacks.dev Flight-Recorder widget' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Feedback Widget for SaaS and Web Apps',
-    description: 'Collect contextual in-product feedback with one lightweight embed.',
+    title: 'Feedback Widget for SaaS & Web Apps (<20KB Gzip)',
+    description: 'Collect Flight-Recorder feedback with console errors, HTTP traces, screenshots, and Remote MCP.',
+    images: ['/opengraph-image'],
   },
 }
 
 const faq = [
-  ['What does the feedback widget capture?', 'The widget can attach the current page URL and browser context. Screenshot and file attachment controls are optional and visible to the person submitting feedback.'],
-  ['Will it slow down my application?', 'The production widget is under 20KB gzip, loads asynchronously, and has a CI size budget that prevents accidental growth.'],
-  ['Do I need to redeploy after changing the form?', 'No. Placement, fields, labels, colors, screenshots, attachments, and Product Updates are saved remotely. The installed snippet stays stable.'],
-  ['Can the browser project key read my inbox?', 'No. The publishable project key is accepted by browser submission surfaces and rejected by private REST and MCP endpoints.'],
+  ['What does the Flight-Recorder feedback widget capture?', 'The widget attaches sanitized page URL (origin and path), viewport, user agent, up to 12 secret-scrubbed console errors/rejections, up to 10 failed HTTP traces, up to 10 navigation/click breadcrumbs, optional Feedbacks.identify() customer MRR, and optional user-triggered screenshots.'],
+  ['Will it slow down my application?', 'The production widget is 18.9 KB gzip (19,305 bytes) under a strict CI-enforced 20 KB budget, loads asynchronously, and lazy-loads screenshot rendering only when clicked.'],
+  ['Do I need to redeploy after changing the form?', 'No. All 12 Form Studio templates, placement, fields, labels, colors, screenshots, attachments, and What\'s New Product Updates are saved remotely. The installed snippet stays stable.'],
+  ['Can the browser project key read my inbox?', 'No. The publishable fb_pub_ key is accepted only by public browser/mobile submission surfaces and rejected by private REST API v1 and 28-tool Remote MCP endpoints.'],
   ['Can I use my own feedback button?', 'Yes. Choose the custom trigger mode and connect your existing button with the supported data attribute or selector.'],
 ]
 
-const jsonLd = [
-  {
-    '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
-    name: 'feedbacks.dev feedback widget',
-    applicationCategory: 'DeveloperApplication',
-    operatingSystem: 'Web',
-    url: `${SITE_ORIGIN}${canonicalPath}`,
-    description: metadata.description,
-    offers: [
-      { '@type': 'Offer', name: 'Free', price: 0, priceCurrency: 'USD' },
-      { '@type': 'Offer', name: 'Pro', price: 19, priceCurrency: 'USD' },
-    ],
-  },
-  {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: faq.map(([question, answer]) => ({
-      '@type': 'Question',
-      name: question,
-      acceptedAnswer: { '@type': 'Answer', text: answer },
-    })),
-  },
-]
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'SoftwareApplication',
+      name: 'feedbacks.dev feedback widget',
+      applicationCategory: 'DeveloperApplication',
+      operatingSystem: 'Web, iOS, Android',
+      url: `${SITE_ORIGIN}${canonicalPath}`,
+      description: metadata.description,
+      offers: [
+        { '@type': 'Offer', name: 'Free', price: 0, priceCurrency: 'USD' },
+        { '@type': 'Offer', name: 'Pro', price: 19, priceCurrency: 'USD' },
+      ],
+    },
+    {
+      '@type': 'FAQPage',
+      mainEntity: faq.map(([question, answer]) => ({
+        '@type': 'Question',
+        name: question,
+        acceptedAnswer: { '@type': 'Answer', text: answer },
+      })),
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_ORIGIN },
+        { '@type': 'ListItem', position: 2, name: 'Feedback Widget', item: `${SITE_ORIGIN}${canonicalPath}` },
+      ],
+    },
+  ],
+}
 
 export default function FeedbackWidgetPage() {
   return (
@@ -125,6 +135,10 @@ export default function FeedbackWidgetPage() {
             <div className="mt-7 flex flex-wrap gap-3">
               <Button asChild><Link href="/feedback-widget/nextjs">Next.js installation <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
               <Button asChild variant="outline"><Link href="/docs/install/frameworks" prefetch={false}>All frameworks</Link></Button>
+              <Button asChild variant="outline"><Link href="/docs/install/mobile" prefetch={false}>Mobile helpers</Link></Button>
+              <Button asChild variant="outline"><Link href="/docs/api/mcp" prefetch={false}>28-tool Remote MCP</Link></Button>
+              <Button asChild variant="outline"><Link href="/pricing">Pricing ($0 / $19)</Link></Button>
+              <Button asChild variant="outline"><Link href="/canny-alternative">Compare alternatives</Link></Button>
             </div>
           </div>
           <MarketingCodeBlock label="Website embed" code={installSnippet} />

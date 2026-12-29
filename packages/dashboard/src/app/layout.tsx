@@ -42,7 +42,7 @@ const silkscreen = Silkscreen({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
   title: {
-    default: 'feedbacks.dev | Agent-native feedback engine & Remote MCP',
+    default: 'feedbacks.dev | Agent-native feedbacks engine & Remote MCP',
     template: '%s | feedbacks.dev',
   },
   description: 'Capture bugs with console & network telemetry in a <20KB widget, rank signals by customer MRR, and connect AI agents over Hosted Remote MCP.',

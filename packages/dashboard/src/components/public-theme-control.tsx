@@ -19,14 +19,23 @@ const DASHBOARD_ROUTES = [
   '/updates',
 ]
 
+const ACQUISITION_ROUTES_WITH_HEADER_TOGGLE = [
+  '/pricing',
+  '/feedback-widget',
+  '/canny-alternative',
+]
+
 export function PublicThemeControl() {
   const pathname = usePathname()
   const hasLandingAppearanceControl = pathname === '/'
+  const hasHeaderAppearanceControl = ACQUISITION_ROUTES_WITH_HEADER_TOGGLE.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  )
   const hasDashboardAppearanceControl = DASHBOARD_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
   )
 
-  if (hasLandingAppearanceControl || hasDashboardAppearanceControl) return null
+  if (hasLandingAppearanceControl || hasHeaderAppearanceControl || hasDashboardAppearanceControl) return null
 
   if (pathname === '/auth') {
     return (

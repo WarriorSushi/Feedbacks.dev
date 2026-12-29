@@ -1,46 +1,60 @@
+import { FORM_TEMPLATES, PLAN_MATRIX } from '@feedbacks/shared'
+import { DOCS_PAGES } from '@/lib/docs-content'
+import { MCP_PROMPTS, MCP_RESOURCES, MCP_TOOLS } from '@/lib/remote-mcp-spec'
 import { SITE_ORIGIN } from '@/lib/site'
 
 export const dynamic = 'force-static'
 
+const freePlan = PLAN_MATRIX.free
+const proPlan = PLAN_MATRIX.pro
+
+const docsList = DOCS_PAGES.map((page) => {
+  const href = page.slug === 'overview' ? `${SITE_ORIGIN}/docs` : `${SITE_ORIGIN}/docs/${page.slug}`
+  return `- ${page.title}: ${href}`
+}).join('\n')
+
 const content = `# feedbacks.dev
 
-> feedbacks.dev is an agent-native feedback engine & Hosted Remote MCP platform (<20KB Flight-Recorder widget + Feedbacks.identify() MRR + AI Signals + Agent Fix Packets + 28-tool Streamable HTTP MCP + Public Voting Boards + In-App Changelog + Mobile iOS/Android SDK helpers).
+> feedbacks.dev is an agent-native feedback engine and Hosted Remote MCP platform: an 18.9 KB gzip Flight-Recorder web widget (<20 KB CI budget), ${FORM_TEMPLATES.length} Form Studio templates, zero-dependency Mobile SDK helpers (React Native / Expo, Flutter, SwiftUI, Jetpack Compose), Feedbacks.identify() customer MRR attribution, MRR-weighted AI Signals, 1-click Agent Fix Packets, ${MCP_TOOLS.length}-tool Streamable HTTP Remote MCP (${MCP_RESOURCES.length} resources, ${MCP_PROMPTS.length} prompts), public voting boards, and in-app What's New changelogs.
 
-## Canonical locations
+## Pricing and limits (flat, unlimited tracked voters)
 
-- Public website and documentation: ${SITE_ORIGIN}
-- Authenticated console & API: https://app.feedbacks.dev
-- Hosted Remote MCP endpoint (Streamable HTTP): https://app.feedbacks.dev/api/mcp
-- REST API v1 endpoints: https://app.feedbacks.dev/api/v1/feedback, https://app.feedbacks.dev/api/v1/feedback/{id}, https://app.feedbacks.dev/api/v1/feedback/{id}/notes, https://app.feedbacks.dev/api/v1/projects
-- Public board directory: ${SITE_ORIGIN}/boards
+- Free Forever ($${freePlan.monthlyPrice}/mo): ${freePlan.projectLimit} projects, ${freePlan.feedbackMonthlyLimit} feedbacks/month, full history, unlimited tracked voters, ${MCP_TOOLS.length} Remote MCP tools, AI Signals, Agent Fix Packets, ${freePlan.webhookEndpointLimit} active webhook endpoint (${freePlan.webhookDeliveryLogLimit} logs), ${freePlan.productUpdateActiveLimit} active What's New updates (7-day analytics).
+- Pro Flat ($${proPlan.monthlyPrice}/mo): unlimited projects, unlimited feedbacks, unlimited tracked voters, unlimited webhooks and delivery logs, instant email alerts & daily digests, voter notifications, custom branding (no attribution badge), unlimited What's New updates with scheduling & 90-day analytics.
+- Machine-readable pricing spec: ${SITE_ORIGIN}/pricing.md
+- Full agent-readable documentation corpus: ${SITE_ORIGIN}/llms-full.txt
 
-## Product capabilities
+## Canonical endpoints
 
-- Sub-20KB Flight-Recorder web widget with 12 curated form templates, 7 button styles, custom fields, and header artwork
-- Native Mobile App support (React Native / Expo, Flutter, iOS SwiftUI, Android Jetpack Compose)
-- Feedbacks.identify() customer MRR attribution and AI Signal clustering
-- 28-tool Hosted Remote MCP server with least-privilege scoped keys (fb_live_...) and MCP 2025-03-26 tool annotations
-- 1-click Agent Fix Packets for Claude Code, Cursor, Windsurf, and Antigravity
-- Public voting boards with live duplicate deflection and in-app What's New changelog
-- Per-project closed-loop webhooks for GitHub Issues and Linear plus Slack, Discord, and signed generic webhooks
+- Marketing & documentation: ${SITE_ORIGIN}
+- Authenticated dashboard & API: https://app.feedbacks.dev
+- Hosted Remote MCP (Streamable HTTP, protocol 2025-03-26): https://app.feedbacks.dev/api/mcp
+- Remote MCP discovery metadata: GET https://app.feedbacks.dev/api/mcp
+- Public widget & mobile ingest: POST https://app.feedbacks.dev/api/feedback (publishable key in JSON \`apiKey\`)
+- REST API v1 (Bearer or X-API-Key \`fb_live_...\`):
+  - POST/GET https://app.feedbacks.dev/api/v1/feedback
+  - GET/PATCH/DELETE https://app.feedbacks.dev/api/v1/feedback/{id}
+  - POST https://app.feedbacks.dev/api/v1/feedback/{id}/notes
+  - GET https://app.feedbacks.dev/api/v1/projects
+  - GET https://app.feedbacks.dev/api/v1/projects/{id}
+  - GET https://app.feedbacks.dev/api/v1/projects/{id}/setup-packet
+  - GET/PATCH https://app.feedbacks.dev/api/v1/projects/{id}/feedback
 
-## Start here
+## Key public pages
 
-- Product overview: ${SITE_ORIGIN}
-- Quickstart: ${SITE_ORIGIN}/docs/quickstart
-- Website installation: ${SITE_ORIGIN}/docs/install/website
-- Framework installation: ${SITE_ORIGIN}/docs/install/frameworks
-- Mobile app installation (iOS & Android): ${SITE_ORIGIN}/docs/install/mobile
-- Webhook integrations: ${SITE_ORIGIN}/docs/integrations/webhooks
-- REST API: ${SITE_ORIGIN}/docs/api/rest
-- Hosted Remote MCP (28 tools): ${SITE_ORIGIN}/docs/api/mcp
-
-## Trust and limits
-
-- Security: ${SITE_ORIGIN}/docs/operate/security
-- Product limits: ${SITE_ORIGIN}/docs/operate/limits
+- Homepage: ${SITE_ORIGIN}
+- Pricing: ${SITE_ORIGIN}/pricing
+- Feedback widget overview: ${SITE_ORIGIN}/feedback-widget
+- Next.js App Router guide: ${SITE_ORIGIN}/feedback-widget/nextjs
+- Canny alternative comparison: ${SITE_ORIGIN}/canny-alternative
+- Public product board directory: ${SITE_ORIGIN}/boards
+- Early Adopter Programme (up to 12 months Pro): ${SITE_ORIGIN}/early-access
 - Privacy policy: ${SITE_ORIGIN}/privacy
 - Terms of service: ${SITE_ORIGIN}/terms
+
+## Documentation (all ${DOCS_PAGES.length} pages)
+
+${docsList}
 `
 
 export function GET() {
