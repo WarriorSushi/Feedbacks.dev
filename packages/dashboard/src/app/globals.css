@@ -661,94 +661,6 @@
   margin-top: 1rem;
 }
 
-/* ─── Landing Obsidian Aurora / Spectral Conveyor Utilities ───────────────── */
-
-@keyframes landing-beam-spin {
-  to {
-    transform: translate(-50%, -50%) rotate(360deg);
-  }
-}
-
-@keyframes landing-packet-x {
-  0% {
-    transform: translateX(-120%);
-    opacity: 0;
-  }
-  20% {
-    opacity: 1;
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(220%);
-    opacity: 0;
-  }
-}
-
-@keyframes landing-track-sweep {
-  0% {
-    transform: translateX(-160px);
-    opacity: 0;
-  }
-  12% {
-    opacity: 0.9;
-  }
-  88% {
-    opacity: 0.9;
-  }
-  100% {
-    transform: translateX(calc(100vw));
-    opacity: 0;
-  }
-}
-
-@keyframes landing-dash-flow {
-  to {
-    stroke-dashoffset: -14;
-  }
-}
-
-.landing-spectral-border {
-  position: relative;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.landing-spectral-border::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 240%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%) rotate(0deg);
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    transparent 210deg,
-    rgba(243, 134, 161, 0.92) 255deg,
-    rgba(139, 110, 205, 0.92) 295deg,
-    rgba(9, 174, 161, 0.9) 330deg,
-    rgba(243, 166, 94, 0.85) 350deg,
-    transparent 360deg
-  );
-  animation: landing-beam-spin 8s linear infinite;
-  pointer-events: none;
-}
-
-.landing-conveyor-packet {
-  animation: landing-packet-x 1.8s linear infinite;
-}
-
-.landing-conveyor-track-beam {
-  animation: landing-track-sweep 4.4s linear infinite;
-}
-
-.landing-flow-dash {
-  animation: landing-dash-flow 1.4s linear infinite;
-}
-
 /* ─── Reduced Motion ──────────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
@@ -758,10 +670,6 @@
   .auth-use-case-track,
   .auth-use-case-card,
   .auth-carousel-dot-progress,
-  .landing-spectral-border::before,
-  .landing-conveyor-packet,
-  .landing-conveyor-track-beam,
-  .landing-flow-dash,
   .early-adopter-sidebar-item-attention::before {
     animation: none !important;
     transition-duration: 0.01ms !important;
