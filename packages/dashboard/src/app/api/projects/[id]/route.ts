@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAuthedUserAndProject } from '@/lib/api-auth'
+import { SAFE_PROJECT_COLUMNS, getAuthedUserAndProject } from '@/lib/api-auth'
 import { sanitizeWidgetOriginRestriction } from '@/lib/origin-allowlist'
 import { cleanupFeedbackStorageForProjectIds } from '@/lib/feedback-storage-cleanup'
 import { mergeOwnerEditableWidgetConfig, sanitizeSavedWidgetConfig } from '@feedbacks/shared'
@@ -150,7 +150,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       .update(updates)
       .eq('id', id)
       .eq('updated_at', expectedVersion)
-      .select()
+      .select(SAFE_PROJECT_COLUMNS)
       .maybeSingle()
     if (error) return NextResponse.json({ error: 'Failed to update project' }, { status: 500 })
     if (!data) {

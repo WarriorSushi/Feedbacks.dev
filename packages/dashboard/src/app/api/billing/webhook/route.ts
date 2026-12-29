@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { verifyDodoWebhook, type DodoEventPayload } from '@/lib/dodo'
 import {
@@ -65,6 +65,36 @@ export async function POST(request: Request) {
     const userId = userResolution.userId
 
     const occurredAt = context.occurredAt || verified.timestamp
+    const existingAccount = userId
+      ? (
+          await admin
+            .from('billing_accounts')
+            .select('last_event_at, dodo_product_id')
+            .eq('user_id', userId)
+            .maybeSingle()
+        ).data
+      : null
+
+    const allowedProducts = new Set(
+      [
+        env.DODO_PAYMENTS_PRO_MONTHLY_PRODUCT_ID,
+        env.DODO_PAYMENTS_PRO_YEARLY_PRODUCT_ID,
+      ].filter((value): value is string => Boolean(value)),
+    )
+    if (
+      context.eventType === 'payment.failed'
+      && !context.dodoProductId
+      && existingAccount?.dodo_product_id
+      && !allowedProducts.has(existingAccount.dodo_product_id)
+    ) {
+      return NextResponse.json({ received: true, ignored: true })
+    }
+
+    const isOutOfOrder = Boolean(
+      existingAccount?.last_event_at
+      && Date.parse(occurredAt) < Date.parse(existingAccount.last_event_at),
+    )
+
     const { data: claimed, error: claimError } = await admin.rpc('claim_billing_event', {
       p_event_id: verified.webhookId,
       p_event_type: context.eventType,
@@ -88,7 +118,7 @@ export async function POST(request: Request) {
       p_billing_status: context.billingStatus,
       p_customer_id: context.dodoCustomerId,
       p_subscription_id: context.dodoSubscriptionId,
-      p_product_id: context.dodoProductId,
+      p_product_id: context.dodoProductId || existingAccount?.dodo_product_id || null,
       p_billing_email: context.billingEmail,
       p_period_start: context.currentPeriodStart,
       p_period_end: context.currentPeriodEnd,
@@ -101,24 +131,40 @@ export async function POST(request: Request) {
     })
     if (applyError || !applied) throw applyError || new Error('Billing event claim was lost')
 
-    if (userId) {
-      await applyBillingLifecycleEvent({
-        userId,
-        billingStatus: context.billingStatus,
-        cancelAtPeriodEnd: context.cancelAtPeriodEnd,
-        currentPeriodEnd: context.currentPeriodEnd,
-      })
+    // Never run lifecycle transitions or failure emails for stale out-of-order events.
+    if (userId && !isOutOfOrder) {
+      const { data: authoritativeAccount } = await admin
+        .from('billing_accounts')
+        .select('billing_status, cancel_at_period_end, current_period_end, last_event_at')
+        .eq('user_id', userId)
+        .maybeSingle()
+
+      const accountWasUpdatedByThisEvent = Boolean(
+        authoritativeAccount?.last_event_at
+        && Date.parse(authoritativeAccount.last_event_at) === Date.parse(occurredAt),
+      )
+
+      if (authoritativeAccount && accountWasUpdatedByThisEvent) {
+        await applyBillingLifecycleEvent({
+          userId,
+          billingStatus: authoritativeAccount.billing_status as typeof context.billingStatus,
+          cancelAtPeriodEnd: Boolean(authoritativeAccount.cancel_at_period_end),
+          currentPeriodEnd: authoritativeAccount.current_period_end,
+        })
+
+        if (authoritativeAccount.billing_status === 'past_due') {
+          after(() =>
+            notifyUserOfBillingFailure({
+              userId,
+              billingEmail: context.billingEmail,
+              reason: 'A recurring Dodo payment failed and your subscription needs attention.',
+            }),
+          )
+        }
+      }
     }
 
-    if (userId && context.billingStatus === 'past_due') {
-      void notifyUserOfBillingFailure({
-        userId,
-        billingEmail: context.billingEmail,
-        reason: 'A recurring Dodo payment failed and your subscription needs attention.',
-      })
-    }
-
-    return NextResponse.json({ received: true })
+    return NextResponse.json({ received: true, stale: isOutOfOrder || undefined })
   } catch (error) {
     if (claimToken) {
       await admin.rpc('fail_claimed_billing_event', {

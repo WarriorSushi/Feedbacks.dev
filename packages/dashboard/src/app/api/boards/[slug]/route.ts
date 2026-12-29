@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { isBoardPubliclyAccessible, parseBoardBranding } from '@/lib/public-board'
+import { sanitizeCustomBoardCss } from '@/lib/board-custom-css'
 
-/** Sanitize CSS: strip dangerous constructs */
-function sanitizeCss(css: string): string {
-  return css
-    .replace(/url\s*\(/gi, '/* blocked */( ')
-    .replace(/@import/gi, '/* blocked */')
-    .replace(/expression\s*\(/gi, '/* blocked */(')
-    .replace(/javascript\s*:/gi, '/* blocked */:')
-    .replace(/-moz-binding/gi, '/* blocked */')
+function safeCustomCss(css: string | null | undefined): string | null {
+  try {
+    return sanitizeCustomBoardCss(css)
+  } catch {
+    return null
+  }
 }
 
 export async function GET(
@@ -70,7 +69,7 @@ export async function GET(
       allow_submissions: board.allow_submissions,
       show_types: board.show_types,
       branding,
-      custom_css: board.custom_css ? sanitizeCss(board.custom_css) : null,
+      custom_css: safeCustomCss(board.custom_css),
       display_name: board.display_name || null,
     },
     feedback: safeFeedback,

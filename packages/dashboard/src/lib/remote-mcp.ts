@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { after } from 'next/server'
 import { createAdminSupabase } from '@/lib/supabase-server'
 import type { AuthenticatedApiKeyContext } from '@/lib/api-auth'
@@ -304,7 +305,26 @@ export async function executeMcpTool(
         const limit = Math.max(1, Math.min(20, Number(rawArgs.limit) || 5))
         if (!query) throw new Error('query is required')
 
-        const items = await fetchProjectFeedback(projectId, 250)
+        const canReadPrivate = ctx.scopes.includes('feedback:read') || ctx.scopes.includes('signals:read')
+        if (!canReadPrivate) {
+          const { data: board } = await admin
+            .from('public_board_settings')
+            .select('enabled, visibility')
+            .eq('project_id', projectId)
+            .maybeSingle()
+          if (!board?.enabled || board.visibility === 'private') {
+            result = {
+              query,
+              known_issue_found: false,
+              matches: [],
+              chatbot_guidance: 'Public board is not enabled for board:read-only access.',
+            }
+            break
+          }
+        }
+
+        const allItems = await fetchProjectFeedback(projectId, 250)
+        const items = canReadPrivate ? allItems : allItems.filter((item) => item.is_public)
         const scored = items
           .map((item) => ({
             item,
@@ -382,7 +402,11 @@ export async function executeMcpTool(
         }
 
         const customer = sanitizeCustomerIdentify(rawArgs.customer)
-        const email = customer?.email || (typeof rawArgs.email === 'string' ? rawArgs.email.trim().toLowerCase() || null : null)
+        const rawEmail = customer?.email || (typeof rawArgs.email === 'string' ? rawArgs.email.trim().toLowerCase() || null : null)
+        if (rawEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+          throw new Error('Invalid email format')
+        }
+        const email = rawEmail
         const upvoteIfDuplicate = rawArgs.upvote_if_duplicate !== false
 
         if (upvoteIfDuplicate) {
@@ -393,24 +417,44 @@ export async function executeMcpTool(
             .sort((a, b) => b.score - a.score)[0]
 
           if (best && best.score >= 0.48) {
-            const nextVotes = (best.item.vote_count || 0) + 1
+            const voterSeed = `${projectId}:${ctx.apiKeyId || 'playground'}:${email || customer?.externalId || message.slice(0, 64)}`
+            const voterHash = createHash('sha256').update(voterSeed).digest('hex').slice(0, 32)
+            const voterIdentifier = `mcp:${voterHash}`
+
+            const { error: voteErr } = await admin.from('votes').insert({
+              feedback_id: best.item.id,
+              voter_identifier: voterIdentifier,
+              vote_type: 'up',
+            })
+            if (voteErr && voteErr.code !== '23505') {
+              throw new Error('Failed to record duplicate upvote')
+            }
+
             const nextMrr = (best.item.customer_mrr_cents || 0) + (customer?.mrrCents || 0)
-            await admin
+            if (nextMrr > (best.item.customer_mrr_cents || 0)) {
+              await admin
+                .from('feedback')
+                .update({
+                  customer_mrr_cents: nextMrr,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq('id', best.item.id)
+            }
+
+            const { data: refreshed } = await admin
               .from('feedback')
-              .update({
-                vote_count: nextVotes,
-                ...(nextMrr > (best.item.customer_mrr_cents || 0) ? { customer_mrr_cents: nextMrr } : {}),
-                updated_at: new Date().toISOString(),
-              })
+              .select('vote_count')
               .eq('id', best.item.id)
+              .maybeSingle()
 
             result = {
               action: 'upvoted_existing',
+              duplicate_vote: voteErr?.code === '23505',
               duplicate_similarity: best.score,
               feedback_id: best.item.id,
               existing_message: best.item.message,
               status: best.item.status,
-              vote_count: nextVotes,
+              vote_count: refreshed?.vote_count ?? (best.item.vote_count || 0) + (voteErr ? 0 : 1),
               mrr_attached: formatMrr(customer?.mrrCents || 0),
             }
             break
@@ -653,14 +697,20 @@ export async function executeMcpTool(
               .limit(limit)
           : null
 
-        if (rawArgs.type) {
+        if (rawArgs.type !== undefined) {
           const t = String(rawArgs.type)
+          if (!VALID_FEEDBACK_TYPES.includes(t as FeedbackType)) {
+            throw new Error(`Invalid type "${t}". Expected one of: ${VALID_FEEDBACK_TYPES.join(', ')}`)
+          }
           msgQuery = msgQuery.eq('type', t)
           companyQuery = companyQuery.eq('type', t)
           if (tagQuery) tagQuery = tagQuery.eq('type', t)
         }
-        if (rawArgs.status) {
+        if (rawArgs.status !== undefined) {
           const s = String(rawArgs.status)
+          if (!VALID_FEEDBACK_STATUSES.includes(s as FeedbackStatus)) {
+            throw new Error(`Invalid status "${s}". Expected one of: ${VALID_FEEDBACK_STATUSES.join(', ')}`)
+          }
           msgQuery = msgQuery.eq('status', s)
           companyQuery = companyQuery.eq('status', s)
           if (tagQuery) tagQuery = tagQuery.eq('status', s)
@@ -714,6 +764,10 @@ export async function executeMcpTool(
         }
 
         const noteText = typeof rawArgs.note === 'string' ? rawArgs.note.trim().slice(0, 2000) : ''
+        const isPublicReply = rawArgs.is_public_reply === true
+        if (noteText && isPublicReply && !ctx.scopes.includes('board:write') && !ctx.scopes.includes('project:write')) {
+          throw new Error('Missing scope: board:write is required to post public team replies')
+        }
         if (Object.keys(updates).length === 1 && !noteText) {
           throw new Error('Provide at least one field to update (status, priority, tags, or note)')
         }
@@ -734,7 +788,7 @@ export async function executeMcpTool(
             feedback_id: feedbackId,
             user_id: ctx.project.owner_user_id,
             content: noteText,
-            is_public: rawArgs.is_public_reply === true,
+            is_public: isPublicReply,
           })
           if (noteErr) throw new Error('Updated feedback, but failed to attach note')
           noteAdded = true
@@ -803,13 +857,23 @@ export async function executeMcpTool(
 
       case 'list_top_signals': {
         const limit = Math.max(1, Math.min(30, Number(rawArgs.limit) || 10))
+        const validCategories = ['bug', 'feature', 'ux', 'performance', 'integration', 'pricing', 'other']
+        const validSignalStatuses = ['open', 'planned', 'in_progress', 'shipped', 'closed']
         let persistedQuery = admin
           .from('feedback_signals')
           .select('*')
           .eq('project_id', projectId)
           .order('impact_score', { ascending: false })
-        if (rawArgs.category) persistedQuery = persistedQuery.eq('category', String(rawArgs.category))
-        if (rawArgs.status) persistedQuery = persistedQuery.eq('status', String(rawArgs.status))
+        if (rawArgs.category !== undefined) {
+          const c = String(rawArgs.category)
+          if (!validCategories.includes(c)) throw new Error(`Invalid category "${c}"`)
+          persistedQuery = persistedQuery.eq('category', c)
+        }
+        if (rawArgs.status !== undefined) {
+          const s = String(rawArgs.status)
+          if (!validSignalStatuses.includes(s)) throw new Error(`Invalid status "${s}"`)
+          persistedQuery = persistedQuery.eq('status', s)
+        }
 
         const { data: persisted } = await persistedQuery.limit(limit)
 
@@ -981,8 +1045,20 @@ export async function executeMcpTool(
           .eq('is_public', true)
           .eq('is_archived', false)
           .order('vote_count', { ascending: false, nullsFirst: false })
-        if (rawArgs.status) itemsQuery = itemsQuery.eq('status', String(rawArgs.status))
-        if (rawArgs.type) itemsQuery = itemsQuery.eq('type', String(rawArgs.type))
+        if (rawArgs.status !== undefined) {
+          const s = String(rawArgs.status)
+          if (!VALID_FEEDBACK_STATUSES.includes(s as FeedbackStatus)) {
+            throw new Error(`Invalid status "${s}". Expected one of: ${VALID_FEEDBACK_STATUSES.join(', ')}`)
+          }
+          itemsQuery = itemsQuery.eq('status', s)
+        }
+        if (rawArgs.type !== undefined) {
+          const t = String(rawArgs.type)
+          if (!VALID_FEEDBACK_TYPES.includes(t as FeedbackType)) {
+            throw new Error(`Invalid type "${t}". Expected one of: ${VALID_FEEDBACK_TYPES.join(', ')}`)
+          }
+          itemsQuery = itemsQuery.eq('type', t)
+        }
 
         const [{ data: board }, { data: items }] = await Promise.all([
           admin
@@ -1020,24 +1096,26 @@ export async function executeMcpTool(
         const limit = Math.max(1, Math.min(20, Number(rawArgs.limit) || 5))
         if (!feedbackId && !email) throw new Error('Provide either feedback_id or email')
 
+        const canReadPrivateFeedback = ctx.scopes.includes('feedback:read')
         let rows: Array<Record<string, unknown>> = []
         if (feedbackId) {
-          const { data } = await admin
+          let q = admin
             .from('feedback')
             .select('id, message, type, status, priority, vote_count, signal_id, resolved_at, created_at, updated_at')
             .eq('id', feedbackId)
             .eq('project_id', projectId)
-            .maybeSingle()
+          if (!canReadPrivateFeedback) q = q.eq('is_public', true)
+          const { data } = await q.maybeSingle()
           if (data) rows = [data as Record<string, unknown>]
         } else {
-          const { data } = await admin
+          let q = admin
             .from('feedback')
             .select('id, message, type, status, priority, vote_count, signal_id, resolved_at, created_at, updated_at')
             .eq('project_id', projectId)
             .ilike('email', escapeIlike(email))
             .eq('is_archived', false)
-            .order('created_at', { ascending: false })
-            .limit(limit)
+          if (!canReadPrivateFeedback) q = q.eq('is_public', true)
+          const { data } = await q.order('created_at', { ascending: false }).limit(limit)
           rows = (data || []) as Array<Record<string, unknown>>
         }
 
@@ -1311,7 +1389,13 @@ export async function executeMcpTool(
           .eq('is_public', true)
           .eq('is_archived', false)
           .order('vote_count', { ascending: false, nullsFirst: false })
-        if (rawArgs.status) itemsQuery = itemsQuery.eq('status', String(rawArgs.status))
+        if (rawArgs.status !== undefined) {
+          const s = String(rawArgs.status)
+          if (!VALID_FEEDBACK_STATUSES.includes(s as FeedbackStatus)) {
+            throw new Error(`Invalid status "${s}". Expected one of: ${VALID_FEEDBACK_STATUSES.join(', ')}`)
+          }
+          itemsQuery = itemsQuery.eq('status', s)
+        }
 
         const [{ data: board }, { data: items }] = await Promise.all([
           admin
@@ -1406,65 +1490,67 @@ export async function executeMcpTool(
         const now = new Date().toISOString()
         const { entitlements } = await getUserEntitlementsOnly(ctx.project.owner_user_id)
         const activeLimit = entitlements.productUpdateActiveLimit
+        let targetUpdateId = updateId
 
-        if (activeLimit !== null) {
-          const { count: currentLive } = await admin
-            .from('product_updates')
-            .select('*', { count: 'exact', head: true })
-            .eq('project_id', projectId)
-            .eq('status', 'published')
-            .eq('is_enabled', true)
-            .neq('id', updateId || '00000000-0000-0000-0000-000000000000')
-
-          if ((currentLive ?? 0) >= activeLimit) {
-            throw new Error(`Your current plan allows up to ${activeLimit} active published release notes. Archive or hide an older note or upgrade to Pro.`)
-          }
-        }
-
-        if (updateId) {
-          const { data: published, error } = await admin
-            .from('product_updates')
-            .update({
-              status: 'published',
-              published_at: now,
-              is_enabled: true,
-              updated_at: now,
-            })
-            .eq('id', updateId)
-            .eq('project_id', projectId)
-            .select('id, title, summary, status, published_at, is_enabled')
-            .maybeSingle()
-
-          if (error || !published) throw new Error('Release note draft not found or could not be published')
-          result = { published: true, release_note: published }
-        } else {
+        if (!targetUpdateId) {
           const title = String(rawArgs.title || '').trim()
           const body = String(rawArgs.body || '').trim()
           if (!title || !body) throw new Error('Provide either update_id or both title and body')
           const ctas = buildSanitizedReleaseCtas(rawArgs.cta_label, rawArgs.cta_url)
           const highlights = sanitizeReleaseHighlights(rawArgs.highlights)
 
-          const { data: published, error } = await admin
+          const { data: draft, error: draftErr } = await admin
             .from('product_updates')
             .insert({
               project_id: projectId,
               title: title.slice(0, 120),
               summary: body.slice(0, 280),
               highlights,
-              status: 'published',
-              published_at: now,
+              status: 'draft',
               is_enabled: true,
               ctas,
+              cta_label: ctas[0]?.label || null,
+              cta_url: ctas[0]?.url || null,
               created_by: ctx.project.owner_user_id,
               created_at: now,
               updated_at: now,
             })
-            .select('id, title, summary, status, published_at, is_enabled')
+            .select('id')
             .single()
 
-          if (error || !published) throw new Error('Failed to publish release note')
-          result = { published: true, release_note: published }
+          if (draftErr || !draft) throw new Error('Failed to create release note draft')
+          targetUpdateId = draft.id
+        } else {
+          const { data: existingNote } = await admin
+            .from('product_updates')
+            .select('id, status')
+            .eq('id', targetUpdateId)
+            .eq('project_id', projectId)
+            .maybeSingle()
+          if (!existingNote) throw new Error('Release note draft not found')
+          if (existingNote.status === 'archived') {
+            throw new Error('Archived release notes cannot be published directly. Restore it to draft first.')
+          }
         }
+
+        // Use advisory-locked RPC so concurrent MCP calls cannot exceed Free active-update limits.
+        const { data: rpcPublished, error: rpcErr } = await admin.rpc('publish_product_update', {
+          p_project_id: projectId,
+          p_update_id: targetUpdateId,
+          p_published_at: now,
+          p_active_limit: activeLimit,
+        })
+        if (rpcErr) {
+          if (rpcErr.message?.includes('limit')) {
+            throw new Error(
+              `Your current plan allows up to ${activeLimit} active published release notes. Archive or hide an older note or upgrade to Pro.`,
+            )
+          }
+          throw new Error('Release note could not be published')
+        }
+        const publishedRow = Array.isArray(rpcPublished) ? rpcPublished[0] : rpcPublished
+        if (!publishedRow) throw new Error('Release note could not be published')
+        result = { published: true, release_note: publishedRow }
         break
       }
 
@@ -1571,6 +1657,16 @@ export async function executeMcpTool(
           throw new Error('primary_color must be a hex color like #F386A1 or #346BCB')
         }
 
+        if (typeof rawArgs.style_preset === 'string' && !WIDGET_STYLE_PRESETS.some((p) => p.id === rawArgs.style_preset)) {
+          throw new Error(`Invalid style_preset "${rawArgs.style_preset}".`)
+        }
+        if (typeof rawArgs.button_style === 'string' && !WIDGET_BUTTON_STYLES.some((b) => b.id === rawArgs.button_style)) {
+          throw new Error(`Invalid button_style "${rawArgs.button_style}".`)
+        }
+        if (typeof rawArgs.header_art === 'string' && !WIDGET_HEADER_ART_OPTIONS.some((h) => h.id === rawArgs.header_art)) {
+          throw new Error(`Invalid header_art "${rawArgs.header_art}".`)
+        }
+
         const currentConfig = (ctx.project.settings?.widget_config || {}) as SavedWidgetConfig
         const patch: SavedWidgetConfig = {
           ...currentConfig,
@@ -1621,13 +1717,21 @@ export async function executeMcpTool(
         if (!releaseSummary) throw new Error('release_summary is required')
         if (!feedbackId && !signalId) throw new Error('Provide either feedback_id or signal_id')
 
+        const wantDraftReleaseNote = rawArgs.draft_release_note !== false
+        if (!ctx.scopes.includes('signals:write')) {
+          throw new Error('Missing scope: signals:write is required to mark items shipped.')
+        }
+        if (wantDraftReleaseNote && !ctx.scopes.includes('updates:write')) {
+          throw new Error('Missing scope: updates:write is required when draft_release_note is true.')
+        }
+
         const loopResult = await closeFeedbackLoop({
           admin,
           project: ctx.project,
           signalId: signalId || null,
           feedbackIds: feedbackId ? [feedbackId] : undefined,
           releaseSummary,
-          draftReleaseNote: rawArgs.draft_release_note !== false,
+          draftReleaseNote: wantDraftReleaseNote,
           actorUserId: ctx.project.owner_user_id,
         })
 

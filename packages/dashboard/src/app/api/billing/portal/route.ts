@@ -3,6 +3,7 @@ import { createDodoCustomerPortalSession } from '@/lib/dodo'
 import { isBillingEnabled } from '@/lib/env'
 import { getCurrentUserBillingSummary } from '@/lib/billing'
 import { buildBillingReturnUrl } from '@/lib/billing-return-url'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export async function POST(request: NextRequest) {
   try {
@@ -13,6 +14,14 @@ export async function POST(request: NextRequest) {
     const summary = await getCurrentUserBillingSummary()
     if (!summary) {
       return NextResponse.json({ error: 'You must be signed in to manage billing' }, { status: 401 })
+    }
+
+    const rate = await checkRateLimit(request, 'billing-portal', 10, 1, summary.account.user_id)
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Too many portal requests. Please wait a minute.' },
+        { status: 429, headers: { 'Retry-After': '60' } },
+      )
     }
 
     if (!summary.account.dodo_customer_id) {

@@ -1,3 +1,4 @@
+import { after } from 'next/server'
 import { NextResponse } from 'next/server'
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase-server'
 import { hashProjectApiKey, isPrivateProjectApiKey } from '@/lib/project-api-keys'
@@ -106,18 +107,25 @@ export async function authenticateApiKey(
     updatePayload.request_count = keyRecord.request_count + 1
   }
 
-  void Promise.all([
-    admin.from('project_api_keys').update(updatePayload).eq('id', keyRecord.id),
-    shouldRecordUsageEvent
-      ? admin.from('project_api_key_events').insert({
-          project_id: keyRecord.project_id,
-          api_key_id: keyRecord.id,
-          event_type: 'used',
-          metadata: { scope: requiredScope },
-          created_at: usedAt,
-        })
-      : Promise.resolve(),
-  ])
+  const runUsageWrite = () =>
+    Promise.all([
+      admin.from('project_api_keys').update(updatePayload).eq('id', keyRecord.id),
+      shouldRecordUsageEvent
+        ? admin.from('project_api_key_events').insert({
+            project_id: keyRecord.project_id,
+            api_key_id: keyRecord.id,
+            event_type: 'used',
+            metadata: { scope: requiredScope },
+            created_at: usedAt,
+          })
+        : Promise.resolve(),
+    ])
+
+  try {
+    after(runUsageWrite)
+  } catch {
+    void runUsageWrite()
+  }
 
   return {
     project: project as Project,

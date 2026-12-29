@@ -22,7 +22,7 @@ async function getAuthedProject(projectId: string, request: NextRequest) {
   const admin = await createAdminSupabase()
   const { data: project, error } = await admin
     .from('projects')
-    .select('id, name, webhooks, owner_user_id')
+    .select('id, name, webhooks, owner_user_id, plan_frozen_at')
     .eq('id', projectId)
     .eq('owner_user_id', user.id)
     .single()
@@ -133,13 +133,26 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     if (!bodyResult.ok) return bodyResult.response
     const body = bodyResult.data
 
+    if (project.plan_frozen_at) {
+      return NextResponse.json(
+        { error: 'This project is frozen on the Free plan. Upgrade to Pro to send test webhooks.' },
+        { status: 403 },
+      )
+    }
+
     if (body?.action === 'resend') {
       if (!body.deliveryId) {
         return NextResponse.json({ error: 'deliveryId is required' }, { status: 400 })
       }
 
-      const replay = await resendWebhookDelivery(project.id, body.deliveryId)
-      return NextResponse.json(replay)
+      try {
+        const replay = await resendWebhookDelivery(project.id, body.deliveryId)
+        return NextResponse.json(replay)
+      } catch (replayError) {
+        const message = replayError instanceof Error ? replayError.message : 'Delivery could not be replayed'
+        const status = /not found/i.test(message) ? 404 : 400
+        return NextResponse.json({ error: message }, { status })
+      }
     }
 
     const { type, endpointId } = body as {

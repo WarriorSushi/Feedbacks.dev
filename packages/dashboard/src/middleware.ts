@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getAppOrigin, getCanonicalHostRedirect, isProtectedAppPath } from '@/lib/domain-routing'
 import { getLegacyProjectTabRedirect } from '@/lib/project-routes'
 import { isTrustedMutationOrigin, shouldEnforceCsrf } from '@/lib/csrf'
+import { sanitizeRedirectPath } from '@/lib/redirects'
 
 function createNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
@@ -77,6 +78,7 @@ export async function middleware(request: NextRequest) {
       requestOrigin: request.nextUrl.origin,
       appOrigin: process.env.NEXT_PUBLIC_APP_ORIGIN,
       marketingOrigin: process.env.NEXT_PUBLIC_MARKETING_ORIGIN || 'https://www.feedbacks.dev',
+      additionalTrustedOrigins: ['https://feedbacks.dev', 'https://www.feedbacks.dev'],
     })
   ) {
     return NextResponse.json(
@@ -177,11 +179,11 @@ export async function middleware(request: NextRequest) {
     return redirectWithCookies(url, 302, supabaseResponse)
   }
 
-  // Redirect logged-in users away from auth page
+  // Redirect logged-in users away from auth page, preserving sanitized redirect target.
   if (request.nextUrl.pathname === '/auth' && user) {
-    const url = new URL('/dashboard', getAppOrigin())
-    url.pathname = '/dashboard'
-    return redirectWithCookies(url, 302, supabaseResponse)
+    const safeTarget = sanitizeRedirectPath(request.nextUrl.searchParams.get('redirect'), '/dashboard')
+    const targetUrl = new URL(safeTarget, getAppOrigin())
+    return redirectWithCookies(targetUrl, 302, supabaseResponse)
   }
 
   return supabaseResponse

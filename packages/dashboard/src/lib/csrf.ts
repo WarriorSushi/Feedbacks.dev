@@ -31,11 +31,13 @@ export function isTrustedMutationOrigin({
   requestOrigin,
   appOrigin,
   marketingOrigin,
+  additionalTrustedOrigins,
 }: {
   origin: string | null
   requestOrigin: string
   appOrigin?: string | null
   marketingOrigin?: string | null
+  additionalTrustedOrigins?: ReadonlyArray<string | null | undefined>
 }): boolean {
   const candidate = normalizeOrigin(origin)
   if (!candidate) return false
@@ -43,6 +45,7 @@ export function isTrustedMutationOrigin({
     normalizeOrigin(requestOrigin),
     normalizeOrigin(appOrigin),
     normalizeOrigin(marketingOrigin),
+    ...(additionalTrustedOrigins || []).map((value) => normalizeOrigin(value)),
   ].filter((value): value is string => Boolean(value)))
   return trusted.has(candidate)
 }

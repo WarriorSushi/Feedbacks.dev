@@ -98,9 +98,21 @@ async function remoteMcpCall(
 }
 
 const server = new McpServer({
-  name: 'feedbacks',
+  name: 'feedbacks.dev',
   version: '2.2.0',
 })
+
+async function safeRestCall(fn: () => Promise<unknown>) {
+  try {
+    const result = await fn()
+    return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
+  } catch (error) {
+    return {
+      isError: true,
+      content: [{ type: 'text' as const, text: error instanceof Error ? error.message : 'Request failed' }],
+    }
+  }
+}
 
 let cachedProjectId: string | null = null
 
@@ -113,19 +125,19 @@ async function getProjectId(): Promise<string> {
   return projectId
 }
 
-server.tool('list_projects', 'List projects available to this API key', {}, async () => {
-  const result = await apiRequest('/projects')
-  return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
-})
+server.tool('list_projects', 'List projects available to this API key', {}, async () =>
+  safeRestCall(() => apiRequest('/projects')),
+)
 
 server.tool(
   'get_project_setup_packet',
   'Get exact widget install snippets, endpoints, and verification steps for the project',
   setupPacketParams.shape,
   async (params) => {
-    const projectId = params.project_id || (await getProjectId())
-    const result = await apiRequest(`/projects/${projectId}/setup-packet`)
-    return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
+    if (!params.project_id) {
+      return remoteMcpCall('get_project_setup_packet', {})
+    }
+    return safeRestCall(() => apiRequest(`/projects/${params.project_id}/setup-packet`))
   },
 )
 

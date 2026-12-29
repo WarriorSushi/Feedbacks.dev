@@ -5,6 +5,7 @@ import { getCurrentUserBillingSummary, getOrCreateBillingAccount } from '@/lib/b
 import { createServerSupabase, createAdminSupabase } from '@/lib/supabase-server'
 import { buildBillingReturnUrl } from '@/lib/billing-return-url'
 import { readJsonBody } from '@/lib/api-request'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export async function POST(request: NextRequest) {
   try {
@@ -19,6 +20,14 @@ export async function POST(request: NextRequest) {
 
     if (!user?.email) {
       return NextResponse.json({ error: 'You must be signed in to manage billing' }, { status: 401 })
+    }
+
+    const rate = await checkRateLimit(request, 'billing-checkout', 10, 1, user.id)
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Too many checkout attempts. Please wait a minute.' },
+        { status: 429, headers: { 'Retry-After': '60' } },
+      )
     }
 
     const bodyResult = await readJsonBody<{ billingPeriod?: string }>(request, { maxBytes: 2_048 })
@@ -62,14 +71,32 @@ export async function POST(request: NextRequest) {
 
     if (session.customer?.customer_id) {
       const admin = await createAdminSupabase()
+      const hasPaidThroughAccess = Boolean(
+        summary.account.cancel_at_period_end
+        && summary.account.current_period_end
+        && Date.parse(summary.account.current_period_end) > Date.now(),
+      )
+      const hasComplimentaryPro = Boolean(
+        summary.account.complimentary_pro_until
+        && Date.parse(summary.account.complimentary_pro_until) > Date.now(),
+      )
+      const shouldSetPending =
+        !hasPaidThroughAccess
+        && !hasComplimentaryPro
+        && ['inactive', 'expired', 'none', 'pending'].includes(summary.account.billing_status)
+
+      const accountUpdate: Record<string, unknown> = {
+        dodo_customer_id: session.customer.customer_id,
+        billing_email: user.email,
+        updated_at: new Date().toISOString(),
+      }
+      if (shouldSetPending) {
+        accountUpdate.billing_status = 'pending'
+      }
+
       await admin
         .from('billing_accounts')
-        .update({
-          dodo_customer_id: session.customer.customer_id,
-          billing_email: user.email,
-          billing_status: 'pending',
-          updated_at: new Date().toISOString(),
-        })
+        .update(accountUpdate)
         .eq('user_id', user.id)
     }
 

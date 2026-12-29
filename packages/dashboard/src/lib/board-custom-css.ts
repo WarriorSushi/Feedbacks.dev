@@ -1,7 +1,8 @@
 import postcss from 'postcss'
 
 const MAX_CUSTOM_CSS_LENGTH = 6000
-const FORBIDDEN_VALUE = /url\s*\(|expression\s*\(|javascript\s*:|data\s*:|@import|-moz-binding|behavior\s*:/i
+const FORBIDDEN_VALUE =
+  /url\s*\(|image-set\s*\(|cross-fade\s*\(|src\s*\(|expression\s*\(|javascript\s*:|data\s*:|@import|-moz-binding|behavior\s*:|<\/style|[<>\\]/i
 const FORBIDDEN_PROPERTIES = new Set(['behavior', 'content', 'z-index'])
 
 export function sanitizeCustomBoardCss(input: unknown): string | null {
@@ -11,7 +12,7 @@ export function sanitizeCustomBoardCss(input: unknown): string | null {
     throw new Error(`Custom CSS must be ${MAX_CUSTOM_CSS_LENGTH} characters or fewer.`)
   }
   if (FORBIDDEN_VALUE.test(source)) {
-    throw new Error('Custom CSS cannot load external resources or contain executable values.')
+    throw new Error('Custom CSS cannot load external resources, escapes, HTML tags, or executable values.')
   }
 
   let root: postcss.Root
@@ -21,6 +22,9 @@ export function sanitizeCustomBoardCss(input: unknown): string | null {
     throw new Error('Custom CSS contains invalid syntax.')
   }
 
+  root.walkComments((comment) => {
+    comment.remove()
+  })
   root.walkAtRules(() => {
     throw new Error('Custom CSS at-rules are not supported.')
   })
@@ -28,7 +32,7 @@ export function sanitizeCustomBoardCss(input: unknown): string | null {
     if (!rule.selectors?.length) throw new Error('Custom CSS requires an explicit selector.')
     rule.selectors = rule.selectors.map((selector) => {
       const normalized = selector.trim()
-      if (!normalized || /:has\s*\(/i.test(normalized)) {
+      if (!normalized || /:has\s*\(/i.test(normalized) || /[<>\\]/.test(normalized)) {
         throw new Error('Custom CSS contains an unsupported selector.')
       }
       if (/^(html|body|:root|\*)$/i.test(normalized)) return '[data-public-board]'
@@ -38,7 +42,7 @@ export function sanitizeCustomBoardCss(input: unknown): string | null {
   root.walkDecls((declaration) => {
     const property = declaration.prop.trim().toLowerCase()
     const value = declaration.value.trim()
-    if (FORBIDDEN_PROPERTIES.has(property) || FORBIDDEN_VALUE.test(value)) {
+    if (FORBIDDEN_PROPERTIES.has(property) || FORBIDDEN_VALUE.test(property) || FORBIDDEN_VALUE.test(value)) {
       throw new Error(`The ${property} declaration is not supported in custom CSS.`)
     }
     if (property === 'position' && /^(fixed|sticky)$/i.test(value)) {
@@ -46,5 +50,10 @@ export function sanitizeCustomBoardCss(input: unknown): string | null {
     }
   })
 
-  return root.toString()
+  const output = root.toString().trim()
+  if (!output) return null
+  if (/[<>\\]/.test(output) || /<\/style/i.test(output)) {
+    throw new Error('Custom CSS contains unsafe characters.')
+  }
+  return output
 }

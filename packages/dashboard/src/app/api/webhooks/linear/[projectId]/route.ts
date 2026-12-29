@@ -81,6 +81,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     const draftedReleaseNotes: string[] = []
 
     for (const sig of matchedSignals) {
+      if (sig.status === 'shipped') continue
       const loopResult = await closeFeedbackLoop({
         admin,
         project: project as Pick<Project, 'id' | 'name' | 'owner_user_id'>,

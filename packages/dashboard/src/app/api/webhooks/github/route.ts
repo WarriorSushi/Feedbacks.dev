@@ -68,6 +68,7 @@ export async function POST(request: NextRequest) {
     const draftedReleaseNotes: string[] = []
 
     for (const sig of signals) {
+      if (sig.status === 'shipped') continue
       const { data: project } = await admin
         .from('projects')
         .select('id, name, owner_user_id')

@@ -48,6 +48,7 @@ export interface AgentSetupPacket {
   docs: {
     install: string
     mcp: string
+    projectApiHub?: string
   }
   agentInstructions: string[]
   safety: string[]
@@ -155,8 +156,9 @@ export function buildAgentSetupPacket(project: Project, projectKey: string, appO
       ],
     },
     docs: {
-      install: `${appOrigin}/`,
-      mcp: `${appOrigin}/projects/${encodeURIComponent(project.id)}/api`,
+      install: 'https://www.feedbacks.dev/docs/install/website',
+      mcp: 'https://www.feedbacks.dev/docs/api/mcp',
+      projectApiHub: `${appOrigin}/projects/${encodeURIComponent(project.id)}/api`,
     },
     agentInstructions: [
       'Use the Website snippet unless the app has a clear React or Vue wrapper integration point.',

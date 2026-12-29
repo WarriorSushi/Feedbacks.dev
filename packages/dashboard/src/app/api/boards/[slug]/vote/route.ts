@@ -97,6 +97,19 @@ export async function POST(
   })
 
   if (error) {
+    if (error.code === '23505') {
+      const response = NextResponse.json({ voted: true, duplicate: true })
+      if (voterDevice.isNew) {
+        response.cookies.set(VOTER_COOKIE.name, voterDevice.cookieValue, {
+          httpOnly: true,
+          sameSite: 'lax',
+          secure: process.env.NODE_ENV === 'production',
+          path: '/',
+          maxAge: VOTER_COOKIE.maxAge,
+        })
+      }
+      return response
+    }
     return NextResponse.json({ error: 'Failed to vote' }, { status: 500 })
   }
 

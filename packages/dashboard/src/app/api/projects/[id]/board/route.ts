@@ -299,6 +299,9 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         .eq('id', boardId)
 
       if (error) {
+        if (error.code === '23505') {
+          return NextResponse.json({ error: 'That board slug is already taken.' }, { status: 409 })
+        }
         if (!isTypedBoardColumnError(error.message)) {
           console.error('[board] Failed to update board settings:', error.message)
           return NextResponse.json({ error: 'Failed to update board settings' }, { status: 500 })
@@ -310,6 +313,9 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
           .eq('id', boardId)
 
         if (legacyError) {
+          if (legacyError.code === '23505') {
+            return NextResponse.json({ error: 'That board slug is already taken.' }, { status: 409 })
+          }
           console.error('[board] Failed to update legacy board settings:', legacyError.message)
           return NextResponse.json({ error: 'Failed to update board settings' }, { status: 500 })
         }
@@ -322,6 +328,9 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         .single()
 
       if (error || !data) {
+        if (error?.code === '23505') {
+          return NextResponse.json({ error: 'That board slug is already taken.' }, { status: 409 })
+        }
         if (!isTypedBoardColumnError(error?.message)) {
           console.error('[board] Failed to create board settings:', error?.message)
           return NextResponse.json({ error: 'Failed to create board settings' }, { status: 500 })
@@ -334,6 +343,9 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
           .single()
 
         if (legacyInsert.error || !legacyInsert.data) {
+          if (legacyInsert.error?.code === '23505') {
+            return NextResponse.json({ error: 'That board slug is already taken.' }, { status: 409 })
+          }
           console.error('[board] Failed to create legacy board settings:', legacyInsert.error?.message)
           return NextResponse.json({ error: 'Failed to create board settings' }, { status: 500 })
         }
@@ -362,7 +374,8 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       )
 
       if (error) {
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        console.error('[board] Failed to save board announcements:', error.message)
+        return NextResponse.json({ error: 'Failed to save board announcements' }, { status: 500 })
       }
     }
 

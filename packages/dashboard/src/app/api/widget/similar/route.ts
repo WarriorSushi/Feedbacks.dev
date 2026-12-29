@@ -7,6 +7,7 @@ import { publicEnv } from '@/lib/public-env'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { readJsonBody } from '@/lib/api-request'
 import { computeTextSimilarity } from '@/lib/signals-engine'
+import { isBoardPubliclyAccessible } from '@/lib/public-board'
 import type { Project } from '@/lib/types'
 
 const CORS_HEADERS = {
@@ -40,18 +41,22 @@ export async function OPTIONS() {
  */
 export async function GET(request: NextRequest) {
   try {
-    const { allowed } = await checkRateLimit(request, 'widget-similar', 45, 1)
-    if (!allowed) {
-      return NextResponse.json({ matches: [] }, { status: 429, headers: CORS_HEADERS })
-    }
-
     const { searchParams } = new URL(request.url)
     const apiKey = searchParams.get('apiKey')?.trim() || ''
     const slug = searchParams.get('slug')?.trim() || ''
-    const q = searchParams.get('q')?.trim() || ''
+    const q = (searchParams.get('q')?.trim() || '').slice(0, 200)
 
     if ((!apiKey && !slug) || q.length < 4) {
       return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
+    }
+
+    const rateScope = apiKey ? `key:${apiKey.slice(0, 24)}` : `slug:${slug.slice(0, 64)}`
+    const { allowed } = await checkRateLimit(request, 'widget-similar', 45, 1, rateScope)
+    if (!allowed) {
+      return NextResponse.json(
+        { matches: [] },
+        { status: 429, headers: { ...CORS_HEADERS, 'Retry-After': '60' } },
+      )
     }
 
     const admin = await createAdminSupabase()
@@ -85,11 +90,11 @@ export async function GET(request: NextRequest) {
 
       const { data: board } = await admin
         .from('public_board_settings')
-        .select('slug, enabled')
+        .select('slug, enabled, visibility')
         .eq('project_id', project.id)
         .maybeSingle()
 
-      if (!board?.enabled) {
+      if (!board || !isBoardPubliclyAccessible(board)) {
         return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
       }
 
@@ -98,12 +103,12 @@ export async function GET(request: NextRequest) {
     } else if (slug) {
       const { data: board } = await admin
         .from('public_board_settings')
-        .select('project_id, slug, enabled')
+        .select('project_id, slug, enabled, visibility')
         .eq('slug', slug)
         .eq('enabled', true)
         .maybeSingle()
 
-      if (!board?.project_id) {
+      if (!board?.project_id || !isBoardPubliclyAccessible(board)) {
         return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
       }
 
@@ -180,7 +185,10 @@ export async function POST(request: NextRequest) {
   try {
     const { allowed } = await checkRateLimit(request, 'widget-similar-vote', 30, 1)
     if (!allowed) {
-      return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: CORS_HEADERS })
+      return NextResponse.json(
+        { error: 'Too many requests' },
+        { status: 429, headers: { ...CORS_HEADERS, 'Retry-After': '60' } },
+      )
     }
 
     const bodyResult = await readJsonBody<WidgetUpvoteBody>(request)
@@ -219,10 +227,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Origin not allowed' }, { status: 403, headers: CORS_HEADERS })
     }
 
+    const projectRate = await checkRateLimit(request, 'widget-similar-vote-project', 30, 1, project.id)
+    if (!projectRate.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests' },
+        { status: 429, headers: { ...CORS_HEADERS, 'Retry-After': '60' } },
+      )
+    }
+
     const [{ data: board }, { data: item }] = await Promise.all([
       admin
         .from('public_board_settings')
-        .select('enabled')
+        .select('enabled, visibility')
         .eq('project_id', project.id)
         .maybeSingle(),
       admin
@@ -236,7 +252,7 @@ export async function POST(request: NextRequest) {
         .maybeSingle(),
     ])
 
-    if (!board?.enabled) {
+    if (!board || !isBoardPubliclyAccessible(board)) {
       return NextResponse.json({ error: 'Public voting board is not enabled' }, { status: 403, headers: CORS_HEADERS })
     }
 
@@ -249,7 +265,7 @@ export async function POST(request: NextRequest) {
       .from('votes')
       .select('id')
       .eq('feedback_id', item.id)
-      .eq('voter_id', voterId)
+      .eq('voter_identifier', voterId)
       .maybeSingle()
 
     if (existingVote) {
@@ -261,32 +277,28 @@ export async function POST(request: NextRequest) {
 
     const { error: voteInsertErr } = await admin.from('votes').insert({
       feedback_id: item.id,
-      voter_id: voterId,
-      value: 1,
+      voter_identifier: voterId,
+      vote_type: 'up',
     })
 
     if (voteInsertErr) {
-      // Unique constraint conflict means concurrent duplicate vote
-      return NextResponse.json(
-        { voted: true, duplicate: true, vote_count: item.vote_count ?? 0 },
-        { headers: CORS_HEADERS },
-      )
+      if (voteInsertErr.code === '23505') {
+        return NextResponse.json(
+          { voted: true, duplicate: true, vote_count: item.vote_count ?? 0 },
+          { headers: CORS_HEADERS },
+        )
+      }
+      return NextResponse.json({ error: 'Could not record vote' }, { status: 500, headers: CORS_HEADERS })
     }
 
-    const { count: exactVotes } = await admin
-      .from('votes')
-      .select('*', { count: 'exact', head: true })
-      .eq('feedback_id', item.id)
-
-    const nextVotes = Math.max(exactVotes ?? 0, (item.vote_count ?? 0) + 1)
-    await admin
+    // Re-read authoritative vote_count maintained by trigger_update_vote_count
+    const { data: refreshedItem } = await admin
       .from('feedback')
-      .update({
-        vote_count: nextVotes,
-        updated_at: new Date().toISOString(),
-      })
+      .select('vote_count')
       .eq('id', item.id)
+      .maybeSingle()
 
+    const nextVotes = refreshedItem?.vote_count ?? (item.vote_count ?? 0) + 1
     return NextResponse.json({ voted: true, vote_count: nextVotes }, { headers: CORS_HEADERS })
   } catch {
     return NextResponse.json({ error: 'Could not record vote' }, { status: 500, headers: CORS_HEADERS })

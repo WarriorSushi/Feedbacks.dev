@@ -3,8 +3,11 @@ import { authenticateApiKey, type AuthenticatedApiKeyContext } from '@/lib/api-a
 import { checkRateLimit } from '@/lib/rate-limit'
 import { readRequestBodyWithLimit, RequestBodyTooLargeError } from '@/lib/request-body-limit'
 import {
+  MCP_PROMPTS,
   MCP_PROTOCOL_VERSION,
+  MCP_RESOURCES,
   MCP_SERVER_INFO,
+  MCP_TOOLS,
   SUPPORTED_MCP_PROTOCOL_VERSIONS,
   executeMcpTool,
   getAuthorizedPrompts,
@@ -13,7 +16,9 @@ import {
   getMcpPromptContent,
   readMcpResource,
 } from '@/lib/remote-mcp'
+import { PROJECT_API_SCOPES } from '@feedbacks/shared'
 import { publicEnv } from '@/lib/public-env'
+import { SITE_ORIGIN } from '@/lib/site'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -196,8 +201,15 @@ export async function GET(request: NextRequest) {
       name: MCP_SERVER_INFO.name,
       version: MCP_SERVER_INFO.version,
       protocolVersion: MCP_PROTOCOL_VERSION,
+      supportedProtocolVersions: [...SUPPORTED_MCP_PROTOCOL_VERSIONS],
       transport: 'streamable-http',
       endpoint: `${publicEnv.NEXT_PUBLIC_APP_ORIGIN}/api/mcp`,
+      docsUrl: `${SITE_ORIGIN}/docs/api/mcp`,
+      llmsTxtUrl: `${SITE_ORIGIN}/llms.txt`,
+      toolCount: MCP_TOOLS.length,
+      resourceCount: MCP_RESOURCES.length,
+      promptCount: MCP_PROMPTS.length,
+      scopes: [...PROJECT_API_SCOPES],
       authentication: {
         headers: ['Authorization: Bearer fb_live_...', 'X-API-Key: fb_live_...'],
         scopedKeys: true,
@@ -207,6 +219,10 @@ export async function GET(request: NextRequest) {
         resources: true,
         prompts: true,
       },
+      tools: MCP_TOOLS.map((tool) => ({
+        name: tool.name,
+        requiredScopes: [...tool.requiredScopes],
+      })),
     },
     { status: 200, headers: mcpHeaders() },
   )
@@ -217,20 +233,6 @@ export async function POST(request: NextRequest) {
     const auth = await authenticateApiKey(request, 'any')
     if (!auth) {
       return rpcError(null, -32001, 'Unauthorized. Provide a valid project API key via Authorization: Bearer fb_live_... or X-API-Key header.', 401)
-    }
-
-    const rate = await checkRateLimit(
-      request,
-      `mcp-key-${auth.apiKeyId}`,
-      auth.rateLimitPerMin,
-      1,
-      auth.project.id,
-    )
-    if (!rate.allowed) {
-      return NextResponse.json(
-        { jsonrpc: '2.0', id: null, error: { code: -32029, message: 'Rate limit exceeded for this MCP API key.' } },
-        { status: 429, headers: mcpHeaders({ 'Retry-After': '60' }) },
-      )
     }
 
     let rawBytes: Uint8Array
@@ -250,13 +252,34 @@ export async function POST(request: NextRequest) {
       return rpcError(null, -32700, 'Invalid JSON-RPC payload', 400)
     }
 
-    if (Array.isArray(parsed)) {
-      if (parsed.length === 0 || parsed.length > MAX_BATCH_SIZE) {
-        return rpcError(null, -32600, `Batch size must be between 1 and ${MAX_BATCH_SIZE}`, 400)
+    const requestCount = Array.isArray(parsed) ? parsed.length : 1
+    if (Array.isArray(parsed) && (parsed.length === 0 || parsed.length > MAX_BATCH_SIZE)) {
+      return rpcError(null, -32600, `Batch size must be between 1 and ${MAX_BATCH_SIZE}`, 400)
+    }
+
+    // Charge each item in a JSON-RPC batch against the key's rate limit so batching cannot bypass limits.
+    for (let i = 0; i < requestCount; i++) {
+      const rate = await checkRateLimit(
+        request,
+        `mcp-key-${auth.apiKeyId}`,
+        auth.rateLimitPerMin,
+        1,
+        auth.project.id,
+      )
+      if (!rate.allowed) {
+        return NextResponse.json(
+          { jsonrpc: '2.0', id: null, error: { code: -32029, message: 'Rate limit exceeded for this MCP API key.' } },
+          { status: 429, headers: mcpHeaders({ 'Retry-After': '60' }) },
+        )
       }
-      const responses = (
-        await Promise.all(parsed.map((item) => handleSingleRpc(auth, item as JsonRpcRequest)))
-      ).filter((item): item is JsonRpcResponse => item !== null)
+    }
+
+    if (Array.isArray(parsed)) {
+      const responses: JsonRpcResponse[] = []
+      for (const item of parsed) {
+        const res = await handleSingleRpc(auth, item as JsonRpcRequest)
+        if (res !== null) responses.push(res)
+      }
       if (responses.length === 0) {
         return new NextResponse(null, { status: 202, headers: mcpHeaders() })
       }

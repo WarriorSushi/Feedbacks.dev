@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
+import { checkRateLimit } from '@/lib/rate-limit'
+import { PROJECT_API_SCOPES } from '@feedbacks/shared'
 import {
   generateProjectApiKey,
   getProjectApiKeyLastFour,
@@ -8,11 +10,19 @@ import {
 
 type RouteParams = { params: Promise<{ id: string }> }
 
-export async function POST(_request: Request, { params }: RouteParams) {
+export async function POST(request: Request, { params }: RouteParams) {
   try {
     const { id } = await params
     const result = await getAuthedUserAndProject(id)
     if ('error' in result) return result.error
+
+    const rate = await checkRateLimit(request, 'project-rotate-key', 10, 1, `${result.user.id}:${result.project.id}`)
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Too many key rotation requests. Please wait a minute.' },
+        { status: 429, headers: { 'Retry-After': '60' } },
+      )
+    }
 
     const nextApiKey = generateProjectApiKey()
     const nextHash = await hashProjectApiKey(nextApiKey)
@@ -28,6 +38,12 @@ export async function POST(_request: Request, { params }: RouteParams) {
     if (error) {
       return NextResponse.json({ error: 'Failed to rotate API key' }, { status: 500 })
     }
+
+    await result.admin
+      .from('project_api_keys')
+      .update({ scopes: [...PROJECT_API_SCOPES], preset: 'full' })
+      .eq('project_id', result.project.id)
+      .eq('key_hash', nextHash)
 
     return NextResponse.json({
       project_id: result.project.id,

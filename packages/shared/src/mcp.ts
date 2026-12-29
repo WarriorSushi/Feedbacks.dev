@@ -69,7 +69,7 @@ export const API_KEY_PRESETS: readonly ApiKeyPreset[] = [
 
 export const SCOPE_DESCRIPTIONS: Record<ProjectApiScope, { label: string; group: 'Feedback' | 'Signals & AI' | 'Public & Updates' | 'Project' }> = {
   'feedback:read': { label: 'Read feedback & telemetry', group: 'Feedback' },
-  'feedback:write': { label: 'Submit, upvote & triage feedback', group: 'Feedback' },
+  'feedback:write': { label: 'Submit and upvote feedback', group: 'Feedback' },
   'signals:read': { label: 'Read clustered signals & MRR impact', group: 'Signals & AI' },
   'signals:write': { label: 'Create, merge & update signals', group: 'Signals & AI' },
   'agent:specs': { label: 'Generate coding-agent fix packets', group: 'Signals & AI' },

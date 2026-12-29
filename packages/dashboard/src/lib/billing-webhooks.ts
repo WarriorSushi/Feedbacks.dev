@@ -118,7 +118,14 @@ export function isSupportedBillingEvent(
 ) {
   if (!SUPPORTED_BILLING_EVENT_TYPES.has(context.eventType)) return false
   const allowed = new Set(allowedProductIds.filter((value): value is string => Boolean(value)))
-  return Boolean(context.dodoProductId && allowed.has(context.dodoProductId))
+  if (context.dodoProductId) {
+    return allowed.has(context.dodoProductId)
+  }
+  // Dodo payment.failed payloads can omit top-level product_id while carrying customer/subscription IDs.
+  if (context.eventType === 'payment.failed') {
+    return Boolean(context.dodoSubscriptionId || context.dodoCustomerId)
+  }
+  return false
 }
 
 export function resolveBillingEventUser(
@@ -140,6 +147,14 @@ function normalizeTimestamp(value: unknown): string | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString()
 }
 
+function extractProductCartProductId(data: Record<string, unknown>): string | null {
+  const cart = data.product_cart
+  if (!Array.isArray(cart) || cart.length === 0) return null
+  const first = cart[0]
+  if (!first || typeof first !== 'object' || Array.isArray(first)) return null
+  return readNestedString(first as Record<string, unknown>, 'product_id', 'productId')
+}
+
 export function extractBillingEventContext(event: DodoEventPayload): BillingEventContext {
   const eventType = event.type || 'unknown'
   const data = getEventData(event)
@@ -157,7 +172,8 @@ export function extractBillingEventContext(event: DodoEventPayload): BillingEven
       readNestedString(readNestedObject(data, 'subscription') || {}, 'subscription_id', 'subscriptionId'),
     dodoProductId:
       readNestedString(data, 'product_id', 'productId') ||
-      readNestedString(readNestedObject(data, 'product') || {}, 'product_id', 'productId'),
+      readNestedString(readNestedObject(data, 'product') || {}, 'product_id', 'productId') ||
+      extractProductCartProductId(data),
     billingEmail:
       readNestedString(data, 'email') ||
       readNestedString(readNestedObject(data, 'customer') || {}, 'email'),

@@ -20,7 +20,12 @@ export async function GET(request: NextRequest) {
   const admin = await createAdminSupabase(); const { data: project } = await admin.from('projects').select('id,settings,owner_user_id,plan_frozen_at').eq(lookup.column, lookup.value).maybeSingle()
   if (!project) return NextResponse.json({ settings: mapProductUpdateSettings(), updates: [] }, { headers: { ...cors, 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' } })
   if (project.plan_frozen_at) return NextResponse.json({ settings: mapProductUpdateSettings(), updates: [] }, { headers: { ...cors, 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' } })
-  if (!isWidgetRequestOriginAllowed(request, (project as Project).settings?.widget_origin_restriction, { trustedOrigins: [publicEnv.NEXT_PUBLIC_APP_ORIGIN] })) return NextResponse.json({ error: 'Origin not allowed.' }, { status: 403, headers: cors })
+  const originRestriction = (project as Project).settings?.widget_origin_restriction
+  if (!isWidgetRequestOriginAllowed(request, originRestriction, { trustedOrigins: [publicEnv.NEXT_PUBLIC_APP_ORIGIN] })) return NextResponse.json({ error: 'Origin not allowed.' }, { status: 403, headers: cors })
+  const originRestricted = Boolean(originRestriction?.enabled)
+  const responseHeaders = originRestricted
+    ? { ...cors, Vary: 'Origin, Referer', 'Cache-Control': 'private, no-store' }
+    : { ...cors, 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' }
   const { data: settings } = await admin.from('product_update_settings').select('*').eq('project_id', project.id).maybeSingle()
   const billing = await getBillingSummaryForUser(project.owner_user_id)
   const response: ProductUpdatesPublicResponse = { settings: { ...mapProductUpdateSettings(settings), showPoweredBy: !billing.entitlements.customBranding }, updates: [] }
@@ -31,7 +36,10 @@ export async function GET(request: NextRequest) {
     response.updates = (data || []).map((row) => mapProductUpdate(row, publicImageUrl(admin, row.image_path))).filter((update) => !update.ctaUrl || Boolean(sanitizeProductUpdateCta(update.ctaUrl)))
   }
   if (!isProductUpdateResponseBounded(response)) return NextResponse.json({ error: 'Response too large.' }, { status: 500, headers: cors })
-  const etag = `\"${createHash('sha256').update(JSON.stringify(response)).digest('base64url')}\"`
-  if (request.headers.get('if-none-match') === etag) return new NextResponse(null, { status: 304, headers: { ...cors, ETag: etag, 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' } })
-  return NextResponse.json(response, { headers: { ...cors, ETag: etag, 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' } })
+  if (!originRestricted) {
+    const etag = `\"${createHash('sha256').update(JSON.stringify(response)).digest('base64url')}\"`
+    if (request.headers.get('if-none-match') === etag) return new NextResponse(null, { status: 304, headers: { ...responseHeaders, ETag: etag } })
+    return NextResponse.json(response, { headers: { ...responseHeaders, ETag: etag } })
+  }
+  return NextResponse.json(response, { headers: responseHeaders })
 }

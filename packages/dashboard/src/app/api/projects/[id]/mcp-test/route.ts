@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
 import { readJsonBody } from '@/lib/api-request'
+import { checkRateLimit } from '@/lib/rate-limit'
 import { MCP_TOOLS, executeMcpTool } from '@/lib/remote-mcp'
 import { PROJECT_API_SCOPES, type ProjectApiScope } from '@feedbacks/shared'
 
@@ -18,12 +19,32 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     const result = await getAuthedUserAndProject(id)
     if ('error' in result) return result.error
 
+    if (result.project.plan_frozen_at) {
+      return NextResponse.json(
+        { error: 'This project is frozen on the Free plan. Upgrade to Pro to run MCP tools.' },
+        { status: 403 },
+      )
+    }
+
+    const rate = await checkRateLimit(request, 'mcp-playground', 30, 1, `${result.user.id}:${result.project.id}`)
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Too many Playground requests. Please wait a minute.' },
+        { status: 429, headers: { 'Retry-After': '60' } },
+      )
+    }
+
     const bodyResult = await readJsonBody<TestBody>(request)
     if (!bodyResult.ok) return bodyResult.response
 
     const toolName = bodyResult.data.tool?.trim()
     if (!toolName || !MCP_TOOLS.some((t) => t.name === toolName)) {
       return NextResponse.json({ error: 'Unknown MCP tool name' }, { status: 400 })
+    }
+
+    const rawArgs = bodyResult.data.arguments
+    if (rawArgs !== undefined && (typeof rawArgs !== 'object' || rawArgs === null || Array.isArray(rawArgs))) {
+      return NextResponse.json({ error: 'Tool arguments must be a JSON object' }, { status: 400 })
     }
 
     let apiKeyId: string | null = null
@@ -58,7 +79,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         rateLimitPerMin,
       },
       toolName,
-      bodyResult.data.arguments || {},
+      rawArgs || {},
     )
 
     return NextResponse.json({
