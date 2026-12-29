@@ -2,452 +2,1022 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { Check, Copy } from 'lucide-react'
 
-type SignalRecord = {
-  id: string
-  tag: 'BUG' | 'IDEA'
-  title: string
-  mrr: string
-  reports: number
-  endpoint: string
-  statusCode: string
-  isError: boolean
-  traceLines: string[]
-  claudeFix: string
-  cursorConfig: string
-  mcpResponse: string
-  installSnippet: string
-  statusText: string
-}
-
-const SIGNALS: SignalRecord[] = [
-  {
-    id: 'csv-timeout',
-    tag: 'BUG',
-    title: 'CSV Timeout',
-    mrr: '$6.8k/mo',
-    reports: 14,
-    endpoint: 'POST /api/export/csv',
-    statusCode: 'HTTP 504',
-    isError: true,
-    traceLines: [
-      'Error: Query timeout after 30000ms',
-      '  at exportCsv (src/routes/export.ts:48:11)',
-      '  at runHandler (src/mcp/server.ts:112:4)',
-    ],
-    claudeFix: `# Agent Fix Spec [SIG-408] · $6.8k/mo MRR
-Target: src/routes/export.ts:48
-Cause: Unbuffered SELECT on >10k rows hits 30s gateway timeout.
-Fix: Stream cursor chunks (500 rows/batch) with Transfer-Encoding: chunked.
-Auto-close: Mark 14 linked reports Shipped & notify Acme Corp.`,
-    cursorConfig: `{
-  "mcpServers": {
-    "feedbacks": {
-      "url": "https://app.feedbacks.dev/api/mcp",
-      "headers": {
-        "Authorization": "Bearer fb_live_coding_agent"
-      }
-    }
-  }
-}`,
-    mcpResponse: `// POST /api/mcp -> tools/call: get_agent_fix_packet
-{
-  "signal": "CSV Timeout",
-  "mrr_impact_usd": 6800,
-  "http_errors": ["POST /api/export/csv -> 504"],
-  "fix_spec_ready": true
-}`,
-    installSnippet: `<script src="https://app.feedbacks.dev/widget/latest.js"
-  data-project="fb_pub_live_9a82" defer></script>`,
-    statusText: '200 OK · Fix Spec Ready',
-  },
-  {
-    id: 'saml-sso',
-    tag: 'IDEA',
-    title: 'SAML SSO',
-    mrr: '$11.2k/mo',
-    reports: 8,
-    endpoint: 'SIGNAL /enterprise/auth',
-    statusCode: '8 ORGS',
-    isError: false,
-    traceLines: [
-      'Cluster: SAML 2.0 + Okta SCIM seat sync',
-      '  top_account: Acme Corp ($2,400/mo Enterprise)',
-      '  deflected_duplicates: 5 chatbot threads merged',
-    ],
-    claudeFix: `# Feature Spec [SIG-219] · $11.2k/mo MRR
-Requesters: Acme Corp, Northstar Labs, +6 paying orgs
-Scope: Add SAML metadata URL + ACS callback under /settings/sso.
-Linked Linear: ENG-419 -> Auto-draft What's New note on merge.`,
-    cursorConfig: `{
-  "mcpServers": {
-    "feedbacks": {
-      "url": "https://app.feedbacks.dev/api/mcp",
-      "headers": {
-        "Authorization": "Bearer fb_live_pm_triage"
-      }
-    }
-  }
-}`,
-    mcpResponse: `// POST /api/mcp -> tools/call: list_top_signals
-{
-  "rank": 1,
-  "signal": "SAML SSO",
-  "mrr_impact_usd": 11200,
-  "reports": 8,
-  "status": "planned"
-}`,
-    installSnippet: `window.Feedbacks?.identify({
-  userId: user.id, company: "Acme Corp", plan: "enterprise", mrr: 2400
-});`,
-    statusText: '200 OK · Ranked #1 by MRR',
-  },
-  {
-    id: 'webhook-retry',
-    tag: 'BUG',
-    title: 'Webhook Retry',
-    mrr: '$2.9k/mo',
-    reports: 6,
-    endpoint: 'POST /api/webhooks/linear',
-    statusCode: 'HTTP 429',
-    isError: true,
-    traceLines: [
-      'Error: Rate limit exceeded on Linear sync burst',
-      '  at deliverSignedHook (src/lib/webhook-delivery.ts:91:7)',
-      '  at processQueue (src/app/api/cron/webhook-jobs:34:9)',
-    ],
-    claudeFix: `# Agent Fix Spec [SIG-512] · $2.9k/mo MRR
-Target: src/lib/webhook-delivery.ts:91
-Cause: Missing Retry-After header inspection on HTTP 429 responses.
-Fix: Honor Retry-After + jittered backoff up to 5 attempts.`,
-    cursorConfig: `{
-  "mcpServers": {
-    "feedbacks": {
-      "url": "https://app.feedbacks.dev/api/mcp",
-      "headers": {
-        "Authorization": "Bearer fb_live_support_bot"
-      }
-    }
-  }
-}`,
-    mcpResponse: `// POST /api/mcp -> tools/call: check_known_issues
-{
-  "known_issue_found": true,
-  "signal": "Webhook Retry",
-  "status": "in_progress",
-  "chatbot_guidance": "Attach customer MRR via submit_or_upvote_feedback."
-}`,
-    installSnippet: `npx feedbacks init --project fb_pub_live_9a82`,
-    statusText: '200 OK · Telemetry Attached',
-  },
-]
-
-type InspectorMode = 'trace' | 'claude' | 'cursor' | 'mcp' | 'install'
-
-const PRICING_TIERS = [
-  { users: '500', legacy: 399 },
-  { users: '1,000', legacy: 599 },
-  { users: '2,500', legacy: 899 },
+const ROTATOR_WORDS = [
+  'feedbacks',
+  'bug reports',
+  'feature ideas',
+  'user issues',
+  'customer complaints',
 ] as const
 
-function WindowChrome() {
-  return (
-    <span className="inline-flex items-center gap-1.5" aria-hidden="true">
-      <span className="inline-block h-2.5 w-2.5 border border-[#F386A1]/85" />
-      <span className="inline-block h-2.5 w-2.5 border border-[#F386A1]/85" />
-    </span>
-  )
+const TICKER_ITEMS = [
+  { text: 'Checkout froze on iPhone during coupon step', meta: '$3.4k/mo revenue impact', badge: 'Resolved' },
+  { text: 'Large CSV export timed out for 14 users', meta: '$6.8k/mo revenue impact', badge: 'Fix ready' },
+  { text: 'Teams asked for enterprise single sign-on', meta: '$11.2k/mo revenue impact', badge: 'Priority #1' },
+] as const
+
+const SCRAMBLE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#/_-'
+const CHARS = ' .·:;-=+*#%@'
+const GUST_TOKENS = ['!', '?', '~', '#', '*', '+', '504', 'ERR', ';', '!']
+const CALM_CALLOUTS = [
+  { txt: '[ +14 reports clustered · 5 dupes merged ]', tone: 'teal' },
+  { txt: '[ HTTP 504 + console trace attached ]', tone: 'blue' },
+  { txt: '[ $6.8k/mo MRR impact ranked #1 ]', tone: 'pink' },
+  { txt: '[ AI agent fetched fix spec via /api/mcp ]', tone: 'blue' },
+  { txt: '[ PR #419 patched · zero back-and-forth ]', tone: 'teal' },
+  { txt: "[ What's New live · 14 voters notified ✓ ]", tone: 'green' },
+] as const
+
+const MONO_FONT = "'Space Mono', 'JetBrains Mono', ui-monospace, Menlo, monospace"
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+type FlowLinkDef = {
+  from: number
+  to: number
+  color: string
+  s: number
+  e: number
+  pow: number
+}
+
+const FLOW_LINKS: FlowLinkDef[] = [
+  { from: 0, to: 1, color: '#1E40AF', s: 0.06, e: 0.19, pow: 0.88 },
+  { from: 0, to: 2, color: '#1A1A1A', s: 0.07, e: 0.22, pow: 1.0 },
+  { from: 0, to: 3, color: '#065F5B', s: 0.09, e: 0.25, pow: 1.18 },
+  { from: 1, to: 4, color: '#1E40AF', s: 0.28, e: 0.44, pow: 1.05 },
+  { from: 2, to: 4, color: '#1A1A1A', s: 0.31, e: 0.45, pow: 0.88 },
+  { from: 3, to: 4, color: '#065F5B', s: 0.34, e: 0.48, pow: 1.2 },
+  { from: 4, to: 5, color: '#4C1D95', s: 0.56, e: 0.69, pow: 0.86 },
+  { from: 4, to: 6, color: '#1E40AF', s: 0.58, e: 0.72, pow: 1.02 },
+  { from: 4, to: 7, color: '#065F5B', s: 0.60, e: 0.75, pow: 1.22 },
+  { from: 5, to: 8, color: '#046C3A', s: 0.77, e: 0.91, pow: 0.92 },
+  { from: 6, to: 8, color: '#046C3A', s: 0.80, e: 0.94, pow: 1.0 },
+  { from: 7, to: 8, color: '#046C3A', s: 0.83, e: 0.97, pow: 1.15 },
+]
+
+const FLOW_NODE_COLORS = [
+  '#1A1A1A',
+  '#1E40AF',
+  '#1A1A1A',
+  '#065F5B',
+  '#7C3AED',
+  '#7C3AED',
+  '#1E40AF',
+  '#065F5B',
+  '#046C3A',
+]
+
+const HERO_GUSTS = Array.from({ length: 26 }, (_, gi) => ({
+  phase: gi / 26,
+  ny: 0.14 + ((gi * 0.293) % 0.72),
+  speed: 0.17 + (gi % 5) * 0.025,
+  token: GUST_TOKENS[gi % GUST_TOKENS.length],
+  tone: gi % 3,
+}))
+
+function smoothstep(t: number): number {
+  const c = Math.max(0, Math.min(1, t))
+  return c * c * (3 - 2 * c)
+}
+
+function centerBottom(el: HTMLElement, base: DOMRect) {
+  const r = el.getBoundingClientRect()
+  return { x: r.left - base.left + r.width / 2, y: r.bottom - base.top }
+}
+
+function centerTop(el: HTMLElement, base: DOMRect) {
+  const r = el.getBoundingClientRect()
+  return { x: r.left - base.left + r.width / 2, y: r.top - base.top }
+}
+
+function orthoPath(a: { x: number; y: number }, b: { x: number; y: number }): string {
+  const midY = Math.round((a.y + b.y) / 2)
+  return `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} L ${a.x.toFixed(1)} ${midY} L ${b.x.toFixed(1)} ${midY} L ${b.x.toFixed(1)} ${b.y.toFixed(1)}`
 }
 
 export function LandingYcHero({ authHref }: { authHref: string }) {
-  const [selectedSignalId, setSelectedSignalId] = React.useState<string>(SIGNALS[0].id)
-  const [inspectorMode, setInspectorMode] = React.useState<InspectorMode>('trace')
-  const [pricingIdx, setPricingIdx] = React.useState<number>(0)
-  const [copiedKey, setCopiedKey] = React.useState<string | null>(null)
+  const [tickerIdx, setTickerIdx] = React.useState(0)
 
-  const activeSignal = SIGNALS.find((s) => s.id === selectedSignalId) || SIGNALS[0]
-  const activePricing = PRICING_TIERS[pricingIdx]
+  const heroShellRef = React.useRef<HTMLDivElement>(null)
+  const heroBridgeSvgRef = React.useRef<SVGSVGElement>(null)
+  const heroCanvasRef = React.useRef<HTMLCanvasElement>(null)
+  const heroCtasRef = React.useRef<HTMLDivElement>(null)
+  const rotatorWordRef = React.useRef<HTMLSpanElement>(null)
+  const termMsgRef = React.useRef<HTMLSpanElement>(null)
+  const termMetaRef = React.useRef<HTMLSpanElement>(null)
+  const termBadgeRef = React.useRef<HTMLSpanElement>(null)
+  const flowWrapRef = React.useRef<HTMLDivElement>(null)
+  const flowSvgRef = React.useRef<SVGSVGElement>(null)
+  const flowMobileFillRef = React.useRef<HTMLDivElement>(null)
 
-  const copyText = async (key: string, value: string) => {
-    try {
-      await navigator.clipboard.writeText(value)
-      setCopiedKey(key)
-      window.setTimeout(() => setCopiedKey((curr) => (curr === key ? null : curr)), 1800)
-    } catch {
-      // Clipboard unavailable in restricted browser context.
+  const activeTicker = TICKER_ITEMS[tickerIdx]
+
+  React.useEffect(() => {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let isDark = document.documentElement.classList.contains('dark')
+    let elapsed = 2.0
+    let lastTs = 0
+    let rafId = 0
+    let tickerRaf = 0
+    let wordIdx = 0
+    let wordTimeout = 0
+    let flowTargetProgress = reducedMotion ? 1 : 0
+    let flowCurrentProgress = reducedMotion ? 1 : 0
+    let scrollQueued = false
+
+    const heroMouse = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, active: false, strength: 0 }
+
+    const heroCanvas = heroCanvasRef.current
+    const onMouseMove = (e: MouseEvent) => {
+      if (!heroCanvas) return
+      const r = heroCanvas.getBoundingClientRect()
+      if (r.width <= 0 || r.height <= 0) return
+      heroMouse.tx = (e.clientX - r.left) / r.width
+      heroMouse.ty = (e.clientY - r.top) / r.height
+      heroMouse.active = true
     }
-  }
+    const onMouseLeave = () => {
+      heroMouse.active = false
+    }
+    if (heroCanvas && !reducedMotion) {
+      heroCanvas.addEventListener('mousemove', onMouseMove, { passive: true })
+      heroCanvas.addEventListener('mouseleave', onMouseLeave, { passive: true })
+    }
+
+    const heroPalette = () =>
+      isDark
+        ? {
+            bg: '#0F0F12',
+            ink: '#F4F4F0',
+            dim: '#52525B',
+            faint: 'rgba(255,255,255,0.10)',
+            pink: '#F78DA7',
+            blue: '#93C5FD',
+            teal: '#2DD4BF',
+            green: '#34D399',
+          }
+        : {
+            bg: '#FAFAF7',
+            ink: '#1A1A1A',
+            dim: '#8A8A82',
+            faint: 'rgba(26,26,26,0.10)',
+            pink: '#B82552',
+            blue: '#2554C7',
+            teal: '#067A70',
+            green: '#047857',
+          }
+
+    const drawHero = () => {
+      const cvs = heroCanvasRef.current
+      if (!cvs) return
+      const rect = cvs.getBoundingClientRect()
+      const w = Math.round(rect.width)
+      const h = Math.round(rect.height)
+      if (w <= 0 || h <= 0) return
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      if (cvs.width !== Math.round(w * dpr) || cvs.height !== Math.round(h * dpr)) {
+        cvs.width = Math.round(w * dpr)
+        cvs.height = Math.round(h * dpr)
+      }
+      const ctx = cvs.getContext('2d')
+      if (!ctx) return
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, w, h)
+
+      const pal = heroPalette()
+      const t = elapsed
+      const mx = heroMouse.x * w
+      const my = heroMouse.y * h
+      const ms = heroMouse.strength
+      const cellW = w < 460 ? 10 : 11
+      const cellH = 14
+      const cols = Math.max(20, Math.floor((w - 14) / cellW))
+      const rows = Math.max(12, Math.floor((h - 52) / cellH))
+      const scanNx = 0.37 + Math.sin(t * 0.45) * 0.025
+
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'left'
+      ctx.font = `700 ${w < 420 ? 9.5 : 10.5}px ${MONO_FONT}`
+      ctx.fillStyle = pal.pink
+      ctx.fillText('TURBULENT FEEDBACKS ->', 8, 16)
+      ctx.textAlign = 'right'
+      ctx.fillStyle = pal.green
+      ctx.fillText(w < 400 ? 'CALM SIGNAL' : 'CALM SIGNAL (AGENT RESOLVED)', w - 8, 16)
+      ctx.textAlign = 'center'
+
+      for (let r = 0; r < rows; r++) {
+        const ny = r / Math.max(1, rows - 1)
+        const py = 34 + r * cellH
+        for (let c = 0; c < cols; c++) {
+          const nx = c / Math.max(1, cols - 1)
+          const px = 12 + c * cellW
+          const distBeam = Math.abs(nx - scanNx)
+          const calm = smoothstep((nx - (scanNx - 0.05)) / 0.14)
+
+          const noisy =
+            (Math.sin(nx * 14 - t * 2.5 + Math.cos(ny * 8 - t * 1.4) * 1.5) +
+              Math.cos(ny * 15 - t * 1.5 + Math.sin(nx * 11 - t * 1.9))) *
+            0.5
+          const nVal = (noisy + 1) * 0.5
+          const strata = Math.abs(Math.sin(ny * 6.5 * Math.PI + Math.sin(nx * 4.5 - t * 1.1) * 0.18))
+          let v = nVal * (1 - calm) + (strata > 0.78 ? 0.86 : 0.22) * calm
+
+          if (ms > 0.01) {
+            const md = Math.hypot(px - mx, py - my)
+            if (md < 90) {
+              const fall = 1 - md / 90
+              v += Math.sin(md * 0.14 - t * 5.2) * 0.36 * fall * ms
+            }
+          }
+          v = Math.max(0, Math.min(1, v))
+
+          if (distBeam < 0.016) {
+            ctx.font = `700 13px ${MONO_FONT}`
+            ctx.fillStyle = pal.pink
+            ctx.fillText('▓', px, py)
+            continue
+          }
+          if (distBeam < 0.032) {
+            ctx.font = `700 12px ${MONO_FONT}`
+            ctx.fillStyle = pal.blue
+            ctx.fillText('░', px, py)
+            continue
+          }
+
+          if (calm > 0.72) {
+            const chCalm = v > 0.65 ? '═' : v > 0.45 ? '─' : '·'
+            ctx.font = `700 11.5px ${MONO_FONT}`
+            ctx.fillStyle = v > 0.65 ? pal.green : v > 0.45 ? pal.teal : pal.faint
+            ctx.fillText(chCalm, px, py)
+          } else {
+            const ci = Math.min(CHARS.length - 1, Math.floor(v * CHARS.length))
+            const ch = CHARS[ci]
+            if (ch === ' ') continue
+            ctx.font = `700 11px ${MONO_FONT}`
+            ctx.fillStyle = v > 0.78 ? pal.pink : v > 0.56 ? pal.blue : v > 0.34 ? pal.ink : pal.dim
+            ctx.globalAlpha = 0.42 + v * 0.58
+            ctx.fillText(ch, px, py)
+            ctx.globalAlpha = 1
+          }
+        }
+      }
+
+      ctx.textAlign = 'left'
+      ctx.font = `700 10.5px ${MONO_FONT}`
+      for (const g of HERO_GUSTS) {
+        const u = (g.phase + t * g.speed) % 1
+        const gx = 6 + u * (w * (scanNx - 0.03))
+        const gy = g.ny * (h - 68) + 34 + Math.sin(t * 4 + g.phase * 22) * 5
+        const edgeOut = u > 0.84 ? (1 - u) / 0.16 : 1
+        ctx.globalAlpha = Math.max(0, Math.min(1, edgeOut * 0.92))
+        ctx.fillStyle = g.tone === 0 ? pal.pink : g.tone === 1 ? pal.blue : pal.ink
+        ctx.fillText(g.token, gx, gy)
+      }
+      ctx.globalAlpha = 1
+
+      const calloutStartX = Math.max(Math.round(w * scanNx) + 14, Math.round(w * 0.415))
+      let activeIdx = Math.floor(t / 2.2) % CALM_CALLOUTS.length
+      if (heroMouse.active && heroMouse.x > scanNx) {
+        let nearest = 0
+        let bestDist = Infinity
+        CALM_CALLOUTS.forEach((_, idx) => {
+          const cy = 54 + idx * ((h - 102) / (CALM_CALLOUTS.length - 1))
+          const d = Math.abs(my - cy)
+          if (d < bestDist) {
+            bestDist = d
+            nearest = idx
+          }
+        })
+        activeIdx = nearest
+      }
+      const callFontPx = w < 460 ? 9 : 10.6
+      ctx.font = `700 ${callFontPx}px ${MONO_FONT}`
+      CALM_CALLOUTS.forEach((co, idx) => {
+        const cy = 54 + idx * ((h - 102) / (CALM_CALLOUTS.length - 1))
+        const isAct = idx === activeIdx
+        const txt = (isAct ? '▸ ' : '') + co.txt
+        const col = pal[co.tone]
+        const maxW = Math.max(80, w - calloutStartX - 8)
+        const tw = Math.min(maxW, ctx.measureText(txt).width)
+        ctx.fillStyle = pal.bg
+        ctx.fillRect(calloutStartX - 4, cy - 11, tw + 8, 22)
+        if (isAct) {
+          ctx.strokeStyle = col
+          ctx.lineWidth = 1.2
+          ctx.strokeRect(calloutStartX - 4, cy - 11, tw + 8, 22)
+        }
+        ctx.fillStyle = col
+        ctx.fillText(txt, calloutStartX, cy, maxW)
+      })
+
+      ctx.fillStyle = pal.dim
+      ctx.font = `700 ${w < 440 ? 9 : 10}px ${MONO_FONT}`
+      const bottomLegend = w < 440 ? 'raw feedbacks -> agent -> 6 resolved lanes' : 'raw feedbacks -> AI agent scan beam -> 6 resolved signal lanes'
+      ctx.fillText(bottomLegend, 8, h - 14, w - 16)
+    }
+
+    const buildHeroBridgeArrows = () => {
+      const shell = heroShellRef.current
+      const svg = heroBridgeSvgRef.current
+      const ctasEl = heroCtasRef.current
+      const metaEl = termMetaRef.current
+      const badgeEl = termBadgeRef.current
+      if (!shell || !svg || !ctasEl || !metaEl || !badgeEl) return
+
+      const sR = shell.getBoundingClientRect()
+      if (sR.width <= 0 || sR.height <= 0) return
+
+      svg.setAttribute('viewBox', `0 0 ${sR.width.toFixed(1)} ${sR.height.toFixed(1)}`)
+      svg.innerHTML = ''
+
+      // Hide tiny hero-to-ticker bridge arrows when stacked on compact viewports so they never cross artwork
+      if (sR.width < 960) return
+
+      const redColor = isDark ? '#F87171' : '#DC2626'
+      const greenColor = isDark ? '#34D399' : '#047857'
+      const ctasBottom = ctasEl.getBoundingClientRect().bottom - sR.top
+      const minStartY = ctasBottom + 8
+
+      const items = [
+        {
+          tx: metaEl.getBoundingClientRect().left - sR.left + metaEl.getBoundingClientRect().width / 2,
+          ty: metaEl.getBoundingClientRect().top - sR.top - 6,
+          wobbleX: -5,
+          span: 48,
+          color: redColor,
+        },
+        {
+          tx: badgeEl.getBoundingClientRect().left - sR.left + badgeEl.getBoundingClientRect().width / 2,
+          ty: badgeEl.getBoundingClientRect().top - sR.top - 6,
+          wobbleX: 6,
+          span: 54,
+          color: greenColor,
+        },
+      ]
+
+      for (const it of items) {
+        const sy = Math.max(minStartY, it.ty - it.span)
+        if (it.ty - sy < 14) continue
+        const sx = it.tx + it.wobbleX
+        const c1x = sx + (it.wobbleX > 0 ? 4 : -4)
+        const c1y = sy + (it.ty - sy) * 0.38
+        const c2x = it.tx - (it.wobbleX > 0 ? 3 : -3)
+        const c2y = sy + (it.ty - sy) * 0.72
+
+        const stem = document.createElementNS(SVG_NS, 'path')
+        stem.setAttribute(
+          'd',
+          `M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${it.tx.toFixed(1)} ${it.ty.toFixed(1)}`,
+        )
+        stem.setAttribute('class', 'lp-hero-sketch-arrow')
+        stem.setAttribute('stroke', it.color)
+        svg.appendChild(stem)
+
+        const tip = document.createElementNS(SVG_NS, 'path')
+        tip.setAttribute(
+          'd',
+          `M ${(it.tx - 3.2).toFixed(1)} ${(it.ty - 4.4).toFixed(1)} L ${it.tx.toFixed(1)} ${it.ty.toFixed(1)} L ${(it.tx + 3.2).toFixed(1)} ${(it.ty - 4.6).toFixed(1)}`,
+        )
+        tip.setAttribute('class', 'lp-hero-sketch-arrow')
+        tip.setAttribute('stroke', it.color)
+        svg.appendChild(tip)
+      }
+    }
+
+    // Flowchart wiring
+    const flowWrap = flowWrapRef.current
+    const flowSvg = flowSvgRef.current
+    const flowMobileFill = flowMobileFillRef.current
+    const flowNodes = flowWrap ? Array.from(flowWrap.querySelectorAll<HTMLElement>('.lp-fnode')) : []
+    const flowNotes = flowWrap ? Array.from(flowWrap.querySelectorAll<HTMLElement>('.lp-flow-sketch-note')) : []
+    const flowNodeLitState = flowNodes.map((_, idx) => idx === 0)
+    const flowNodeHitCoords: Record<number, { x: number; y: number }> = {}
+    let flowPathMeta: Array<{
+      fg: SVGPathElement
+      dot: SVGCircleElement
+      len: number
+      s: number
+      e: number
+      pow: number
+    }> = []
+
+    const spawnImpactRing = (pt: { x: number; y: number } | undefined, color: string) => {
+      if (!pt || reducedMotion || !flowSvg) return
+      const ring = document.createElementNS(SVG_NS, 'circle')
+      ring.setAttribute('cx', pt.x.toFixed(1))
+      ring.setAttribute('cy', pt.y.toFixed(1))
+      ring.setAttribute('r', '4')
+      ring.setAttribute('stroke', color)
+      ring.setAttribute('class', 'lp-flow-hit-ring')
+      flowSvg.appendChild(ring)
+      window.setTimeout(() => {
+        if (ring.parentNode) ring.parentNode.removeChild(ring)
+      }, 620)
+    }
+
+    const renderFlowProgress = (progress: number) => {
+      if (flowMobileFill) flowMobileFill.style.height = `${(progress * 100).toFixed(1)}%`
+
+      for (const m of flowPathMeta) {
+        const rawLocal = Math.max(0, Math.min(1, (progress - m.s) / Math.max(0.01, m.e - m.s)))
+        const local = Math.pow(rawLocal, m.pow)
+        m.fg.style.strokeDashoffset = (m.len * (1 - local)).toFixed(1)
+        if (local > 0.02 && local < 0.99) {
+          const pt = m.fg.getPointAtLength(m.len * local)
+          m.dot.setAttribute('cx', pt.x.toFixed(1))
+          m.dot.setAttribute('cy', pt.y.toFixed(1))
+          m.dot.style.opacity = '1'
+        } else {
+          m.dot.style.opacity = '0'
+        }
+      }
+
+      flowNodes.forEach((node, idx) => {
+        const th = Number.parseFloat(node.getAttribute('data-threshold') || '0')
+        const ex = Number.parseFloat(node.getAttribute('data-exit') || '1.01')
+        const nowLit = idx === 0 ? true : progress >= th
+        const wasLit = flowNodeLitState[idx]
+
+        if (nowLit && !wasLit) {
+          node.classList.remove('is-just-hit')
+          void node.offsetWidth
+          node.classList.add('is-just-hit')
+          spawnImpactRing(flowNodeHitCoords[idx], FLOW_NODE_COLORS[idx] || '#1A1A1A')
+          window.setTimeout(() => node.classList.remove('is-just-hit'), 520)
+        }
+
+        flowNodeLitState[idx] = nowLit
+        node.classList.toggle('is-lit', nowLit)
+        node.classList.toggle('is-dwelling', nowLit && progress < ex)
+      })
+
+      for (const note of flowNotes) {
+        const th = Number.parseFloat(note.getAttribute('data-for-threshold') || '0')
+        note.classList.toggle('is-visible', progress >= th)
+      }
+    }
+
+    const updateFlowScroll = () => {
+      if (!flowWrap) return
+      const rect = flowWrap.getBoundingClientRect()
+      const vh = window.innerHeight || 800
+      flowTargetProgress = reducedMotion
+        ? 1
+        : Math.max(0, Math.min(1, (vh * 0.52 - rect.top) / Math.max(1, rect.height - vh * 0.02)))
+      if (reducedMotion) {
+        flowCurrentProgress = 1
+        renderFlowProgress(1)
+      }
+    }
+
+    const buildFlowSvg = () => {
+      if (!flowWrap || !flowSvg || flowNodes.length < 9) return
+      const base = flowWrap.getBoundingClientRect()
+      if (base.width <= 0 || base.height <= 0) return
+      flowSvg.setAttribute('viewBox', `0 0 ${base.width} ${base.height}`)
+      flowSvg.innerHTML = ''
+      flowPathMeta = []
+
+      flowNodes.forEach((n, idx) => {
+        flowNodeHitCoords[idx] = centerTop(n, base)
+      })
+
+      for (const lk of FLOW_LINKS) {
+        const d = orthoPath(centerBottom(flowNodes[lk.from], base), centerTop(flowNodes[lk.to], base))
+        const bg = document.createElementNS(SVG_NS, 'path')
+        bg.setAttribute('d', d)
+        bg.setAttribute('class', 'lp-flow-bg-path')
+        flowSvg.appendChild(bg)
+
+        const fg = document.createElementNS(SVG_NS, 'path')
+        fg.setAttribute('d', d)
+        fg.setAttribute('class', 'lp-flow-draw-path')
+        fg.setAttribute('stroke', lk.color)
+        flowSvg.appendChild(fg)
+
+        const len = fg.getTotalLength()
+        fg.style.strokeDasharray = `${len} ${len}`
+        fg.style.strokeDashoffset = String(len)
+
+        const dot = document.createElementNS(SVG_NS, 'circle')
+        dot.setAttribute('r', '4.8')
+        dot.setAttribute('class', 'lp-flow-frontier-dot')
+        dot.style.opacity = '0'
+        flowSvg.appendChild(dot)
+
+        flowPathMeta.push({ fg, dot, len, s: lk.s, e: lk.e, pow: lk.pow })
+      }
+
+      if (base.width > 980) {
+        const rootR = flowNodes[0].getBoundingClientRect()
+        const b3R = flowNodes[3].getBoundingClientRect()
+        const endR = flowNodes[8].getBoundingClientRect()
+        const marginX = Math.min(base.width - 10, Math.max(endR.right, b3R.right) - base.left + 20)
+        const loopD = `M ${(endR.right - base.left).toFixed(1)} ${(endR.top - base.top + endR.height / 2).toFixed(1)} L ${marginX.toFixed(1)} ${(endR.top - base.top + endR.height / 2).toFixed(1)} L ${marginX.toFixed(1)} ${(rootR.top - base.top + rootR.height / 2).toFixed(1)} L ${(rootR.right - base.left).toFixed(1)} ${(rootR.top - base.top + rootR.height / 2).toFixed(1)}`
+        const loopPath = document.createElementNS(SVG_NS, 'path')
+        loopPath.setAttribute('d', loopD)
+        loopPath.setAttribute('class', 'lp-flow-bg-path lp-flow-dash')
+        loopPath.setAttribute('stroke', '#046C3A')
+        flowSvg.appendChild(loopPath)
+      }
+
+      updateFlowScroll()
+      renderFlowProgress(reducedMotion ? 1 : flowCurrentProgress)
+    }
+
+    const onScroll = () => {
+      if (scrollQueued) return
+      scrollQueued = true
+      window.requestAnimationFrame(() => {
+        scrollQueued = false
+        updateFlowScroll()
+      })
+    }
+
+    const onResize = () => {
+      drawHero()
+      buildHeroBridgeArrows()
+      buildFlowSvg()
+    }
+
+    // Watch document.documentElement class for light/dark theme switches
+    const themeObserver = new MutationObserver(() => {
+      const nextDark = document.documentElement.classList.contains('dark')
+      if (nextDark !== isDark) {
+        isDark = nextDark
+        drawHero()
+        buildHeroBridgeArrows()
+      }
+    })
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+
+    // Rotator word interval
+    const rotatorInterval = window.setInterval(() => {
+      if (reducedMotion || !rotatorWordRef.current) return
+      const el = rotatorWordRef.current
+      el.classList.add('is-out')
+      wordTimeout = window.setTimeout(() => {
+        wordIdx = (wordIdx + 1) % ROTATOR_WORDS.length
+        el.textContent = ROTATOR_WORDS[wordIdx]
+        el.classList.remove('is-out')
+        el.classList.add('is-in-start')
+        void el.offsetWidth
+        el.classList.remove('is-in-start')
+      }, 260)
+    }, 2400)
+
+    // Auto-cycle live ticker every 3.8s
+    const tickerInterval = window.setInterval(() => {
+      if (reducedMotion) return
+      setTickerIdx((prev) => (prev + 1) % TICKER_ITEMS.length)
+    }, 3800)
+
+    const tick = (ts: number) => {
+      if (!lastTs) lastTs = ts
+      const dt = Math.min(0.05, (ts - lastTs) / 1000)
+      lastTs = ts
+      if (!reducedMotion) {
+        const lerpM = Math.min(1, dt * 8)
+        heroMouse.x += (heroMouse.tx - heroMouse.x) * lerpM
+        heroMouse.y += (heroMouse.ty - heroMouse.y) * lerpM
+        const targetS = heroMouse.active ? 1 : 0
+        heroMouse.strength += (targetS - heroMouse.strength) * Math.min(1, dt * 6)
+        elapsed += dt
+        drawHero()
+
+        const diff = flowTargetProgress - flowCurrentProgress
+        if (Math.abs(diff) > 0.0005) {
+          const maxStep = (diff > 0 ? 0.16 : 0.38) * dt
+          const easeStep = diff * Math.min(1, dt * 3.2)
+          const step = diff > 0 ? Math.min(easeStep, maxStep) : Math.max(easeStep, -maxStep)
+          flowCurrentProgress += step
+          if (Math.abs(flowTargetProgress - flowCurrentProgress) <= 0.0005) {
+            flowCurrentProgress = flowTargetProgress
+          }
+          renderFlowProgress(flowCurrentProgress)
+        }
+      }
+      rafId = window.requestAnimationFrame(tick)
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onResize)
+    drawHero()
+    buildFlowSvg()
+    buildHeroBridgeArrows()
+    const settleTimer = window.setTimeout(() => {
+      buildFlowSvg()
+      buildHeroBridgeArrows()
+    }, 150)
+
+    // Store bridge rebuild hook on window ref via custom event when ticker changes
+    const onTickerSync = () => {
+      buildHeroBridgeArrows()
+      const msgEl = termMsgRef.current
+      if (!msgEl) return
+      const target = msgEl.getAttribute('data-target-text') || ''
+      if (reducedMotion || !target) {
+        msgEl.textContent = target
+        return
+      }
+      if (tickerRaf) window.cancelAnimationFrame(tickerRaf)
+      const duration = 360
+      let startTs = 0
+      const step = (ts: number) => {
+        if (!startTs) startTs = ts
+        const p = Math.min(1, (ts - startTs) / duration)
+        const revealed = Math.floor(p * target.length)
+        let out = ''
+        for (let i = 0; i < target.length; i++) {
+          const ch = target[i]
+          if (i < revealed || ch === ' ') {
+            out += ch
+          } else if (i < revealed + 4) {
+            out += SCRAMBLE_CHARS[(i * 7 + Math.floor(ts / 24)) % SCRAMBLE_CHARS.length]
+          } else {
+            break
+          }
+        }
+        msgEl.textContent = out
+        if (p < 1) {
+          tickerRaf = window.requestAnimationFrame(step)
+        } else {
+          msgEl.textContent = target
+          tickerRaf = 0
+        }
+      }
+      tickerRaf = window.requestAnimationFrame(step)
+    }
+    window.addEventListener('lp-ticker-sync', onTickerSync)
+    rafId = window.requestAnimationFrame(tick)
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId)
+      if (tickerRaf) window.cancelAnimationFrame(tickerRaf)
+      window.clearTimeout(wordTimeout)
+      window.clearTimeout(settleTimer)
+      window.clearInterval(rotatorInterval)
+      window.clearInterval(tickerInterval)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('lp-ticker-sync', onTickerSync)
+      themeObserver.disconnect()
+      if (heroCanvas && !reducedMotion) {
+        heroCanvas.removeEventListener('mousemove', onMouseMove)
+        heroCanvas.removeEventListener('mouseleave', onMouseLeave)
+      }
+    }
+  }, [])
+
+  React.useEffect(() => {
+    window.dispatchEvent(new Event('lp-ticker-sync'))
+  }, [tickerIdx])
+
+  const advanceTicker = () => setTickerIdx((prev) => (prev + 1) % TICKER_ITEMS.length)
 
   return (
-    <section className="relative border-b-[1.2px] border-border">
-      {/* Upper Editorial Hero Canvas (#FEFEFE + grainy top wash) */}
-      <div className="v3-hero-wash relative overflow-hidden px-5 pb-12 pt-12 sm:px-8 sm:pb-16 sm:pt-16 lg:pb-16 lg:pt-16">
-        <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center text-center">
-          {/* Giant tight-tracked condensed grotesque display headline */}
-          <h1 className="font-display text-[44px] font-bold leading-[0.94] tracking-[-0.045em] text-foreground sm:text-7xl lg:text-[78px]">
-            From User Complaint
-            <br />
-            To Merged Diff
-          </h1>
+    <>
+      {/* HERO + TINY SKETCH ARROWS + OFF-WHITE LIVE OUTCOME TICKER */}
+      <div ref={heroShellRef} id="heroStageShell" className="relative isolate">
+        <svg
+          ref={heroBridgeSvgRef}
+          id="heroBridgeSvg"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[6] h-full w-full overflow-visible"
+        />
 
-          {/* Thick 4px underline CTAs */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-8 sm:gap-12">
-            <Link
-              href={authHref}
-              className="v3-underline-cta font-display text-2xl text-foreground sm:text-[30px]"
-            >
-              Start Shipping
-            </Link>
-            <Link
-              href="#install"
-              className="v3-underline-cta font-display text-2xl text-foreground sm:text-[30px]"
-            >
-              Connect MCP
-            </Link>
+        <section className="lp-hero-textured px-4 pb-11 pt-10 sm:px-8 sm:pb-16 sm:pt-16">
+          <div className="relative z-[2] mx-auto grid max-w-[1180px] grid-cols-1 items-center gap-8 text-left lg:grid-cols-[minmax(0,0.92fr)_minmax(360px,1.08fr)] lg:gap-7">
+            <div className="min-w-0">
+              <div className="mb-4 inline-flex max-w-full items-center gap-1.5 border-[1.5px] border-[#9E2449] bg-[#F386A1]/15 px-2.5 py-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.025em] text-[#9E2449] dark:border-[#F79BB2] dark:text-[#F79BB2] sm:gap-2 sm:text-[10.5px] sm:tracking-[0.05em]">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
+                <span className="whitespace-nowrap">AI-first feedbacks · let your agent handle it</span>
+              </div>
+
+              <h1 className="lp-hero-h1 font-display text-foreground">
+                <span className="flex flex-nowrap items-baseline gap-[0.24em] whitespace-nowrap">
+                  <span>Turn</span>
+                  <span className="lp-rotator-wrap">
+                    <span className="lp-rotator-sizer" aria-hidden="true">
+                      customer complaints
+                    </span>
+                    <span ref={rotatorWordRef} className="lp-rotator-word">
+                      feedbacks
+                    </span>
+                  </span>
+                </span>
+                <span className="mt-[0.04em] block">into what you ship next.</span>
+              </h1>
+
+              <p className="mt-4 max-w-[480px] text-[15px] leading-relaxed text-muted-foreground sm:text-[17px]">
+                Skip the endless back-and-forth and manual triage. Capture real customer feedbacks and hand fix specs straight to your AI coding agent.
+              </p>
+
+              <div ref={heroCtasRef} className="mt-7 flex flex-wrap items-center gap-4">
+                <Link href={authHref} className="lp-btn-3d lp-btn-primary">
+                  Start Free &rarr;
+                </Link>
+                <Link href="#install" className="lp-btn-3d">
+                  Connect MCP
+                </Link>
+              </div>
+            </div>
+
+            <div className="relative z-[2] flex h-[290px] w-full items-center justify-center sm:h-[370px]">
+              <canvas
+                ref={heroCanvasRef}
+                id="heroCanvas"
+                className="block h-[290px] w-full sm:h-[370px]"
+                aria-label="Interactive ASCII visualization transforming turbulent feedbacks left to right into calm resolved agent signals"
+              />
+            </div>
           </div>
-        </div>
-      </div>
+        </section>
 
-      {/* Signature Flamingo Pink Retro-OS Desktop Canvas (#F386A1) */}
-      <div
-        id="fb-os-desktop"
-        className="v3-flamingo-desktop border-t-[1.2px] border-ink px-4 pb-10 pt-4 text-ink sm:px-6 lg:px-10 lg:pb-12 lg:pt-5"
-      >
-        <div className="mx-auto max-w-7xl">
-          {/* Desktop OS status header */}
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink">
-            <span>FB.DEV.0S1</span>
-            <span className="inline-flex items-center gap-2">
-              <span className="h-2 w-2 bg-live border border-ink" />
-              <span>LIVE TELEMETRY -&gt; REMOTE MCP (/api/mcp)</span>
+        {/* OFF-WHITE LIVE OUTCOME TICKER */}
+        <section id="termTicker" className="lp-term-ticker relative z-[2] px-4 py-4 sm:px-8 sm:py-5" aria-live="polite">
+          <div
+            role="button"
+            tabIndex={0}
+            title="Click to view next outcome"
+            onClick={advanceTicker}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                advanceTicker()
+              }
+            }}
+            className="mx-auto flex max-w-[1180px] cursor-pointer flex-wrap items-baseline justify-start gap-x-3 gap-y-2 font-mono text-[12.5px] leading-snug text-foreground sm:text-[13px]"
+          >
+            <span className="inline-flex min-w-0 max-w-full items-start gap-2">
+              <span
+                className="lp-term-live-dot mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#03A658]"
+                aria-hidden="true"
+              />
+              <span className="shrink-0 font-bold text-[#9E2449] dark:text-[#F79BB2]">$</span>
+              <span className="inline-grid min-w-0 items-baseline justify-items-start">
+                <span className="pointer-events-none invisible col-start-1 row-start-1 font-semibold" aria-hidden="true">
+                  {activeTicker.text}
+                </span>
+                <span
+                  ref={termMsgRef}
+                  data-target-text={activeTicker.text}
+                  className="col-start-1 row-start-1 font-semibold tracking-[-0.01em] text-foreground"
+                >
+                  {activeTicker.text}
+                </span>
+              </span>
+              <span
+                className="lp-term-cursor mt-[3px] inline-block h-[13px] w-[7px] shrink-0 bg-[#9E2449] dark:bg-[#F79BB2]"
+                aria-hidden="true"
+              />
+            </span>
+            <span className="shrink-0 font-bold text-muted-foreground" aria-hidden="true">
+              &rarr;
+            </span>
+            <span
+              ref={termMetaRef}
+              id="termMeta"
+              className="whitespace-nowrap font-sans text-[14px] font-bold tracking-[-0.015em] text-[#DC2626] dark:text-[#F87171]"
+            >
+              {activeTicker.meta}
+            </span>
+            <span className="shrink-0 font-bold text-muted-foreground" aria-hidden="true">
+              &rarr;
+            </span>
+            <span
+              ref={termBadgeRef}
+              id="termBadge"
+              className="whitespace-nowrap font-sans text-[14px] font-bold tracking-[-0.015em] text-[#047857] dark:text-[#34D399]"
+            >
+              {activeTicker.badge}
+            </span>
+            <span className="select-none text-[11px] text-muted-foreground/75 md:ml-auto" aria-hidden="true">
+              [{tickerIdx + 1}/{TICKER_ITEMS.length}]
             </span>
           </div>
+        </section>
+      </div>
 
-          {/* 3-Column Interactive Retro-OS Window Stage */}
-          <div className="grid items-start gap-5 lg:grid-cols-12 lg:gap-6">
-            {/* Window 1: MRR SIGNALS 2.1 (Left) */}
-            <div className="v3-os-window-light min-w-0 lg:col-span-4 lg:mt-6">
-              <div className="v3-os-titlebar">
-                <span>MRR SIGNALS 2.1</span>
-                <WindowChrome />
-              </div>
-              <div className="divide-y divide-ink/15 p-2 font-mono text-xs">
-                {SIGNALS.map((sig) => {
-                  const selected = sig.id === activeSignal.id
-                  return (
-                    <button
-                      key={sig.id}
-                      type="button"
-                      onClick={() => setSelectedSignalId(sig.id)}
-                      aria-pressed={selected}
-                      className={`flex w-full items-center justify-between gap-2 px-2.5 py-2.5 text-left transition-colors ${
-                        selected
-                          ? 'bg-[#F386A1]/30 font-semibold text-ink outline outline-[1.2px] outline-ink'
-                          : 'text-ink/85 hover:bg-[#F386A1]/15'
-                      }`}
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span
-                          className={`h-2 w-2 shrink-0 ${sig.tag === 'BUG' ? 'bg-live' : 'bg-ink'}`}
-                          aria-hidden="true"
-                        />
-                        <span className="truncate">
-                          [{sig.tag}] {sig.title}
-                        </span>
-                      </span>
-                      <span className="shrink-0 tabular-nums text-ink">· {sig.mrr}</span>
-                    </button>
-                  )
-                })}
-              </div>
-              <div className="flex items-center justify-between border-t border-ink/20 bg-ink/[0.03] px-3 py-2 font-mono text-[10px] uppercase tracking-[0.05em] text-ink/70">
-                <span>Click signal to inspect</span>
-                <span>{activeSignal.reports} reports</span>
-              </div>
+      {/* SIGNATURE FLAMINGO PINK VELOCITY-CLAMPED SCROLL FLOWCHART */}
+      <section id="scroll-flowchart" className="v3-flamingo-desktop lp-flow-sec">
+        <div ref={flowWrapRef} id="flowCanvasWrap" className="relative mx-auto max-w-[1060px]">
+          <div className="lp-flow-mobile-spine" aria-hidden="true">
+            <div ref={flowMobileFillRef} className="lp-flow-mobile-spine-fill" />
+          </div>
+
+          <svg
+            ref={flowSvgRef}
+            id="flowSvg"
+            aria-hidden="true"
+            className="lp-flow-svg pointer-events-none absolute inset-0 z-[1] h-full w-full overflow-visible"
+          />
+
+          {/* Stage 1: Root Trigger (Normal / Lit by Default) */}
+          <div className="lp-flow-stage-row lp-flow-row-center">
+            <div className="lp-flow-sketch-note pos-left is-visible" data-for-threshold="0" aria-hidden="true">
+              <span>
+                only 18.8 KB + 2 lines
+                <br />
+                smaller than a favicon
+              </span>
+              <svg width="58" height="28" viewBox="0 0 46 22" fill="none">
+                <path d="M2 14 C14 7, 29 10, 42 12" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M36 7 L43 12 L36 16" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </div>
 
-            {/* Window 2: FLIGHT-RECORDER -> REMOTE MCP (Center Hero Focal Window) */}
-            <div className="v3-os-window-light min-w-0 lg:col-span-5">
-              <div className="v3-os-titlebar">
-                <span>FLIGHT-RECORDER -&gt; REMOTE MCP</span>
-                <WindowChrome />
+            <article className="lp-fnode accent-pink is-lit" data-threshold="0" data-exit="0.06">
+              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
+                <span className="text-[14.5px] font-bold tracking-[-0.02em]">User clicks widget (18.8 KB)</span>
+                <span className="lp-fnode-dot" />
               </div>
+              <pre className="lp-fnode-ascii relative z-[1]">{`┌─ app.yoursite.com/billing ────────┐
+│  Export failed again...           │
+│                  [ ? Report ] <-- │
+└───────────────────────────────────┘`}</pre>
+            </article>
 
-              <div className="p-4 sm:p-5">
-                {/* Active Endpoint + Status Header */}
-                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs font-bold">
-                  <span className="text-ink">{activeSignal.endpoint}</span>
-                  <span
-                    className={
-                      activeSignal.isError
-                        ? 'border border-red-700 bg-red-50 px-1.5 py-0.5 text-[11px] text-red-700'
-                        : 'border border-ink bg-[#F386A1]/30 px-1.5 py-0.5 text-[11px] text-ink'
-                    }
-                  >
-                    {activeSignal.statusCode}
-                  </span>
-                </div>
+            <div className="lp-flow-sketch-note pos-right is-visible" data-for-threshold="0" aria-hidden="true">
+              <svg width="58" height="28" viewBox="0 0 46 22" fill="none">
+                <path d="M44 13 C31 7, 17 11, 4 12" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M10 7 L3 12 L10 16" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span>
+                no SDK bloat,
+                <br />
+                zero 45-min setup calls
+              </span>
+            </div>
+          </div>
 
-                {/* Live Interactive Inspector Body */}
-                <div className="mt-3 min-h-[104px] border border-ink/20 bg-[#FAFAFA] p-3 font-mono text-[11px] leading-[1.55] text-ink">
-                  {inspectorMode === 'trace' && (
-                    <pre className="overflow-x-auto whitespace-pre-wrap">
-                      {activeSignal.traceLines.join('\n')}
-                    </pre>
-                  )}
-                  {inspectorMode === 'claude' && (
-                    <pre className="overflow-x-auto whitespace-pre-wrap">
-                      {activeSignal.claudeFix}
-                    </pre>
-                  )}
-                  {inspectorMode === 'cursor' && (
-                    <pre className="overflow-x-auto whitespace-pre-wrap">
-                      {activeSignal.cursorConfig}
-                    </pre>
-                  )}
-                  {inspectorMode === 'mcp' && (
-                    <pre className="overflow-x-auto whitespace-pre-wrap">
-                      {activeSignal.mcpResponse}
-                    </pre>
-                  )}
-                  {inspectorMode === 'install' && (
-                    <pre className="overflow-x-auto whitespace-pre-wrap">
-                      {activeSignal.installSnippet}
-                    </pre>
-                  )}
-                </div>
-
-                {/* Interactive Mode Pills (+trace / +claude / +cursor / +mcp / +install) */}
-                <div className="mt-3.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-                  {(
-                    [
-                      ['trace', '+trace'],
-                      ['claude', '+claude'],
-                      ['cursor', '+cursor'],
-                      ['mcp', '+mcp'],
-                      ['install', '+install'],
-                    ] as const
-                  ).map(([mode, label]) => {
-                    const active = inspectorMode === mode
-                    return (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => setInspectorMode(mode)}
-                        aria-pressed={active}
-                        className={`border-[1.2px] border-ink px-2.5 py-1 font-semibold transition-colors ${
-                          active
-                            ? 'bg-ink text-paper'
-                            : 'bg-paper text-ink hover:bg-[#F386A1]/35'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    )
-                  })}
-                </div>
-
-                {/* Live Status Footer + Copy */}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-ink/20 pt-3 font-mono text-xs">
-                  <span className="font-semibold text-live">{activeSignal.statusText}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void copyText(
-                        'inspector',
-                        inspectorMode === 'trace'
-                          ? `${activeSignal.endpoint} ${activeSignal.statusCode}\n${activeSignal.traceLines.join('\n')}`
-                          : inspectorMode === 'claude'
-                            ? activeSignal.claudeFix
-                            : inspectorMode === 'cursor'
-                              ? activeSignal.cursorConfig
-                              : inspectorMode === 'mcp'
-                                ? activeSignal.mcpResponse
-                                : activeSignal.installSnippet,
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 border border-ink px-2 py-0.5 text-[11px] font-semibold text-ink transition-colors hover:bg-ink hover:text-paper"
-                  >
-                    {copiedKey === 'inspector' ? (
-                      <>
-                        <Check className="h-3 w-3 text-live" />
-                        COPIED
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" />
-                        COPY
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
+          {/* Stage 2: 3-Way Branch Out */}
+          <div className="lp-flow-stage-row lp-flow-row-3">
+            <div className="lp-flow-sketch-note pos-top-left" data-for-threshold="0.19" aria-hidden="true">
+              <span>
+                no more &quot;can you
+                <br />
+                repro this?&quot; emails
+              </span>
+              <svg width="44" height="34" viewBox="0 0 34 28" fill="none">
+                <path d="M6 2 C8 12, 16 18, 26 24" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M20 24 L27 25 L24 18" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </div>
 
-            {/* Right Stack: STATUS 0.1 + PRICING 1.1 */}
-            <div className="min-w-0 space-y-4 lg:col-span-3">
-              {/* Window 3: STATUS 0.1 */}
-              <div className="v3-os-window-light">
-                <div className="v3-os-titlebar">
-                  <span>STATUS 0.1</span>
-                  <WindowChrome />
-                </div>
-                <div className="space-y-3 p-3.5 font-mono text-xs">
-                  <p className="font-semibold text-ink">18.9KB GZIP · 28 MCP TOOLS</p>
-                  <button
-                    type="button"
-                    onClick={() => void copyText('cli', 'npx feedbacks init')}
-                    className="flex w-full items-center justify-between border border-ink/40 bg-[#FAFAFA] px-2.5 py-1.5 text-[11px] text-ink transition-colors hover:border-ink hover:bg-[#F386A1]/20"
-                  >
-                    <span>$ npx feedbacks init</span>
-                    {copiedKey === 'cli' ? (
-                      <span className="font-bold text-live">OK</span>
-                    ) : (
-                      <Copy className="h-3 w-3" />
-                    )}
-                  </button>
-                </div>
+            <article className="lp-fnode accent-blue" data-threshold="0.19" data-exit="0.28">
+              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
+                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Flight Recorder</span>
+                <span className="lp-fnode-dot" />
               </div>
+              <pre className="lp-fnode-ascii relative z-[1]">{`├─ console.err  rows.map
+├─ POST /export -> 504
+└─ screenshot   34 KB`}</pre>
+            </article>
 
-              {/* Window 4: PRICING 1.1 */}
-              <div className="v3-os-window-light">
-                <div className="v3-os-titlebar">
-                  <span>PRICING 1.1</span>
-                  <WindowChrome />
-                </div>
-                <div className="space-y-2.5 p-3.5 font-mono text-xs">
-                  <div className="flex items-center gap-1">
-                    {PRICING_TIERS.map((tier, idx) => (
-                      <button
-                        key={tier.users}
-                        type="button"
-                        onClick={() => setPricingIdx(idx)}
-                        className={`border border-ink px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
-                          idx === pricingIdx ? 'bg-ink text-paper' : 'bg-paper text-ink hover:bg-[#F386A1]/30'
-                        }`}
-                      >
-                        {tier.users}
-                      </button>
-                    ))}
-                    <span className="ml-1 text-[10px] text-ink/70">users</span>
-                  </div>
-                  <p className="text-ink/75">
-                    Legacy boards: <span className="line-through decoration-red-600">${activePricing.legacy}/mo</span>
-                  </p>
-                  <p className="font-bold text-ink">feedbacks.dev: $19/mo flat</p>
-                  <Link
-                    href="#pricing-calculator"
-                    className="inline-block border-b border-ink pt-0.5 text-[11px] font-semibold text-ink hover:border-[#F386A1]"
-                  >
-                    Compare calculator -&gt;
-                  </Link>
-                </div>
+            <article className="lp-fnode accent-pink" data-threshold="0.22" data-exit="0.31">
+              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
+                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Revenue Signals</span>
+                <span className="lp-fnode-dot" />
               </div>
+              <pre className="lp-fnode-ascii relative z-[1]">{`#1 SSO Login    [██████] $11.2k
+#2 CSV Timeout  [████░░]  $6.8k
+#3 Hook Retry   [██░░░░]  $2.9k`}</pre>
+            </article>
+
+            <article className="lp-fnode accent-teal" data-threshold="0.25" data-exit="0.34">
+              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
+                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Public Board</span>
+                <span className="lp-fnode-dot" />
+              </div>
+              <pre className="lp-fnode-ascii relative z-[1]">{`┌─ Similar found ───────┐
+│ +1 Me too (14 votes)  │
+│ 5 duplicates merged   │
+└───────────────────────┘`}</pre>
+            </article>
+
+            <div className="lp-flow-sketch-note pos-top-right" data-for-threshold="0.25" aria-hidden="true">
+              <span>
+                unlimited voters free
+                <br />
+                (others charge $499/mo lol)
+              </span>
+              <svg width="44" height="34" viewBox="0 0 34 28" fill="none">
+                <path d="M28 2 C26 12, 18 18, 8 24" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M14 24 L7 25 L10 18" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+          </div>
+
+          {/* Stage 3: Central MCP Hub */}
+          <div className="lp-flow-stage-row lp-flow-row-center">
+            <div className="lp-flow-sketch-note pos-left" data-for-threshold="0.44" aria-hidden="true">
+              <span>
+                1 hosted URL, 28 tools
+                <br />
+                zero local npm glue
+              </span>
+              <svg width="58" height="28" viewBox="0 0 46 22" fill="none">
+                <path d="M2 13 C15 8, 29 12, 42 11" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M36 6 L43 11 L36 16" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+
+            <article className="lp-fnode lp-fnode-hub accent-purple" data-threshold="0.44" data-exit="0.56">
+              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
+                <span className="text-[14.5px] font-bold tracking-[-0.02em] text-white">Remote MCP Hub</span>
+                <span className="lp-fnode-dot" />
+              </div>
+              <pre className="lp-fnode-ascii relative z-[1]">{`POST https://app.feedbacks.dev/api/mcp
+scoped keys · 28 tools · live fix specs`}</pre>
+            </article>
+
+            <div className="lp-flow-sketch-note pos-right" data-for-threshold="0.44" aria-hidden="true">
+              <svg width="58" height="28" viewBox="0 0 46 22" fill="none">
+                <path d="M44 12 C31 8, 17 12, 4 11" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M10 6 L3 11 L10 16" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span>
+                other tools lock this
+                <br />
+                behind &quot;Talk to Sales&quot;
+              </span>
+            </div>
+          </div>
+
+          {/* Stage 4: Re-Branch to Workflows */}
+          <div className="lp-flow-stage-row lp-flow-row-3">
+            <article className="lp-fnode accent-purple" data-threshold="0.69" data-exit="0.77">
+              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
+                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Cursor &amp; Claude Code</span>
+                <span className="lp-fnode-dot" />
+              </div>
+              <pre className="lp-fnode-ascii relative z-[1]">{`- return rows.join("\\n")
++ return streamChunks(500)
+// fix spec applied`}</pre>
+            </article>
+
+            <article className="lp-fnode accent-blue" data-threshold="0.72" data-exit="0.80">
+              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
+                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Linear &amp; GitHub</span>
+                <span className="lp-fnode-dot" />
+              </div>
+              <pre className="lp-fnode-ascii relative z-[1]">{`[ENG-419] Export Timeout
+status:   In Progress
+sync:     two-way webhook`}</pre>
+            </article>
+
+            <article className="lp-fnode accent-teal" data-threshold="0.75" data-exit="0.83">
+              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
+                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Slack &amp; Support Bots</span>
+                <span className="lp-fnode-dot" />
+              </div>
+              <pre className="lp-fnode-ascii relative z-[1]">{`#triage alert
+Acme ($2.4k/mo) hit 504
+link: /feedbacks/fb_91a`}</pre>
+            </article>
+          </div>
+
+          {/* Stage 5: Final Convergence Closed Loop */}
+          <div className="lp-flow-stage-row lp-flow-row-center">
+            <div className="lp-flow-sketch-note pos-left" data-for-threshold="0.91" aria-hidden="true">
+              <span>
+                voters notified auto
+                <br />
+                zero manual copy-paste
+              </span>
+              <svg width="58" height="28" viewBox="0 0 46 22" fill="none">
+                <path d="M2 13 C16 8, 29 13, 42 12" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M36 7 L43 12 L36 16" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+
+            <article className="lp-fnode accent-green" data-threshold="0.91" data-exit="1.01">
+              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
+                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Shipped &amp; Notified</span>
+                <span className="lp-fnode-dot" />
+              </div>
+              <pre className="lp-fnode-ascii relative z-[1]">{`┌─ WHAT'S NEW · v2.4.1 PUBLISHED ───┐
+│ Large CSV exports fixed.          │
+│ 14 affected users notified live.  │
+└───────────────────────────────────┘`}</pre>
+            </article>
+
+            <div className="lp-flow-sketch-note pos-right" data-for-threshold="0.91" aria-hidden="true">
+              <svg width="58" height="28" viewBox="0 0 46 22" fill="none">
+                <path d="M44 13 C30 8, 17 13, 4 12" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M10 7 L3 12 L10 16" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span>
+                $19/mo flat forever
+                <br />
+                no per-voter tax
+              </span>
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </>
   )
 }
