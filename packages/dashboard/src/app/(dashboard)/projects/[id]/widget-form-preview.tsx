@@ -114,14 +114,16 @@ function PreviewForm({
         <p className={cn('mx-auto mt-1.5 max-w-[260px] text-xs leading-5', isDark ? 'text-zinc-400' : 'text-zinc-500')}>
           {config.successDescription || 'Your feedback has been sent successfully.'}
         </p>
-        <button
-          type="button"
-          onClick={onCloseSuccess}
-          className="mt-5 inline-flex h-9 items-center justify-center px-5 text-xs font-semibold"
-          style={{ backgroundColor: primary, color: submitFg, borderRadius: fieldRadius }}
-        >
-          Close
-        </button>
+        {config.embedMode !== 'inline' && (
+          <button
+            type="button"
+            onClick={onCloseSuccess}
+            className="mt-5 inline-flex h-9 items-center justify-center px-5 text-xs font-semibold"
+            style={{ backgroundColor: primary, color: submitFg, borderRadius: fieldRadius }}
+          >
+            Close
+          </button>
+        )}
       </div>
     )
   }
@@ -215,7 +217,7 @@ function PreviewForm({
                 >
                   <span className="truncate">
                     {field.type === 'select'
-                      ? (field.options?.[0] || 'Select an option...')
+                      ? 'Select...'
                       : (field.placeholder || 'Custom response...')}
                   </span>
                   {field.type === 'select' ? <span>▾</span> : null}
@@ -337,11 +339,11 @@ export function WidgetFormPreview({
         }
       case 'outline':
         return {
-          className: 'inline-flex items-center gap-2 border-[1.5px] bg-white px-4 py-2 text-xs font-semibold shadow-sm transition-transform active:scale-[0.98]',
+          className: 'inline-flex items-center gap-2 border-[1.5px] px-4 py-2 text-xs font-semibold shadow-sm transition-transform active:scale-[0.98]',
           style: {
             borderColor: primary,
             color: primary,
-            backgroundColor: backdrop === 'dark' ? '#18181b' : '#ffffff',
+            backgroundColor: (config.stylePreset === 'dark' || backdrop === 'dark') ? '#18181b' : '#ffffff',
             borderRadius: '10px',
           } as React.CSSProperties,
         }

@@ -54,16 +54,20 @@ function scrubSecrets(msg: string): string {
   return msg
     .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [redacted]')
     .replace(/fb_live_[A-Za-z0-9_-]+/g, '[redacted]')
+    .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[jwt]')
+    .replace(/("(?:password|token|secret|api_?key|authorization)"\s*:\s*")[^"]+"/gi, '$1[redacted]"')
     .replace(/([?&](?:token|key|secret|auth|password|api_key)=)[^&\s]+/gi, '$1[redacted]')
     .slice(0, 260);
 }
 
 function isWidgetEndpoint(url: string): boolean {
   try {
-    const pathname = new URL(url, window.location.href).pathname;
-    return pathname === '/api/feedback' || pathname.startsWith('/api/widget/');
+    const parsed = new URL(url, window.location.href);
+    const p = parsed.pathname;
+    if (p.startsWith('/api/widget/') || p === '/widget/capture.mjs') return true;
+    return p === '/api/feedback' && /(^|\.)feedbacks\.dev$|^localhost$|^127\.0\.0\.1$/i.test(parsed.hostname);
   } catch {
-    return url.includes('/api/feedback') || url.includes('/api/widget/');
+    return url.includes('/api/widget/') || url.includes('/widget/capture.mjs');
   }
 }
 
@@ -130,7 +134,8 @@ export function installFlightRecorder(appVersion?: string): void {
         if (res.status >= 400) pushReq(m, u, res.status, s);
         return res;
       } catch (err) {
-        pushReq(m, u, 0, s);
+        const aborted = (err as { name?: string } | null)?.name === 'AbortError' || init?.signal?.aborted;
+        if (!aborted) pushReq(m, u, 0, s);
         throw err;
       }
     };
@@ -142,16 +147,18 @@ export function installFlightRecorder(appVersion?: string): void {
     const origOpen = proto.open;
     const origSend = proto.send;
     proto.open = function (method: string, url: string | URL, ...rest: unknown[]) {
-      (this as XMLHttpRequest & { __fb?: [string, string] }).__fb = [(method || 'GET').toUpperCase(), String(url)];
+      (this as XMLHttpRequest & { __fb?: [string, string, boolean?] }).__fb = [(method || 'GET').toUpperCase(), String(url), false];
       return origOpen.apply(this, [method, url, ...rest] as Parameters<typeof origOpen>);
     };
     proto.send = function (...args: Parameters<typeof origSend>) {
-      const meta = (this as XMLHttpRequest & { __fb?: [string, string] }).__fb;
+      const meta = (this as XMLHttpRequest & { __fb?: [string, string, boolean?] }).__fb;
       if (meta && !isWidgetEndpoint(meta[1])) {
         const s = Date.now();
+        meta[2] = false;
+        this.addEventListener('abort', () => { meta[2] = true; }, { once: true });
         this.addEventListener('loadend', () => {
-          if (this.status >= 400 || this.status === 0) pushReq(meta[0], meta[1], this.status, s);
-        });
+          if (!meta[2] && (this.status >= 400 || this.status === 0)) pushReq(meta[0], meta[1], this.status, s);
+        }, { once: true });
       }
       return origSend.apply(this, args);
     };
@@ -162,6 +169,7 @@ export function installFlightRecorder(appVersion?: string): void {
     const wrap = (fn: History['pushState']) => function (this: History, ...a: Parameters<History['pushState']>) {
       const out = fn.apply(this, a);
       pushNav();
+      window.dispatchEvent(new Event('feedbacks:nav'));
       return out;
     };
     history.pushState = wrap(history.pushState);
@@ -173,7 +181,7 @@ export function installFlightRecorder(appVersion?: string): void {
     const t = e.target as HTMLElement | null;
     if (!t || t.closest('.fb-overlay,.fb-launcher,.fb-inline,.fb-update-overlay')) return;
     const el = t.closest('button,a,[role="button"]') as HTMLElement | null;
-    const label = el && (el.getAttribute('aria-label') || el.textContent || el.tagName).replace(/\s+/g, ' ').trim().slice(0, 80);
+    const label = el && scrubSecrets((el.getAttribute('aria-label') || el.textContent || el.tagName).replace(/\s+/g, ' ').trim()).slice(0, 80);
     if (el && label) pushRing(state.breadcrumbs, { type: 'click', label: `${el.tagName.toLowerCase()}: ${label}`, timestamp: nowIso() }, MAX_BREADCRUMBS);
   }, { capture: true, passive: true });
 
@@ -181,9 +189,14 @@ export function installFlightRecorder(appVersion?: string): void {
 }
 
 export function identifyCustomer(payload: FeedbacksIdentifyPayload): void {
-  if (typeof window === 'undefined' || !payload || typeof payload !== 'object') return;
+  if (typeof window === 'undefined' || !payload || typeof payload !== 'object' || Array.isArray(payload)) return;
   const state = getState();
-  state.customer = { ...state.customer, ...payload };
+  const prev = state.customer;
+  const switched = prev && (
+    (payload.userId !== undefined && payload.userId !== prev.userId)
+    || (payload.email !== undefined && payload.email !== prev.email)
+  );
+  state.customer = switched ? { ...payload } : { ...prev, ...payload };
 }
 
 export function clearCustomerIdentity(): void {

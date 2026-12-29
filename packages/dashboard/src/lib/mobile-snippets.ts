@@ -80,29 +80,42 @@ export async function submitMobileFeedback(input: MobileFeedbackPayload) {
       name: img.name,
       type: img.type,
     } as unknown as Blob)
-    const res = await fetch(FEEDBACKS_API, { method: 'POST', body: form })
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 15000)
+    try {
+      const res = await fetch(FEEDBACKS_API, { method: 'POST', body: form, signal: ctrl.signal })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || \`Failed to send feedback (HTTP \${res.status})\`)
+      return data
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 15000)
+  try {
+    const res = await fetch(FEEDBACKS_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: ctrl.signal,
+      body: JSON.stringify({
+        apiKey: FEEDBACKS_KEY,
+        message: input.message.trim(),
+        type: effectiveType,
+        rating: input.rating,
+        email: effectiveEmail,
+        mobile,
+        customFields: input.customFields,
+        customer: input.customer,
+      }),
+    })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data.error || \`Failed to send feedback (HTTP \${res.status})\`)
     return data
+  } finally {
+    clearTimeout(timer)
   }
-
-  const res = await fetch(FEEDBACKS_API, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      apiKey: FEEDBACKS_KEY,
-      message: input.message.trim(),
-      type: effectiveType,
-      rating: input.rating,
-      email: effectiveEmail,
-      mobile,
-      customFields: input.customFields,
-      customer: input.customer,
-    }),
-  })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error || \`Failed to send feedback (HTTP \${res.status})\`)
-  return data
 }`,
       sheetCode: `import React, { useState } from 'react'
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
@@ -120,7 +133,7 @@ export function FeedbackSheet({ visible, onClose, screen, user }: {
   const [error, setError] = useState<string | null>(null)
 
   const handleSend = async () => {
-    if (message.trim().length < 2) return
+    if (sending || message.trim().length < 2) return
     setSending(true)
     setError(null)
     try {
@@ -157,6 +170,7 @@ export function FeedbackSheet({ visible, onClose, screen, user }: {
           <TextInput
             style={s.input}
             multiline
+            maxLength={2000}
             placeholder="What happened or what should we build?"
             value={message}
             onChangeText={(val) => { setMessage(val); if (error) setError(null) }}
@@ -272,81 +286,102 @@ Future<void> showFeedbackSheet(
   String? screen,
   Map<String, dynamic>? customer,
 }) {
-  final controller = TextEditingController();
-  String type = 'bug';
-  bool sending = false;
-  String? errorMessage;
-
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Send Feedback', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 12),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'bug', label: Text('Bug')),
-                ButtonSegment(value: 'idea', label: Text('Idea')),
-                ButtonSegment(value: 'praise', label: Text('Praise')),
-              ],
-              selected: {type},
-              onSelectionChanged: (v) => setState(() => type = v.first),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              maxLines: 4,
-              onChanged: (_) {
-                if (errorMessage != null) setState(() => errorMessage = null);
-              },
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                hintText: 'What happened or what would help?',
-              ),
-            ),
-            if (errorMessage != null) ...[
-              const SizedBox(height: 8),
-              Text(errorMessage!, style: TextStyle(color: Theme.of(ctx).colorScheme.error, fontSize: 12)),
+    builder: (ctx) => _FeedbackSheetContent(screen: screen, customer: customer),
+  );
+}
+
+class _FeedbackSheetContent extends StatefulWidget {
+  const _FeedbackSheetContent({this.screen, this.customer});
+  final String? screen;
+  final Map<String, dynamic>? customer;
+
+  @override
+  State<_FeedbackSheetContent> createState() => _FeedbackSheetContentState();
+}
+
+class _FeedbackSheetContentState extends State<_FeedbackSheetContent> {
+  final TextEditingController _controller = TextEditingController();
+  String _type = 'bug';
+  bool _sending = false;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_sending || _controller.text.trim().length < 2) return;
+    setState(() {
+      _sending = true;
+      _errorMessage = null;
+    });
+    try {
+      await FeedbacksClient.submit(
+        message: _controller.text,
+        type: _type,
+        screen: widget.screen,
+        customer: widget.customer,
+      );
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _errorMessage = e.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canSend = !_sending && _controller.text.trim().length >= 2;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Send Feedback', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 12),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'bug', label: Text('Bug')),
+              ButtonSegment(value: 'idea', label: Text('Idea')),
+              ButtonSegment(value: 'praise', label: Text('Praise')),
+              ButtonSegment(value: 'question', label: Text('Ask')),
             ],
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: sending
-                  ? null
-                  : () async {
-                      if (controller.text.trim().length < 2) return;
-                      setState(() {
-                        sending = true;
-                        errorMessage = null;
-                      });
-                      try {
-                        await FeedbacksClient.submit(
-                          message: controller.text,
-                          type: type,
-                          screen: screen,
-                          customer: customer,
-                        );
-                        if (ctx.mounted) Navigator.pop(ctx);
-                      } catch (_) {
-                        if (ctx.mounted) {
-                          setState(() => errorMessage = 'Could not send feedback. Check your connection and try again.');
-                        }
-                      } finally {
-                        if (ctx.mounted) setState(() => sending = false);
-                      }
-                    },
-              child: Text(sending ? 'Sending...' : 'Send Feedback'),
+            selected: {_type},
+            onSelectionChanged: (v) => setState(() => _type = v.first),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            maxLines: 4,
+            maxLength: 2000,
+            onChanged: (_) => setState(() => _errorMessage = null),
+            decoration: const InputDecoration(
+              border: OutlineInputBorder(),
+              hintText: 'What happened or what would help?',
             ),
+          ),
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 8),
+            Text(_errorMessage!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
           ],
-        ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: canSend ? _submit : null,
+            child: Text(_sending ? 'Sending...' : 'Send Feedback'),
+          ),
+        ],
       ),
-    ),
-  ).whenComplete(controller.dispose);
+    );
+  }
 }`,
       aiPrompt: `Add feedbacks.dev feedback collection to my Flutter app:
 1. Ensure package:http is in pubspec.yaml and create lib/services/feedbacks_client.dart targeting ${apiUrl} with project key "${projectKey}".
@@ -366,11 +401,13 @@ import UIKit
 
 enum FeedbacksClient {
   static let projectKey = "${projectKey}"
-  static let endpoint = URL(string: "${apiUrl}")!
+  static let endpointURL = "${apiUrl}"
 
   struct Customer: Encodable, Sendable {
     var userId: String?
     var email: String?
+    var name: String?
+    var company: String?
     var plan: String?
     var mrr: Double?
   }
@@ -436,14 +473,21 @@ enum FeedbacksClient {
       customer: customer
     )
 
+    guard let endpoint = URL(string: endpointURL) else {
+      throw URLError(.badURL)
+    }
     var req = URLRequest(url: endpoint)
     req.httpMethod = "POST"
     req.timeoutInterval = 12
     req.setValue("application/json", forHTTPHeaderField: "Content-Type")
     req.httpBody = try JSONEncoder().encode(payload)
 
-    let (_, res) = try await URLSession.shared.data(for: req)
+    let (data, res) = try await URLSession.shared.data(for: req)
     guard let http = res as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+      if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+         let msg = obj["error"] as? String {
+        throw NSError(domain: "FeedbacksClient", code: (res as? HTTPURLResponse)?.statusCode ?? -1, userInfo: [NSLocalizedDescriptionKey: msg])
+      }
       throw URLError(.badServerResponse)
     }
   }
@@ -473,7 +517,10 @@ struct FeedbackSheetView: View {
         Section("Your feedback") {
           TextEditor(text: $message)
             .frame(minHeight: 120)
-            .onChange(of: message) { _, _ in errorMessage = nil }
+            .onChange(of: message) { next in
+              if next.count > 2000 { message = String(next.prefix(2000)) }
+              errorMessage = nil
+            }
         }
 
         if let errorMessage {
@@ -585,11 +632,11 @@ object FeedbacksClient {
       if (!customFields.isNullOrEmpty()) {
         put("customFields", JSONObject(customFields))
       }
-      if (userId != null || email != null || plan != null || mrr != null) {
+      if (!userId.isNullOrBlank() || !email.isNullOrBlank() || !plan.isNullOrBlank() || mrr != null) {
         put("customer", JSONObject().apply {
-          if (userId != null) put("userId", userId)
-          if (email != null) put("email", email)
-          if (plan != null) put("plan", plan)
+          if (!userId.isNullOrBlank()) put("userId", userId.trim())
+          if (!email.isNullOrBlank()) put("email", email.trim())
+          if (!plan.isNullOrBlank()) put("plan", plan.trim())
           if (mrr != null) put("mrr", mrr)
         })
       }
@@ -617,12 +664,15 @@ object FeedbacksClient {
 }`,
       sheetCode: `package dev.feedbacks.client
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -652,14 +702,17 @@ fun FeedbackBottomSheet(
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Text("Send Feedback", style = MaterialTheme.typography.titleMedium)
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
         listOf("bug", "idea", "praise", "question").forEach { item ->
           FilterChip(selected = type == item, onClick = { type = item }, label = { Text(item.uppercase()) })
         }
       }
       OutlinedTextField(
         value = message,
-        onValueChange = { message = it; errorMessage = null },
+        onValueChange = { if (it.length <= 2000) message = it; errorMessage = null },
         modifier = Modifier.fillMaxWidth().height(120.dp),
         placeholder = { Text("What happened or what should we improve?") },
       )
@@ -671,14 +724,16 @@ fun FeedbackBottomSheet(
           scope.launch {
             sending = true
             errorMessage = null
-            runCatching {
+            try {
               FeedbacksClient.submit(context, message, type, email = email, screen = screen, userId = userId, plan = plan, mrr = mrr)
-            }.onSuccess {
               onDismiss()
-            }.onFailure {
-              errorMessage = "Could not send feedback. Check your connection and try again."
+            } catch (e: CancellationException) {
+              throw e
+            } catch (e: Exception) {
+              errorMessage = e.message ?: "Could not send feedback. Check your connection and try again."
+            } finally {
+              sending = false
             }
-            sending = false
           }
         },
         enabled = !sending && message.trim().length >= 2,

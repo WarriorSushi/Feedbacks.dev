@@ -35,8 +35,8 @@ if (document.readyState === 'loading') {
 // Make available globally for programmatic use (SDK + legacy global)
 if (typeof window !== 'undefined') {
   const win = window as unknown as Record<string, unknown>;
-  win.FeedbacksWidget = FeedbacksWidget;
-  win.Feedbacks = {
+  const queued = Array.isArray(win.FeedbacksQueue) ? (win.FeedbacksQueue as Array<[string, ...unknown[]]>) : [];
+  const api = {
     identify: identifyCustomer,
     clearIdentity: clearCustomerIdentity,
     recordBreadcrumb,
@@ -45,6 +45,15 @@ if (typeof window !== 'undefined') {
     },
     Widget: FeedbacksWidget,
   };
+  win.FeedbacksWidget = FeedbacksWidget;
+  win.Feedbacks = api;
+  for (const entry of queued) {
+    if (entry?.[0] === 'identify' && entry[1]) identifyCustomer(entry[1] as Parameters<typeof identifyCustomer>[0]);
+    else if (entry?.[0] === 'clearIdentity') clearCustomerIdentity();
+    else if (entry?.[0] === 'recordBreadcrumb' && typeof entry[1] === 'string') recordBreadcrumb(entry[1]);
+    else if (entry?.[0] === 'open') api.open(typeof entry[1] === 'string' ? entry[1] : undefined);
+  }
+  win.FeedbacksQueue = [];
 }
 
 export default FeedbacksWidget;

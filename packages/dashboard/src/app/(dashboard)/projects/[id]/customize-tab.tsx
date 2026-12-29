@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useSearchParams } from 'next/navigation'
 import {
   FEEDBACKS_CONFIG_UPDATE_EVENT,
   FORM_TEMPLATE_CATEGORIES,
@@ -189,13 +190,14 @@ export function CustomizeTab({
     setSavedConfig(serverSavedConfig)
   }, [serverSavedConfig])
 
+  const searchParams = useSearchParams()
+
   React.useEffect(() => {
-    if (typeof window === 'undefined') return
-    const tab = new URLSearchParams(window.location.search).get('tab')
+    const tab = searchParams.get('tab')
     if (tab === 'design' || tab === 'templates' || tab === 'fields' || tab === 'placement') {
       setActiveTab(tab)
     }
-  }, [])
+  }, [searchParams])
 
   React.useEffect(() => {
     setProjectVersion(project.updated_at)
@@ -394,8 +396,11 @@ export function CustomizeTab({
   const addCustomField = () => {
     const existing = config.customFields || []
     if (existing.length >= 3) return
+    const usedIds = new Set(existing.map((f) => f.id))
+    let suffix = existing.length + 1
+    while (usedIds.has(`field_${suffix}`)) suffix += 1
     const next: WidgetCustomField = {
-      id: `field_${existing.length + 1}`,
+      id: `field_${suffix}`,
       label: 'Feature area',
       type: 'text',
       placeholder: 'e.g. Checkout, Dashboard',
@@ -1239,10 +1244,30 @@ export function CustomizeTab({
                           {field.type === 'select' ? (
                             <Input
                               aria-label={`Custom field ${index + 1} options`}
-                              value={(field.options || []).join(', ')}
-                              onChange={(e) => updateCustomField(index, {
-                                options: e.target.value.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 8),
-                              })}
+                              defaultValue={(field.options || []).join(', ')}
+                              key={`${customFieldKeys[index] || field.id}-opts`}
+                              onBlur={(e) => {
+                                const parsed = e.target.value
+                                  .split(',')
+                                  .map((s) => s.trim())
+                                  .filter(Boolean)
+                                  .slice(0, 8)
+                                updateCustomField(index, {
+                                  options: parsed.length > 0 ? parsed : ['Option A', 'Option B'],
+                                })
+                              }}
+                              onChange={(e) => {
+                                const raw = e.target.value
+                                // Only push parsed options live when the user isn't mid-comma/space typing.
+                                if (!/[,\s]$/.test(raw)) {
+                                  const parsed = raw
+                                    .split(',')
+                                    .map((s) => s.trim())
+                                    .filter(Boolean)
+                                    .slice(0, 8)
+                                  if (parsed.length > 0) updateCustomField(index, { options: parsed })
+                                }
+                              }}
                               placeholder="Comma-separated options, e.g. Minor, Blocking, Urgent"
                               className="text-xs"
                             />
@@ -1393,7 +1418,15 @@ export function CustomizeTab({
                     <input
                       type="checkbox"
                       checked={!!config.requireCaptcha}
-                      onChange={(e) => updateConfig('requireCaptcha', e.target.checked)}
+                      onChange={(e) => {
+                        const enabled = e.target.checked
+                        setConfig((prev) => ({
+                          ...prev,
+                          requireCaptcha: enabled,
+                          ...(enabled && !prev.captchaProvider ? { captchaProvider: 'turnstile' } : {}),
+                        }))
+                        setSaveError('')
+                      }}
                       className="mt-1 h-4 w-4 border"
                     />
                     <span>

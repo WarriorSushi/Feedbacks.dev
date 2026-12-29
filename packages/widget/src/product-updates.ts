@@ -19,12 +19,14 @@ export class ProductUpdatesController {
   private readonly _fb_store
   private readonly _fb_own
   private _fb_unsub: (() => void) | null = null
+  private _fb_en = false
 
   constructor(
     private readonly _fb_cfg: WidgetConfig,
     private readonly _fb_isOpen: () => boolean,
     initialResponse?: ProductUpdatesPublicResponse,
   ) {
+    this._fb_en = Boolean(_fb_cfg.enableUpdates || initialResponse)
     this._fb_store = createProductUpdateStorage(_fb_cfg.projectKey)
     this._fb_own = claimUpdatesOwner(_fb_cfg.projectKey, this)
     if (this._fb_own) void this._fb_start(initialResponse)
@@ -35,6 +37,7 @@ export class ProductUpdatesController {
     this._fb_unsub = onOverlayAvailable(() => this._fb_auto())
     document.addEventListener('click', this._fb_onTrig, sig)
     window.addEventListener('popstate', () => this._fb_auto(), sig)
+    window.addEventListener('feedbacks:nav', () => this._fb_auto(), sig)
     document.addEventListener('visibilitychange', () => this._fb_auto(), sig)
     window.addEventListener('feedbacks:updates:refresh', () => { void this.refreshUpdates() }, sig)
     if (initialResponse) { this._fb_set(initialResponse); return }
@@ -42,7 +45,7 @@ export class ProductUpdatesController {
   }
 
   async refreshUpdates(): Promise<void> {
-    if (!this._fb_cfg.enableUpdates) return
+    if (!this._fb_en) return
     try {
       const url = new URL(this._fb_cfg.updatesApiUrl || '', location.href)
       url.searchParams.set('projectKey', this._fb_cfg.projectKey)
@@ -105,8 +108,11 @@ export class ProductUpdatesController {
 
     const ov = document.createElement('div')
     ov.className = 'fb-update-overlay'
+    ov.setAttribute('data-feedbacks-capture-exclude', 'true')
     const m = document.createElement('section')
     m.className = 'fb-update-modal'
+    const ac = this._fb_res?.settings.accentColor
+    if (ac && /^#[0-9a-f]{3,8}$/i.test(ac)) m.style.setProperty('--fb-primary', ac)
     const th = this._fb_res?.settings.theme || 'auto'
     if (th === 'dark' || (th === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)) {
       m.classList.add('fb-update-theme-dark')
@@ -179,6 +185,7 @@ export class ProductUpdatesController {
     const el = this._fb_el('a', a.label, 'fb-update-cta') as HTMLAnchorElement
     try {
       const url = new URL(a.url, location.href)
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('bad')
       el.href = url.href
       if (url.origin !== location.origin) { el.target = '_blank'; el.rel = 'noopener noreferrer' }
     } catch { el.removeAttribute('href') }

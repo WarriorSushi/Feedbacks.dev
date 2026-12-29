@@ -566,28 +566,44 @@ export async function POST(request: NextRequest) {
       let endUserId: string | null = null
       if (customer && (customer.externalId || customer.email)) {
         try {
-          let existingEndUser: { id: string } | null = null
+          let existingEndUser: { id: string; mrr_cents?: number | null; traits?: Record<string, unknown> | null } | null = null
           if (customer.externalId) {
             const { data } = await admin
               .from('end_users')
-              .select('id')
+              .select('id, mrr_cents, traits')
               .eq('project_id', project.id)
               .eq('external_id', customer.externalId)
               .maybeSingle()
-            existingEndUser = data
+            existingEndUser = (data || null) as { id: string; mrr_cents?: number | null; traits?: Record<string, unknown> | null } | null
           }
           if (!existingEndUser && customer.email) {
             const { data } = await admin
               .from('end_users')
-              .select('id')
+              .select('id, mrr_cents, traits')
               .eq('project_id', project.id)
               .eq('email', customer.email)
               .maybeSingle()
-            existingEndUser = data
+            existingEndUser = (data || null) as { id: string; mrr_cents?: number | null; traits?: Record<string, unknown> | null } | null
           }
 
-          if (existingEndUser?.id) {
-            endUserId = existingEndUser.id
+          if (existingEndUser && existingEndUser.id) {
+            const resolvedEndUser = existingEndUser
+            endUserId = resolvedEndUser.id
+            const rawCustomerObj =
+              rawCustomer && typeof rawCustomer === 'object' && !Array.isArray(rawCustomer)
+                ? (rawCustomer as Record<string, unknown>)
+                : null
+            const mrrExplicitlyProvided = Boolean(
+              rawCustomerObj && (typeof rawCustomerObj.mrr === 'number' || typeof rawCustomerObj.mrr === 'string'),
+            )
+            const hasIncomingTraits = Boolean(customer.traits && Object.keys(customer.traits).length > 0)
+            const mergedTraits = hasIncomingTraits
+              ? {
+                  ...(resolvedEndUser.traits && typeof resolvedEndUser.traits === 'object' ? resolvedEndUser.traits : {}),
+                  ...customer.traits,
+                }
+              : resolvedEndUser.traits ?? {}
+
             await admin
               .from('end_users')
               .update({
@@ -596,11 +612,11 @@ export async function POST(request: NextRequest) {
                 name: customer.name || undefined,
                 company: customer.company || undefined,
                 plan: customer.plan || undefined,
-                mrr_cents: customer.mrrCents,
-                traits: customer.traits,
+                ...(mrrExplicitlyProvided ? { mrr_cents: customer.mrrCents } : {}),
+                ...(hasIncomingTraits ? { traits: mergedTraits } : {}),
                 last_seen_at: now,
               })
-              .eq('id', existingEndUser.id)
+              .eq('id', resolvedEndUser.id)
           } else {
             const { data: insertedEndUser } = await admin
               .from('end_users')

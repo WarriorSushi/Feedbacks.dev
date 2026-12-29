@@ -9,6 +9,7 @@ import { normalizeFeedbackMetadata } from '@/lib/feedback-submissions'
 import type { FeedbackType, FeedbackPriority, FeedbackStatus, StructuredFeedbackData } from '@/lib/types'
 import { readJsonBody } from '@/lib/api-request'
 import { apiV1Error } from '@/lib/api-v1-response'
+import { sanitizeCustomerIdentify, sanitizeTelemetryPayload } from '@/lib/signals-engine'
 import {
   decodeFeedbackCursor,
   feedbackCursorFilter,
@@ -49,6 +50,10 @@ type CreateFeedbackBody = {
   user_agent?: string
   structured_data?: StructuredFeedbackData | null
   metadata?: unknown
+  customer?: unknown
+  telemetry?: unknown
+  mobile?: unknown
+  customFields?: unknown
 }
 const VALID_STATUSES: FeedbackStatus[] = ['new', 'reviewed', 'planned', 'in_progress', 'closed']
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -159,6 +164,34 @@ export async function POST(request: NextRequest) {
       return jsonError('metadata too large (max 4KB)', 400)
     }
 
+    const customer = sanitizeCustomerIdentify(body.customer)
+    const telemetry = sanitizeTelemetryPayload(body.telemetry)
+    const customFields: Record<string, string | boolean> | null = (() => {
+      if (!body.customFields || typeof body.customFields !== 'object' || Array.isArray(body.customFields)) return null
+      const out: Record<string, string | boolean> = {}
+      let count = 0
+      for (const [k, v] of Object.entries(body.customFields as Record<string, unknown>)) {
+        if (count >= 5) break
+        const key = k.replace(/[^a-z0-9_-]/gi, '').slice(0, 32)
+        if (!key) continue
+        if (typeof v === 'boolean') { out[key] = v; count += 1 }
+        else if (typeof v === 'string' && v.trim()) { out[key] = v.trim().slice(0, 200); count += 1 }
+      }
+      return count > 0 ? out : null
+    })()
+    const mobileContext: Record<string, string> | null = (() => {
+      if (!body.mobile || typeof body.mobile !== 'object' || Array.isArray(body.mobile)) return null
+      const m = body.mobile as Record<string, unknown>
+      const out: Record<string, string> = {}
+      const platform = typeof m.platform === 'string' ? m.platform.trim().toLowerCase() : ''
+      if (platform === 'ios' || platform === 'android') out.platform = platform
+      for (const field of ['device', 'os_version', 'app_version', 'build_number', 'locale', 'screen'] as const) {
+        const val = typeof m[field] === 'string' ? m[field].trim().slice(0, 80) : ''
+        if (val) out[field] = val
+      }
+      return Object.keys(out).length > 0 ? out : null
+    })()
+
     const admin = await createAdminSupabase()
     const idempotencyKey = request.headers.get('idempotency-key')?.trim() || null
     let idempotencyKeyHash: string | null = null
@@ -209,11 +242,13 @@ export async function POST(request: NextRequest) {
     const feedbackId = crypto.randomUUID()
     const now = new Date().toISOString()
 
+    const effectiveEmail = email || customer?.email || null
+
     const feedbackRow = {
       id: feedbackId,
       project_id: project.id,
       message,
-      email,
+      email: effectiveEmail,
       url,
       user_agent: userAgent,
       type,
@@ -224,7 +259,20 @@ export async function POST(request: NextRequest) {
       vote_count: 0,
       screenshot_url: null,
       attachments: null,
-      metadata: { ...metadata, source: 'api' },
+      metadata: {
+        ...metadata,
+        source: 'api',
+        ...(telemetry ? { telemetry } : {}),
+        ...(customFields ? { custom_fields: customFields } : {}),
+        ...(mobileContext ? { channel: 'mobile', mobile: mobileContext } : {}),
+        ...(customer
+          ? {
+              customer_plan: customer.plan,
+              customer_company: customer.company,
+              customer_mrr_usd: Math.round(customer.mrrCents / 100),
+            }
+          : {}),
+      },
       is_public: false,
       is_archived: false,
       read_at: null,
@@ -271,6 +319,95 @@ export async function POST(request: NextRequest) {
       }
       if (write.status === 'project_not_found') return jsonError('Invalid or missing API key', 401)
       return jsonError('Failed to save feedback', 500)
+    }
+
+    // Best-effort persist additive migration 067 telemetry & customer MRR fields
+    if (telemetry || customer) {
+      let endUserId: string | null = null
+      if (customer && (customer.externalId || customer.email)) {
+        try {
+          let existingEndUser: { id: string } | null = null
+          if (customer.externalId) {
+            const { data } = await admin
+              .from('end_users')
+              .select('id')
+              .eq('project_id', project.id)
+              .eq('external_id', customer.externalId)
+              .maybeSingle()
+            existingEndUser = data
+          }
+          if (!existingEndUser && customer.email) {
+            const { data } = await admin
+              .from('end_users')
+              .select('id')
+              .eq('project_id', project.id)
+              .eq('email', customer.email)
+              .maybeSingle()
+            existingEndUser = data
+          }
+          if (existingEndUser?.id) {
+            endUserId = existingEndUser.id
+            const rawCustomerObj =
+              body.customer && typeof body.customer === 'object' && !Array.isArray(body.customer)
+                ? (body.customer as Record<string, unknown>)
+                : null
+            const mrrExplicitlyProvided = Boolean(
+              rawCustomerObj && (typeof rawCustomerObj.mrr === 'number' || typeof rawCustomerObj.mrr === 'string'),
+            )
+            await admin
+              .from('end_users')
+              .update({
+                ...(customer.externalId ? { external_id: customer.externalId } : {}),
+                email: customer.email || undefined,
+                name: customer.name || undefined,
+                company: customer.company || undefined,
+                plan: customer.plan || undefined,
+                ...(mrrExplicitlyProvided ? { mrr_cents: customer.mrrCents } : {}),
+                last_seen_at: now,
+              })
+              .eq('id', existingEndUser.id)
+          } else {
+            const { data: insertedEndUser } = await admin
+              .from('end_users')
+              .insert({
+                project_id: project.id,
+                external_id: customer.externalId,
+                email: customer.email,
+                name: customer.name,
+                company: customer.company,
+                plan: customer.plan,
+                mrr_cents: customer.mrrCents,
+                traits: customer.traits,
+                first_seen_at: now,
+                last_seen_at: now,
+              })
+              .select('id')
+              .maybeSingle()
+            endUserId = insertedEndUser?.id || null
+          }
+        } catch {
+          // Non-fatal
+        }
+      }
+
+      try {
+        await admin
+          .from('feedback')
+          .update({
+            ...(telemetry ? { telemetry } : {}),
+            ...(customer
+              ? {
+                  ...(endUserId ? { end_user_id: endUserId } : {}),
+                  customer_mrr_cents: customer.mrrCents,
+                  customer_plan: customer.plan,
+                  customer_company: customer.company,
+                }
+              : {}),
+          })
+          .eq('id', feedbackId)
+      } catch {
+        // Non-fatal before migration 067
+      }
     }
 
     // Queue and deliver webhooks inside after() so Vercel serverless completes them reliably.

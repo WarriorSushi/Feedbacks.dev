@@ -584,7 +584,7 @@ class FeedbacksWidget {
     const att = t.enableAttachment ? `<div class="fb-field"><label for="fb-file-${id}" class="fb-label">Attachment (optional)</label><input id="fb-file-${id}" type="file" class="fb-file-input" accept="image/png,image/jpeg"/><span class="fb-help">PNG or JPG, max ${t.attachmentMaxMB || 5} MB</span></div>` : '';
     const cap = t.requireCaptcha ? `<div class="fb-field"><div class="fb-captcha" id="fb-captcha-${id}"></div></div>` : '';
     const art = t.headerArt === 'custom' && t.headerArtUrl
-      ? `<div class="fb-art"><img src="${escapeHtml(t.headerArtUrl)}" alt=""/></div>`
+      ? `<div class="fb-art"><img src="${escapeHtml(t.headerArtUrl)}" alt="" onerror="this.parentElement.style.display='none'"/></div>`
       : t.headerArt && ART_PATHS[t.headerArt]
         ? `<div class="fb-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ART_PATHS[t.headerArt]}</svg></div>`
         : '';
@@ -701,6 +701,7 @@ class FeedbacksWidget {
             btn.addEventListener('click', async () => {
               const fid = btn.dataset.id;
               if (!fid || votedSimilar.has(fid)) return;
+              const prevLabel = btn.textContent || '+1 Me too';
               btn.disabled = true;
               btn.textContent = 'Voting...';
               try {
@@ -715,11 +716,11 @@ class FeedbacksWidget {
                   btn.textContent = `Voted (${vj?.vote_count ?? '+1'})`;
                 } else {
                   btn.disabled = false;
-                  btn.textContent = '+1 Me too';
+                  btn.textContent = prevLabel;
                 }
               } catch {
                 btn.disabled = false;
-                btn.textContent = '+1 Me too';
+                btn.textContent = prevLabel;
               }
             });
           });
