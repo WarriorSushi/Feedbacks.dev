@@ -21,13 +21,11 @@ const SCRAMBLE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123
 const CHARS = ' .·:;-=+*#%@'
 const GUST_TOKENS = ['!', '?', '~', '#', '*', '+', '504', 'ERR', ';', '!']
 const CALM_CALLOUTS = [
-  { txt: '[ +14 reports clustered · 5 dupes merged ]', tone: 'teal' },
-  { txt: '[ HTTP 504 + console trace attached ]', tone: 'blue' },
-  { txt: '[ $6.8k/mo MRR impact ranked #1 ]', tone: 'pink' },
-  { txt: '[ AI agent fetched fix spec via /api/mcp ]', tone: 'blue' },
-  { txt: '[ PR #419 patched · zero back-and-forth ]', tone: 'teal' },
-  { txt: "[ What's New live · 14 voters notified ✓ ]", tone: 'green' },
+  { txt: '[ +14 dupes merged · $6.8k MRR #1 ]', tone: 'teal' },
+  { txt: '[ Fix spec + 504 trace via /api/mcp ]', tone: 'blue' },
+  { txt: '[ PR #419 shipped · 14 notified ✓ ]', tone: 'green' },
 ] as const
+const CALM_ROW_RATIOS = [0.24, 0.5, 0.76] as const
 
 const MONO_FONT = "'Space Mono', 'JetBrains Mono', ui-monospace, Menlo, monospace"
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -75,11 +73,6 @@ const HERO_GUSTS = Array.from({ length: 26 }, (_, gi) => ({
   token: GUST_TOKENS[gi % GUST_TOKENS.length],
   tone: gi % 3,
 }))
-
-function smoothstep(t: number): number {
-  const c = Math.max(0, Math.min(1, t))
-  return c * c * (3 - 2 * c)
-}
 
 function centerBottom(el: HTMLElement, base: DOMRect) {
   const r = el.getBoundingClientRect()
@@ -206,31 +199,30 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       ctx.fillText(w < 400 ? 'CALM SIGNAL' : 'CALM SIGNAL (AGENT RESOLVED)', w - 8, 16)
       ctx.textAlign = 'center'
 
+      const laneRows = CALM_ROW_RATIOS.map((ratio) => Math.round(ratio * Math.max(1, rows - 1)))
+      let activeIdx = Math.floor(t / 2.2) % CALM_CALLOUTS.length
+      if (heroMouse.active && heroMouse.x > scanNx) {
+        let nearest = 0
+        let bestDist = Infinity
+        laneRows.forEach((rowIdx, idx) => {
+          const cy = 34 + rowIdx * cellH
+          const d = Math.abs(my - cy)
+          if (d < bestDist) {
+            bestDist = d
+            nearest = idx
+          }
+        })
+        activeIdx = nearest
+      }
+
       for (let r = 0; r < rows; r++) {
         const ny = r / Math.max(1, rows - 1)
         const py = 34 + r * cellH
+        const laneIdx = laneRows.indexOf(r)
         for (let c = 0; c < cols; c++) {
           const nx = c / Math.max(1, cols - 1)
           const px = 12 + c * cellW
           const distBeam = Math.abs(nx - scanNx)
-          const calm = smoothstep((nx - (scanNx - 0.05)) / 0.14)
-
-          const noisy =
-            (Math.sin(nx * 14 - t * 2.5 + Math.cos(ny * 8 - t * 1.4) * 1.5) +
-              Math.cos(ny * 15 - t * 1.5 + Math.sin(nx * 11 - t * 1.9))) *
-            0.5
-          const nVal = (noisy + 1) * 0.5
-          const strata = Math.abs(Math.sin(ny * 6.5 * Math.PI + Math.sin(nx * 4.5 - t * 1.1) * 0.18))
-          let v = nVal * (1 - calm) + (strata > 0.78 ? 0.86 : 0.22) * calm
-
-          if (ms > 0.01) {
-            const md = Math.hypot(px - mx, py - my)
-            if (md < 90) {
-              const fall = 1 - md / 90
-              v += Math.sin(md * 0.14 - t * 5.2) * 0.36 * fall * ms
-            }
-          }
-          v = Math.max(0, Math.min(1, v))
 
           if (distBeam < 0.016) {
             ctx.font = `700 13px ${MONO_FONT}`
@@ -245,21 +237,42 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             continue
           }
 
-          if (calm > 0.72) {
-            const chCalm = v > 0.65 ? '═' : v > 0.45 ? '─' : '·'
+          if (nx > scanNx + 0.032) {
+            if (laneIdx === -1) continue
+            const normX = (nx - scanNx) / Math.max(0.1, 1 - scanNx)
+            const wavePos = (t * 0.28 + laneIdx * 0.33) % 1
+            const isPulse = Math.abs(normX - wavePos) < 0.055
             ctx.font = `700 11.5px ${MONO_FONT}`
-            ctx.fillStyle = v > 0.65 ? pal.green : v > 0.45 ? pal.teal : pal.faint
-            ctx.fillText(chCalm, px, py)
-          } else {
-            const ci = Math.min(CHARS.length - 1, Math.floor(v * CHARS.length))
-            const ch = CHARS[ci]
-            if (ch === ' ') continue
-            ctx.font = `700 11px ${MONO_FONT}`
-            ctx.fillStyle = v > 0.78 ? pal.pink : v > 0.56 ? pal.blue : v > 0.34 ? pal.ink : pal.dim
-            ctx.globalAlpha = 0.42 + v * 0.58
-            ctx.fillText(ch, px, py)
+            ctx.fillStyle = pal[CALM_CALLOUTS[laneIdx].tone]
+            ctx.globalAlpha = isPulse ? 0.85 : laneIdx === activeIdx ? 0.55 : 0.3
+            ctx.fillText(isPulse ? '═' : '─', px, py)
             ctx.globalAlpha = 1
+            continue
           }
+
+          const noisy =
+            (Math.sin(nx * 14 - t * 2.5 + Math.cos(ny * 8 - t * 1.4) * 1.5) +
+              Math.cos(ny * 15 - t * 1.5 + Math.sin(nx * 11 - t * 1.9))) *
+            0.5
+          let v = (noisy + 1) * 0.5
+
+          if (ms > 0.01) {
+            const md = Math.hypot(px - mx, py - my)
+            if (md < 90) {
+              const fall = 1 - md / 90
+              v += Math.sin(md * 0.14 - t * 5.2) * 0.36 * fall * ms
+            }
+          }
+          v = Math.max(0, Math.min(1, v))
+
+          const ci = Math.min(CHARS.length - 1, Math.floor(v * CHARS.length))
+          const ch = CHARS[ci]
+          if (ch === ' ') continue
+          ctx.font = `700 11px ${MONO_FONT}`
+          ctx.fillStyle = v > 0.78 ? pal.pink : v > 0.56 ? pal.blue : v > 0.34 ? pal.ink : pal.dim
+          ctx.globalAlpha = 0.42 + v * 0.58
+          ctx.fillText(ch, px, py)
+          ctx.globalAlpha = 1
         }
       }
 
@@ -277,24 +290,10 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       ctx.globalAlpha = 1
 
       const calloutStartX = Math.max(Math.round(w * scanNx) + 14, Math.round(w * 0.415))
-      let activeIdx = Math.floor(t / 2.2) % CALM_CALLOUTS.length
-      if (heroMouse.active && heroMouse.x > scanNx) {
-        let nearest = 0
-        let bestDist = Infinity
-        CALM_CALLOUTS.forEach((_, idx) => {
-          const cy = 54 + idx * ((h - 102) / (CALM_CALLOUTS.length - 1))
-          const d = Math.abs(my - cy)
-          if (d < bestDist) {
-            bestDist = d
-            nearest = idx
-          }
-        })
-        activeIdx = nearest
-      }
       const callFontPx = w < 460 ? 9 : 10.6
       ctx.font = `700 ${callFontPx}px ${MONO_FONT}`
       CALM_CALLOUTS.forEach((co, idx) => {
-        const cy = 54 + idx * ((h - 102) / (CALM_CALLOUTS.length - 1))
+        const cy = 34 + laneRows[idx] * cellH
         const isAct = idx === activeIdx
         const txt = (isAct ? '▸ ' : '') + co.txt
         const col = pal[co.tone]
@@ -313,7 +312,10 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
 
       ctx.fillStyle = pal.dim
       ctx.font = `700 ${w < 440 ? 9 : 10}px ${MONO_FONT}`
-      const bottomLegend = w < 440 ? 'raw feedbacks -> agent -> 6 resolved lanes' : 'raw feedbacks -> AI agent scan beam -> 6 resolved signal lanes'
+      const bottomLegend =
+        w < 440
+          ? 'raw feedbacks -> agent -> 3 calm signal lines'
+          : 'raw feedbacks -> AI agent scan beam -> 3 calm signal lines'
       ctx.fillText(bottomLegend, 8, h - 14, w - 16)
     }
 
