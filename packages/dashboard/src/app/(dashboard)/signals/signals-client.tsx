@@ -25,6 +25,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { RightDrawer } from '@/components/ui/right-drawer'
 import { PageHeader } from '@/components/ui/workspace-shell'
+import { SendTestFeedbackButton } from '@/components/send-test-feedback-button'
 import { toast } from '@/hooks/use-toast'
 import {
   buildAgentFixPacket,
@@ -403,21 +404,44 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
         <div className="border border-border bg-card px-6 py-12 text-center font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">
           Analyzing project signals…
         </div>
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 && signals.length > 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
             <span className="inline-flex h-12 w-12 items-center justify-center border border-border bg-surface-raised">
               <Sparkles className="h-5 w-5 text-muted-foreground" />
             </span>
             <div>
-              <p className="text-sm font-semibold">No signals in this view yet</p>
+              <p className="text-sm font-semibold">No {filterCategory} signals yet</p>
               <p className="mt-1 text-xs text-muted-foreground">
+                There are {signals.length} signal{signals.length === 1 ? '' : 's'} in other categories.
+              </p>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => setFilterCategory('all')}>
+              Show all signals
+            </Button>
+          </CardContent>
+        </Card>
+      ) : filtered.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
+            <span className="inline-flex h-12 w-12 items-center justify-center border border-border bg-surface-raised">
+              <Sparkles className="h-5 w-5 text-muted-foreground" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold">No signals in this view yet</p>
+              <p className="mt-1 max-w-md text-xs text-muted-foreground">
                 As feedback arrives via the widget, public board, or Remote MCP chatbots, clusters appear here ranked by customer MRR.
               </p>
             </div>
-            <Link href={`/projects/${encodeURIComponent(projectId)}/install`}>
-              <Button size="sm" variant="outline">View widget &amp; identify() snippet</Button>
-            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <SendTestFeedbackButton projectId={projectId} variant="default" onCreated={() => void loadSignals()} />
+              <Link href={`/projects/${encodeURIComponent(projectId)}/install`}>
+                <Button size="sm" variant="outline">View widget &amp; identify() snippet</Button>
+              </Link>
+              <Link href={`/feedback?projectId=${encodeURIComponent(projectId)}`}>
+                <Button size="sm" variant="ghost">Open Inbox</Button>
+              </Link>
+            </div>
           </CardContent>
         </Card>
       ) : (

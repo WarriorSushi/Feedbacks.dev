@@ -26,6 +26,7 @@ export function SetupActivationRail({
   const storageKey = `fb_activation_dismissed:${projectId}`
   const [dismissed, setDismissed] = React.useState(false)
   const [localFeedbackSent, setLocalFeedbackSent] = React.useState(false)
+  const [createdFeedbackId, setCreatedFeedbackId] = React.useState<string | null>(null)
 
   React.useEffect(() => {
     try {
@@ -62,7 +63,9 @@ export function SetupActivationRail({
       label: 'Verify first live ping',
       desc: feedbackDone ? 'Feedback received' : 'Real app or 1-click test',
       done: feedbackDone,
-      href: `/projects/${encodeURIComponent(projectId)}/verify`,
+      href: createdFeedbackId
+        ? `/feedback/${encodeURIComponent(createdFeedbackId)}`
+        : `/projects/${encodeURIComponent(projectId)}/verify`,
     },
     {
       id: 'customize',
@@ -118,11 +121,22 @@ export function SetupActivationRail({
         </div>
 
         <div className="flex items-center gap-2">
-          {!feedbackDone ? (
+          {createdFeedbackId ? (
+            <Link
+              href={`/feedback/${encodeURIComponent(createdFeedbackId)}`}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 border border-live/50 bg-live/15 px-3 text-xs font-medium text-foreground transition-colors hover:bg-live/25"
+            >
+              Open test in Inbox
+              <ArrowRight className="h-3.5 w-3.5 text-live" />
+            </Link>
+          ) : !feedbackDone ? (
             <SendTestFeedbackButton
               projectId={projectId}
               variant="compact"
-              onCreated={() => setLocalFeedbackSent(true)}
+              onCreated={(created) => {
+                setLocalFeedbackSent(true)
+                setCreatedFeedbackId(created.id)
+              }}
             />
           ) : null}
           <button

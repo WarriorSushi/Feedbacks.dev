@@ -853,11 +853,19 @@ export function FeedbackInboxClient({
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : feedbacks.length === 0 ? (
-          <FeedbackInboxEmptyState hasFilters={!!hasFilters} hasProjects={projects.length > 0} selectedProjectId={projectId || undefined} onClear={() => {
-            setSearchInput('')
-            setTagInput('')
-            updateParams({ status: '', type: '', q: '', agent: '', public: '', priority: '', tag: '', read: '' })
-          }} />
+          <FeedbackInboxEmptyState
+            hasFilters={!!hasFilters}
+            hasProjects={projects.length > 0}
+            selectedProjectId={projectId || undefined}
+            onClear={() => {
+              setSearchInput('')
+              setTagInput('')
+              updateParams({ status: '', type: '', q: '', agent: '', public: '', priority: '', tag: '', read: '' })
+            }}
+            onTestFeedbackCreated={() => {
+              void fetchFeedback()
+            }}
+          />
         ) : (
           <div>
             {/* Select-all header + keyboard triage hint */}

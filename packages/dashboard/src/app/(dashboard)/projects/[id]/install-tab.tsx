@@ -19,7 +19,7 @@ import { CodeSnippet } from '@/components/code-snippet'
 import { Badge } from '@/components/ui/badge'
 import { PageHeader, SectionPanel } from '@/components/ui/workspace-shell'
 import { SendTestFeedbackButton } from '@/components/send-test-feedback-button'
-import { ArrowRight, Bot, CheckCircle2, KeyRound, Loader2, RefreshCw, Smartphone, XCircle } from 'lucide-react'
+import { ArrowRight, Bot, CheckCircle2, KeyRound, Loader2, RefreshCw, Smartphone, X, XCircle } from 'lucide-react'
 import { buildMobileStackGuides, type MobileStackId } from '@/lib/mobile-snippets'
 
 interface InstallTabProps {
@@ -49,15 +49,17 @@ export function InstallTab({
   const [activePlatform, setActivePlatform] = React.useState<InstallPlatform>('website')
   const [activeMobileStack, setActiveMobileStack] = React.useState<MobileStackId>('react-native')
   const [hasCopiedSnippet, setHasCopiedSnippet] = React.useState(false)
+  const [createdBannerDismissed, setCreatedBannerDismissed] = React.useState(false)
   const otherMenuRef = React.useRef<HTMLDetailsElement>(null)
 
   const searchParams = useSearchParams()
+  const isNewlyCreated = searchParams.get('created') === '1'
+  const requestedPlatform = searchParams.get('platform')
 
   React.useEffect(() => {
-    const p = searchParams.get('platform')
-    if (p === 'mobile') setActivePlatform('mobile')
-    else if (p === 'website' || p === 'both') setActivePlatform('website')
-  }, [searchParams])
+    if (requestedPlatform === 'mobile') setActivePlatform('mobile')
+    else if (requestedPlatform === 'website' || requestedPlatform === 'both') setActivePlatform('website')
+  }, [requestedPlatform])
   const appOrigin = publicEnv.NEXT_PUBLIC_APP_ORIGIN
   const savedConfig = React.useMemo(
     () => project.settings?.widget_config || {},
@@ -320,12 +322,86 @@ export function FeedbacksWidgetScript() {
         description="Choose your stack, copy the snippet once, then verify a real test."
       />
 
+      {isNewlyCreated && !createdBannerDismissed ? (
+        <div
+          role="status"
+          className="relative flex flex-col gap-3 border border-live/45 bg-live/10 px-5 py-4 pr-12 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex min-w-0 items-start gap-2.5">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-live" />
+            <p className="text-sm leading-6 text-foreground">
+              <strong className="font-semibold">Project ready: {project.name}.</strong> Copy your snippet once and send a test ping to activate your inbox.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {requestedPlatform === 'both' ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setActivePlatform('mobile')}
+              >
+                <Smartphone className="mr-1.5 h-3.5 w-3.5" />
+                Jump to Mobile SDKs
+              </Button>
+            ) : null}
+            <Button asChild size="sm" className="gap-1.5">
+              <Link href={`/projects/${project.id}/verify`}>
+                Test in your product
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCreatedBannerDismissed(true)}
+            aria-label="Dismiss project ready banner"
+            className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ) : null}
+
       <SectionPanel
         title="Choose your stack"
         description={selectedTarget.body}
         dataTour="install-snippet"
         contentClassName="space-y-4"
       >
+        {requestedPlatform === 'both' ? (
+          <div className="flex flex-col gap-2.5 border border-lapis/35 bg-lapis-soft/35 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+            <p className="leading-5 text-foreground">
+              <strong className="font-semibold">Web + Mobile unified setup:</strong> Both your web widget and native mobile SDKs feed the same inbox and MRR Signals.
+            </p>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActivePlatform('website')}
+                aria-pressed={activePlatform !== 'mobile'}
+                className={`border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors ${
+                  activePlatform !== 'mobile'
+                    ? 'border-lapis bg-lapis text-white'
+                    : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Website
+              </button>
+              <button
+                type="button"
+                onClick={() => setActivePlatform('mobile')}
+                aria-pressed={activePlatform === 'mobile'}
+                className={`border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors ${
+                  activePlatform === 'mobile'
+                    ? 'border-lapis bg-lapis text-white'
+                    : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Mobile (iOS / Android)
+              </button>
+            </div>
+          </div>
+        ) : null}
         <div data-tour="install-platforms" className="flex flex-wrap items-center gap-1 border border-border bg-surface-inset/70 p-1" role="group" aria-label="Install platform">
           {primaryTargets.map((target) => (
             <button

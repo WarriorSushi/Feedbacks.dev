@@ -561,12 +561,15 @@ export default async function DashboardPage({
                 Your first verified widget test or MCP submission will appear here.
               </p>
               {primaryProject && (
-                <Button asChild variant="outline" size="sm" className="mt-4 gap-1.5">
-                  <Link href={projectInstallHref}>
-                    Install snippet
-                    <ArrowRight className="h-3 w-3" />
-                  </Link>
-                </Button>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                  <SendTestFeedbackButton projectId={primaryProject.id} variant="outline" />
+                  <Button asChild variant="outline" size="sm" className="gap-1.5">
+                    <Link href={embedInstallation ? `/projects/${primaryProject.id}/verify` : projectInstallHref}>
+                      {embedInstallation ? 'Verify embed' : 'Install snippet'}
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  </Button>
+                </div>
               )}
             </div>
           ) : (

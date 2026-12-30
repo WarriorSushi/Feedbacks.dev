@@ -420,9 +420,37 @@ export function ProjectVerifyClient({
 
             <div className="mt-5 border-t pt-5" aria-live="polite">
               {verifiedFeedback ? (
-                <div className="flex items-center gap-2 text-sm font-medium text-primary">
-                  <CheckCircle2 className="h-4 w-4" />
-                  New feedback received
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2 text-sm font-medium text-primary">
+                    <CheckCircle2 className="h-4 w-4" />
+                    New feedback received
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <Link
+                      href={`/feedback/${verifiedFeedback.id}`}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-lapis hover:underline"
+                    >
+                      Open inbox item
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                    <span className="text-muted-foreground/40">·</span>
+                    <Link
+                      href={`/signals?project=${encodeURIComponent(projectId)}`}
+                      className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+                    >
+                      View Signals
+                    </Link>
+                  </div>
+                </div>
+              ) : embedConnected ? (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin text-lapis" />
+                    Embed is live! Waiting for test…
+                  </div>
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    Embed is live! Submit one message from your product or click Send live test feedback.
+                  </p>
                 </div>
               ) : (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -662,11 +662,13 @@ export function FeedbackInboxEmptyState({
   hasProjects,
   selectedProjectId,
   onClear,
+  onTestFeedbackCreated,
 }: {
   hasFilters: boolean;
   hasProjects: boolean;
   selectedProjectId?: string;
   onClear: () => void;
+  onTestFeedbackCreated?: (created: { id: string }) => void;
 }) {
   if (hasFilters) {
     return (
@@ -706,7 +708,11 @@ export function FeedbackInboxEmptyState({
       </p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
         {selectedProjectId ? (
-          <SendTestFeedbackButton projectId={selectedProjectId} variant="default" />
+          <SendTestFeedbackButton
+            projectId={selectedProjectId}
+            variant="default"
+            onCreated={onTestFeedbackCreated}
+          />
         ) : null}
         <Link
           href={

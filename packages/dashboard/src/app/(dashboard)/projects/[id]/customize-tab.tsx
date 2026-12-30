@@ -154,6 +154,7 @@ export function CustomizeTab({
   const [draftRestored, setDraftRestored] = React.useState(false)
   const [draftHydrated, setDraftHydrated] = React.useState(false)
   const [conflictingProject, setConflictingProject] = React.useState<Project | null>(null)
+  const [lastSavedAt, setLastSavedAt] = React.useState<number | null>(null)
   const storageKey = React.useMemo(() => `feedbacks-widget-draft:${project.id}`, [project.id])
   const serverSavedConfig = React.useMemo(
     () => buildWidgetEditorConfig(previewProjectKey, project.settings?.widget_config || {}, { appOrigin }),
@@ -347,6 +348,12 @@ export function CustomizeTab({
     window.addEventListener('beforeunload', handleBeforeUnload)
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
   }, [hasUnsavedChanges])
+
+  React.useEffect(() => {
+    if (!lastSavedAt) return
+    const timer = window.setTimeout(() => setLastSavedAt(null), 6000)
+    return () => window.clearTimeout(timer)
+  }, [lastSavedAt])
 
   const updateConfig = (key: keyof WidgetConfig, value: unknown) => {
     setConfig((prev) => ({ ...prev, [key]: value }))
@@ -549,6 +556,7 @@ export function CustomizeTab({
       setSavedConfig(nextSavedConfig)
       setConfig(nextSavedConfig)
       setConflictingProject(null)
+      setLastSavedAt(Date.now())
 
       if (typeof window !== 'undefined') {
         window.sessionStorage.removeItem(storageKey)
@@ -569,6 +577,22 @@ export function CustomizeTab({
       setSaving(false)
     }
   }
+
+  const handleSaveRef = React.useRef(handleSave)
+  handleSaveRef.current = handleSave
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+        if (!hasUnsavedChanges || saving || Boolean(conflictingProject)) return
+        event.preventDefault()
+        void handleSaveRef.current()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [conflictingProject, hasUnsavedChanges, saving])
 
   const embedMode = config.embedMode || 'modal'
   const isFloatingButton = embedMode === 'modal'
@@ -601,6 +625,12 @@ export function CustomizeTab({
             <Badge variant={hasUnsavedChanges ? 'default' : 'secondary'}>
               {hasUnsavedChanges ? 'Unsaved draft' : 'Live & synced'}
             </Badge>
+            {lastSavedAt && !hasUnsavedChanges ? (
+              <span className="inline-flex items-center gap-1 border border-live/40 bg-live/15 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-live">
+                <Check className="h-3 w-3" />
+                Published just now
+              </span>
+            ) : null}
             <span>Placement: {draftModeLabel}</span>
             {savedModeLabel !== draftModeLabel && <span>(Live: {savedModeLabel})</span>}
             {activeTemplate && <span>· Template: {activeTemplate.name}</span>}
@@ -915,57 +945,65 @@ export function CustomizeTab({
 
                 <Separator />
 
-                {/* Header Artwork Selector */}
-                <div className="space-y-3">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">Header artwork</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
+                {/* Header Artwork Selector (progressive disclosure) */}
+                <details
+                  open={Boolean(config.headerArt && config.headerArt !== 'none')}
+                  className="group overflow-hidden border border-border bg-surface-raised/35"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-foreground">
+                    <span>Header artwork <span className="font-normal text-muted-foreground">· Optional</span></span>
+                    <span className="font-mono text-[11px] font-normal text-muted-foreground">
+                      {WIDGET_HEADER_ART_OPTIONS.find((a) => a.id === (config.headerArt || 'none'))?.label || 'None'}
+                    </span>
+                  </summary>
+                  <div className="space-y-3 border-t border-border p-4">
+                    <p className="text-xs text-muted-foreground">
                       Optional emblem or custom brand logo inside the form header.
                     </p>
-                  </div>
-                  <div className="grid gap-2 sm:grid-cols-3">
-                    {WIDGET_HEADER_ART_OPTIONS.map((art) => {
-                      const active = (config.headerArt || 'none') === art.id
-                      return (
-                        <button
-                          key={art.id}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => updateConfig('headerArt', art.id as WidgetHeaderArt)}
-                          className={`group cursor-pointer border px-3 py-2.5 text-left transition-all active:scale-[0.99] ${
-                            active
-                              ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
-                              : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs font-semibold text-foreground">{art.label}</p>
-                            <span
-                              aria-hidden="true"
-                              className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
-                                active ? 'border-lapis bg-lapis' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
-                              }`}
-                            >
-                              {active ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 text-[10.5px] leading-4 text-muted-foreground">{art.description}</p>
-                        </button>
-                      )
-                    })}
-                  </div>
-                  {config.headerArt === 'custom' && (
-                    <div className="space-y-1.5 pt-1">
-                      <Label htmlFor="header-art-url">Custom header image URL (HTTPS)</Label>
-                      <Input
-                        id="header-art-url"
-                        placeholder="https://example.com/logo-mark.png"
-                        value={config.headerArtUrl || ''}
-                        onChange={(e) => updateConfig('headerArtUrl', e.target.value)}
-                      />
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {WIDGET_HEADER_ART_OPTIONS.map((art) => {
+                        const active = (config.headerArt || 'none') === art.id
+                        return (
+                          <button
+                            key={art.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => updateConfig('headerArt', art.id as WidgetHeaderArt)}
+                            className={`group cursor-pointer border px-3 py-2.5 text-left transition-all active:scale-[0.99] ${
+                              active
+                                ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
+                                : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-semibold text-foreground">{art.label}</p>
+                              <span
+                                aria-hidden="true"
+                                className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                                  active ? 'border-lapis bg-lapis' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
+                                }`}
+                              >
+                                {active ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[10.5px] leading-4 text-muted-foreground">{art.description}</p>
+                          </button>
+                        )
+                      })}
                     </div>
-                  )}
-                </div>
+                    {config.headerArt === 'custom' && (
+                      <div className="space-y-1.5 pt-1">
+                        <Label htmlFor="header-art-url">Custom header image URL (HTTPS)</Label>
+                        <Input
+                          id="header-art-url"
+                          placeholder="https://example.com/logo-mark.png"
+                          value={config.headerArtUrl || ''}
+                          onChange={(e) => updateConfig('headerArtUrl', e.target.value)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </details>
               </div>
             )}
 
@@ -1170,15 +1208,26 @@ export function CustomizeTab({
 
                 <Separator />
 
-                {/* Custom Fields Builder (Stable Keys - Zero Focus Loss) */}
-                <div className="space-y-3">
+                {/* Custom Fields Builder (Stable Keys - Zero Focus Loss, progressive disclosure) */}
+                <details
+                  open={(config.customFields?.length || 0) > 0}
+                  className="group overflow-hidden border border-border bg-surface-raised/35"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-foreground">
+                    <span>
+                      Custom fields · {config.customFields?.length || 0}/3{' '}
+                      <span className="font-normal text-muted-foreground">· Optional</span>
+                    </span>
+                    <span className="font-mono text-[11px] font-normal text-lapis">
+                      <span className="group-open:hidden">Configure</span>
+                      <span className="hidden group-open:inline">Hide</span>
+                    </span>
+                  </summary>
+                  <div className="space-y-3 border-t border-border p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-semibold text-foreground">Custom fields ({config.customFields?.length || 0}/3)</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Add up to 3 structured fields. Responses appear in Inbox, Signals, and MCP Fix Packets.
-                      </p>
-                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Add up to 3 structured fields. Responses appear in Inbox, Signals, and MCP Fix Packets.
+                    </p>
                     <Button
                       type="button"
                       size="sm"
@@ -1297,7 +1346,8 @@ export function CustomizeTab({
                       No custom fields yet. Click &quot;Add field&quot; or pick a template from the Templates tab.
                     </p>
                   )}
-                </div>
+                  </div>
+                </details>
               </div>
             )}
 
@@ -1412,59 +1462,83 @@ export function CustomizeTab({
 
                 <Separator />
 
-                {/* Anti-Spam / Human Verification */}
-                <div data-tour="widget-protection" className="space-y-4">
-                  <label className="flex cursor-pointer items-start gap-3 border border-border bg-surface-raised/40 p-4 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={!!config.requireCaptcha}
-                      onChange={(e) => {
-                        const enabled = e.target.checked
-                        setConfig((prev) => ({
-                          ...prev,
-                          requireCaptcha: enabled,
-                          ...(enabled && !prev.captchaProvider ? { captchaProvider: 'turnstile' } : {}),
-                        }))
-                        setSaveError('')
-                      }}
-                      className="mt-1 h-4 w-4 border"
-                    />
-                    <span>
-                      <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                        <ShieldCheck className="h-4 w-4 text-lapis" />
-                        Require human verification (Captcha)
-                      </span>
-                      <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                        Keep this off until your first test succeeds (and keep off on projects receiving direct native iOS/Android submissions).
-                      </span>
+                {/* Anti-Spam / Human Verification & Origin Security (progressive disclosure) */}
+                <details
+                  open={Boolean(config.requireCaptcha)}
+                  data-tour="widget-protection"
+                  className="group overflow-hidden border border-border bg-surface-raised/35"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-foreground">
+                    <span className="flex items-center gap-2">
+                      <ShieldCheck className="h-4 w-4 text-lapis" />
+                      Advanced anti-spam &amp; origin security{' '}
+                      <span className="font-normal text-muted-foreground">· Optional</span>
                     </span>
-                  </label>
-                  {config.requireCaptcha && (
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="captcha-provider">Provider</Label>
-                        <select
-                          id="captcha-provider"
-                          className="h-10 w-full border border-border bg-background px-3 text-sm"
-                          value={config.captchaProvider || 'turnstile'}
-                          onChange={(e) => updateConfig('captchaProvider', e.target.value)}
-                        >
-                          <option value="turnstile">Cloudflare Turnstile</option>
-                          <option value="hcaptcha">hCaptcha</option>
-                        </select>
+                    <span className="font-mono text-[11px] font-normal text-muted-foreground">
+                      {config.requireCaptcha ? 'Captcha on' : 'Rate limit active'}
+                    </span>
+                  </summary>
+                  <div className="space-y-4 border-t border-border p-4">
+                    <label className="flex cursor-pointer items-start gap-3 border border-border bg-background p-4 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={!!config.requireCaptcha}
+                        onChange={(e) => {
+                          const enabled = e.target.checked
+                          setConfig((prev) => ({
+                            ...prev,
+                            requireCaptcha: enabled,
+                            ...(enabled && !prev.captchaProvider ? { captchaProvider: 'turnstile' } : {}),
+                          }))
+                          setSaveError('')
+                        }}
+                        className="mt-1 h-4 w-4 border"
+                      />
+                      <span>
+                        <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                          Require human verification (Captcha)
+                        </span>
+                        <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                          Keep this off until your first test succeeds (and keep off on projects receiving direct native iOS/Android submissions).
+                        </span>
+                      </span>
+                    </label>
+                    {config.requireCaptcha && (
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="captcha-provider">Provider</Label>
+                          <select
+                            id="captcha-provider"
+                            className="h-10 w-full border border-border bg-background px-3 text-sm"
+                            value={config.captchaProvider || 'turnstile'}
+                            onChange={(e) => updateConfig('captchaProvider', e.target.value)}
+                          >
+                            <option value="turnstile">Cloudflare Turnstile</option>
+                            <option value="hcaptcha">hCaptcha</option>
+                          </select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="captcha-site-key">Site key</Label>
+                          <Input
+                            id="captcha-site-key"
+                            value={(config.captchaProvider || 'turnstile') === 'hcaptcha' ? config.hcaptchaSiteKey || '' : config.turnstileSiteKey || ''}
+                            onChange={(e) => updateConfig((config.captchaProvider || 'turnstile') === 'hcaptcha' ? 'hcaptchaSiteKey' : 'turnstileSiteKey', e.target.value)}
+                            placeholder="Public site key"
+                          />
+                        </div>
                       </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="captcha-site-key">Site key</Label>
-                        <Input
-                          id="captcha-site-key"
-                          value={(config.captchaProvider || 'turnstile') === 'hcaptcha' ? config.hcaptchaSiteKey || '' : config.turnstileSiteKey || ''}
-                          onChange={(e) => updateConfig((config.captchaProvider || 'turnstile') === 'hcaptcha' ? 'hcaptchaSiteKey' : 'turnstileSiteKey', e.target.value)}
-                          placeholder="Public site key"
-                        />
-                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border border-border bg-background px-3.5 py-2.5 text-xs text-muted-foreground">
+                      <span>Restrict widget submissions to specific domains with an origin allowlist.</span>
+                      <Link
+                        href={`/projects/${encodeURIComponent(project.id)}/settings#origin-restriction`}
+                        className="shrink-0 font-medium text-lapis hover:underline"
+                      >
+                        Origin allowlist
+                      </Link>
                     </div>
-                  )}
-                </div>
+                  </div>
+                </details>
               </div>
             )}
           </CardContent>

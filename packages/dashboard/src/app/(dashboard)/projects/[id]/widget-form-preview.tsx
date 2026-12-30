@@ -23,23 +23,84 @@ function colorOrDefault(value: string | undefined, fallback: string) {
   return value && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : fallback
 }
 
-export function isLightHex(hex: string): boolean {
+function parseRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '')
   const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean
-  if (full.length !== 6) return false
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255)
-  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
-  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) > 0.2
+  if (full.length !== 6) return [99, 102, 241]
+  return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as [number, number, number]
 }
 
-function PreviewHeaderArt({ config }: { config: SavedWidgetConfig }) {
+function relLum([r, g, b]: [number, number, number]): number {
+  const lin = (v: number) => {
+    const c = v / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+}
+
+function contrastRatio(a: [number, number, number], b: [number, number, number]): number {
+  const l1 = relLum(a)
+  const l2 = relLum(b)
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+}
+
+function mixRgb(a: [number, number, number], b: [number, number, number], t: number): [number, number, number] {
+  return [
+    Math.round(a[0] + (b[0] - a[0]) * t),
+    Math.round(a[1] + (b[1] - a[1]) * t),
+    Math.round(a[2] + (b[2] - a[2]) * t),
+  ]
+}
+
+function rgbToHex([r, g, b]: [number, number, number]): string {
+  return `#${[r, g, b].map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('')}`
+}
+
+export function isLightHex(hex: string): boolean {
+  return relLum(parseRgb(hex)) > 0.2
+}
+
+export function getAccessibleAccentText(hex: string, isDarkSurface: boolean): string {
+  const base = parseRgb(hex)
+  const surface: [number, number, number] = isDarkSurface ? [30, 30, 30] : [255, 255, 255]
+  if (contrastRatio(base, surface) >= 4.5) return hex
+  const target: [number, number, number] = isDarkSurface ? [255, 255, 255] : [17, 24, 39]
+  for (let i = 1; i <= 8; i += 1) {
+    const candidate = mixRgb(base, target, i / 8)
+    if (contrastRatio(candidate, surface) >= 4.5) return rgbToHex(candidate)
+  }
+  return rgbToHex(target)
+}
+
+export function getSoftAccentBg(hex: string, isDarkSurface: boolean): string {
+  const surface: [number, number, number] = isDarkSurface ? [30, 30, 30] : [255, 255, 255]
+  return rgbToHex(mixRgb(parseRgb(hex), surface, 0.86))
+}
+
+export function getPrimaryButtonBorder(hex: string, isDarkSurface: boolean): string | undefined {
+  return !isLightHex(hex) && isDarkSurface ? 'rgba(255,255,255,0.28)' : undefined
+}
+
+const PREVIEW_CATEGORIES = [
+  { id: 'bug', icon: '\u{1F41B}', label: 'Bug' },
+  { id: 'idea', icon: '\u{1F4A1}', label: 'Idea' },
+  { id: 'praise', icon: '\u{1F389}', label: 'Praise' },
+  { id: 'question', icon: '\u{2753}', label: 'Question' },
+] as const
+
+function PreviewHeaderArt({ config, isDark }: { config: SavedWidgetConfig; isDark: boolean }) {
   const art = config.headerArt
   if (!art || art === 'none') return null
+
+  const boxClass = cn(
+    'flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border',
+    isDark ? 'border-white/20 bg-white/5' : 'border-current/15 bg-black/5',
+  )
 
   if (art === 'custom') {
     if (!config.headerArtUrl?.trim()) return null
     return (
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-current/15 bg-black/5">
+      <div className={boxClass}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={config.headerArtUrl} alt="" className="h-7 w-7 object-contain" />
       </div>
@@ -55,11 +116,7 @@ function PreviewHeaderArt({ config }: { config: SavedWidgetConfig }) {
         ? <Sparkles className={cn(iconClass, 'text-[#346BCB]')} />
         : <Compass className={cn(iconClass, 'text-[#09AEA1]')} />
 
-  return (
-    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] border border-current/15 bg-black/5">
-      {icon}
-    </div>
-  )
+  return <div className={boxClass}>{icon}</div>
 }
 
 function PreviewForm({
@@ -67,12 +124,14 @@ function PreviewForm({
   showPoweredBy = true,
   compact = false,
   viewState = 'form',
+  viewport = 'desktop',
   onCloseSuccess,
 }: {
   config: SavedWidgetConfig
   showPoweredBy?: boolean
   compact?: boolean
   viewState?: PreviewViewState
+  viewport?: PreviewViewport
   onCloseSuccess?: () => void
 }) {
   const primary = colorOrDefault(config.primaryColor, '#6366f1')
@@ -84,22 +143,23 @@ function PreviewForm({
   const isSharp = preset === 'sharp' || preset === 'dark'
   const cardRadius = isSharp ? '0px' : preset === 'minimal' ? '6px' : '12px'
   const fieldRadius = isSharp ? '0px' : preset === 'minimal' ? '4px' : '8px'
+  const cardBorderColor = isDark ? 'rgba(255,255,255,0.18)' : preset === 'sharp' ? '#1E1E1E' : '#E5E7EB'
   const submitFg = isLightHex(primary) ? '#111827' : '#ffffff'
+  const submitBorder = getPrimaryButtonBorder(primary, isDark)
+  const accentText = getAccessibleAccentText(primary, isDark)
+  const isModal = config.embedMode !== 'inline'
 
   if (viewState === 'success') {
     return (
       <div
         className={cn(
           'border text-center transition-all',
-          isDark
-            ? 'border-zinc-700 bg-[#1E1E1E] text-[#F8F8F2]'
-            : isSharp
-              ? 'border-[#1E1E1E] bg-white text-zinc-950'
-              : 'border-zinc-200 bg-white text-zinc-950',
+          isDark ? 'bg-[#1E1E1E] text-[#F8F8F2]' : 'bg-white text-zinc-950',
           compact ? 'px-5 py-8' : 'px-6 py-10',
         )}
         style={{
           borderRadius: cardRadius,
+          borderColor: cardBorderColor,
           boxShadow: preset === 'minimal' ? '0 2px 10px rgba(0,0,0,0.06)' : '0 12px 32px rgba(0,0,0,0.12)',
         }}
       >
@@ -111,15 +171,20 @@ function PreviewForm({
         <p className="mt-4 text-base font-bold tracking-tight">
           {config.successTitle || 'Thank you!'}
         </p>
-        <p className={cn('mx-auto mt-1.5 max-w-[260px] text-xs leading-5', isDark ? 'text-zinc-400' : 'text-zinc-500')}>
+        <p className={cn('mx-auto mt-1.5 max-w-[260px] text-xs leading-5', isDark ? 'text-zinc-300' : 'text-zinc-500')}>
           {config.successDescription || 'Your feedback has been sent successfully.'}
         </p>
-        {config.embedMode !== 'inline' && (
+        {isModal && (
           <button
             type="button"
             onClick={onCloseSuccess}
             className="mt-5 inline-flex h-9 items-center justify-center px-5 text-xs font-semibold"
-            style={{ backgroundColor: primary, color: submitFg, borderRadius: fieldRadius }}
+            style={{
+              backgroundColor: primary,
+              color: submitFg,
+              borderRadius: fieldRadius,
+              border: submitBorder ? `1px solid ${submitBorder}` : undefined,
+            }}
           >
             Close
           </button>
@@ -132,54 +197,67 @@ function PreviewForm({
     <div
       className={cn(
         'border transition-all',
-        isDark
-          ? 'border-zinc-700 bg-[#1E1E1E] text-[#F8F8F2]'
-          : isSharp
-            ? 'border-[#1E1E1E] bg-white text-zinc-950'
-            : 'border-zinc-200 bg-white text-zinc-950',
+        isDark ? 'bg-[#1E1E1E] text-[#F8F8F2]' : 'bg-white text-zinc-950',
         compact ? 'p-4' : 'p-5',
       )}
       style={{
         borderRadius: cardRadius,
-        borderColor: !isSharp && !isDark ? `${primary}35` : undefined,
+        borderColor: cardBorderColor,
         boxShadow: preset === 'minimal' ? '0 2px 10px rgba(0,0,0,0.06)' : '0 14px 36px rgba(0,0,0,0.12)',
       }}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
-          <PreviewHeaderArt config={config} />
+          <PreviewHeaderArt config={config} isDark={isDark} />
           <div className="min-w-0">
             <p className="text-[15px] font-bold tracking-tight">{title}</p>
-            <p className={cn('mt-0.5 text-xs leading-5', isDark ? 'text-zinc-400' : 'text-zinc-500')}>
+            <p className={cn('mt-0.5 text-xs leading-5', isDark ? 'text-zinc-300' : 'text-zinc-500')}>
               {config.formSubtitle || 'Help us improve by sharing your thoughts'}
             </p>
           </div>
         </div>
+        {isModal ? (
+          <span
+            aria-hidden="true"
+            className={cn(
+              'flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base leading-none',
+              isDark ? 'text-zinc-400' : 'text-zinc-500',
+            )}
+          >
+            &times;
+          </span>
+        ) : null}
       </div>
 
       <div className="mt-3.5 space-y-3">
         {config.enableType !== false && (
-          <div className="grid grid-cols-4 gap-1.5">
-            {['Bug', 'Idea', 'Praise', 'Question'].map((type, index) => (
-              <div
-                key={type}
-                className={cn(
-                  'border px-1.5 py-1.5 text-center text-[11px] font-medium',
-                  index === 1 ? 'font-semibold' : isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-300' : 'border-zinc-200 bg-zinc-50 text-zinc-600',
-                )}
-                style={{
-                  borderRadius: fieldRadius,
-                  ...(index === 1 ? { borderColor: primary, backgroundColor: `${primary}18`, color: primary } : {}),
-                }}
-              >
-                {type}
-              </div>
-            ))}
+          <div>
+            <p className={cn('mb-1.5 text-xs font-semibold', isDark ? 'text-zinc-200' : 'text-zinc-700')}>
+              Category
+            </p>
+            <div className={cn('grid gap-1.5', viewport === 'mobile' ? 'grid-cols-2' : 'grid-cols-4')}>
+              {PREVIEW_CATEGORIES.map((cat, index) => (
+                <div
+                  key={cat.id}
+                  className={cn(
+                    'flex items-center justify-center gap-1 border px-1.5 py-1.5 text-center text-[11px] font-medium',
+                    index === 1 ? 'font-semibold' : isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-300' : 'border-zinc-200 bg-zinc-50 text-zinc-600',
+                  )}
+                  style={{
+                    borderRadius: fieldRadius,
+                    ...(index === 1 ? { borderColor: accentText, backgroundColor: `${primary}18`, color: accentText } : {}),
+                  }}
+                >
+                  <span aria-hidden="true">{cat.icon}</span>
+                  <span className="truncate">{cat.label}</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
         <div>
-          <label className={cn('text-xs font-semibold', isDark ? 'text-zinc-300' : 'text-zinc-700')}>
+          <label className={cn('text-xs font-semibold', isDark ? 'text-zinc-200' : 'text-zinc-700')}>
             {config.messageLabel || 'Your feedback'} *
           </label>
           <div
@@ -191,6 +269,9 @@ function PreviewForm({
           >
             {placeholder}
           </div>
+          <p className={cn('mt-1 text-right text-[10.5px] tabular-nums', isDark ? 'text-zinc-400' : 'text-zinc-500')}>
+            0 / 2,000
+          </p>
         </div>
 
         {(config.customFields || []).slice(0, 3).map((field, idx) => (
@@ -205,7 +286,7 @@ function PreviewForm({
               </div>
             ) : (
               <>
-                <label className={cn('text-xs font-semibold', isDark ? 'text-zinc-300' : 'text-zinc-700')}>
+                <label className={cn('text-xs font-semibold', isDark ? 'text-zinc-200' : 'text-zinc-700')}>
                   {field.label || 'Custom field'}{field.required ? ' *' : ''}
                 </label>
                 <div
@@ -228,25 +309,30 @@ function PreviewForm({
         ))}
 
         {config.enableRating !== false && (
-          <div className="flex items-center gap-1">
-            {Array.from({ length: 5 }, (_, index) => (
-              <Star
-                key={index}
-                className="h-4 w-4"
-                fill={index < 4 ? '#facc15' : 'transparent'}
-                color={index < 4 ? '#eab308' : isDark ? '#52525b' : '#d4d4d8'}
-              />
-            ))}
-            <span className={cn('ml-1.5 text-xs', isDark ? 'text-zinc-400' : 'text-zinc-500')}>Great</span>
+          <div>
+            <p className={cn('mb-1 text-xs font-semibold', isDark ? 'text-zinc-200' : 'text-zinc-700')}>
+              Rating
+            </p>
+            <div className="flex items-center gap-1">
+              {Array.from({ length: 5 }, (_, index) => (
+                <Star
+                  key={index}
+                  className="h-4 w-4"
+                  fill={index < 4 ? '#facc15' : 'transparent'}
+                  color={index < 4 ? '#eab308' : isDark ? '#52525b' : '#d4d4d8'}
+                />
+              ))}
+              <span className={cn('ml-1.5 text-xs', isDark ? 'text-zinc-300' : 'text-zinc-500')}>Great</span>
+            </div>
           </div>
         )}
 
         <div>
-          <label className={cn('text-xs font-semibold', isDark ? 'text-zinc-300' : 'text-zinc-700')}>{emailLabel}</label>
+          <label className={cn('text-xs font-semibold', isDark ? 'text-zinc-200' : 'text-zinc-700')}>{emailLabel}</label>
           <div
             className={cn(
               'mt-1 flex h-8 items-center border px-2.5 text-xs',
-              isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-500' : 'border-zinc-200 bg-zinc-50 text-zinc-400',
+              isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-400' : 'border-zinc-200 bg-zinc-50 text-zinc-500',
             )}
             style={{ borderRadius: fieldRadius }}
           >
@@ -255,25 +341,60 @@ function PreviewForm({
         </div>
 
         {config.enableScreenshot && (
-          <div
-            className={cn(
-              'flex items-center gap-2 border border-dashed px-3 py-1.5 text-xs',
-              isDark ? 'border-zinc-700 text-zinc-400' : 'border-zinc-300 text-zinc-500',
-            )}
-            style={{ borderRadius: fieldRadius }}
-          >
-            <Camera className="h-3.5 w-3.5" />
-            Capture screenshot / Choose image
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                className={cn(
+                  'inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-medium',
+                  isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-200' : 'border-zinc-200 bg-white text-zinc-700',
+                )}
+                style={{ borderRadius: fieldRadius }}
+              >
+                <Camera className="h-3.5 w-3.5" />
+                Capture screenshot
+              </div>
+              <div
+                className={cn(
+                  'inline-flex items-center border px-2.5 py-1.5 text-xs font-medium',
+                  isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-200' : 'border-zinc-200 bg-white text-zinc-700',
+                )}
+                style={{ borderRadius: fieldRadius }}
+              >
+                Choose image
+              </div>
+            </div>
+            <p className={cn('text-[11px] leading-4', isDark ? 'text-zinc-400' : 'text-zinc-500')}>
+              Captures the visible page. If automatic capture is blocked, choose a PNG or JPG instead.
+            </p>
           </div>
         )}
 
-        <button
-          type="button"
-          className="h-9 w-full text-xs font-semibold transition-opacity hover:opacity-90"
-          style={{ backgroundColor: primary, color: submitFg, borderRadius: fieldRadius }}
-        >
-          {config.submitButtonText || 'Send Feedback'}
-        </button>
+        <div className={cn('flex items-center gap-2 pt-1', isModal ? 'justify-end' : 'justify-stretch')}>
+          {isModal ? (
+            <button
+              type="button"
+              className={cn(
+                'h-9 border px-3.5 text-xs font-medium',
+                isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-300' : 'border-zinc-200 bg-white text-zinc-600',
+              )}
+              style={{ borderRadius: fieldRadius }}
+            >
+              {config.cancelButtonText || 'Cancel'}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={cn('h-9 px-4 text-xs font-semibold transition-opacity hover:opacity-90', !isModal && 'w-full')}
+            style={{
+              backgroundColor: primary,
+              color: submitFg,
+              borderRadius: fieldRadius,
+              border: submitBorder ? `1px solid ${submitBorder}` : undefined,
+            }}
+          >
+            {config.submitButtonText || 'Send Feedback'}
+          </button>
+        </div>
 
         {showPoweredBy && (
           <div className="pt-0.5 text-center">
@@ -281,12 +402,12 @@ function PreviewForm({
               className={cn(
                 'inline-flex items-center gap-1 rounded-[6px] border px-2 py-0.5 text-[10px]',
                 isDark
-                  ? 'border-zinc-700 bg-zinc-900 text-zinc-400'
+                  ? 'border-zinc-700 bg-zinc-900 text-zinc-300'
                   : 'border-zinc-200 bg-zinc-50 text-zinc-500',
               )}
             >
               <span className="font-medium">Powered by</span>
-              <span className="font-bold" style={{ color: primary }}>feedbacks.dev</span>
+              <span className="font-bold" style={{ color: accentText }}>feedbacks.dev</span>
             </span>
           </div>
         )}
@@ -325,12 +446,22 @@ export function WidgetFormPreview({
     if (controlledViewState === undefined) setInternalViewState('form')
   }, [controlledViewState, mode])
 
+  const launcherIsDark = config.stylePreset === 'dark' || backdrop === 'dark'
+  const launcherAccentText = getAccessibleAccentText(primary, launcherIsDark)
+  const launcherSoftBg = getSoftAccentBg(primary, launcherIsDark)
+  const launcherBorder = getPrimaryButtonBorder(primary, launcherIsDark)
+
   const launcherProps = (() => {
     switch (buttonStyle) {
       case 'rounded':
         return {
           className: 'inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold shadow-sm transition-transform active:scale-[0.98]',
-          style: { backgroundColor: primary, color: filledFg, borderRadius: '10px' } as React.CSSProperties,
+          style: {
+            backgroundColor: primary,
+            color: filledFg,
+            borderRadius: '10px',
+            border: launcherBorder ? `1px solid ${launcherBorder}` : undefined,
+          } as React.CSSProperties,
         }
       case 'sharp':
         return {
@@ -341,16 +472,21 @@ export function WidgetFormPreview({
         return {
           className: 'inline-flex items-center gap-2 border-[1.5px] px-4 py-2 text-xs font-semibold shadow-sm transition-transform active:scale-[0.98]',
           style: {
-            borderColor: primary,
-            color: primary,
-            backgroundColor: (config.stylePreset === 'dark' || backdrop === 'dark') ? '#18181b' : '#ffffff',
+            borderColor: launcherAccentText,
+            color: launcherAccentText,
+            backgroundColor: launcherIsDark ? '#18181b' : '#ffffff',
             borderRadius: '10px',
           } as React.CSSProperties,
         }
       case 'soft':
         return {
           className: 'inline-flex items-center gap-2 border px-4 py-2 text-xs font-semibold transition-transform active:scale-[0.98]',
-          style: { backgroundColor: `${primary}22`, borderColor: `${primary}48`, color: primary, borderRadius: '10px' } as React.CSSProperties,
+          style: {
+            backgroundColor: launcherSoftBg,
+            borderColor: launcherAccentText,
+            color: launcherAccentText,
+            borderRadius: '10px',
+          } as React.CSSProperties,
         }
       case 'edge-tab':
         return {
@@ -364,12 +500,22 @@ export function WidgetFormPreview({
       case 'icon':
         return {
           className: 'inline-flex h-11 w-11 items-center justify-center shadow-md transition-transform active:scale-[0.96]',
-          style: { backgroundColor: primary, color: filledFg, borderRadius: '9999px' } as React.CSSProperties,
+          style: {
+            backgroundColor: primary,
+            color: filledFg,
+            borderRadius: '9999px',
+            border: launcherBorder ? `1px solid ${launcherBorder}` : undefined,
+          } as React.CSSProperties,
         }
       default:
         return {
           className: 'inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold shadow-sm transition-transform active:scale-[0.98]',
-          style: { backgroundColor: primary, color: filledFg, borderRadius: '9999px' } as React.CSSProperties,
+          style: {
+            backgroundColor: primary,
+            color: filledFg,
+            borderRadius: '9999px',
+            border: launcherBorder ? `1px solid ${launcherBorder}` : undefined,
+          } as React.CSSProperties,
         }
     }
   })()
@@ -421,6 +567,7 @@ export function WidgetFormPreview({
             config={config}
             showPoweredBy={showPoweredBy}
             viewState={viewState === 'launcher' ? 'form' : viewState}
+            viewport={viewport}
             onCloseSuccess={() => setViewState('form')}
           />
         ) : (
@@ -480,6 +627,7 @@ export function WidgetFormPreview({
                 showPoweredBy={showPoweredBy}
                 compact
                 viewState={viewState}
+                viewport={viewport}
                 onCloseSuccess={() => setViewState('form')}
               />
             )}
