@@ -20,12 +20,47 @@ const TICKER_ITEMS = [
 const SCRAMBLE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#/_-'
 const CHARS = ' .·:;-=+*#%@'
 const GUST_TOKENS = ['!', '?', '~', '#', '*', '+', '504', 'ERR', ';', '!']
-const CALM_CALLOUTS = [
-  { txt: '[ +14 dupes merged · $6.8k MRR #1 ]', tone: 'teal' },
-  { txt: '[ Fix spec + 504 trace via /api/mcp ]', tone: 'blue' },
-  { txt: '[ PR #419 shipped · 14 notified ✓ ]', tone: 'green' },
+const CALM_LANES = [
+  {
+    rowRatio: 0.24,
+    tone: 'teal' as const,
+    speed: 30,
+    initialOffset: 0.62,
+    items: [
+      '[ +14 dupes merged · $6.8k MRR #1 ]',
+      '[ +9 checkout reports · $11.2k MRR ]',
+      '[ +6 Safari bugs grouped · Priority #1 ]',
+      '[ +19 SSO requests · $18.4k MRR ]',
+      '[ +8 CSV timeout dupes deflected ]',
+    ],
+  },
+  {
+    rowRatio: 0.5,
+    tone: 'blue' as const,
+    speed: 42,
+    initialOffset: 0.80,
+    items: [
+      '[ Fix spec + 504 trace via /api/mcp ]',
+      '[ Console stack + screenshot attached ]',
+      '[ Claude Code fetched fix packet ]',
+      '[ Cursor agent linked Linear ENG-412 ]',
+      '[ Network 422 trace scrubbed & ready ]',
+    ],
+  },
+  {
+    rowRatio: 0.76,
+    tone: 'green' as const,
+    speed: 22,
+    initialOffset: 0.56,
+    items: [
+      '[ PR #419 shipped · 14 notified ✓ ]',
+      "[ What's New live · 22 voters emailed ✓ ]",
+      '[ GitHub #308 closed · board updated ✓ ]',
+      '[ Changelog drafted · 9 users alerted ✓ ]',
+      '[ Mobile fix live · zero back-and-forth ✓ ]',
+    ],
+  },
 ] as const
-const CALM_ROW_RATIOS = [0.24, 0.5, 0.76] as const
 
 const MONO_FONT = "'Space Mono', 'JetBrains Mono', ui-monospace, Menlo, monospace"
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -187,7 +222,11 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       const cellH = 14
       const cols = Math.max(20, Math.floor((w - 14) / cellW))
       const rows = Math.max(12, Math.floor((h - 52) / cellH))
-      const scanNx = 0.37 + Math.sin(t * 0.45) * 0.025
+      const beamCol = Math.max(4, Math.min(cols - 6, Math.round(cols * 0.37)))
+      const beamLeftCol = beamCol - 2
+      const beamRightCol = beamCol + 1
+      const beamRightPx = 12 + beamRightCol * cellW + Math.ceil(cellW * 0.55)
+      const beamLeftPx = 12 + beamLeftCol * cellW - Math.ceil(cellW * 0.55)
 
       ctx.textBaseline = 'middle'
       ctx.textAlign = 'left'
@@ -199,9 +238,9 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       ctx.fillText(w < 400 ? 'CALM SIGNAL' : 'CALM SIGNAL (AGENT RESOLVED)', w - 8, 16)
       ctx.textAlign = 'center'
 
-      const laneRows = CALM_ROW_RATIOS.map((ratio) => Math.round(ratio * Math.max(1, rows - 1)))
-      let activeIdx = Math.floor(t / 2.2) % CALM_CALLOUTS.length
-      if (heroMouse.active && heroMouse.x > scanNx) {
+      const laneRows = CALM_LANES.map((lane) => Math.round(lane.rowRatio * Math.max(1, rows - 1)))
+      let activeIdx = Math.floor(t / 3.0) % CALM_LANES.length
+      if (heroMouse.active && mx > beamRightPx) {
         let nearest = 0
         let bestDist = Infinity
         laneRows.forEach((rowIdx, idx) => {
@@ -215,6 +254,40 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         activeIdx = nearest
       }
 
+      const callFontPx = w < 460 ? 8.8 : 10.6
+      ctx.font = `700 ${callFontPx}px ${MONO_FONT}`
+      const laneW = Math.max(120, w - beamRightPx - 6)
+      const maxChipW = Math.max(130, laneW - 16)
+
+      type MovingChip = {
+        chipX: number
+        boxW: number
+        txt: string
+        tw: number
+        isAct: boolean
+      }
+      const laneChips: MovingChip[][] = CALM_LANES.map((lane, laneIdx) => {
+        const slotGap = Math.max(laneW + 44, 330)
+        const scrollDist = (t - 2.0) * lane.speed + lane.initialOffset * slotGap
+        const minSlot = Math.floor((scrollDist - (laneW + 40)) / slotGap)
+        const maxSlot = Math.ceil((scrollDist + 320) / slotGap)
+        const isAct = laneIdx === activeIdx
+        const visible: MovingChip[] = []
+
+        for (let slot = minSlot; slot <= maxSlot; slot++) {
+          const itemIdx = ((slot % lane.items.length) + lane.items.length) % lane.items.length
+          const rawTxt = lane.items[itemIdx]
+          const txt = (isAct ? '▸ ' : '') + rawTxt
+          const tw = Math.min(maxChipW, ctx.measureText(txt).width)
+          const boxW = tw + 8
+          const chipX = beamRightPx + (scrollDist - slot * slotGap) - boxW
+          if (chipX + boxW >= beamRightPx - 20 && chipX <= w + 20) {
+            visible.push({ chipX, boxW, txt, tw, isAct })
+          }
+        }
+        return visible
+      })
+
       for (let r = 0; r < rows; r++) {
         const ny = r / Math.max(1, rows - 1)
         const py = 34 + r * cellH
@@ -222,30 +295,29 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         for (let c = 0; c < cols; c++) {
           const nx = c / Math.max(1, cols - 1)
           const px = 12 + c * cellW
-          const distBeam = Math.abs(nx - scanNx)
 
-          if (distBeam < 0.016) {
+          if (c === beamCol - 1 || c === beamCol) {
             ctx.font = `700 13px ${MONO_FONT}`
             ctx.fillStyle = pal.pink
             ctx.fillText('▓', px, py)
             continue
           }
-          if (distBeam < 0.032) {
+          if (c === beamLeftCol || c === beamRightCol) {
             ctx.font = `700 12px ${MONO_FONT}`
             ctx.fillStyle = pal.blue
             ctx.fillText('░', px, py)
             continue
           }
 
-          if (nx > scanNx + 0.032) {
+          if (c > beamRightCol) {
             if (laneIdx === -1) continue
-            const normX = (nx - scanNx) / Math.max(0.1, 1 - scanNx)
-            const wavePos = (t * 0.28 + laneIdx * 0.33) % 1
-            const isPulse = Math.abs(normX - wavePos) < 0.055
+            const inWake = laneChips[laneIdx].some(
+              (chip) => px >= chip.chipX - 24 && px <= chip.chipX + chip.boxW + 34,
+            )
             ctx.font = `700 11.5px ${MONO_FONT}`
-            ctx.fillStyle = pal[CALM_CALLOUTS[laneIdx].tone]
-            ctx.globalAlpha = isPulse ? 0.85 : laneIdx === activeIdx ? 0.55 : 0.3
-            ctx.fillText(isPulse ? '═' : '─', px, py)
+            ctx.fillStyle = pal[CALM_LANES[laneIdx].tone]
+            ctx.globalAlpha = inWake ? 0.85 : laneIdx === activeIdx ? 0.45 : 0.28
+            ctx.fillText(inWake ? '═' : '─', px, py)
             ctx.globalAlpha = 1
             continue
           }
@@ -280,7 +352,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       ctx.font = `700 10.5px ${MONO_FONT}`
       for (const g of HERO_GUSTS) {
         const u = (g.phase + t * g.speed) % 1
-        const gx = 6 + u * (w * (scanNx - 0.03))
+        const gx = 6 + u * Math.max(40, beamLeftPx - 14)
         const gy = g.ny * (h - 68) + 34 + Math.sin(t * 4 + g.phase * 22) * 5
         const edgeOut = u > 0.84 ? (1 - u) / 0.16 : 1
         ctx.globalAlpha = Math.max(0, Math.min(1, edgeOut * 0.92))
@@ -289,26 +361,34 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       }
       ctx.globalAlpha = 1
 
-      const calloutStartX = Math.max(Math.round(w * scanNx) + 14, Math.round(w * 0.415))
-      const callFontPx = w < 460 ? 9 : 10.6
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(beamRightPx, 24, Math.max(0, w - beamRightPx - 4), h - 46)
+      ctx.clip()
+      ctx.textAlign = 'left'
       ctx.font = `700 ${callFontPx}px ${MONO_FONT}`
-      CALM_CALLOUTS.forEach((co, idx) => {
-        const cy = 34 + laneRows[idx] * cellH
-        const isAct = idx === activeIdx
-        const txt = (isAct ? '▸ ' : '') + co.txt
-        const col = pal[co.tone]
-        const maxW = Math.max(80, w - calloutStartX - 8)
-        const tw = Math.min(maxW, ctx.measureText(txt).width)
-        ctx.fillStyle = pal.bg
-        ctx.fillRect(calloutStartX - 4, cy - 11, tw + 8, 22)
-        if (isAct) {
-          ctx.strokeStyle = col
-          ctx.lineWidth = 1.2
-          ctx.strokeRect(calloutStartX - 4, cy - 11, tw + 8, 22)
+      CALM_LANES.forEach((lane, laneIdx) => {
+        const cy = 34 + laneRows[laneIdx] * cellH
+        const col = pal[lane.tone]
+        for (const chip of laneChips[laneIdx]) {
+          const fadeIn = Math.max(0, Math.min(1, (chip.chipX + chip.boxW - beamRightPx) / 24))
+          const fadeOut = Math.max(0, Math.min(1, (w - 28 - chip.chipX) / 32))
+          const alpha = Math.min(fadeIn, fadeOut)
+          if (alpha <= 0.01) continue
+          ctx.globalAlpha = alpha
+          ctx.fillStyle = pal.bg
+          ctx.fillRect(chip.chipX - 2, cy - 11, chip.boxW + 4, 22)
+          if (chip.isAct) {
+            ctx.strokeStyle = col
+            ctx.lineWidth = 1.2
+            ctx.strokeRect(chip.chipX - 2, cy - 11, chip.boxW + 4, 22)
+          }
+          ctx.fillStyle = col
+          ctx.fillText(chip.txt, chip.chipX + 2, cy, maxChipW)
         }
-        ctx.fillStyle = col
-        ctx.fillText(txt, calloutStartX, cy, maxW)
       })
+      ctx.restore()
+      ctx.globalAlpha = 1
 
       ctx.fillStyle = pal.dim
       ctx.font = `700 ${w < 440 ? 9 : 10}px ${MONO_FONT}`
