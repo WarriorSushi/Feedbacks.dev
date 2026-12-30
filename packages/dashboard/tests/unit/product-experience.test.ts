@@ -516,7 +516,7 @@ test('widget attribution is conspicuous, linked, and controlled by server entitl
   assert.match(widget, /https:\/\/www\.feedbacks\.dev\/\?utm_source=widget&utm_medium=powered_by/)
   assert.match(widget, /rel="noopener noreferrer"/)
   assert.match(styles, /\.fb-powered span \{[\s\S]*font-weight: 600/)
-  assert.match(styles, /\.fb-powered a \{[\s\S]*color: var\(--fb-primary/)
+  assert.match(styles, /\.fb-powered a \{[\s\S]*color: var\(--fb-(?:accent-text, var\(--fb-)?primary/)
   assert.match(styles, /font-weight: 800/)
   assert.match(bootstrap, /showPoweredBy: !billing\.entitlements\.customBranding/)
 })
