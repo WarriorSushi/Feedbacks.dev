@@ -23,23 +23,48 @@ import {
 
 // ---- Helpers ----
 
-function parseHexRGB(hex: string): [number, number, number] | null {
+type RGB = [number, number, number];
+
+function parseHexRGB(hex: string): RGB | null {
   const m = /^#([0-9a-f]{3,6})$/i.exec(hex.trim());
   if (!m) return null;
   const h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1];
-  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
+}
+
+function rgbToHex(rgb: RGB): string {
+  return `#${rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`;
 }
 
 function darkenHex(hex: string, amount = 20): string {
   const rgb = parseHexRGB(hex);
-  return rgb ? `#${rgb.map((v) => Math.max(0, Math.min(255, v - amount)).toString(16).padStart(2, '0')).join('')}` : hex;
+  return rgb ? rgbToHex(rgb.map((v) => v - amount) as RGB) : hex;
+}
+
+function relLum(rgb: RGB): number {
+  const [r, g, b] = rgb.map((c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 function isLightColor(hex: string): boolean {
   const rgb = parseHexRGB(hex);
-  if (!rgb) return false;
-  const [r, g, b] = rgb.map((c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2;
+  return rgb ? relLum(rgb) > 0.2 : false;
+}
+
+function mixRgb(a: RGB, b: RGB, t: number): RGB {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+function accentFor(fg: RGB, bg: RGB): string {
+  const bgL = relLum(bg);
+  const ratio = (c: RGB) => { const l = relLum(c); return (Math.max(l, bgL) + 0.05) / (Math.min(l, bgL) + 0.05); };
+  if (ratio(fg) >= 4.5) return rgbToHex(fg);
+  const target: RGB = bgL > 0.2 ? [17, 24, 39] : [255, 255, 255];
+  for (let i = 1; i <= 8; i++) {
+    const c = mixRgb(fg, target, i / 8);
+    if (ratio(c) >= 4.5) return rgbToHex(c);
+  }
+  return rgbToHex(target);
 }
 
 const HTML_ESCAPE_MAP: Record<string, string> = {
@@ -269,16 +294,12 @@ class FeedbacksWidget {
     }
   }
 
-  private _fb_tc = (event: Event): void => {
-    if (!this.feedbackEnabled) return;
-    event.preventDefault();
-    this.open();
-  };
-
   private handleDelegatedTriggerClick = (event: Event): void => {
     if (!this.triggerSelector || !(event.target instanceof Element)) return;
-    if (!event.target.closest(this.triggerSelector)) return;
-    this._fb_tc(event);
+    const trigger = event.target.closest(this.triggerSelector) as HTMLElement | null;
+    if (!trigger || !this.feedbackEnabled) return;
+    event.preventDefault();
+    this.open(trigger);
   };
 
   private setupFeedbackPresentation(): void {
@@ -385,9 +406,10 @@ class FeedbacksWidget {
     } catch { /* ignore */ }
 
     const color = this.cfg.primaryColor || '#6366f1';
+    const lightPrimary = isLightColor(color);
     this._fb_tv['--fb-primary'] = color;
     this._fb_tv['--fb-primary-hover'] = darkenHex(color);
-    this._fb_tv['--fb-primary-fg'] = isLightColor(color) ? '#111827' : '#ffffff';
+    this._fb_tv['--fb-primary-fg'] = lightPrimary ? '#111827' : '#ffffff';
     const rgb = parseHexRGB(color);
     if (rgb) this._fb_tv['--fb-primary-rgb'] = rgb.join(', ');
 
@@ -400,9 +422,18 @@ class FeedbacksWidget {
       this._fb_tv['--fb-radius-sm'] = '4px';
     }
     const bg = this.cfg.backgroundColor || (p === 'dark' ? '#1e1e1e' : undefined);
+    const surfaceRgb = (bg && parseHexRGB(bg)) || [255, 255, 255];
+    const darkSurface = relLum(surfaceRgb) <= 0.2;
+    if (rgb) {
+      this._fb_tv['--fb-accent-text'] = accentFor(rgb, surfaceRgb);
+      this._fb_tv['--fb-soft-bg'] = rgbToHex(mixRgb(rgb, surfaceRgb, 0.86));
+    }
+    if (!lightPrimary && darkSurface) {
+      this._fb_tv['--fb-primary-border'] = 'rgba(255,255,255,0.28)';
+    }
     if (bg) {
       this._fb_tv['--fb-bg'] = bg;
-      if (!isLightColor(bg)) {
+      if (darkSurface) {
         this._fb_tv['--fb-text'] = '#f8f8f2';
         this._fb_tv['--fb-text-muted'] = 'rgba(248,248,242,0.72)';
         this._fb_tv['--fb-border'] = 'rgba(255,255,255,0.18)';
@@ -423,7 +454,8 @@ class FeedbacksWidget {
   private _fb_at(el: HTMLElement): void {
     const resetKeys = [
       '--fb-bg', '--fb-bg-secondary', '--fb-text', '--fb-text-muted', '--fb-border',
-      '--fb-radius', '--fb-radius-sm', '--fb-modal-width',
+      '--fb-radius', '--fb-radius-sm', '--fb-modal-width', '--fb-accent-text',
+      '--fb-soft-bg', '--fb-primary-border',
       '--fb-error-bg', '--fb-error-border', '--fb-error-text',
     ];
     for (const k of resetKeys) el.style.removeProperty(k);
@@ -442,12 +474,10 @@ class FeedbacksWidget {
     const label = this.cfg.buttonText ?? 'Feedback';
     this._fb_ln.innerHTML = bs === 'icon' ? CHAT_SVG : `${CHAT_SVG}<span>${escapeHtml(label)}</span>`;
     this._fb_ln.setAttribute('aria-label', label);
+    this._fb_ln.setAttribute('aria-haspopup', 'dialog');
     if (bs === 'icon') this._fb_ln.title = label;
     this._fb_ln.dataset.feedbacksCaptureExclude = 'true';
-    if (this.cfg.primaryColor && bs !== 'outline' && bs !== 'soft') {
-      this._fb_ln.style.color = isLightColor(this.cfg.primaryColor) ? '#111827' : '#ffffff';
-    }
-    this._fb_ln.addEventListener('click', () => this.open());
+    this._fb_ln.addEventListener('click', () => this.open(this._fb_ln));
     this._fb_at(this._fb_ln);
     document.body.appendChild(this._fb_ln);
   }
@@ -486,13 +516,13 @@ class FeedbacksWidget {
 
   // ---- Modal ----
 
-  open(): void {
+  open(opener?: HTMLElement | null): void {
     if (!this.feedbackEnabled) return;
     if (this._fb_upd?.isOpen()) this._fb_upd.closeUpdates();
     if (this._fb_io) return;
     acquireOverlay(this, 'feedback', () => this.close());
     this._fb_io = true;
-    this._fb_lf = document.activeElement as HTMLElement;
+    this._fb_lf = opener && opener.isConnected ? opener : (document.activeElement as HTMLElement | null);
 
     this._fb_ov = document.createElement('div');
     this._fb_ov.className = 'fb-overlay';
@@ -556,7 +586,7 @@ class FeedbacksWidget {
     setTimeout(() => overlay.remove(), 300);
     this._fb_ov = null;
     document.body.style.overflow = '';
-    if (this._fb_lf?.focus) this._fb_lf.focus();
+    if (this._fb_lf?.isConnected && this._fb_lf.focus) this._fb_lf.focus();
     else this._fb_ln?.focus();
   }
 

@@ -112,10 +112,28 @@ export class ProductUpdatesController {
     const m = document.createElement('section')
     m.className = 'fb-update-modal'
     const ac = this._fb_res?.settings.accentColor
-    if (ac && /^#[0-9a-f]{3,8}$/i.test(ac)) m.style.setProperty('--fb-primary', ac)
     const th = this._fb_res?.settings.theme || 'auto'
-    if (th === 'dark' || (th === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)) {
-      m.classList.add('fb-update-theme-dark')
+    const isDark = th === 'dark' || (th === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+    if (isDark) m.classList.add('fb-update-theme-dark')
+    if (ac && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(ac)) {
+      const h = ac.length === 4 ? ac.slice(1).replace(/./g, '$&$&') : ac.slice(1)
+      const rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))
+      const lum = (v: number[]) => {
+        const [r, g, b] = v.map((c) => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 })
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      const bg = isDark ? [15, 23, 42] : [255, 255, 255]
+      const bgL = lum(bg)
+      let acc = rgb
+      const tgt = bgL > 0.2 ? [17, 24, 39] : [255, 255, 255]
+      for (let i = 0; i <= 8; i++) {
+        const l = lum(acc)
+        if ((Math.max(l, bgL) + 0.05) / (Math.min(l, bgL) + 0.05) >= 4.5) break
+        acc = rgb.map((c, j) => Math.round(c + (tgt[j] - c) * ((i + 1) / 8)))
+      }
+      m.style.setProperty('--fb-primary', ac)
+      m.style.setProperty('--fb-primary-fg', lum(rgb) > 0.2 ? '#111827' : '#ffffff')
+      m.style.setProperty('--fb-accent-text', `#${acc.map((c) => c.toString(16).padStart(2, '0')).join('')}`)
     }
     m.tabIndex = -1
     m.setAttribute('role', 'dialog')
