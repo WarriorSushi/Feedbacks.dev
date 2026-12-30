@@ -36,38 +36,16 @@ import { PageHeader } from '@/components/ui/workspace-shell'
 import { toast } from '@/hooks/use-toast'
 import { formatRelativeTime } from '@/lib/utils'
 import { publishConsoleActiveApiKey } from '@/lib/console-context-bridge'
+import { SendTestFeedbackButton } from '@/components/send-test-feedback-button'
+import {
+  EMPTY_PLAYGROUND_CONTEXT,
+  buildPlaygroundDefaultArgs,
+  classifyMcpOutput,
+  getPlaygroundTargetKind,
+  patchPlaygroundTargetId,
+  type PlaygroundContext,
+} from '@/lib/mcp-playground'
 import type { McpToolLogEntry, Project, ProjectApiKeySummary } from '@/lib/types'
-
-const DEFAULT_TOOL_ARGS: Record<string, string> = {
-  get_project_overview: '{}',
-  get_project_config: '{}',
-  check_known_issues: JSON.stringify({ query: 'export crash', limit: 5 }, null, 2),
-  search_public_roadmap: JSON.stringify({ query: 'export', limit: 10 }, null, 2),
-  get_public_roadmap: JSON.stringify({ limit: 15 }, null, 2),
-  submit_or_upvote_feedback: JSON.stringify({ message: 'CSV export times out on large datasets', type: 'bug', priority: 'high', upvote_if_duplicate: true }, null, 2),
-  get_feedback_status: JSON.stringify({ email: 'user@example.com' }, null, 2),
-  list_feedback: JSON.stringify({ limit: 10 }, null, 2),
-  get_feedback_detail: JSON.stringify({ feedback_id: '00000000-0000-4000-8000-000000000000' }, null, 2),
-  search_feedback: JSON.stringify({ query: 'export', limit: 10 }, null, 2),
-  triage_feedback: JSON.stringify({ feedback_id: '00000000-0000-4000-8000-000000000000', status: 'planned', priority: 'high' }, null, 2),
-  archive_feedback: JSON.stringify({ feedback_id: '00000000-0000-4000-8000-000000000000', mark_read: true }, null, 2),
-  publish_to_board: JSON.stringify({ feedback_id: '00000000-0000-4000-8000-000000000000', is_public: true }, null, 2),
-  list_top_signals: JSON.stringify({ limit: 10 }, null, 2),
-  merge_into_signal: JSON.stringify({ feedback_ids: ['00000000-0000-4000-8000-000000000000'], title: 'Export timeout cluster' }, null, 2),
-  update_signal: JSON.stringify({ signal_id: '00000000-0000-4000-8000-000000000000', status: 'in_progress' }, null, 2),
-  get_weekly_digest: JSON.stringify({ days: 7 }, null, 2),
-  list_actionable_bugs: JSON.stringify({ limit: 10 }, null, 2),
-  get_agent_fix_packet: '{}',
-  get_recent_releases: JSON.stringify({ limit: 5 }, null, 2),
-  list_release_notes: JSON.stringify({ limit: 10 }, null, 2),
-  draft_release_note: JSON.stringify({ title: 'Faster CSV exports', body: 'Fixed timeout on exports above 10,000 rows.' }, null, 2),
-  publish_release_note: JSON.stringify({ update_id: '00000000-0000-4000-8000-000000000000' }, null, 2),
-  get_analytics_summary: JSON.stringify({ days: 30 }, null, 2),
-  get_project_setup_packet: '{}',
-  mark_shipped_and_notify: JSON.stringify({ feedback_id: '00000000-0000-4000-8000-000000000000', release_summary: 'Fixed in v2.4.1', draft_release_note: true }, null, 2),
-  list_form_templates: '{}',
-  configure_feedback_form: JSON.stringify({ template_id: 'bug-flight-recorder', style_preset: 'sharp', button_style: 'sharp', header_art: 'bug-radar' }, null, 2),
-}
 
 export function ApiDocs({
   project,
@@ -85,6 +63,7 @@ export function ApiDocs({
   const [origin, setOrigin] = React.useState('https://app.feedbacks.dev')
   const [keys, setKeys] = React.useState<ProjectApiKeySummary[]>([])
   const [logs, setLogs] = React.useState<McpToolLogEntry[]>([])
+  const [playgroundContext, setPlaygroundContext] = React.useState<PlaygroundContext>(EMPTY_PLAYGROUND_CONTEXT)
   const [loadingKeys, setLoadingKeys] = React.useState(true)
 
   // New scoped key form
@@ -108,7 +87,8 @@ export function ApiDocs({
   const [showPlayground, setShowPlayground] = React.useState(false)
   const [selectedTool, setSelectedTool] = React.useState<string>(MCP_TOOLS[0].name)
   const [playgroundKeyId, setPlaygroundKeyId] = React.useState<string>('playground-full')
-  const [toolArgs, setToolArgs] = React.useState<string>(DEFAULT_TOOL_ARGS[MCP_TOOLS[0].name] || '{}')
+  const [toolArgs, setToolArgs] = React.useState<string>(() => buildPlaygroundDefaultArgs(MCP_TOOLS[0].name))
+  const [selectedTargetId, setSelectedTargetId] = React.useState<string>('')
   const [runningTool, setRunningTool] = React.useState(false)
   const [toolOutput, setToolOutput] = React.useState<{
     durationMs: number
@@ -139,10 +119,28 @@ export function ApiDocs({
       const data = await res.json()
       setKeys(Array.isArray(data.keys) ? data.keys : [])
       setLogs(Array.isArray(data.mcp_logs) ? data.mcp_logs : [])
+      if (data.playground_context && typeof data.playground_context === 'object') {
+        const nextCtx: PlaygroundContext = {
+          feedback: Array.isArray(data.playground_context.feedback) ? data.playground_context.feedback : [],
+          signals: Array.isArray(data.playground_context.signals) ? data.playground_context.signals : [],
+          updates: Array.isArray(data.playground_context.updates) ? data.playground_context.updates : [],
+        }
+        setPlaygroundContext(nextCtx)
+        return nextCtx
+      }
+      return undefined
     } finally {
       setLoadingKeys(false)
     }
   }, [project.id])
+
+  const openPresetKeyDrawer = React.useCallback((presetId: ApiKeyPresetId, suggestedName: string) => {
+    setSelectedPreset(presetId)
+    const found = API_KEY_PRESETS.find((p) => p.id === presetId)
+    if (found) setSelectedScopes([...found.scopes])
+    setNewKeyName(suggestedName)
+    setShowCreateForm(true)
+  }, [])
 
   React.useEffect(() => {
     void fetchKeysAndLogs()
@@ -349,6 +347,22 @@ claude mcp add --transport http feedbacks ${remoteMcpUrl} \\
 [mcp_servers.feedbacks]
 url = "${remoteMcpUrl}"
 http_headers = { Authorization = "Bearer ${activeKeyToken}" }`,
+    },
+    {
+      label: 'Support Bot',
+      language: 'text',
+      code: `Remote MCP Server URL:
+${remoteMcpUrl}
+
+Authentication Header:
+Authorization: Bearer ${activeKeyToken}
+
+Recommended Preset: Support Chatbot
+Authorized tools:
+- check_known_issues (search open bugs & workarounds before escalating)
+- submit_or_upvote_feedback (dedupe & log customer requests with MRR)
+- get_feedback_status (check live triage status & public replies)
+- get_recent_releases (tell customers what already shipped)`,
     },
     {
       label: 'ChatGPT / Claude.ai',
@@ -697,6 +711,24 @@ curl -X DELETE "${origin}/api/v1/feedback/FEEDBACK_UUID" \\
                 <Plus className="h-4 w-4" />
                 Create your first scoped key
               </Button>
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => openPresetKeyDrawer('coding_agent', 'Claude Code / Cursor')}
+                >
+                  Create Coding Agent key
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => openPresetKeyDrawer('chatbot', 'Support Chatbot')}
+                >
+                  Create Support Bot key
+                </Button>
+              </div>
             </div>
           ) : (
             <div className="divide-y border-t">
@@ -819,10 +851,34 @@ curl -X DELETE "${origin}/api/v1/feedback/FEEDBACK_UUID" \\
           </CardTitle>
           <CardDescription>
             Paste into Claude Code, Cursor, VS Code, Windsurf, Antigravity, Codex CLI, or ChatGPT.
-            {!hasLiveKeyVisible ? ' Replace fb_live_YOUR_SCOPED_KEY with a key created above.' : ''}
+            {!hasLiveKeyVisible ? ' Create a scoped key first so your snippets auto-fill with a live token.' : ''}
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          {activeKeys.length === 0 && !hasLiveKeyVisible ? (
+            <div className="flex flex-col gap-3 border border-lapis/35 bg-lapis-soft/30 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs leading-5 text-foreground">
+                <strong className="font-semibold">Quick start:</strong> Generate a scoped key in one click to pre-fill every client snippet below.
+              </p>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => openPresetKeyDrawer('coding_agent', 'Claude Code / Cursor')}
+                >
+                  Create Coding Agent key
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => openPresetKeyDrawer('chatbot', 'Support Chatbot')}
+                >
+                  Create Support Bot key
+                </Button>
+              </div>
+            </div>
+          ) : null}
           <CodeSnippet tabs={clientSnippets} maxHeightClassName="max-h-80" />
         </CardContent>
       </Card>
@@ -884,7 +940,9 @@ curl -X DELETE "${origin}/api/v1/feedback/FEEDBACK_UUID" \\
               onChange={(e) => {
                 const name = e.target.value
                 setSelectedTool(name)
-                setToolArgs(DEFAULT_TOOL_ARGS[name] || '{}')
+                setToolArgs(buildPlaygroundDefaultArgs(name, playgroundContext))
+                setSelectedTargetId('')
+                setToolOutput(null)
               }}
               className="h-9 w-full border border-border bg-background px-2.5 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
             >
@@ -920,6 +978,77 @@ curl -X DELETE "${origin}/api/v1/feedback/FEEDBACK_UUID" \\
             </select>
           </div>
 
+          {(() => {
+            const targetKind = getPlaygroundTargetKind(selectedTool)
+            if (!targetKind) return null
+            const records =
+              targetKind === 'signal_id'
+                ? playgroundContext.signals
+                : targetKind === 'update_id'
+                  ? playgroundContext.updates
+                  : playgroundContext.feedback
+            const label =
+              targetKind === 'signal_id'
+                ? 'signal'
+                : targetKind === 'update_id'
+                  ? 'release note'
+                  : 'feedback item'
+            if (records.length === 0) {
+              return targetKind === 'update_id' ? (
+                <p className="border border-dashed border-border bg-surface-raised/50 px-3 py-2 text-xs text-muted-foreground">
+                  No saved release notes yet. Running this tool will create and publish a new note from the JSON title and body below.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-2 border border-dashed border-border bg-surface-raised/50 p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-muted-foreground">
+                    No {label} found in this project yet. Send a quick live test bug to auto-populate real IDs.
+                  </p>
+                  <SendTestFeedbackButton
+                    projectId={project.id}
+                    variant="compact"
+                    className="sm:w-auto"
+                    onCreated={(created) => {
+                      void fetchKeysAndLogs().then((nextCtx) => {
+                        if (targetKind === 'feedback_id' || targetKind === 'feedback_ids') {
+                          setSelectedTargetId(created.id)
+                          setToolArgs((prev) => patchPlaygroundTargetId(prev, targetKind, created.id))
+                        } else if (nextCtx) {
+                          setToolArgs(buildPlaygroundDefaultArgs(selectedTool, nextCtx))
+                        }
+                      })
+                    }}
+                  />
+                </div>
+              )
+            }
+            return (
+              <div className="space-y-1.5">
+                <Label htmlFor="mcp-playground-record" className="text-xs text-muted-foreground">
+                  Use real project record ({label})
+                </Label>
+                <select
+                  id="mcp-playground-record"
+                  value={selectedTargetId}
+                  onChange={(e) => {
+                    const nextId = e.target.value
+                    setSelectedTargetId(nextId)
+                    if (nextId) {
+                      setToolArgs((prev) => patchPlaygroundTargetId(prev, targetKind, nextId))
+                    }
+                  }}
+                  className="h-9 w-full border border-border bg-background px-2.5 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
+                >
+                  <option value="">Select a {label} to fill ID…</option>
+                  {records.map((rec) => (
+                    <option key={rec.id} value={rec.id}>
+                      {rec.status ? `[${rec.status}] ` : ''}{rec.label} ({rec.id.slice(0, 8)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )
+          })()}
+
           <div className="space-y-1.5">
             <Label htmlFor="mcp-playground-args" className="font-mono text-xs">
               JSON arguments
@@ -934,19 +1063,28 @@ curl -X DELETE "${origin}/api/v1/feedback/FEEDBACK_UUID" \\
             />
           </div>
 
-          {toolOutput && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className={toolOutput.isError ? 'font-medium text-destructive' : 'font-medium text-live'}>
-                  {toolOutput.isError ? 'Tool returned error' : '200 OK'} · {toolOutput.durationMs}ms
-                </span>
-                <CopyButton value={toolOutput.payload} variant="ghost" size="sm" />
+          {toolOutput && (() => {
+            const outputKind = classifyMcpOutput(toolOutput.isError, toolOutput.payload)
+            return (
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      variant={outputKind === 'ok' ? 'secondary' : 'destructive'}
+                      className="font-mono text-[10px]"
+                    >
+                      {outputKind === 'ok' ? '200 OK' : outputKind === 'scope_denied' ? 'SCOPE DENIED' : 'TOOL ERROR'}
+                    </Badge>
+                    <span className="font-mono text-[11px] text-muted-foreground">{toolOutput.durationMs}ms</span>
+                  </div>
+                  <CopyButton value={toolOutput.payload} variant="ghost" size="sm" />
+                </div>
+                <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words border border-border bg-surface-raised p-3 font-mono text-xs leading-5">
+                  {toolOutput.payload}
+                </pre>
               </div>
-              <pre className="max-h-96 overflow-auto border border-border bg-surface-raised p-3 font-mono text-xs leading-5">
-                {toolOutput.payload}
-              </pre>
-            </div>
-          )}
+            )
+          })()}
         </div>
       </RightDrawer>
 

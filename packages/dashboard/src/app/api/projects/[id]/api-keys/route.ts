@@ -52,18 +52,66 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
       keys = extended.data || []
     }
 
-    // Recent MCP tool call logs (best-effort if table exists)
-    const { data: logs } = await admin
-      .from('mcp_tool_logs')
-      .select('id, project_id, api_key_id, key_name, tool_name, status, duration_ms, summary, created_at')
-      .eq('project_id', project.id)
-      .order('created_at', { ascending: false })
-      .limit(30)
+    // Recent MCP tool call logs + lightweight playground context (best-effort)
+    const [
+      { data: logs },
+      { data: recentFeedback },
+      { data: recentSignals },
+      { data: recentUpdates },
+    ] = await Promise.all([
+      admin
+        .from('mcp_tool_logs')
+        .select('id, project_id, api_key_id, key_name, tool_name, status, duration_ms, summary, created_at')
+        .eq('project_id', project.id)
+        .order('created_at', { ascending: false })
+        .limit(30),
+      admin
+        .from('feedback')
+        .select('id, message, type, status, email')
+        .eq('project_id', project.id)
+        .eq('is_archived', false)
+        .order('created_at', { ascending: false })
+        .limit(8),
+      admin
+        .from('feedback_signals')
+        .select('id, title, status, category')
+        .eq('project_id', project.id)
+        .order('updated_at', { ascending: false })
+        .limit(8),
+      admin
+        .from('product_updates')
+        .select('id, title, status')
+        .eq('project_id', project.id)
+        .order('updated_at', { ascending: false })
+        .limit(8),
+    ])
+
+    const playgroundContext = {
+      feedback: (recentFeedback || []).map((row) => ({
+        id: row.id,
+        label: String(row.message || '').replace(/\s+/g, ' ').trim().slice(0, 72) || 'Untitled feedback',
+        type: row.type,
+        status: row.status,
+        email: row.email || null,
+      })),
+      signals: (recentSignals || []).map((row) => ({
+        id: row.id,
+        label: String(row.title || '').slice(0, 72) || 'Untitled signal',
+        status: row.status,
+        category: row.category,
+      })),
+      updates: (recentUpdates || []).map((row) => ({
+        id: row.id,
+        label: String(row.title || '').slice(0, 72) || 'Untitled release note',
+        status: row.status,
+      })),
+    }
 
     return NextResponse.json({
       project_id: project.id,
       keys,
       mcp_logs: logs || [],
+      playground_context: playgroundContext,
     })
   } catch {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
