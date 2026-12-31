@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict'
+import { readFileSync, existsSync } from 'node:fs'
+import test from 'node:test'
+import {
+  DEFAULT_FORM_TEMPLATE,
+  FORM_TEMPLATES,
+  WIDGET_BUTTON_ICON_OPTIONS,
+  WIDGET_HEADER_ART_OPTIONS,
+} from '../../../shared/src/form-templates.ts'
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
+
+test('mobile /auth renders AuthShowcaseArt banner above the sign-in form', () => {
+  const auth = read('../../src/app/auth/page.tsx')
+  assert.match(auth, /lg:hidden[\s\S]*?<AuthShowcaseArt/)
+  assert.match(auth, /h-\[128px\]/)
+})
+
+test('ASCII art system and dashboard error boundary are wired without replacing mounted routes', () => {
+  const ascii = read('../../src/components/ui/ascii-art.tsx')
+  const dashboard = read('../../src/app/(dashboard)/dashboard/page.tsx')
+  const errorFile = new URL('../../src/app/(dashboard)/error.tsx', import.meta.url)
+
+  assert.match(ascii, /export function AsciiDashboardHero/)
+  assert.match(ascii, /export function AsciiLoader/)
+  assert.match(ascii, /export function AsciiEmptyArt/)
+  assert.match(dashboard, /<AsciiDashboardHero/)
+  assert.equal(existsSync(errorFile), true)
+})
+
+test('simple 3rd-grade sidebar nav, icon-only ThemeToggle in footer, and system default theme', () => {
+  const sidebar = read('../../src/components/sidebar.tsx')
+  const layout = read('../../src/app/layout.tsx')
+
+  assert.match(layout, /defaultTheme="system"/)
+  for (const label of ['Feedback', 'Your App', 'Connect', 'Top Issues', 'Feedback Form', 'Updates', 'Install', 'API & AI', 'Webhooks']) {
+    assert.match(sidebar, new RegExp(`label: '${label}'`))
+  }
+  assert.match(sidebar, /data-tour="theme-switcher"/)
+  assert.match(sidebar, /<ThemeToggle collapsed=\{collapsed\}/)
+})
+
+test('right sidebar supports universal contextual guide panels with Back to Copilot', () => {
+  const bridge = read('../../src/lib/console-context-bridge.ts')
+  const rail = read('../../src/components/console-context-rail.tsx')
+
+  for (const panelId of ['captcha-guide', 'platform-guide', 'plan-limits', 'mcp-cheatsheet']) {
+    assert.match(bridge, new RegExp(panelId))
+    assert.match(rail, new RegExp(panelId))
+  }
+  assert.match(rail, /Back to Copilot/)
+})
+
+test('/projects/new has 2-col live preview, platform guide link, default template, validation, and Plan Limit modal', () => {
+  const page = read('../../src/app/(dashboard)/projects/new/page.tsx')
+
+  assert.match(page, /WidgetFormPreview/)
+  assert.match(page, /How are these different\?/)
+  assert.match(page, /openContextSidebarPanel\('platform-guide'\)/)
+  assert.match(page, /DEFAULT_FORM_TEMPLATE/)
+  assert.match(page, /role="dialog"/)
+  assert.match(page, /Reset to default/)
+})
+
+test('widget two-tone branding, custom launcher icons, 13 header arts, and template invariants hold', () => {
+  const widget = read('../../../widget/src/widget.ts')
+  const styles = read('../../../widget/src/styles.css')
+  const preview = read('../../src/app/(dashboard)/projects/[id]/widget-form-preview.tsx')
+
+  assert.equal(FORM_TEMPLATES.length, 12)
+  assert.equal(DEFAULT_FORM_TEMPLATE.id, 'default')
+  assert.equal(WIDGET_BUTTON_ICON_OPTIONS.length, 8)
+  assert.equal(WIDGET_HEADER_ART_OPTIONS.length, 13)
+
+  assert.match(widget, /fb-b-p/)
+  assert.match(widget, /fb-b-d/)
+  assert.match(widget, /--fb-pink/)
+  assert.match(widget, /--fb-dev/)
+  assert.match(styles, /\.fb-b-p\{color:var\(--fb-pink,#d94d73\)\}/)
+  assert.match(styles, /\.fb-b-d\{color:var\(--fb-dev,#111827\)\}/)
+
+  assert.match(preview, /#D94D73/)
+  assert.match(preview, /#F386A1/)
+  assert.match(preview, /function LauncherIcon/)
+})
+
+test('Form Studio exposes clickable color picker, visual dropdowns, Use default, and encrypted CAPTCHA panel', () => {
+  const studio = read('../../src/app/(dashboard)/projects/[id]/customize-tab.tsx')
+  const route = read('../../src/app/api/projects/[id]/captcha-secret/route.ts')
+  const feedback = read('../../src/app/api/feedback/route.ts')
+
+  assert.match(studio, /Pipette/)
+  assert.match(studio, /Pick/)
+  assert.match(studio, /function VisualDropdown/)
+  assert.match(studio, /id="launcher-style-picker"/)
+  assert.match(studio, /id="launcher-icon-picker"/)
+  assert.match(studio, /id="header-art-picker"/)
+  assert.match(studio, /Use default/)
+  assert.match(studio, /How to get a site key\?/)
+  assert.match(studio, /openContextSidebarPanel\('captcha-guide'\)/)
+  assert.match(studio, /\/api\/projects\/\$\{project\.id\}\/captcha-secret/)
+  assert.match(studio, /Managed hCaptcha active/)
+
+  assert.match(route, /saveProjectCaptchaSecret/)
+  assert.match(route, /deleteProjectCaptchaSecret/)
+  assert.match(route, /getProjectCaptchaSecretStatus/)
+  assert.match(feedback, /getProjectCaptchaSecret/)
+})
+
+test('Stripe-inspired /docs includes Cmd+K search, Quickstart Path Grid, DocsToc, DocsHelpful, and lapis active nav', () => {
+  const client = read('../../src/app/docs/docs-client.tsx')
+  const page = read('../../src/app/docs/[[...slug]]/page.tsx')
+
+  assert.match(client, /event\.key\.toLowerCase\(\) === 'k'/)
+  assert.match(client, /export function DocsToc/)
+  assert.match(client, /export function DocsHelpful/)
+  assert.match(client, /IntersectionObserver/)
+
+  assert.match(page, /border-lapis bg-lapis-soft\/70/)
+  assert.match(page, /5-Minute Website Install/)
+  assert.match(page, /Mobile SDKs/)
+  assert.match(page, /Remote MCP & AI Agents/)
+  assert.match(page, /REST API & Webhooks/)
+  assert.match(page, /<DocsToc/)
+  assert.match(page, /<DocsHelpful/)
+  assert.match(page, /min read/)
+})

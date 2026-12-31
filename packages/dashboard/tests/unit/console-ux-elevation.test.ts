@@ -4,13 +4,13 @@ import test from 'node:test'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
-test('sidebar uses Daily Triage / Surfaces / Developers IA with inline board link and bottom Project Settings', () => {
+test('sidebar uses Feedback / Your App / Connect IA with inline board link and bottom Project Settings', () => {
   const sidebar = read('../../src/components/sidebar.tsx')
 
-  assert.match(sidebar, /label: 'Daily Triage'/)
-  assert.match(sidebar, /label: 'Surfaces'/)
-  assert.match(sidebar, /label: 'Developers'/)
-  assert.match(sidebar, /label: 'Form Studio'/)
+  assert.match(sidebar, /label: 'Feedback'/)
+  assert.match(sidebar, /label: 'Your App'/)
+  assert.match(sidebar, /label: 'Connect'/)
+  assert.match(sidebar, /label: 'Feedback Form'/)
   assert.match(sidebar, /label: 'Public Board'/)
   assert.match(sidebar, /const liveBoardSlug = isBoardRow && currentProject \? boardSlugs\[currentProject\.id\] : undefined/)
   assert.match(sidebar, /aria-label=\{`View live board \(\/p\/\$\{liveBoardSlug\}\)`\}/)

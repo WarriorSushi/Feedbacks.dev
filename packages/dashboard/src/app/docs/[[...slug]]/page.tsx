@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, permanentRedirect } from 'next/navigation'
-import { ArrowLeft, ArrowRight, BookOpen, ExternalLink, Menu, TriangleAlert, Info, CheckCircle2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Code2, Clock, ExternalLink, Info, Menu, Smartphone, Sparkles, Terminal, TriangleAlert } from 'lucide-react'
 import { BrandWordmark } from '@/components/brand-wordmark'
 import { MascotSpotlight } from '@/components/mascot-spotlight'
 import { Button } from '@/components/ui/button'
@@ -10,7 +10,39 @@ import { DOCS_CATEGORIES, DOCS_PAGES, DOCS_REVISION, getDocsPage, type DocsBlock
 import { publicEnv } from '@/lib/public-env'
 import { SITE_ORIGIN } from '@/lib/site'
 import { getDocsMascot } from '@/lib/docs-mascots'
-import { DocsCodeBlock, DocsSearch } from '../docs-client'
+import { DocsCodeBlock, DocsHelpful, DocsSearch, DocsToc } from '../docs-client'
+
+const QUICKSTART_PATHS = [
+  {
+    href: '/docs/install/website',
+    title: '5-Minute Website Install',
+    description: 'Drop one script under 20 KB gzip into HTML, React, Next.js, or Vue.',
+    icon: Code2,
+  },
+  {
+    href: '/docs/install/mobile',
+    title: 'Mobile SDKs',
+    description: 'Send native feedback and context from Expo, Flutter, Swift, or Kotlin.',
+    icon: Smartphone,
+  },
+  {
+    href: '/docs/api/mcp',
+    title: 'Remote MCP & AI Agents',
+    description: 'Connect Claude Code, Cursor, or Codex to all 28 hosted MCP tools.',
+    icon: Sparkles,
+  },
+  {
+    href: '/docs/api/rest',
+    title: 'REST API & Webhooks',
+    description: 'Ingest feedback server-side and route events to Slack, Discord, or GitHub.',
+    icon: Terminal,
+  },
+] as const
+
+function estimateReadingMinutes(blocks: DocsBlock[]): number {
+  const words = JSON.stringify(blocks).split(/\s+/).filter(Boolean).length
+  return Math.max(1, Math.round(words / 220))
+}
 
 export function generateStaticParams() {
   return DOCS_PAGES.filter((page) => page.slug !== 'overview').map((page) => ({ slug: page.slug.split('/') }))
@@ -55,10 +87,10 @@ function DocsNavigation({ activeSlug, mobile = false }: { activeSlug: string; mo
                 key={page.slug}
                 href={page.slug === 'overview' ? '/docs' : `/docs/${page.slug}`}
                 className={cn(
-                  'block border-l-2 px-2.5 py-2 text-sm transition-colors',
+                  '-ml-px block rounded-r-md border-l-2 px-3 py-1.5 text-sm transition-colors',
                   page.slug === activeSlug
-                    ? 'border-ink bg-flamingo font-semibold text-ink'
-                    : 'border-transparent text-muted-foreground hover:border-border hover:bg-surface-raised hover:text-foreground',
+                    ? 'border-lapis bg-lapis-soft/70 font-semibold text-lapis'
+                    : 'border-transparent text-muted-foreground hover:border-border hover:bg-surface-raised/70 hover:text-foreground',
                 )}
               >
                 {page.title}
@@ -73,7 +105,14 @@ function DocsNavigation({ activeSlug, mobile = false }: { activeSlug: string; mo
 
 function renderBlock(block: DocsBlock, index: number) {
   if (block.type === 'paragraph') return <p key={index} className="my-4 max-w-[72ch] text-[15px] leading-7 text-foreground/78">{block.text}</p>
-  if (block.type === 'heading') return <h2 key={block.id} id={block.id} className="scroll-mt-24 border-t pt-8 text-xl font-semibold tracking-tight first:border-0 first:pt-0">{block.title}</h2>
+  if (block.type === 'heading') return (
+    <h2 key={block.id} id={block.id} className="group scroll-mt-24 border-t pt-8 text-xl font-semibold tracking-tight first:border-0 first:pt-0">
+      <a href={`#${block.id}`} className="inline-flex items-center gap-2 hover:text-lapis">
+        <span>{block.title}</span>
+        <span aria-hidden="true" className="font-mono text-base font-normal text-muted-foreground/0 transition-colors group-hover:text-lapis/70">#</span>
+      </a>
+    </h2>
+  )
   if (block.type === 'code') return <DocsCodeBlock key={index} {...block} label={`${block.label} · docs ${DOCS_REVISION}`} />
   if (block.type === 'list') return (
     <ul key={index} className="my-4 max-w-[72ch] space-y-2 text-[15px] leading-7 text-foreground/80">
@@ -151,6 +190,7 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
   const previous = DOCS_PAGES[index - 1]
   const next = DOCS_PAGES[index + 1]
   const headings = page.blocks.filter((block): block is Extract<DocsBlock, { type: 'heading' }> => block.type === 'heading')
+  const readingMinutes = estimateReadingMinutes(page.blocks)
   const dashboardHref = `${publicEnv.NEXT_PUBLIC_APP_ORIGIN}/dashboard`
 
   return (
@@ -192,17 +232,46 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">{page.category}</p>
               <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{page.title}</h1>
               <p className="mt-4 max-w-[68ch] text-base leading-7 text-muted-foreground">{page.description}</p>
-              <p className="mt-3 text-xs text-muted-foreground">Documentation revision {DOCS_REVISION}</p>
+              <p className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                <span>Updated {DOCS_REVISION}</span>
+                <span aria-hidden="true">&middot;</span>
+                <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{readingMinutes} min read</span>
+              </p>
             </div>
+            {page.slug === 'overview' && (
+              <section aria-label="Quickstart paths" className="mt-8 grid gap-3 sm:grid-cols-2">
+                {QUICKSTART_PATHS.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="group rounded-lg border border-border bg-card p-4 transition-all hover:border-lapis/60 hover:bg-lapis-soft/25"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface-raised text-lapis">
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-lapis" />
+                      </div>
+                      <p className="mt-3 text-sm font-semibold text-foreground">{item.title}</p>
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.description}</p>
+                    </Link>
+                  )
+                })}
+              </section>
+            )}
             <div className="mt-10 space-y-6">{page.blocks.map(renderBlock)}</div>
 
-            <nav aria-label="Adjacent documentation" className="mt-12 grid gap-3 border-t border-border pt-6 sm:grid-cols-2">
-              {previous ? <Link href={previous.slug === 'overview' ? '/docs' : `/docs/${previous.slug}`} className="group border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:bg-flamingo hover:text-ink"><span className="flex items-center gap-1 font-mono text-[11px] uppercase text-muted-foreground group-hover:text-ink/75"><ArrowLeft className="h-3.5 w-3.5" />Previous</span><span className="mt-1 block text-sm font-semibold">{previous.title}</span></Link> : <span />}
-              {next && <Link href={`/docs/${next.slug}`} className="group border border-border bg-card p-4 text-right shadow-[var(--shadow-card)] transition-colors hover:bg-flamingo hover:text-ink"><span className="flex items-center justify-end gap-1 font-mono text-[11px] uppercase text-muted-foreground group-hover:text-ink/75">Next<ArrowRight className="h-3.5 w-3.5" /></span><span className="mt-1 block text-sm font-semibold">{next.title}</span></Link>}
+            <DocsHelpful slug={page.slug} />
+
+            <nav aria-label="Adjacent documentation" className="mt-8 grid gap-3 border-t border-border pt-6 sm:grid-cols-2">
+              {previous ? <Link href={previous.slug === 'overview' ? '/docs' : `/docs/${previous.slug}`} className="group rounded-lg border border-border bg-card p-4 transition-colors hover:border-lapis/60 hover:bg-lapis-soft/25"><span className="flex items-center gap-1 font-mono text-[11px] uppercase text-muted-foreground group-hover:text-lapis"><ArrowLeft className="h-3.5 w-3.5" />Previous</span><span className="mt-1 block text-sm font-semibold">{previous.title}</span></Link> : <span />}
+              {next && <Link href={`/docs/${next.slug}`} className="group rounded-lg border border-border bg-card p-4 text-right transition-colors hover:border-lapis/60 hover:bg-lapis-soft/25"><span className="flex items-center justify-end gap-1 font-mono text-[11px] uppercase text-muted-foreground group-hover:text-lapis">Next<ArrowRight className="h-3.5 w-3.5" /></span><span className="mt-1 block text-sm font-semibold">{next.title}</span></Link>}
             </nav>
           </main>
 
-          <aside className="hidden xl:block"><div className="sticky top-24 py-12"><p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">On this page</p><nav className="mt-3 space-y-2">{headings.map((heading) => <a key={heading.id} href={`#${heading.id}`} className="block text-sm leading-5 text-muted-foreground hover:text-foreground">{heading.title}</a>)}</nav></div></aside>
+          <aside className="hidden xl:block"><div className="sticky top-24 py-12"><p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">On this page</p><DocsToc headings={headings.map((h) => ({ id: h.id, title: h.title }))} /></div></aside>
         </div>
       </div>
     </div>
