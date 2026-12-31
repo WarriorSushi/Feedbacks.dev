@@ -43,7 +43,20 @@ const API_COPY = {
 }
 
 const FEATURE_COPY: Record<string, { eyebrow: string; title: string; description: string }> = {
-  // Current sidebar labels
+  // Simple sidebar labels
+  'Feedback Form': FORM_COPY,
+  'Public Board': BOARD_COPY,
+  Updates: UPDATES_COPY,
+  Install: INSTALL_COPY,
+  'API & AI': API_COPY,
+  Webhooks: INTEGRATIONS_COPY,
+  'Top Issues': {
+    eyebrow: 'Top Issues',
+    title: 'Create a project before viewing top issues',
+    description: 'Feedback clusters ranked by customer revenue appear here once a project collects reports.',
+  },
+  'Project Settings': SETTINGS_COPY,
+  // Current & legacy aliases preserved for bookmarks, deep links, and tests
   'Form & templates': FORM_COPY,
   'Install & SDKs': INSTALL_COPY,
   'Public board': BOARD_COPY,
@@ -51,7 +64,6 @@ const FEATURE_COPY: Record<string, { eyebrow: string; title: string; description
   'Remote MCP & API': API_COPY,
   Integrations: INTEGRATIONS_COPY,
   'Project settings': SETTINGS_COPY,
-  // Legacy aliases preserved for bookmarks and deep links
   'Customize form': FORM_COPY,
   'Updates for users': UPDATES_COPY,
   'Public feedback board': BOARD_COPY,

@@ -36,18 +36,26 @@ export type PendingChangelogDraft = {
   sourceFeedbackIds?: string[]
 }
 
+export type SidebarGuidePanelId =
+  | 'captcha-guide'
+  | 'platform-guide'
+  | 'plan-limits'
+  | 'mcp-cheatsheet'
+
 const TRIAGE_EVENT = 'feedbacks:console-triage-selection'
 const FORM_EVENT = 'feedbacks:console-form-selection'
 const APPLY_TEMPLATE_EVENT = 'feedbacks:apply-form-template'
 const ACTIVE_API_KEY_EVENT = 'feedbacks:console-active-api-key'
 const RIGHT_DRAWER_STATE_EVENT = 'feedbacks:right-drawer-state'
 const SHORTCUTS_MODAL_EVENT = 'feedbacks:open-shortcuts-modal'
+const SIDEBAR_GUIDE_PANEL_EVENT = 'feedbacks:sidebar-guide-panel'
 
 let latestTriageSelection: ConsoleTriageSelection | null = null
 let latestFormSelection: ConsoleFormSelection | null = null
 let latestActiveApiKey: string | null = null
 let pendingChangelogDraft: PendingChangelogDraft | null = null
 let openDrawerCount = 0
+let activeSidebarGuidePanel: SidebarGuidePanelId | null = null
 
 export function publishConsoleTriageSelection(selection: ConsoleTriageSelection | null) {
   latestTriageSelection = selection
@@ -154,4 +162,28 @@ export function subscribeOpenShortcutsModal(listener: () => void): () => void {
   if (typeof window === 'undefined') return () => undefined
   window.addEventListener(SHORTCUTS_MODAL_EVENT, listener)
   return () => window.removeEventListener(SHORTCUTS_MODAL_EVENT, listener)
+}
+
+export function openContextSidebarPanel(panelId: SidebarGuidePanelId) {
+  activeSidebarGuidePanel = panelId
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent<SidebarGuidePanelId | null>(SIDEBAR_GUIDE_PANEL_EVENT, { detail: panelId }))
+}
+
+export function closeContextSidebarPanel() {
+  activeSidebarGuidePanel = null
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent<SidebarGuidePanelId | null>(SIDEBAR_GUIDE_PANEL_EVENT, { detail: null }))
+}
+
+export function subscribeContextSidebarPanel(
+  listener: (panelId: SidebarGuidePanelId | null) => void,
+): () => void {
+  listener(activeSidebarGuidePanel)
+  if (typeof window === 'undefined') return () => undefined
+  const handler = (event: Event) => {
+    listener((event as CustomEvent<SidebarGuidePanelId | null>).detail ?? null)
+  }
+  window.addEventListener(SIDEBAR_GUIDE_PANEL_EVENT, handler)
+  return () => window.removeEventListener(SIDEBAR_GUIDE_PANEL_EVENT, handler)
 }

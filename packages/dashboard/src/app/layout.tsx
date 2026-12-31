@@ -100,7 +100,7 @@ export default async function RootLayout({
       <body className={`${inter.className} ${inter.variable} ${spaceGrotesk.variable} ${spaceMono.variable} ${silkscreen.variable}`}>
         <ThemeProvider
           attribute="class"
-          defaultTheme="light"
+          defaultTheme="system"
           themes={['light', 'dark']}
           enableSystem
           disableTransitionOnChange

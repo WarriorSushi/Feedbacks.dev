@@ -4,7 +4,6 @@ import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Keyboard, MessageSquareText, Search, Sparkles } from 'lucide-react'
-import { ThemeToggle } from '@/components/theme-toggle'
 import { dispatchOpenShortcutsModal } from '@/lib/console-context-bridge'
 import { cn } from '@/lib/utils'
 
@@ -19,14 +18,14 @@ function resolveTopbarSection(pathname: string): { label: string; hideProject?: 
   if (pathname === '/billing' || pathname.startsWith('/billing/')) return { label: 'Billing', hideProject: true }
   if (pathname === '/invites' || pathname.startsWith('/invites/')) return { label: 'Pro for free', hideProject: true }
   if (pathname === '/feedback' || pathname.startsWith('/feedback/')) return { label: 'Inbox' }
-  if (pathname === '/signals' || pathname.startsWith('/signals/')) return { label: 'AI Signals' }
-  if (pathname.includes('/feedback-form')) return { label: 'Form Studio' }
-  if (pathname.includes('/install')) return { label: 'Install & SDKs' }
-  if (pathname.includes('/verify')) return { label: 'Verify' }
+  if (pathname === '/signals' || pathname.startsWith('/signals/')) return { label: 'Top Issues' }
+  if (pathname.includes('/feedback-form')) return { label: 'Feedback Form' }
+  if (pathname.includes('/install')) return { label: 'Install' }
+  if (pathname.includes('/verify')) return { label: 'Test' }
   if (pathname.includes('/board')) return { label: 'Public Board' }
-  if (pathname.includes('/release-notes') || pathname.includes('/updates')) return { label: 'Changelog' }
-  if (pathname.includes('/api')) return { label: 'Remote MCP & API' }
-  if (pathname.includes('/integrations')) return { label: 'Integrations' }
+  if (pathname.includes('/release-notes') || pathname.includes('/updates')) return { label: 'Updates' }
+  if (pathname.includes('/api')) return { label: 'API & AI' }
+  if (pathname.includes('/integrations')) return { label: 'Webhooks' }
   if (/^\/projects\/[^/]+\/settings(?:\/|$)/.test(pathname)) return { label: 'Project Settings' }
   return null
 }
@@ -99,9 +98,6 @@ export function DashboardTopbar({
             ⌘K
           </kbd>
         </button>
-
-        {/* 1-click Light / Dark / System Theme Toggle always accessible */}
-        <ThemeToggle className="h-8" />
 
         <button
           type="button"

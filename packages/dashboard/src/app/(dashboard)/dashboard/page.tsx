@@ -2,7 +2,7 @@ import { createServerSupabase, getRequestUser } from '@/lib/supabase-server'
 import { cookies } from 'next/headers'
 import { getCurrentUserBillingSummary, getHistoryCutoff } from '@/lib/billing'
 import { Button } from '@/components/ui/button'
-import Image from 'next/image'
+import { AsciiDashboardHero } from '@/components/ui/ascii-art'
 import { DashboardRefresher } from '@/components/dashboard-refresher'
 import { SetupActivationRail } from '@/components/setup-activation-rail'
 import { SendTestFeedbackButton } from '@/components/send-test-feedback-button'
@@ -40,36 +40,6 @@ const typeIcons = {
 function TypeIcon({ type, className }: { type?: string | null; className?: string }) {
   const Icon = typeIcons[(type || 'other') as keyof typeof typeIcons] || MessageSquare
   return <Icon className={cn('h-4 w-4', className)} />
-}
-
-function HeroPulseGraphic() {
-  return (
-    <div
-      aria-hidden="true"
-      className="hidden flex-col items-center justify-center gap-3 border-l border-border bg-surface-soft/75 p-6 lg:flex"
-    >
-      <div className="flex items-center gap-3">
-        <Image src="/new_logo_feedbacks.dev.svg" alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
-        <div className="border border-border bg-card px-2.5 py-1.5 font-mono">
-          <p className="text-[9px] uppercase tracking-[0.08em] text-muted-foreground">REMOTE MCP</p>
-          <p className="text-[10px] font-bold text-live">● 28 TOOLS LIVE</p>
-        </div>
-      </div>
-      <svg viewBox="0 0 220 72" className="h-16 w-full max-w-[220px] text-foreground" fill="none">
-        <line x1="8" y1="42" x2="212" y2="42" stroke="currentColor" strokeOpacity="0.14" strokeDasharray="3 3" />
-        <path
-          d="M10 42 H54 L66 16 L80 56 L94 26 L106 42 H152 L164 30 L174 42 H210"
-          stroke="#346BCB"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="66" cy="16" r="3.5" fill="#F386A1" />
-        <circle cx="164" cy="30" r="3.5" fill="#8B6ECD" />
-        <circle cx="210" cy="42" r="3.5" fill="#03AA5C" />
-      </svg>
-    </div>
-  )
 }
 
 function FlightRecorderArt() {
@@ -434,7 +404,7 @@ export default async function DashboardPage({
             </div>
           </div>
 
-          <HeroPulseGraphic />
+          <AsciiDashboardHero />
         </div>
 
         {/* Spacious 4-Column Metric Strip */}

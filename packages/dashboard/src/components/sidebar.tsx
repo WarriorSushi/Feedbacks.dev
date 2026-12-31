@@ -73,27 +73,27 @@ type NavGroup = {
 
 const primaryNavGroups: NavGroup[] = [
   {
-    label: 'Daily Triage',
+    label: 'Feedback',
     items: [
       { href: '/dashboard', label: 'Home', icon: House, exact: true, tourId: 'nav-dashboard' },
       { href: '/feedback', label: 'Inbox', icon: Inbox, tourId: 'nav-feedback' },
-      { href: '/signals', label: 'AI Signals', icon: Sparkles, tourId: 'nav-signals' },
+      { href: '/signals', label: 'Top Issues', icon: Sparkles, tourId: 'nav-signals' },
     ],
   },
   {
-    label: 'Surfaces',
+    label: 'Your App',
     items: [
-      { href: '/feedback-form', label: 'Form Studio', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form' },
+      { href: '/feedback-form', label: 'Feedback Form', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form' },
       { href: '/board', label: 'Public Board', icon: Globe, tourId: 'nav-boards', projectTab: 'board' },
-      { href: '/release-notes', label: 'Changelog', icon: Megaphone, tourId: 'nav-updates', projectTab: 'release-notes' },
+      { href: '/release-notes', label: 'Updates', icon: Megaphone, tourId: 'nav-updates', projectTab: 'release-notes' },
     ],
   },
   {
-    label: 'Developers',
+    label: 'Connect',
     items: [
-      { href: '/install', label: 'Install & SDKs', icon: Code2, tourId: 'nav-install', projectTab: 'install' },
-      { href: '/api', label: 'Remote MCP & API', icon: KeyRound, tourId: 'nav-api', projectTab: 'api' },
-      { href: '/integrations', label: 'Integrations', icon: Webhook, tourId: 'nav-integrations', projectTab: 'integrations' },
+      { href: '/install', label: 'Install', icon: Code2, tourId: 'nav-install', projectTab: 'install' },
+      { href: '/api', label: 'API & AI', icon: KeyRound, tourId: 'nav-api', projectTab: 'api' },
+      { href: '/integrations', label: 'Webhooks', icon: Webhook, tourId: 'nav-integrations', projectTab: 'integrations' },
     ],
   },
 ]
@@ -803,8 +803,12 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* TypeSafe Console Footer: Plan Quota Card + Workspace Account Popover */}
+      {/* Sidebar Footer: Icon-Only Theme Switcher + Plan Card + Account Popover */}
       <div className="shrink-0 space-y-2 p-2 pb-3">
+        <div data-tour="theme-switcher">
+          <ThemeToggle collapsed={collapsed} className="w-full" />
+        </div>
+
         {!collapsed && (
           <Link
             href="/billing"
@@ -874,10 +878,6 @@ export function Sidebar({
               <div className="px-2.5 py-2">
                 <p className="truncate text-sm font-medium text-foreground">{displayName}</p>
                 {user.email ? <p className="mt-0.5 truncate text-xs text-muted-foreground">{user.email}</p> : null}
-              </div>
-
-              <div data-tour="theme-switcher" className="px-2 pb-2">
-                <ThemeToggle showLabels className="w-full" />
               </div>
 
               <DropdownMenu.Separator className="my-1 h-px bg-border" />

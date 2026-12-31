@@ -1,7 +1,12 @@
+'use client'
+
+import * as React from 'react'
 import { cn } from '@/lib/utils'
 
+const ASCII_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'] as const
+
 /**
- * TypeSafe Console partial-ring SVG spinner (clean 16px-24px async indicator).
+ * Terminal-native ASCII spinner matching the feedbacks.dev console craft.
  */
 export function TsSpinner({
   className,
@@ -10,29 +15,24 @@ export function TsSpinner({
   className?: string
   label?: string
 }) {
+  const [frame, setFrame] = React.useState(0)
+
+  React.useEffect(() => {
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (prefersReduced) return undefined
+    const timer = window.setInterval(() => {
+      setFrame((current) => (current + 1) % ASCII_FRAMES.length)
+    }, 85)
+    return () => window.clearInterval(timer)
+  }, [])
+
   return (
-    <span role="status" aria-label={label} className="inline-flex items-center justify-center">
-      <svg
-        className={cn('h-5 w-5 animate-spin text-muted-foreground', className)}
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-      >
-        <circle
-          cx="12"
-          cy="12"
-          r="9"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeOpacity="0.18"
-        />
-        <path
-          d="M21 12a9 9 0 0 0-9-9"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="square"
-        />
-      </svg>
+    <span
+      role="status"
+      aria-label={label}
+      className={cn('inline-flex items-center justify-center font-mono text-sm leading-none text-lapis', className)}
+    >
+      <span aria-hidden="true">{ASCII_FRAMES[frame]}</span>
     </span>
   )
 }

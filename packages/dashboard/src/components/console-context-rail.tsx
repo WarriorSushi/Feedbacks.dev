@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { FORM_TEMPLATES } from '@feedbacks/shared'
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowUpRight,
   BookOpen,
   Check,
@@ -16,10 +17,12 @@ import {
   FileCode2,
   Globe,
   KeyRound,
+  Layers,
   ListChecks,
   Loader2,
   Megaphone,
   RefreshCw,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   Terminal,
@@ -34,12 +37,16 @@ import { createClient } from '@/lib/supabase-browser'
 import { SendTestFeedbackButton } from '@/components/send-test-feedback-button'
 import { toast } from '@/hooks/use-toast'
 import {
+  closeContextSidebarPanel,
+  openContextSidebarPanel,
   setPendingChangelogDraft,
   subscribeConsoleActiveApiKey,
   subscribeConsoleFormSelection,
   subscribeConsoleTriageSelection,
+  subscribeContextSidebarPanel,
   type ConsoleFormSelection,
   type ConsoleTriageSelection,
+  type SidebarGuidePanelId,
 } from '@/lib/console-context-bridge'
 
 interface ConsoleContextRailProps {
@@ -85,10 +92,12 @@ export function ConsoleContextRail({
   const [activeApiKey, setActiveApiKey] = React.useState<string | null>(null)
   const [embedHealth, setEmbedHealth] = React.useState<EmbedHealth>({ state: 'loading', lastSeenAt: null })
   const [draftingChangelog, setDraftingChangelog] = React.useState(false)
+  const [guidePanel, setGuidePanel] = React.useState<SidebarGuidePanelId | null>(null)
 
   React.useEffect(() => subscribeConsoleTriageSelection(setTriageSelection), [])
   React.useEffect(() => subscribeConsoleFormSelection(setFormSelection), [])
   React.useEffect(() => subscribeConsoleActiveApiKey(setActiveApiKey), [])
+  React.useEffect(() => subscribeContextSidebarPanel(setGuidePanel), [])
 
   React.useEffect(() => {
     if (!open) return
@@ -402,6 +411,137 @@ export function ConsoleContextRail({
       </div>
 
       <div className="flex-1 space-y-3.5 overflow-y-auto p-3.5">
+        {guidePanel ? (
+          <div className="space-y-3.5">
+            <button
+              type="button"
+              onClick={closeContextSidebarPanel}
+              className="inline-flex h-7 items-center gap-1.5 border border-border bg-card px-2.5 font-mono text-[10.5px] font-medium text-foreground transition-colors hover:border-lapis/50 hover:bg-lapis-soft hover:text-lapis"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              Back to Copilot
+            </button>
+
+            {guidePanel === 'captcha-guide' ? (
+              <div className="space-y-3">
+                <div className="border border-border bg-card p-3.5 shadow-[var(--shadow-card)]">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-lapis" />
+                    <h2 className="text-[13px] font-semibold text-foreground">How to set up CAPTCHA</h2>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+                    Protect public feedback forms from bots. Pick Managed hCaptcha for zero setup, or bring your own Turnstile / hCaptcha keys.
+                  </p>
+                </div>
+
+                <div className="space-y-2 border border-live/40 bg-live/10 p-3.5 text-xs">
+                  <p className="font-semibold text-foreground">Option 1: Managed hCaptcha (Easiest)</p>
+                  <p className="leading-5 text-muted-foreground">
+                    Select <strong>hCaptcha</strong> and leave both key fields blank. feedbacks.dev uses our managed site &amp; secret key automatically.
+                  </p>
+                </div>
+
+                <div className="space-y-2 border border-border bg-card p-3.5 text-xs shadow-[var(--shadow-card)]">
+                  <p className="font-semibold text-foreground">Option 2: Cloudflare Turnstile (Free)</p>
+                  <ol className="list-decimal space-y-1.5 pl-4 leading-5 text-muted-foreground">
+                    <li>Open <a href="https://dash.cloudflare.com" target="_blank" rel="noopener noreferrer" className="font-medium text-lapis hover:underline">dash.cloudflare.com</a> and go to <strong>Turnstile</strong>.</li>
+                    <li>Click <strong>Add widget</strong> and add your app domain (plus <code className="font-mono text-[10.5px]">localhost</code> for testing).</li>
+                    <li>Pick <strong>Managed</strong> mode and create the widget.</li>
+                    <li>Copy the <strong>Site Key</strong> (public) and <strong>Secret Key</strong> (stored encrypted with AES-256-GCM on our server).</li>
+                    <li>Paste both into the Feedback Form panel and save.</li>
+                  </ol>
+                </div>
+
+                <div className="space-y-2 border border-border bg-card p-3.5 text-xs shadow-[var(--shadow-card)]">
+                  <p className="font-semibold text-foreground">Option 3: Your own hCaptcha</p>
+                  <ol className="list-decimal space-y-1.5 pl-4 leading-5 text-muted-foreground">
+                    <li>Open <a href="https://dashboard.hcaptcha.com" target="_blank" rel="noopener noreferrer" className="font-medium text-lapis hover:underline">dashboard.hcaptcha.com</a> and click <strong>Add Site</strong>.</li>
+                    <li>Copy the <strong>Sitekey</strong> from Site Settings and <strong>Secret</strong> from Account Settings.</li>
+                    <li>Paste both into Feedback Form and save.</li>
+                  </ol>
+                </div>
+
+                <div className="border border-amber-500/40 bg-amber-500/10 p-3 text-[11px] leading-5 text-muted-foreground">
+                  <strong className="text-foreground">Mobile app note:</strong> Native iOS &amp; Android SDKs cannot run browser captchas. Keep CAPTCHA off on projects shared with mobile apps.
+                </div>
+              </div>
+            ) : guidePanel === 'platform-guide' ? (
+              <div className="space-y-3">
+                <div className="border border-border bg-card p-3.5 shadow-[var(--shadow-card)]">
+                  <div className="flex items-center gap-2">
+                    <Layers className="h-4 w-4 text-lapis" />
+                    <h2 className="text-[13px] font-semibold text-foreground">Web vs Mobile vs Both</h2>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+                    Every choice creates the same project and inbox. It only changes which install guide opens first.
+                  </p>
+                </div>
+
+                <div className="space-y-2.5">
+                  {[
+                    {
+                      icon: Globe,
+                      title: 'Web app / site',
+                      body: 'Best for websites, SaaS dashboards, Next.js, React, Vue, and WordPress. Gives you the 20KB drop-in script with Flight-Recorder errors & screenshots.',
+                    },
+                    {
+                      icon: Smartphone,
+                      title: 'Mobile app (iOS / Android)',
+                      body: 'Best for Expo, React Native, Flutter, SwiftUI, and Jetpack Compose. Gives you lightweight native helper code that sends device, OS, and app version.',
+                    },
+                    {
+                      icon: Layers,
+                      title: 'Web + Mobile',
+                      body: 'Same project key, one shared Inbox, and unified Top Issues ranked by customer MRR. Shows quick-switch tabs for both Web script and Mobile SDKs.',
+                    },
+                  ].map((item) => (
+                    <div key={item.title} className="border border-border bg-card p-3.5 text-xs shadow-[var(--shadow-card)]">
+                      <p className="flex items-center gap-2 font-semibold text-foreground">
+                        <item.icon className="h-3.5 w-3.5 text-lapis" />
+                        {item.title}
+                      </p>
+                      <p className="mt-1 leading-5 text-muted-foreground">{item.body}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : guidePanel === 'plan-limits' ? (
+              <div className="space-y-3">
+                <div className="border border-border bg-card p-3.5 shadow-[var(--shadow-card)]">
+                  <h2 className="text-[13px] font-semibold text-foreground">Free vs Pro plan</h2>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    Start free, upgrade only when you outgrow 2 projects or want custom branding &amp; email alerts.
+                  </p>
+                </div>
+                <div className="divide-y divide-border border border-border bg-card text-xs">
+                  <div className="flex justify-between px-3.5 py-2.5"><span className="text-muted-foreground">Projects</span><span className="font-mono font-semibold">2 Free · Unlimited Pro*</span></div>
+                  <div className="flex justify-between px-3.5 py-2.5"><span className="text-muted-foreground">Feedback / mo</span><span className="font-mono font-semibold">500 Free · Unlimited Pro*</span></div>
+                  <div className="flex justify-between px-3.5 py-2.5"><span className="text-muted-foreground">White-label widget</span><span className="font-mono font-semibold">Pro only</span></div>
+                  <div className="flex justify-between px-3.5 py-2.5"><span className="text-muted-foreground">Email alerts &amp; digest</span><span className="font-mono font-semibold">Pro only</span></div>
+                  <div className="flex justify-between px-3.5 py-2.5"><span className="text-muted-foreground">API &amp; Remote MCP</span><span className="font-mono font-semibold">Included</span></div>
+                </div>
+                <Link
+                  href="/billing?intent=pro"
+                  className="flex h-9 w-full items-center justify-center gap-1.5 border border-lapis bg-lapis text-xs font-semibold text-white hover:opacity-90"
+                >
+                  Upgrade to Pro ($19/mo)
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            ) : guidePanel === 'mcp-cheatsheet' ? (
+              <div className="space-y-3 border border-border bg-card p-3.5 text-xs shadow-[var(--shadow-card)]">
+                <h2 className="text-[13px] font-semibold text-foreground">MCP Quick Cheatsheet</h2>
+                <ul className="space-y-1.5 font-mono text-[11px] text-muted-foreground">
+                  <li><strong className="text-foreground">list_top_signals</strong> - MRR ranked issues</li>
+                  <li><strong className="text-foreground">get_agent_fix_packet</strong> - Full bug spec</li>
+                  <li><strong className="text-foreground">configure_feedback_form</strong> - Edit form live</li>
+                  <li><strong className="text-foreground">mark_shipped_and_notify</strong> - Close loop</li>
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+        <>
         {/* Contextual Summary */}
         <div className="border border-border bg-card p-3.5 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between gap-2">
@@ -470,12 +610,12 @@ export function ConsoleContextRail({
           </div>
         ) : null}
 
-        {/* Compact Live Form Config Summary on /feedback-form (no duplicate template list!) */}
+        {/* Compact Live Form Readiness Checklist on /feedback-form */}
         {isFormPage && formSelection ? (
           <div className="border border-border bg-card shadow-[var(--shadow-card)]">
             <div className="border-b border-border bg-surface-raised/70 px-3.5 py-2">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Active config
+                Form readiness
               </p>
             </div>
             <div className="divide-y divide-border/60 text-xs">
@@ -498,12 +638,29 @@ export function ConsoleContextRail({
                 </span>
               </div>
               <div className="flex items-center justify-between px-3.5 py-2">
+                <span className="text-muted-foreground">Contrast &amp; mobile</span>
+                <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-live">
+                  <CheckCircle2 className="h-3 w-3" />
+                  AA · 44px
+                </span>
+              </div>
+              <div className="flex items-center justify-between px-3.5 py-2">
                 <span className="text-muted-foreground">Delivery</span>
                 <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-live">
                   <span className="h-1.5 w-1.5 rounded-full bg-live" />
                   Remote sync
                 </span>
               </div>
+            </div>
+            <div className="border-t border-border p-2.5">
+              <button
+                type="button"
+                onClick={() => openContextSidebarPanel('captcha-guide')}
+                className="flex h-8 w-full items-center justify-center gap-1.5 border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:border-lapis/50 hover:bg-lapis-soft hover:text-lapis"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-lapis" />
+                How to get CAPTCHA keys
+              </button>
             </div>
           </div>
         ) : null}
@@ -739,6 +896,8 @@ export function ConsoleContextRail({
             })}
           </div>
         </div>
+        </>
+        )}
       </div>
 
       <div className="shrink-0 border-t border-border px-4 py-2.5">

@@ -293,7 +293,17 @@ function AuthPageInner() {
         Back to home
       </Link>
 
-      <div className="relative grid min-h-screen w-full lg:grid-cols-2">
+      <div className="relative flex min-h-screen w-full flex-col lg:grid lg:grid-cols-2">
+        <section className="relative h-[128px] w-full shrink-0 overflow-hidden border-b border-border lg:hidden dark:border-white/10">
+          <AuthShowcaseArt />
+          <div className="relative z-10 flex h-full items-end justify-between px-4 pb-3">
+            <span className="inline-flex items-center gap-1.5 border border-white/20 bg-black/60 px-2.5 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] text-white backdrop-blur-sm">
+              <span className="h-1.5 w-1.5 rounded-full bg-live" />
+              Live Signal Stream · 28 MCP Tools
+            </span>
+          </div>
+        </section>
+
         <section className="auth-story-pane relative hidden min-w-0 overflow-hidden border-r border-border px-10 pb-10 pt-24 text-white lg:flex lg:flex-col dark:border-white/10 xl:px-14">
           <AuthShowcaseArt />
           <div className="relative z-10 mx-auto mt-auto flex w-full max-w-[540px]">
@@ -301,7 +311,7 @@ function AuthPageInner() {
           </div>
         </section>
 
-        <section className="auth-form-pane relative flex min-w-0 flex-col px-5 pb-6 pt-20 sm:px-8 sm:pt-24 lg:justify-center lg:px-12 lg:py-10 xl:px-20">
+        <section className="auth-form-pane relative flex min-w-0 flex-1 flex-col px-5 pb-6 pt-6 sm:px-8 sm:pt-8 lg:justify-center lg:px-12 lg:py-10 xl:px-20">
           <div className="auth-form-wrap mx-auto my-auto w-full max-w-[392px]">
             {/* Clean Editorial Header */}
             <div className="mb-7">

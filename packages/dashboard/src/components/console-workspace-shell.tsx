@@ -4,7 +4,10 @@ import * as React from 'react'
 import { usePathname } from 'next/navigation'
 import { DashboardTopbar } from '@/components/dashboard-topbar'
 import { ConsoleContextRail } from '@/components/console-context-rail'
-import { subscribeRightDrawerState } from '@/lib/console-context-bridge'
+import {
+  subscribeContextSidebarPanel,
+  subscribeRightDrawerState,
+} from '@/lib/console-context-bridge'
 
 const STORAGE_KEY = 'fb_console_copilot_pref_v3'
 
@@ -49,6 +52,7 @@ export function ConsoleWorkspaceShell({
   const [userPref, setUserPref] = React.useState<'auto' | 'open' | 'closed'>('auto')
   const [isWideDesktop, setIsWideDesktop] = React.useState(false)
   const [drawerCount, setDrawerCount] = React.useState(0)
+  const [hasGuidePanel, setHasGuidePanel] = React.useState(false)
   const [knownProjects, setKnownProjects] = React.useState<ShellProject[]>(projects)
   const [selectedId, setSelectedId] = React.useState<string | undefined>(projectId)
 
@@ -68,6 +72,12 @@ export function ConsoleWorkspaceShell({
   }, [pathname])
 
   React.useEffect(() => subscribeRightDrawerState(setDrawerCount), [])
+  React.useEffect(() => {
+    return subscribeContextSidebarPanel((panelId) => {
+      setHasGuidePanel(Boolean(panelId))
+      if (panelId) setUserPref('open')
+    })
+  }, [])
 
   React.useEffect(() => {
     try {
@@ -96,7 +106,7 @@ export function ConsoleWorkspaceShell({
   }, [])
 
   const autoOpen = isWideDesktop && shouldAutoOpenCopilot(pathname)
-  const baseOpen = userPref === 'auto' ? autoOpen : userPref === 'open'
+  const baseOpen = hasGuidePanel ? true : userPref === 'auto' ? autoOpen : userPref === 'open'
   const effectiveRailOpen = drawerCount > 0 ? false : baseOpen
 
   const toggleRail = React.useCallback(() => {
