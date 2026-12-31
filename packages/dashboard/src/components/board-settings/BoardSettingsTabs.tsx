@@ -16,7 +16,9 @@ import { BoardIdentitySection } from './BoardIdentitySection'
 import { BoardContentSection } from './BoardContentSection'
 import { BoardVisibilitySection } from './BoardVisibilitySection'
 import { BoardAdvancedSection } from './BoardAdvancedSection'
+import { PublicBoardIntroPreview } from './PublicBoardIntroPreview'
 import { PageHeader } from '@/components/ui/workspace-shell'
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { getMarketingOrigin } from '@/lib/domain-routing'
 import { FormErrorSummary } from '@/components/ui/field-error'
 import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-errors'
@@ -195,7 +197,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
   const persistSettings = async (
     nextSettings: BoardSettingsState,
     successTitle = 'Board settings saved',
-  ) => {
+  ): Promise<boolean> => {
     setSaving(true)
     setSaveError('')
     setFieldErrors({})
@@ -230,7 +232,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
         setSaveError(readErrorMessage(payload, 'Board settings could not be saved. Check your connection and try again.'))
         if (nextFieldErrors.slug || nextFieldErrors.display_name || nextFieldErrors.websiteUrl || nextFieldErrors.accentColor) setActiveTab('identity')
         else if (nextFieldErrors.custom_css) setActiveTab('advanced')
-        return
+        return false
       }
 
       if (payload?.board) {
@@ -259,15 +261,17 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
       }
 
       toast({ title: successTitle })
+      return true
     } catch {
       setSaveError('Board settings could not be saved. Check your connection and try again.')
+      return false
     } finally {
       setSaving(false)
     }
   }
 
-  const handleSave = async () => {
-    await persistSettings(settings)
+  const handleSave = async (): Promise<boolean> => {
+    return persistSettings(settings)
   }
 
   const handleEnableAndSave = async () => {
@@ -382,6 +386,16 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
 
   return (
     <div className="space-y-5">
+      <UnsavedChangesGuard
+        isDirty={isDirty}
+        saving={saving}
+        onSave={handleSave}
+        onDiscard={() => {
+          setSettings(savedSettings)
+          setSaveError('')
+          setFieldErrors({})
+        }}
+      />
       <PageHeader
         eyebrow={project.name}
         title="Public feedback page"
@@ -426,6 +440,14 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
               )}
           </div>
         }
+      />
+      <PublicBoardIntroPreview
+        projectId={project.id}
+        projectName={settings.display_name || project.name}
+        accentColor={settings.branding.accentColor}
+        published={canOpenBoard}
+        publishing={saving}
+        onPublishNow={() => void handleEnableAndSave()}
       />
       {justPublished && canOpenBoard ? (
         <div role="status" className="flex flex-col gap-3 border border-live/45 bg-live/10 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">

@@ -322,6 +322,17 @@ export function Sidebar({
   }, [currentHref])
 
   React.useEffect(() => {
+    if (!pendingHref) return
+    const target = pendingHref
+    const timer = window.setTimeout(() => {
+      if (window.location.pathname + window.location.search !== target) {
+        window.location.assign(target)
+      }
+    }, 3500)
+    return () => window.clearTimeout(timer)
+  }, [pendingHref])
+
+  React.useEffect(() => {
     if (!mobileOpen) return
 
     const drawer = mobileDrawerRef.current

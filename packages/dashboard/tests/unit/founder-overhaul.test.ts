@@ -69,7 +69,8 @@ test('widget two-tone branding, custom launcher icons, 13 header arts, and templ
 
   assert.equal(FORM_TEMPLATES.length, 12)
   assert.equal(DEFAULT_FORM_TEMPLATE.id, 'default')
-  assert.equal(WIDGET_BUTTON_ICON_OPTIONS.length, 8)
+  assert.equal(WIDGET_BUTTON_ICON_OPTIONS.length, 9)
+  assert.equal(WIDGET_BUTTON_ICON_OPTIONS[0]?.id, 'none')
   assert.equal(WIDGET_HEADER_ART_OPTIONS.length, 13)
 
   assert.match(widget, /fb-b-p/)
@@ -158,4 +159,36 @@ test('ASCII art cards use pure box-drawing monospace font, container-query sizin
       }
     }
   }
+})
+
+test('portal dropdowns, compact studio header, Lapis buttons, top-center toasts, unsaved guard, and board intro preview', () => {
+  const studio = read('../../src/app/(dashboard)/projects/[id]/customize-tab.tsx')
+  const tabs = read('../../src/app/(dashboard)/projects/[id]/project-tabs.tsx')
+  const board = read('../../src/components/board-settings/BoardSettingsTabs.tsx')
+  const boardIntro = read('../../src/components/board-settings/PublicBoardIntroPreview.tsx')
+  const button = read('../../src/components/ui/button.tsx')
+  const toaster = read('../../src/components/toaster.tsx')
+  const guard = read('../../src/components/unsaved-changes-guard.tsx')
+  const sidebar = read('../../src/components/sidebar.tsx')
+  const widget = read('../../../widget/src/widget.ts')
+  const preview = read('../../src/app/(dashboard)/projects/[id]/widget-form-preview.tsx')
+
+  assert.match(studio, /createPortal\(/)
+  assert.match(studio, /overflow-visible/)
+  assert.match(studio, /<UnsavedChangesGuard/)
+  assert.match(studio, /Instant local preview/)
+  assert.doesNotMatch(tabs, /activeStep="customize"/)
+  assert.match(tabs, /<UnsavedChangesGuard/)
+  assert.match(board, /<UnsavedChangesGuard/)
+  assert.match(board, /<PublicBoardIntroPreview/)
+  assert.match(boardIntro, /fb_board_oriented:/)
+  assert.match(button, /bg-\[#346BCB\]/)
+  assert.match(toaster, /top-3/)
+  assert.match(toaster, /-translate-x-1\/2/)
+  assert.match(guard, /role="dialog"/)
+  assert.match(guard, /Discard &amp; leave/)
+  assert.match(guard, /Save &amp; leave/)
+  assert.match(sidebar, /window\.location\.assign\(target\)/)
+  assert.match(widget, /bi === 'none'/)
+  assert.match(preview, /config\.buttonIcon === 'none'/)
 })

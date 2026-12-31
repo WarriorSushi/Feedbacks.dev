@@ -20,6 +20,7 @@ import { InstallTab } from './install-tab'
 import { SetupProgress } from './project-flow-nav'
 import { ProjectHome } from './project-home'
 import { PageHeader } from '@/components/ui/workspace-shell'
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { mutationVersionHeaders } from '@/lib/optimistic-concurrency'
 import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
 import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-errors'
@@ -130,7 +131,6 @@ function ProjectTabsInner({ project, billingSummary, initialTab, updatesView, up
   return (
     <div className="space-y-6" data-project-tabs-ready={isInteractive ? 'true' : 'false'}>
       {activeTab === 'install' && <SetupProgress projectId={project.id} activeStep="install" />}
-      {activeTab === 'customize' && <SetupProgress projectId={project.id} activeStep="customize" />}
 
       {activeTab === 'home' && <ProjectHome project={project} />}
 
@@ -196,7 +196,7 @@ function SettingsTab({ project }: { project: Project }) {
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({})
   const [deleteError, setDeleteError] = React.useState('')
 
-  const handleSave = async () => {
+  const handleSave = async (): Promise<boolean> => {
     setSaving(true)
     setSaveError('')
     setFieldErrors({})
@@ -206,7 +206,7 @@ function SettingsTab({ project }: { project: Project }) {
       setSaving(false)
       setFieldErrors({ origins: 'Add at least one full URL, such as https://example.com.' })
       setSaveError('Review the highlighted allowed sites before saving.')
-      return
+      return false
     }
 
     try {
@@ -231,7 +231,7 @@ function SettingsTab({ project }: { project: Project }) {
       if (!response.ok) {
         setFieldErrors(readFieldErrors(payload))
         setSaveError(readErrorMessage(payload, 'Project settings could not be saved. Check your connection and try again.'))
-        return
+        return false
       }
       setProjectVersion(payload.updated_at)
       setSavedSnapshot(
@@ -246,11 +246,28 @@ function SettingsTab({ project }: { project: Project }) {
         detail: { projectId: project.id, name: payload.name || name.trim() },
       }))
       toast({ title: 'Project settings saved' })
+      return true
     } catch {
       setSaveError('Project settings could not be saved. Check your connection and try again.')
+      return false
     } finally {
       setSaving(false)
     }
+  }
+
+  const handleDiscard = () => {
+    const parsed = JSON.parse(savedSnapshot) as {
+      name: string
+      domain: string
+      restrictOrigins: boolean
+      allowedOriginsText: string
+    }
+    setName(parsed.name)
+    setDomain(parsed.domain)
+    setRestrictOrigins(parsed.restrictOrigins)
+    setAllowedOriginsText(parsed.allowedOriginsText)
+    setFieldErrors({})
+    setSaveError('')
   }
 
   const handleDelete = async () => {
@@ -276,6 +293,12 @@ function SettingsTab({ project }: { project: Project }) {
 
   return (
     <div className="space-y-6">
+      <UnsavedChangesGuard
+        isDirty={isDirty}
+        saving={saving}
+        onSave={handleSave}
+        onDiscard={handleDiscard}
+      />
       <PageHeader eyebrow={name.trim() || project.name} title="Project settings" description="Manage identity, allowed origins, and project lifecycle." />
       <Card>
         <CardHeader>
@@ -360,20 +383,7 @@ function SettingsTab({ project }: { project: Project }) {
                   type="button"
                   variant="outline"
                   disabled={saving}
-                  onClick={() => {
-                    const parsed = JSON.parse(savedSnapshot) as {
-                      name: string
-                      domain: string
-                      restrictOrigins: boolean
-                      allowedOriginsText: string
-                    }
-                    setName(parsed.name)
-                    setDomain(parsed.domain)
-                    setRestrictOrigins(parsed.restrictOrigins)
-                    setAllowedOriginsText(parsed.allowedOriginsText)
-                    setFieldErrors({})
-                    setSaveError('')
-                  }}
+                  onClick={handleDiscard}
                 >
                   Discard
                 </Button>

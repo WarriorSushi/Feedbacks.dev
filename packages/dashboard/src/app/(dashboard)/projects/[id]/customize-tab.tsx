@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'next/navigation'
 import {
   DEFAULT_FORM_TEMPLATE,
@@ -76,7 +77,6 @@ import {
   type PreviewViewState,
   type PreviewViewport,
 } from './widget-form-preview'
-import { PageHeader } from '@/components/ui/workspace-shell'
 import { mutationVersionHeaders } from '@/lib/optimistic-concurrency'
 import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
 import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-errors'
@@ -86,6 +86,7 @@ import {
   publishConsoleFormSelection,
   subscribeApplyFormTemplate,
 } from '@/lib/console-context-bridge'
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 
 interface CustomizeTabProps {
   project: Project
@@ -152,6 +153,7 @@ interface CaptchaSecretState {
 
 function renderLauncherIconGlyph(id: WidgetButtonIcon, className = 'h-4 w-4') {
   switch (id) {
+    case 'none': return <span className="font-mono text-[10px] text-muted-foreground">&empty;</span>
     case 'bug': return <Bug className={className} />
     case 'spark': return <Sparkles className={className} />
     case 'megaphone': return <Megaphone className={className} />
@@ -204,28 +206,69 @@ function VisualDropdown<T extends string>({
   columns?: 1 | 2
 }) {
   const [open, setOpen] = React.useState(false)
-  const containerRef = React.useRef<HTMLDivElement>(null)
+  const [menuStyle, setMenuStyle] = React.useState<React.CSSProperties | null>(null)
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
+  const menuRef = React.useRef<HTMLDivElement>(null)
   const selected = options.find((opt) => opt.id === value) ?? options[0]
+
+  const updatePosition = React.useCallback(() => {
+    const btn = triggerRef.current
+    if (!btn) return
+    const rect = btn.getBoundingClientRect()
+    if (rect.bottom < 0 || rect.top > window.innerHeight) {
+      setOpen(false)
+      return
+    }
+    const spaceBelow = window.innerHeight - rect.bottom - 12
+    const spaceAbove = rect.top - 12
+    const openUp = spaceBelow < 240 && spaceAbove > spaceBelow
+    const maxHeight = Math.max(140, Math.min(288, openUp ? spaceAbove : spaceBelow))
+    const desiredWidth = columns === 2 ? Math.max(rect.width, Math.min(440, window.innerWidth - 24)) : rect.width
+    const left = Math.max(12, Math.min(rect.left, window.innerWidth - desiredWidth - 12))
+
+    setMenuStyle({
+      position: 'fixed',
+      left,
+      width: desiredWidth,
+      maxHeight,
+      zIndex: 80,
+      ...(openUp
+        ? { bottom: window.innerHeight - rect.top + 6 }
+        : { top: rect.bottom + 6 }),
+    })
+  }, [columns])
 
   React.useEffect(() => {
     if (!open) return
+    updatePosition()
     const onPointerDown = (event: MouseEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) setOpen(false)
+      const target = event.target as Node
+      if (!triggerRef.current?.contains(target) && !menuRef.current?.contains(target)) {
+        setOpen(false)
+      }
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key === 'Escape') {
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
     }
     document.addEventListener('mousedown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
     return () => {
       document.removeEventListener('mousedown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
     }
-  }, [open])
+  }, [open, updatePosition])
 
   return (
-    <div ref={containerRef} className="relative">
+    <div className="relative">
       <button
+        ref={triggerRef}
         id={id}
         type="button"
         aria-haspopup="listbox"
@@ -246,47 +289,52 @@ function VisualDropdown<T extends string>({
         <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
-      {open && (
-        <div
-          role="listbox"
-          aria-label={label}
-          className={`absolute left-0 right-0 z-30 mt-1 max-h-72 overflow-y-auto border border-border bg-popover p-1.5 shadow-[var(--shadow-float)] ${
-            columns === 2 ? 'grid gap-1 sm:grid-cols-2' : 'space-y-1'
-          }`}
-        >
-          {options.map((opt) => {
-            const active = opt.id === value
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                role="option"
-                aria-selected={active}
-                onClick={() => {
-                  onChange(opt.id)
-                  setOpen(false)
-                }}
-                className={`flex w-full cursor-pointer items-center justify-between gap-2 border px-2.5 py-2 text-left transition-colors ${
-                  active
-                    ? 'border-lapis bg-lapis-soft/70 text-foreground'
-                    : 'border-transparent bg-transparent hover:border-border hover:bg-surface-raised'
-                }`}
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-border/70 bg-background">
-                    {opt.preview}
+      {open && menuStyle && typeof document !== 'undefined'
+        ? createPortal(
+          <div
+            ref={menuRef}
+            role="listbox"
+            aria-label={label}
+            style={menuStyle}
+            className={`overflow-y-auto border border-border bg-popover p-1.5 shadow-[var(--shadow-float)] ${
+              columns === 2 ? 'grid gap-1 sm:grid-cols-2' : 'space-y-1'
+            }`}
+          >
+            {options.map((opt) => {
+              const active = opt.id === value
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onClick={() => {
+                    onChange(opt.id)
+                    setOpen(false)
+                  }}
+                  className={`flex w-full cursor-pointer items-center justify-between gap-2 border px-2.5 py-2 text-left transition-colors ${
+                    active
+                      ? 'border-lapis bg-lapis-soft/70 text-foreground'
+                      : 'border-transparent bg-transparent hover:border-border hover:bg-surface-raised'
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-border/70 bg-background">
+                      {opt.preview}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-semibold text-foreground">{opt.label}</span>
+                      <span className="line-clamp-1 text-[10.5px] text-muted-foreground">{opt.description}</span>
+                    </span>
                   </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-foreground">{opt.label}</span>
-                    <span className="line-clamp-1 text-[10.5px] text-muted-foreground">{opt.description}</span>
-                  </span>
-                </span>
-                {active ? <Check className="h-3.5 w-3.5 shrink-0 text-lapis" /> : null}
-              </button>
-            )
-          })}
-        </div>
-      )}
+                  {active ? <Check className="h-3.5 w-3.5 shrink-0 text-lapis" /> : null}
+                </button>
+              )
+            })}
+          </div>,
+          document.body,
+        )
+        : null}
     </div>
   )
 }
@@ -534,19 +582,6 @@ export function CustomizeTab({
   }, [config, draftHydrated, hasUnsavedChanges, storageKey])
 
   React.useEffect(() => {
-    if (typeof window === 'undefined') return
-
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!hasUnsavedChanges) return
-      event.preventDefault()
-      event.returnValue = ''
-    }
-
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [hasUnsavedChanges])
-
-  React.useEffect(() => {
     if (!lastSavedAt) return
     const timer = window.setTimeout(() => setLastSavedAt(null), 6000)
     return () => window.clearTimeout(timer)
@@ -572,8 +607,8 @@ export function CustomizeTab({
     setPreviewViewState('form')
     setSaveError('')
     toast({
-      title: `Applied "${template.name}"`,
-      description: 'Review in the live preview on the right, then click Save & publish.',
+      title: `Previewing "${template.name}"`,
+      duration: 1600,
     })
   }, [])
 
@@ -742,7 +777,7 @@ export function CustomizeTab({
     }
   }
 
-  const handleSave = async () => {
+  const handleSave = async (): Promise<boolean> => {
     setSaveError('')
     setFieldErrors({})
     const primaryColor = config.primaryColor?.trim() || ''
@@ -751,7 +786,7 @@ export function CustomizeTab({
       setFieldErrors({ primaryColor: 'Enter a hex color such as #6366f1.' })
       setSaveError('Review the highlighted feedback form field.')
       window.requestAnimationFrame(() => document.getElementById('primary-color-hex')?.focus())
-      return
+      return false
     }
     setSaving(true)
     try {
@@ -795,7 +830,7 @@ export function CustomizeTab({
               title: 'Feedback form already saved',
               description: 'The saved version already matches this draft.',
             })
-            return
+            return true
           }
 
           if (attempt === 0 && latestFingerprint === savedFingerprint) {
@@ -807,7 +842,7 @@ export function CustomizeTab({
 
           setConflictingProject(latestProject)
           setSaveError('The saved feedback form changed while this draft was open. Reload the saved settings, review them, then make your changes again.')
-          return
+          return false
         }
 
         setFieldErrors(readFieldErrors(data))
@@ -828,15 +863,15 @@ export function CustomizeTab({
       }
       setDraftRestored(false)
       toast({
-        title: 'Feedback form published remotely',
+        title: 'Feedback form published',
         description: nextSavedConfig.embedMode === 'trigger'
-          ? `The shared embed stays unchanged. Make sure your trigger element matches ${nextSavedConfig.target}.`
-          : nextSavedConfig.embedMode === 'inline'
-            ? 'The installed host now renders the inline form remotely.'
-            : 'Installed embeds now use this configuration remotely without redeploying your snippet.',
+          ? `Trigger selector: ${nextSavedConfig.target}.`
+          : 'Synced to installed embeds.',
       })
+      return true
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Feedback form settings could not be saved. Check your connection and try again.')
+      return false
     } finally {
       setSaving(false)
     }
@@ -879,54 +914,61 @@ export function CustomizeTab({
   ]
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        eyebrow={project.name}
-        title="Form Designer"
-        description="Customize appearance, templates, fields, and placement side-by-side with a live preview. Saving updates every installed embed remotely."
-        meta={
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <Badge variant={hasUnsavedChanges ? 'default' : 'secondary'}>
-              {hasUnsavedChanges ? 'Unsaved draft' : 'Live & synced'}
-            </Badge>
-            {lastSavedAt && !hasUnsavedChanges ? (
-              <span className="inline-flex items-center gap-1 border border-live/40 bg-live/15 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-live">
-                <Check className="h-3 w-3" />
-                Published just now
-              </span>
-            ) : null}
-            <span>Placement: {draftModeLabel}</span>
-            {savedModeLabel !== draftModeLabel && <span>(Live: {savedModeLabel})</span>}
-            {activeTemplate && <span>· Template: {activeTemplate.name}</span>}
-            {draftRestored && hasUnsavedChanges && <span>· Local draft restored</span>}
-          </div>
-        }
-        action={
-          hasUnsavedChanges ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={conflictingProject ? () => void reloadSavedSettings() : handleReset}
-                disabled={saving}
-              >
-                {conflictingProject ? 'Reload saved' : 'Discard'}
-              </Button>
-              <Button size="sm" onClick={handleSave} disabled={saving || Boolean(conflictingProject)}>
-                {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-                Save &amp; publish
-              </Button>
-            </div>
-          ) : undefined
-        }
+    <div className="space-y-4">
+      <UnsavedChangesGuard
+        isDirty={hasUnsavedChanges}
+        saving={saving}
+        onSave={handleSave}
+        onDiscard={handleReset}
       />
+
+      {/* Compact 1-Row Studio Header */}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+          <h1 className="text-lg font-semibold tracking-tight text-foreground">Form Designer</h1>
+          <Badge variant={hasUnsavedChanges ? 'default' : 'secondary'} className="h-5 px-1.5 font-mono text-[10px]">
+            {hasUnsavedChanges ? 'Unsaved' : 'Live'}
+          </Badge>
+          {lastSavedAt && !hasUnsavedChanges ? (
+            <span className="inline-flex items-center gap-1 border border-live/40 bg-live/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-live">
+              <Check className="h-3 w-3" />
+              Published just now
+            </span>
+          ) : null}
+          <span className="hidden h-3.5 w-px bg-border sm:inline-block" aria-hidden="true" />
+          <span className="truncate font-mono text-[11px] text-muted-foreground">
+            {draftModeLabel}
+            {savedModeLabel !== draftModeLabel ? ` (live: ${savedModeLabel})` : ''}
+            {activeTemplate ? ` · ${activeTemplate.name}` : ''}
+          </span>
+          {draftRestored && hasUnsavedChanges ? (
+            <span className="sr-only">Local draft restored</span>
+          ) : null}
+        </div>
+        {hasUnsavedChanges ? (
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={conflictingProject ? () => void reloadSavedSettings() : handleReset}
+              disabled={saving}
+            >
+              {conflictingProject ? 'Reload saved' : 'Discard'}
+            </Button>
+            <Button size="sm" onClick={() => void handleSave()} disabled={saving || Boolean(conflictingProject)}>
+              {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+              Save &amp; publish
+            </Button>
+          </div>
+        ) : null}
+      </header>
 
       {saveError && !hasUnsavedChanges && <FormErrorSummary>{saveError}</FormErrorSummary>}
 
       {/* Studio 2-Column Split Workspace - Starts IMMEDIATELY Above the Fold */}
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_440px]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_440px]">
         {/* LEFT COLUMN: Tabbed Controls Studio */}
-        <Card data-tour="widget-settings" className="min-w-0">
+        <Card data-tour="widget-settings" className="min-w-0 overflow-visible">
           {/* Studio Tab Bar */}
           <div
             role="tablist"
@@ -1218,7 +1260,9 @@ export function CustomizeTab({
                       </div>
                       {config.buttonStyle === 'icon' && (
                         <p className="text-[11px] text-muted-foreground">
-                          Compact icon mode displays only this icon inside the circular floating button (with your label as hover tooltip and ARIA name).
+                          {config.buttonIcon === 'none'
+                            ? 'Compact icon mode uses the Chat Bubble fallback so the circular button stays visible.'
+                            : 'Compact icon mode displays only this icon inside the circular floating button (with your label as hover tooltip and ARIA name).'}
                         </p>
                       )}
                     </div>
@@ -1274,7 +1318,7 @@ export function CustomizeTab({
                   <div>
                     <p className="text-sm font-semibold text-foreground">Curated form templates</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Click any template to preview it live on the right, or reset back to the clean default anytime.
+                      Instant local preview (zero server calls). Click Save &amp; publish when ready.
                     </p>
                   </div>
                   <Button
