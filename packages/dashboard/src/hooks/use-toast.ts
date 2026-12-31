@@ -7,6 +7,7 @@ interface ToastProps {
   title: string
   description?: string
   variant?: 'default' | 'destructive'
+  duration?: number
 }
 
 let listeners: Array<(toast: ToastProps) => void> = []
@@ -28,10 +29,11 @@ export function useToast() {
   const [toasts, setToasts] = useState<ToastProps[]>([])
 
   const addToast = useCallback((t: ToastProps) => {
-    setToasts((prev) => [...prev, t])
+    setToasts((prev) => [...prev.slice(-1), t])
+    const ms = typeof t.duration === 'number' && Number.isFinite(t.duration) ? t.duration : 3200
     setTimeout(() => {
       setToasts((prev) => prev.filter((x) => x.id !== t.id))
-    }, 4000)
+    }, ms)
   }, [])
 
   const dismiss = useCallback((id: string) => {

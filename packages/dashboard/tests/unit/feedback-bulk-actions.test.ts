@@ -37,13 +37,13 @@ test('inbox bulk toolbar exposes status, read state, tags, and confirmed deletio
   assert.match(client, /data-toast-clearance/)
 })
 
-test('toast viewport clears fixed action bars instead of covering them', () => {
+test('toast viewport sits at top-center so it never covers bottom fixed action bars', () => {
   const toaster = read('../../src/components/toaster.tsx')
   const updates = read('../../src/components/product-updates/ProductUpdatesTab.tsx')
 
-  assert.match(toaster, /querySelectorAll<HTMLElement>\('\[data-toast-clearance\]'\)/)
-  assert.match(toaster, /viewportHeight - rect\.top \+ 12/)
   assert.match(toaster, /data-toast-viewport/)
+  assert.match(toaster, /top-3/)
+  assert.match(toaster, /-translate-x-1\/2/)
   assert.match(updates, /data-toast-clearance/)
 })
 
