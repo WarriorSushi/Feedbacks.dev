@@ -47,7 +47,7 @@ export function ProjectHome({ project }: { project: Project }) {
 
       <div className="flex flex-col gap-4 rounded-lg border bg-surface-raised/55 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-3">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-foreground text-background"><Code2 className="h-4 w-4" /></span>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-lapis text-white"><Code2 className="h-4 w-4" /></span>
           <div>
             <h2 className="text-sm font-semibold">One stable connection</h2>
             <p className="mt-1 text-sm text-muted-foreground">Save changes here. The installed snippet does not change.</p>

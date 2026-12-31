@@ -247,6 +247,7 @@ export function Sidebar({
   const currentUnreadProjectId = currentProject?.id
   const [unreadCount, setUnreadCount] = React.useState(0)
   const showProBrand = hasActivePro(billingAccount) || proActivatedInSession
+  const hasPaidPlan = showProBrand || Boolean(planUsage?.planLabel && planUsage.planLabel.toLowerCase() !== 'free')
 
   React.useEffect(() => {
     if (!currentUnreadProjectId) {
@@ -671,15 +672,15 @@ export function Sidebar({
                         'transition-colors duration-150',
                         collapsed ? 'justify-center px-2' : 'px-2.5',
                         isActive
-                          ? 'bg-foreground/[0.08] font-medium text-foreground dark:bg-lapis-soft dark:text-lapis'
-                          : 'text-foreground/75 hover:bg-lapis-soft hover:text-lapis',
+                          ? 'border-l-2 border-lapis bg-lapis-soft/75 font-medium text-lapis'
+                          : 'border-l-2 border-transparent text-foreground/75 hover:bg-lapis-soft hover:text-lapis',
                         collapsed && groupIndex > 0 && group.items[0] === item && 'mt-2',
                       )}
                     >
                       {pendingHref === scopedHref ? (
                         <Loader2 className="h-4 w-4 shrink-0 animate-spin text-lapis" />
                       ) : (
-                        <item.icon className={cn('h-4 w-4 shrink-0 transition-colors duration-150', isActive ? 'text-foreground dark:text-lapis' : 'text-muted-foreground group-hover:text-lapis')} />
+                        <item.icon className={cn('h-4 w-4 shrink-0 transition-colors duration-150', isActive ? 'text-lapis' : 'text-muted-foreground group-hover:text-lapis')} />
                       )}
                       {!collapsed && <span className="truncate">{item.label}</span>}
                       {itemUnreadCount > 0 ? (
@@ -687,7 +688,7 @@ export function Sidebar({
                           <span
                             aria-hidden="true"
                             className={cn(
-                              'flex h-4 min-w-4 items-center justify-center bg-foreground px-1 font-mono text-[10px] font-medium tabular-nums text-background',
+                              'flex h-4 min-w-4 items-center justify-center bg-[#F386A1] px-1 font-mono text-[10px] font-semibold tabular-nums text-[#141414]',
                               collapsed ? 'absolute right-0.5 top-0.5 text-[9px]' : 'ml-auto',
                             )}
                           >
@@ -748,14 +749,14 @@ export function Sidebar({
                   'group mb-1 flex min-h-9 items-center gap-2.5 border-b border-border/60 pb-2 pt-1.5 text-[13px] transition-colors duration-150 md:min-h-8',
                   collapsed ? 'justify-center px-2' : 'px-2.5',
                   settingsActive
-                    ? 'bg-foreground/[0.08] font-medium text-foreground dark:bg-lapis-soft dark:text-lapis'
-                    : 'text-foreground/75 hover:bg-lapis-soft hover:text-lapis',
+                    ? 'border-l-2 border-lapis bg-lapis-soft/75 font-medium text-lapis'
+                    : 'border-l-2 border-transparent text-foreground/75 hover:bg-lapis-soft hover:text-lapis',
                 )}
               >
                 {pendingHref === settingsHref ? (
                   <Loader2 className="h-4 w-4 shrink-0 animate-spin text-lapis" />
                 ) : (
-                  <projectSettingsNavItem.icon className={cn('h-4 w-4 shrink-0 transition-colors', settingsActive ? 'text-foreground dark:text-lapis' : 'text-muted-foreground group-hover:text-lapis')} />
+                  <projectSettingsNavItem.icon className={cn('h-4 w-4 shrink-0 transition-colors', settingsActive ? 'text-lapis' : 'text-muted-foreground group-hover:text-lapis')} />
                 )}
                 {!collapsed && <span className="truncate">{projectSettingsNavItem.label}</span>}
               </Link>
@@ -801,11 +802,11 @@ export function Sidebar({
                     'group flex min-h-8 items-center gap-2.5 rounded-[6px] py-1.5 text-[13px] transition-colors duration-150',
                     collapsed ? 'justify-center px-2' : 'px-2.5',
                     isActive
-                      ? 'bg-foreground/[0.08] font-medium text-foreground dark:bg-lapis-soft dark:text-lapis'
-                      : 'text-foreground/70 hover:bg-lapis-soft hover:text-lapis',
+                      ? 'border-l-2 border-lapis bg-lapis-soft/75 font-medium text-lapis'
+                      : 'border-l-2 border-transparent text-foreground/70 hover:bg-lapis-soft hover:text-lapis',
                   )}
                 >
-                  {pendingHref === item.href ? <Loader2 className="h-4 w-4 animate-spin text-lapis" /> : <item.icon className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-lapis" />}
+                  {pendingHref === item.href ? <Loader2 className="h-4 w-4 animate-spin text-lapis" /> : <item.icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-lapis' : 'text-muted-foreground group-hover:text-lapis')} />}
                   {!collapsed && <span className="truncate">{item.label}</span>}
                   {!collapsed && item.external ? <ExternalLink className="ml-auto h-3 w-3 opacity-60" /> : null}
                 </Link>
@@ -820,25 +821,18 @@ export function Sidebar({
           <ThemeToggle collapsed={collapsed} className="w-full" />
         </div>
 
-        {!collapsed && (
+        {!collapsed && !hasPaidPlan && (
           <Link
             href="/billing"
             onClick={() => beginNavigation('/billing')}
             className="group block border border-border bg-card px-3 py-2.5 transition-all hover:border-lapis/60 hover:bg-surface-raised active:scale-[0.99]"
           >
             <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-              <span className="font-medium">{planUsage?.planLabel || (showProBrand ? 'Pro' : 'Free')} plan</span>
-              {showProBrand ? (
-                <span className="inline-flex items-center gap-1 border border-live/40 bg-live/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-live">
-                  Active
-                  <ArrowUpRight className="h-2.5 w-2.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 border border-lapis bg-lapis px-2 py-0.5 font-mono text-[10px] font-semibold text-white transition-opacity group-hover:opacity-90">
-                  Upgrade
-                  <ArrowUpRight className="h-2.5 w-2.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                </span>
-              )}
+              <span className="font-medium">{planUsage?.planLabel || 'Free'} plan</span>
+              <span className="inline-flex items-center gap-1 border border-lapis bg-lapis px-2 py-0.5 font-mono text-[10px] font-semibold text-white transition-opacity group-hover:opacity-90">
+                Upgrade
+                <ArrowUpRight className="h-2.5 w-2.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              </span>
             </div>
             <div className="mt-1.5 flex items-baseline justify-between gap-2">
               <p className="text-base font-medium tracking-[-0.02em] text-foreground tabular-nums">

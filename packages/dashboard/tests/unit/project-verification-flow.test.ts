@@ -85,5 +85,5 @@ test('sidebar refreshes unread count on signals with a slow visible-tab fallback
   assert.match(sidebar, /document\.addEventListener\('visibilitychange', refreshWhenVisible\)/)
   assert.match(sidebar, /feedbacks:submitted/)
   assert.match(sidebar, /99\+/)
-  assert.match(sidebar, /bg-foreground/)
+  assert.match(sidebar, /bg-\[#F386A1\]/)
 })

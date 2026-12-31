@@ -20,8 +20,8 @@
     --card-foreground: 0 0 0;
     --popover: 1 0 0;
     --popover-foreground: 0 0 0;
-    --primary: 0 0 0;                     /* crisp black #000 */
-    --primary-foreground: 0.988 0.004 95; /* #FBFBF8 */
+    --primary: 0.545 0.15 258;            /* TypeSafe Lapis Blue #346BCB */
+    --primary-foreground: 1 0 0;          /* #FFFFFF crisp white ink */
     --secondary: 0.962 0.005 95;          /* #F3F3ED warm alabaster */
     --secondary-foreground: 0.14 0 0;
     --muted: 0.955 0.005 95;
@@ -74,8 +74,8 @@
     --card-foreground: 0.976 0.006 95;
     --popover: 0.265 0 0;
     --popover-foreground: 0.976 0.006 95;
-    --primary: 0.976 0.006 95;            /* crisp #F8F8F2 primary CTA */
-    --primary-foreground: 0 0 0;          /* #000 text on white CTA */
+    --primary: 0.62 0.155 258;            /* bright Lapis Blue #4882E3 */
+    --primary-foreground: 1 0 0;          /* #FFFFFF crisp white ink */
     --secondary: 0.285 0 0;
     --secondary-foreground: 0.95 0.006 95;
     --muted: 0.28 0 0;

@@ -1392,7 +1392,7 @@ export function CustomizeTab({
                         onClick={() => setTemplateCategory(cat)}
                         className={`border px-2.5 py-1 font-mono text-[11px] transition-colors ${
                           active
-                            ? 'border-foreground bg-foreground text-background'
+                            ? 'border-lapis bg-lapis text-white'
                             : 'border-border bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground'
                         }`}
                       >

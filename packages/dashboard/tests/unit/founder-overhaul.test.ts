@@ -192,3 +192,26 @@ test('portal dropdowns, compact studio header, Lapis buttons, top-center toasts,
   assert.match(widget, /bi === 'none'/)
   assert.match(preview, /config\.buttonIcon === 'none'/)
 })
+
+test('paid users do not see persistent sidebar plan card, unread badge is Flamingo Pink, and dashboard primary is Lapis Blue', () => {
+  const sidebar = read('../../src/components/sidebar.tsx')
+  const globals = read('../../src/app/globals.css')
+  const badge = read('../../src/components/ui/badge.tsx')
+  const studio = read('../../src/app/(dashboard)/projects/[id]/customize-tab.tsx')
+  const install = read('../../src/app/(dashboard)/projects/[id]/install-tab.tsx')
+  const home = read('../../src/app/(dashboard)/projects/[id]/project-home.tsx')
+
+  assert.match(sidebar, /const hasPaidPlan =/)
+  assert.match(sidebar, /\{!collapsed && !hasPaidPlan && \(/)
+  assert.match(sidebar, /bg-\[#F386A1\].*text-\[#141414\]/)
+  assert.match(sidebar, /border-l-2 border-lapis bg-lapis-soft\/75 font-medium text-lapis/)
+
+  assert.match(globals, /--primary:\s*0\.545 0\.15 258;/)
+  assert.match(globals, /--primary:\s*0\.62 0\.155 258;/)
+  assert.match(globals, /--primary-foreground:\s*1 0 0;/)
+
+  assert.match(badge, /accent:\s*"border-transparent bg-\[#F386A1\] text-\[#141414\]/)
+  assert.match(studio, /border-lapis bg-lapis text-white/)
+  assert.match(install, /border border-lapis bg-lapis text-white/)
+  assert.match(home, /bg-lapis text-white/)
+})

@@ -459,7 +459,7 @@ export function FeedbacksWidgetScript() {
                   onClick={() => setActiveMobileStack(guide.id)}
                   className={`inline-flex min-h-8 items-center gap-1.5 px-3 text-xs font-medium transition-colors ${
                     activeMobileStack === guide.id
-                      ? 'border border-foreground bg-foreground text-background'
+                      ? 'border border-lapis bg-lapis text-white'
                       : 'border border-transparent text-muted-foreground hover:bg-lapis-soft hover:text-foreground'
                   }`}
                 >
