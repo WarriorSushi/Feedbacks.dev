@@ -1,7 +1,25 @@
 'use client'
 
 import * as React from 'react'
-import { Bug, Camera, Check, Compass, MessageSquareText, MousePointerClick, Sparkles, Star, Terminal } from 'lucide-react'
+import {
+  Bug,
+  Camera,
+  Check,
+  Compass,
+  Heart,
+  HelpCircle,
+  Layers,
+  Lightbulb,
+  Megaphone,
+  MessageSquareText,
+  MousePointerClick,
+  Rocket,
+  Shield,
+  Sparkles,
+  Star,
+  Terminal,
+  Zap,
+} from 'lucide-react'
 import type { SavedWidgetConfig } from '@feedbacks/shared'
 import { cn } from '@/lib/utils'
 
@@ -108,15 +126,35 @@ function PreviewHeaderArt({ config, isDark }: { config: SavedWidgetConfig; isDar
   }
 
   const iconClass = 'h-4 w-4'
-  const icon = art === 'terminal'
-    ? <Terminal className={iconClass} />
-    : art === 'bug-radar'
-      ? <Bug className={cn(iconClass, 'text-[#F386A1]')} />
-      : art === 'spark'
-        ? <Sparkles className={cn(iconClass, 'text-[#346BCB]')} />
-        : <Compass className={cn(iconClass, 'text-[#09AEA1]')} />
+  const iconMap: Record<string, React.ReactNode> = {
+    terminal: <Terminal className={iconClass} />,
+    'bug-radar': <Bug className={cn(iconClass, 'text-[#F386A1]')} />,
+    spark: <Sparkles className={cn(iconClass, 'text-[#346BCB]')} />,
+    roadmap: <Layers className={cn(iconClass, 'text-[#09AEA1]')} />,
+    megaphone: <Megaphone className={cn(iconClass, 'text-[#8B6ECD]')} />,
+    shield: <Shield className={cn(iconClass, 'text-[#03AA5C]')} />,
+    rocket: <Rocket className={cn(iconClass, 'text-[#EA580C]')} />,
+    heart: <Heart className={cn(iconClass, 'text-[#E11D48]')} />,
+    bolt: <Zap className={cn(iconClass, 'text-[#D97706]')} />,
+    layers: <Layers className={cn(iconClass, 'text-[#346BCB]')} />,
+    compass: <Compass className={cn(iconClass, 'text-[#0F766E]')} />,
+  }
+  const icon = iconMap[art] ?? <Compass className={cn(iconClass, 'text-[#0F766E]')} />
 
   return <div className={boxClass}>{icon}</div>
+}
+
+function LauncherIcon({ icon, className = 'h-3.5 w-3.5' }: { icon?: string; className?: string }) {
+  switch (icon) {
+    case 'bug': return <Bug className={className} />
+    case 'spark': return <Sparkles className={className} />
+    case 'megaphone': return <Megaphone className={className} />
+    case 'heart': return <Heart className={className} />
+    case 'help': return <HelpCircle className={className} />
+    case 'bolt': return <Zap className={className} />
+    case 'lightbulb': return <Lightbulb className={className} />
+    default: return <MessageSquareText className={className} />
+  }
 }
 
 function PreviewForm({
@@ -407,7 +445,10 @@ function PreviewForm({
               )}
             >
               <span className="font-medium">Powered by</span>
-              <span className="font-bold" style={{ color: accentText }}>feedbacks.dev</span>
+              <span className="font-extrabold">
+                <span style={{ color: isDark ? '#F386A1' : '#D94D73' }}>feedbacks</span>
+                <span style={{ color: isDark ? '#F8F8F2' : '#111827' }}>.dev</span>
+              </span>
             </span>
           </div>
         )}
@@ -532,7 +573,7 @@ export function WidgetFormPreview({
       className={launcherProps.className}
       style={launcherProps.style}
     >
-      <MessageSquareText className="h-3.5 w-3.5" />
+      <LauncherIcon icon={config.buttonIcon} className={buttonStyle === 'icon' ? 'h-4 w-4' : 'h-3.5 w-3.5'} />
       {buttonStyle !== 'icon' ? <span>{buttonText}</span> : null}
     </button>
   )

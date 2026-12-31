@@ -124,6 +124,8 @@
   text-decoration: none;
   font-weight: 800;
 }
+.fb-b-p{color:var(--fb-pink,#d94d73)}
+.fb-b-d{color:var(--fb-dev,#111827)}
 .fb-powered a:hover {
   text-decoration: underline;
   text-underline-offset: 2px;

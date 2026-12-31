@@ -1,4 +1,5 @@
 import type {
+  WidgetButtonIcon,
   WidgetButtonStyle,
   WidgetCustomField,
   WidgetCustomFieldType,
@@ -59,6 +60,7 @@ export interface SavedWidgetConfig {
   templateId?: string
   stylePreset?: WidgetStylePreset
   buttonStyle?: WidgetButtonStyle
+  buttonIcon?: WidgetButtonIcon
   headerArt?: WidgetHeaderArt
   headerArtUrl?: string
   customFields?: WidgetCustomField[]
@@ -171,12 +173,13 @@ const POSITIONS: readonly WidgetPosition[] = ['bottom-right', 'bottom-left', 'to
 const CAPTCHA_PROVIDERS: readonly CaptchaProvider[] = ['turnstile', 'hcaptcha']
 const STYLE_PRESETS: readonly WidgetStylePreset[] = ['sharp', 'rounded', 'minimal', 'dark']
 const BUTTON_STYLES: readonly WidgetButtonStyle[] = ['pill', 'rounded', 'sharp', 'outline', 'soft', 'edge-tab', 'icon']
-const HEADER_ARTS: readonly WidgetHeaderArt[] = ['none', 'terminal', 'bug-radar', 'spark', 'roadmap', 'custom']
+const BUTTON_ICONS: readonly WidgetButtonIcon[] = ['chat', 'bug', 'spark', 'megaphone', 'heart', 'help', 'bolt', 'lightbulb']
+const HEADER_ARTS: readonly WidgetHeaderArt[] = ['none', 'terminal', 'bug-radar', 'spark', 'roadmap', 'megaphone', 'shield', 'rocket', 'heart', 'bolt', 'layers', 'compass', 'custom']
 const CUSTOM_FIELD_TYPES: readonly WidgetCustomFieldType[] = ['text', 'select', 'checkbox']
 const REMOTE_CONFIG_CACHE_PREFIX = 'feedbacks:widget-config:'
 const FEEDBACK_MODULE_CACHE_PREFIX = 'feedbacks:feedback-enabled:'
 const PUBLIC_WIDGET_CONFIG_KEYS = new Set(
-  'configVersion apiUrl updatesApiUrl updatesEventsApiUrl embedMode position target buttonText primaryColor backgroundColor scale modalWidth debug requireEmail enableType enableRating enableScreenshot screenshotRequired enableAttachment attachmentMaxMB allowedAttachmentMimes requireCaptcha captchaProvider turnstileSiteKey hcaptchaSiteKey formTitle formSubtitle messageLabel messagePlaceholder emailLabel submitButtonText cancelButtonText successTitle successDescription showPoweredBy openOnKey openAfterMs templateId stylePreset buttonStyle headerArt headerArtUrl customFields'.split(' ') as Array<keyof PublicWidgetConfig>,
+  'configVersion apiUrl updatesApiUrl updatesEventsApiUrl embedMode position target buttonText primaryColor backgroundColor scale modalWidth debug requireEmail enableType enableRating enableScreenshot screenshotRequired enableAttachment attachmentMaxMB allowedAttachmentMimes requireCaptcha captchaProvider turnstileSiteKey hcaptchaSiteKey formTitle formSubtitle messageLabel messagePlaceholder emailLabel submitButtonText cancelButtonText successTitle successDescription showPoweredBy openOnKey openAfterMs templateId stylePreset buttonStyle buttonIcon headerArt headerArtUrl customFields'.split(' ') as Array<keyof PublicWidgetConfig>,
 )
 
 function sanitizeSuffix(projectKey: string): string {
@@ -273,6 +276,10 @@ function normalizeStylePreset(value?: string): WidgetStylePreset | undefined {
 
 function normalizeButtonStyle(value?: string): WidgetButtonStyle | undefined {
   return BUTTON_STYLES.includes(value as WidgetButtonStyle) ? (value as WidgetButtonStyle) : undefined
+}
+
+function normalizeButtonIcon(value?: string): WidgetButtonIcon | undefined {
+  return BUTTON_ICONS.includes(value as WidgetButtonIcon) ? (value as WidgetButtonIcon) : undefined
 }
 
 function normalizeHeaderArt(value?: string): WidgetHeaderArt | undefined {
@@ -373,6 +380,7 @@ export function sanitizeSavedWidgetConfig(
     templateId: sanitizeText(input.templateId, 48),
     stylePreset: normalizeStylePreset(input.stylePreset),
     buttonStyle: normalizeButtonStyle(input.buttonStyle),
+    buttonIcon: normalizeButtonIcon(input.buttonIcon),
     headerArt: normalizeHeaderArt(input.headerArt),
     headerArtUrl: sanitizeUrl(input.headerArtUrl),
     customFields: sanitizeCustomFields(input.customFields),

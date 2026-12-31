@@ -2,6 +2,7 @@ import type { ProductUpdateContent, ProductUpdatesPublicResponse, WidgetConfig }
 import { isProductUpdatePathEligible } from '@feedbacks/shared'
 import { createProductUpdateStorage } from './product-update-storage'
 import { acquireOverlay, claimUpdatesOwner, hasActiveOverlay, onOverlayAvailable, releaseOverlay, releaseUpdatesOwner } from './overlay-coordinator'
+import { accentFor, isLightColor, parseHexRGB } from './color'
 
 type MetricType = 'impression' | 'dismissal' | 'cta_click'
 
@@ -115,25 +116,11 @@ export class ProductUpdatesController {
     const th = this._fb_res?.settings.theme || 'auto'
     const isDark = th === 'dark' || (th === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
     if (isDark) m.classList.add('fb-update-theme-dark')
-    if (ac && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(ac)) {
-      const h = ac.length === 4 ? ac.slice(1).replace(/./g, '$&$&') : ac.slice(1)
-      const rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))
-      const lum = (v: number[]) => {
-        const [r, g, b] = v.map((c) => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 })
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b
-      }
-      const bg = isDark ? [15, 23, 42] : [255, 255, 255]
-      const bgL = lum(bg)
-      let acc = rgb
-      const tgt = bgL > 0.2 ? [17, 24, 39] : [255, 255, 255]
-      for (let i = 0; i <= 8; i++) {
-        const l = lum(acc)
-        if ((Math.max(l, bgL) + 0.05) / (Math.min(l, bgL) + 0.05) >= 4.5) break
-        acc = rgb.map((c, j) => Math.round(c + (tgt[j] - c) * ((i + 1) / 8)))
-      }
+    const rgb = ac ? parseHexRGB(ac) : null
+    if (ac && rgb) {
       m.style.setProperty('--fb-primary', ac)
-      m.style.setProperty('--fb-primary-fg', lum(rgb) > 0.2 ? '#111827' : '#ffffff')
-      m.style.setProperty('--fb-accent-text', `#${acc.map((c) => c.toString(16).padStart(2, '0')).join('')}`)
+      m.style.setProperty('--fb-primary-fg', isLightColor(ac) ? '#111827' : '#ffffff')
+      m.style.setProperty('--fb-accent-text', accentFor(rgb, isDark ? [15, 23, 42] : [255, 255, 255]))
     }
     m.tabIndex = -1
     m.setAttribute('role', 'dialog')

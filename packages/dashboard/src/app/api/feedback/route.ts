@@ -18,6 +18,7 @@ import {
 } from '@/lib/feedback-media-validation'
 import { insertFeedbackWithAtomicQuota } from '@/lib/atomic-quota-writes'
 import { verifyCaptchaToken } from '@/lib/captcha'
+import { getProjectCaptchaSecret } from '@/lib/integration-secrets'
 import { HOSTED_VERIFICATION_SUBMISSION_CONTEXT } from '@feedbacks/shared'
 import { sanitizeCustomerIdentify, sanitizeTelemetryPayload } from '@/lib/signals-engine'
 
@@ -287,22 +288,28 @@ export async function POST(request: NextRequest) {
         }
       : null
 
-    // Captcha verification
+    // Captcha verification (prefers per-project encrypted BYO secret, falls back to managed platform secret)
     const widgetConfig = (project as Project).settings?.widget_config
     if (widgetConfig?.requireCaptcha && widgetConfig.captchaProvider) {
-      const token = widgetConfig.captchaProvider === 'turnstile'
+      const provider = widgetConfig.captchaProvider
+      const token = provider === 'turnstile'
         ? fields.turnstileToken
         : fields.hcaptchaToken
       if (!token) return jsonError('Captcha verification required', 400)
+      const byoSecret = await getProjectCaptchaSecret(admin, project.id, provider)
+      const isManagedHcaptcha = provider === 'hcaptcha' && !widgetConfig.hcaptchaSiteKey
+      const resolvedSecret = byoSecret
+        || (provider === 'turnstile' ? process.env.TURNSTILE_SECRET_KEY : process.env.HCAPTCHA_SECRET_KEY)
+      const resolvedSiteKey = provider === 'turnstile'
+        ? widgetConfig.turnstileSiteKey
+        : isManagedHcaptcha
+          ? process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY
+          : widgetConfig.hcaptchaSiteKey
       const verification = await verifyCaptchaToken({
-        provider: widgetConfig.captchaProvider,
+        provider,
         token,
-        secretKey: widgetConfig.captchaProvider === 'turnstile'
-          ? process.env.TURNSTILE_SECRET_KEY
-          : process.env.HCAPTCHA_SECRET_KEY,
-        siteKey: widgetConfig.captchaProvider === 'turnstile'
-          ? widgetConfig.turnstileSiteKey
-          : widgetConfig.hcaptchaSiteKey,
+        secretKey: resolvedSecret,
+        siteKey: resolvedSiteKey,
       })
       if (!verification.ok) return jsonError('Captcha verification failed', 400)
     }

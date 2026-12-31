@@ -3,9 +3,11 @@
 import * as React from 'react'
 import { useSearchParams } from 'next/navigation'
 import {
+  DEFAULT_FORM_TEMPLATE,
   FEEDBACKS_CONFIG_UPDATE_EVENT,
   FORM_TEMPLATE_CATEGORIES,
   FORM_TEMPLATES,
+  WIDGET_BUTTON_ICON_OPTIONS,
   WIDGET_BUTTON_STYLES,
   WIDGET_HEADER_ART_OPTIONS,
   WIDGET_STYLE_PRESETS,
@@ -17,6 +19,7 @@ import {
   type EmbedMode,
   type FormTemplateCategory,
   type FormTemplateDefinition,
+  type WidgetButtonIcon,
   type WidgetButtonStyle,
   type WidgetCustomField,
   type WidgetCustomFieldType,
@@ -33,21 +36,38 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import {
+  BookOpen,
+  Bug,
   Check,
+  ChevronDown,
+  Compass,
+  Heart,
+  HelpCircle,
+  KeyRound,
+  Layers,
+  Lightbulb,
   Loader2,
+  Megaphone,
+  MessageSquareText,
   Monitor,
   Moon,
   MousePointerClick,
   Palette,
   PanelTop,
+  Pipette,
   Plus,
+  Rocket,
+  RotateCcw,
   Send,
+  Shield,
   ShieldCheck,
   SlidersHorizontal,
   Smartphone,
   Sparkles,
   Sun,
+  Terminal,
   Trash2,
+  Zap,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import {
@@ -62,6 +82,7 @@ import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
 import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-errors'
 import { CopyButton } from '@/components/copy-button'
 import {
+  openContextSidebarPanel,
   publishConsoleFormSelection,
   subscribeApplyFormTemplate,
 } from '@/lib/console-context-bridge'
@@ -92,6 +113,7 @@ const TRACKED_WIDGET_FIELDS: Array<[keyof WidgetConfig, string]> = [
   ['primaryColor', 'Primary color'],
   ['buttonText', 'Button text'],
   ['buttonStyle', 'Button style'],
+  ['buttonIcon', 'Launcher icon'],
   ['position', 'Launcher position'],
   ['formTitle', 'Form title'],
   ['formSubtitle', 'Form subtitle'],
@@ -116,6 +138,158 @@ const TRACKED_WIDGET_FIELDS: Array<[keyof WidgetConfig, string]> = [
 ]
 
 const HEX_COLOR_RE = /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i
+
+interface CaptchaSecretProviderStatus {
+  configured: boolean
+  lastFour: string | null
+}
+
+interface CaptchaSecretState {
+  turnstile: CaptchaSecretProviderStatus
+  hcaptcha: CaptchaSecretProviderStatus
+  managedHcaptchaAvailable: boolean
+}
+
+function renderLauncherIconGlyph(id: WidgetButtonIcon, className = 'h-4 w-4') {
+  switch (id) {
+    case 'bug': return <Bug className={className} />
+    case 'spark': return <Sparkles className={className} />
+    case 'megaphone': return <Megaphone className={className} />
+    case 'heart': return <Heart className={className} />
+    case 'help': return <HelpCircle className={className} />
+    case 'bolt': return <Zap className={className} />
+    case 'lightbulb': return <Lightbulb className={className} />
+    default: return <MessageSquareText className={className} />
+  }
+}
+
+function renderHeaderArtGlyph(id: WidgetHeaderArt, className = 'h-4 w-4') {
+  switch (id) {
+    case 'terminal': return <Terminal className={className} />
+    case 'bug-radar': return <Bug className={`${className} text-[#F386A1]`} />
+    case 'spark': return <Sparkles className={`${className} text-[#346BCB]`} />
+    case 'roadmap': return <Layers className={`${className} text-[#09AEA1]`} />
+    case 'megaphone': return <Megaphone className={`${className} text-[#8B6ECD]`} />
+    case 'shield': return <Shield className={`${className} text-[#03AA5C]`} />
+    case 'rocket': return <Rocket className={`${className} text-[#EA580C]`} />
+    case 'heart': return <Heart className={`${className} text-[#E11D48]`} />
+    case 'bolt': return <Zap className={`${className} text-[#D97706]`} />
+    case 'layers': return <Layers className={`${className} text-[#346BCB]`} />
+    case 'compass': return <Compass className={`${className} text-[#0F766E]`} />
+    case 'custom': return <Palette className={`${className} text-muted-foreground`} />
+    default: return <span className="font-mono text-[10px] text-muted-foreground">&empty;</span>
+  }
+}
+
+interface VisualDropdownOption<T extends string> {
+  id: T
+  label: string
+  description: string
+  preview: React.ReactNode
+}
+
+function VisualDropdown<T extends string>({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+  columns = 1,
+}: {
+  id: string
+  label: string
+  value: T
+  options: VisualDropdownOption<T>[]
+  onChange: (next: T) => void
+  columns?: 1 | 2
+}) {
+  const [open, setOpen] = React.useState(false)
+  const containerRef = React.useRef<HTMLDivElement>(null)
+  const selected = options.find((opt) => opt.id === value) ?? options[0]
+
+  React.useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        id={id}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={label}
+        onClick={() => setOpen((prev) => !prev)}
+        className="flex h-11 w-full cursor-pointer items-center justify-between gap-2.5 border border-border bg-background px-3 text-left transition-colors hover:border-lapis/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      >
+        <span className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-border/70 bg-surface-raised">
+            {selected.preview}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-xs font-semibold text-foreground">{selected.label}</span>
+            <span className="block truncate text-[10.5px] text-muted-foreground">{selected.description}</span>
+          </span>
+        </span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          aria-label={label}
+          className={`absolute left-0 right-0 z-30 mt-1 max-h-72 overflow-y-auto border border-border bg-popover p-1.5 shadow-[var(--shadow-float)] ${
+            columns === 2 ? 'grid gap-1 sm:grid-cols-2' : 'space-y-1'
+          }`}
+        >
+          {options.map((opt) => {
+            const active = opt.id === value
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onClick={() => {
+                  onChange(opt.id)
+                  setOpen(false)
+                }}
+                className={`flex w-full cursor-pointer items-center justify-between gap-2 border px-2.5 py-2 text-left transition-colors ${
+                  active
+                    ? 'border-lapis bg-lapis-soft/70 text-foreground'
+                    : 'border-transparent bg-transparent hover:border-border hover:bg-surface-raised'
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-border/70 bg-background">
+                    {opt.preview}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-semibold text-foreground">{opt.label}</span>
+                    <span className="line-clamp-1 text-[10.5px] text-muted-foreground">{opt.description}</span>
+                  </span>
+                </span>
+                {active ? <Check className="h-3.5 w-3.5 shrink-0 text-lapis" /> : null}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
 
 function triggerMarkupForSelector(selector: string): string {
   const trimmed = selector.trim()
@@ -155,6 +329,14 @@ export function CustomizeTab({
   const [draftHydrated, setDraftHydrated] = React.useState(false)
   const [conflictingProject, setConflictingProject] = React.useState<Project | null>(null)
   const [lastSavedAt, setLastSavedAt] = React.useState<number | null>(null)
+  const [captchaSecrets, setCaptchaSecrets] = React.useState<CaptchaSecretState>({
+    turnstile: { configured: false, lastFour: null },
+    hcaptcha: { configured: false, lastFour: null },
+    managedHcaptchaAvailable: false,
+  })
+  const [captchaSecretDraft, setCaptchaSecretDraft] = React.useState('')
+  const [captchaSecretBusy, setCaptchaSecretBusy] = React.useState(false)
+  const [captchaSecretError, setCaptchaSecretError] = React.useState('')
   const storageKey = React.useMemo(() => `feedbacks-widget-draft:${project.id}`, [project.id])
   const serverSavedConfig = React.useMemo(
     () => buildWidgetEditorConfig(previewProjectKey, project.settings?.widget_config || {}, { appOrigin }),
@@ -252,10 +434,25 @@ export function CustomizeTab({
       })
       .catch(() => undefined)
 
+    void fetch(`/api/projects/${project.id}/captcha-secret`, { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) return null
+        return (await res.json()) as CaptchaSecretState
+      })
+      .then((payload) => {
+        if (cancelled || !payload) return
+        setCaptchaSecrets({
+          turnstile: payload.turnstile ?? { configured: false, lastFour: null },
+          hcaptcha: payload.hcaptcha ?? { configured: false, lastFour: null },
+          managedHcaptchaAvailable: Boolean(payload.managedHcaptchaAvailable),
+        })
+      })
+      .catch(() => undefined)
+
     return () => {
       cancelled = true
     }
-  }, [editorConfigFromProject, loadLatestProject])
+  }, [editorConfigFromProject, loadLatestProject, project.id])
 
   React.useEffect(() => {
     setDraftHydrated(false)
@@ -395,10 +592,77 @@ export function CustomizeTab({
 
   React.useEffect(() => {
     return subscribeApplyFormTemplate((templateId) => {
-      const template = FORM_TEMPLATES.find((item) => item.id === templateId)
+      const template = templateId === DEFAULT_FORM_TEMPLATE.id
+        ? DEFAULT_FORM_TEMPLATE
+        : FORM_TEMPLATES.find((item) => item.id === templateId)
       if (template) applyFormTemplate(template)
     })
   }, [applyFormTemplate])
+
+  const activeCaptchaProvider = (config.captchaProvider || 'turnstile') === 'hcaptcha' ? 'hcaptcha' : 'turnstile'
+  const activeCaptchaSiteKey = activeCaptchaProvider === 'hcaptcha'
+    ? (config.hcaptchaSiteKey || '').trim()
+    : (config.turnstileSiteKey || '').trim()
+  const activeCaptchaSecret = captchaSecrets[activeCaptchaProvider]
+
+  const saveCaptchaSecret = async () => {
+    const trimmed = captchaSecretDraft.trim()
+    if (trimmed.length < 10) {
+      setCaptchaSecretError('Enter a valid secret key (at least 10 characters).')
+      return
+    }
+    setCaptchaSecretBusy(true)
+    setCaptchaSecretError('')
+    try {
+      const res = await fetch(`/api/projects/${project.id}/captcha-secret`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: activeCaptchaProvider, secret: trimmed }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        throw new Error(readErrorMessage(data, 'Failed to save captcha secret key.'))
+      }
+      setCaptchaSecrets((prev) => ({
+        ...prev,
+        [activeCaptchaProvider]: { configured: true, lastFour: data?.lastFour ?? null },
+      }))
+      setCaptchaSecretDraft('')
+      toast({
+        title: 'CAPTCHA secret saved',
+        description: `Encrypted ${activeCaptchaProvider === 'hcaptcha' ? 'hCaptcha' : 'Turnstile'} secret stored securely for server-side verification.`,
+      })
+    } catch (error) {
+      setCaptchaSecretError(error instanceof Error ? error.message : 'Failed to save captcha secret key.')
+    } finally {
+      setCaptchaSecretBusy(false)
+    }
+  }
+
+  const removeCaptchaSecret = async () => {
+    setCaptchaSecretBusy(true)
+    setCaptchaSecretError('')
+    try {
+      const res = await fetch(`/api/projects/${project.id}/captcha-secret`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: activeCaptchaProvider }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        throw new Error(readErrorMessage(data, 'Failed to remove captcha secret key.'))
+      }
+      setCaptchaSecrets((prev) => ({
+        ...prev,
+        [activeCaptchaProvider]: { configured: false, lastFour: null },
+      }))
+      toast({ title: 'CAPTCHA secret removed' })
+    } catch (error) {
+      setCaptchaSecretError(error instanceof Error ? error.message : 'Failed to remove captcha secret key.')
+    } finally {
+      setCaptchaSecretBusy(false)
+    }
+  }
 
   const addCustomField = () => {
     const existing = config.customFields || []
@@ -729,13 +993,27 @@ export function CustomizeTab({
                     <div className="space-y-2">
                       <Label htmlFor="primary-color">Brand accent color</Label>
                       <div className="flex gap-2">
-                        <input
-                          type="color"
-                          id="primary-color"
-                          value={/^#[0-9a-f]{6}$/i.test(config.primaryColor || '') ? config.primaryColor : '#6366f1'}
-                          onChange={(e) => updateConfig('primaryColor', e.target.value)}
-                          className="h-10 w-10 shrink-0 cursor-pointer border border-border bg-background p-0.5"
-                        />
+                        <label
+                          htmlFor="primary-color"
+                          title="Click to open color picker"
+                          className="relative inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:border-lapis/70 focus-within:ring-2 focus-within:ring-ring/40"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="h-5 w-5 border border-foreground/20 shadow-inner"
+                            style={{ backgroundColor: /^#[0-9a-f]{6}$/i.test(config.primaryColor || '') ? config.primaryColor : '#6366f1' }}
+                          />
+                          <Pipette className="h-3.5 w-3.5 text-muted-foreground" />
+                          <span>Pick</span>
+                          <input
+                            type="color"
+                            id="primary-color"
+                            aria-label="Pick brand accent color"
+                            value={/^#[0-9a-f]{6}$/i.test(config.primaryColor || '') ? config.primaryColor : '#6366f1'}
+                            onChange={(e) => updateConfig('primaryColor', e.target.value)}
+                            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                          />
+                        </label>
                         <Input
                           id="primary-color-hex"
                           value={config.primaryColor || ''}
@@ -862,13 +1140,13 @@ export function CustomizeTab({
                 {isFloatingButton && (
                   <>
                     <Separator />
-                    {/* 7 Launcher Button Styles */}
+                    {/* Compact Visual Dropdowns for Button Style & Icon */}
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <div>
-                          <p className="text-sm font-semibold text-foreground">Launcher button style</p>
+                          <p className="text-sm font-semibold text-foreground">Launcher style &amp; icon</p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
-                            Pick how the floating trigger appears on your site.
+                            Pick how the floating button looks and which icon appears inside it.
                           </p>
                         </div>
                         <button
@@ -879,37 +1157,24 @@ export function CustomizeTab({
                           {previewViewState === 'launcher' ? 'Show open form' : 'Preview launcher'}
                         </button>
                       </div>
-                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                        {WIDGET_BUTTON_STYLES.map((styleOpt) => {
-                          const active = (config.buttonStyle || 'pill') === styleOpt.id
-                          return (
-                            <button
-                              key={styleOpt.id}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() => updateConfig('buttonStyle', styleOpt.id as WidgetButtonStyle)}
-                              className={`group flex cursor-pointer flex-col justify-between border p-2.5 text-left transition-all active:scale-[0.99] ${
-                                active
-                                  ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
-                                  : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="flex min-w-0 items-center gap-1.5">
-                                  <span
-                                    aria-hidden="true"
-                                    className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
-                                      active ? 'border-lapis bg-lapis' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
-                                    }`}
-                                  >
-                                    {active ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
-                                  </span>
-                                  <span className="truncate text-xs font-semibold text-foreground">{styleOpt.label}</span>
-                                </span>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="launcher-style-picker">Launcher button style</Label>
+                          <VisualDropdown
+                            id="launcher-style-picker"
+                            label="Launcher button style"
+                            value={(config.buttonStyle || 'pill') as WidgetButtonStyle}
+                            onChange={(next) => updateConfig('buttonStyle', next)}
+                            options={WIDGET_BUTTON_STYLES.map((styleOpt) => ({
+                              id: styleOpt.id,
+                              label: styleOpt.label,
+                              description: styleOpt.description,
+                              preview: (
                                 <span
-                                  className="h-3.5 shrink-0 border"
+                                  aria-hidden="true"
+                                  className="h-3.5 border"
                                   style={{
-                                    width: styleOpt.id === 'icon' ? '14px' : '24px',
+                                    width: styleOpt.id === 'icon' ? '14px' : '20px',
                                     borderRadius:
                                       styleOpt.id === 'pill' || styleOpt.id === 'icon'
                                         ? '9999px'
@@ -929,93 +1194,144 @@ export function CustomizeTab({
                                         ? '#1E1E1E'
                                         : config.primaryColor || '#6366f1',
                                   }}
-                                  aria-hidden="true"
                                 />
-                              </div>
-                              <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
-                                {styleOpt.description}
-                              </p>
-                            </button>
-                          )
-                        })}
+                              ),
+                            }))}
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="launcher-icon-picker">Launcher icon</Label>
+                          <VisualDropdown
+                            id="launcher-icon-picker"
+                            label="Launcher icon"
+                            value={(config.buttonIcon || 'chat') as WidgetButtonIcon}
+                            onChange={(next) => updateConfig('buttonIcon', next)}
+                            columns={2}
+                            options={WIDGET_BUTTON_ICON_OPTIONS.map((iconOpt) => ({
+                              id: iconOpt.id,
+                              label: iconOpt.label,
+                              description: iconOpt.description,
+                              preview: renderLauncherIconGlyph(iconOpt.id, 'h-4 w-4 text-foreground'),
+                            }))}
+                          />
+                        </div>
                       </div>
+                      {config.buttonStyle === 'icon' && (
+                        <p className="text-[11px] text-muted-foreground">
+                          Compact icon mode displays only this icon inside the circular floating button (with your label as hover tooltip and ARIA name).
+                        </p>
+                      )}
                     </div>
                   </>
                 )}
 
                 <Separator />
 
-                {/* Header Artwork Selector (progressive disclosure) */}
-                <details
-                  open={Boolean(config.headerArt && config.headerArt !== 'none')}
-                  className="group overflow-hidden border border-border bg-surface-raised/35"
-                >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-foreground">
-                    <span>Header artwork <span className="font-normal text-muted-foreground">· Optional</span></span>
-                    <span className="font-mono text-[11px] font-normal text-muted-foreground">
-                      {WIDGET_HEADER_ART_OPTIONS.find((a) => a.id === (config.headerArt || 'none'))?.label || 'None'}
-                    </span>
-                  </summary>
-                  <div className="space-y-3 border-t border-border p-4">
-                    <p className="text-xs text-muted-foreground">
-                      Optional emblem or custom brand logo inside the form header.
-                    </p>
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      {WIDGET_HEADER_ART_OPTIONS.map((art) => {
-                        const active = (config.headerArt || 'none') === art.id
-                        return (
-                          <button
-                            key={art.id}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() => updateConfig('headerArt', art.id as WidgetHeaderArt)}
-                            className={`group cursor-pointer border px-3 py-2.5 text-left transition-all active:scale-[0.99] ${
-                              active
-                                ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
-                                : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-xs font-semibold text-foreground">{art.label}</p>
-                              <span
-                                aria-hidden="true"
-                                className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
-                                  active ? 'border-lapis bg-lapis' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
-                                }`}
-                              >
-                                {active ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
-                              </span>
-                            </div>
-                            <p className="mt-0.5 text-[10.5px] leading-4 text-muted-foreground">{art.description}</p>
-                          </button>
-                        )
-                      })}
+                {/* Header Artwork Visual Dropdown */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <Label htmlFor="header-art-picker" className="text-sm font-semibold text-foreground">
+                        Header artwork <span className="font-normal text-muted-foreground">· Optional</span>
+                      </Label>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Add an emblem or your own HTTPS brand mark beside the form title.
+                      </p>
                     </div>
-                    {config.headerArt === 'custom' && (
-                      <div className="space-y-1.5 pt-1">
-                        <Label htmlFor="header-art-url">Custom header image URL (HTTPS)</Label>
-                        <Input
-                          id="header-art-url"
-                          placeholder="https://example.com/logo-mark.png"
-                          value={config.headerArtUrl || ''}
-                          onChange={(e) => updateConfig('headerArtUrl', e.target.value)}
-                        />
-                      </div>
-                    )}
                   </div>
-                </details>
+                  <VisualDropdown
+                    id="header-art-picker"
+                    label="Header artwork"
+                    value={(config.headerArt || 'none') as WidgetHeaderArt}
+                    onChange={(next) => updateConfig('headerArt', next)}
+                    columns={2}
+                    options={WIDGET_HEADER_ART_OPTIONS.map((art) => ({
+                      id: art.id,
+                      label: art.label,
+                      description: art.description,
+                      preview: renderHeaderArtGlyph(art.id, 'h-4 w-4'),
+                    }))}
+                  />
+                  {config.headerArt === 'custom' && (
+                    <div className="space-y-1.5 pt-1">
+                      <Label htmlFor="header-art-url">Custom header image URL (HTTPS)</Label>
+                      <Input
+                        id="header-art-url"
+                        placeholder="https://example.com/logo-mark.png"
+                        value={config.headerArtUrl || ''}
+                        onChange={(e) => updateConfig('headerArtUrl', e.target.value)}
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
             {/* TAB 2: CURATED FORM TEMPLATES (Right Beside Live Preview!) */}
             {activeTab === 'templates' && (
               <div className="space-y-4">
-                <div>
-                  <p className="text-sm font-semibold text-foreground">Curated form templates</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Click any template to preview it live on the right. Every template tunes copy, button style, accent color, and custom fields in one click.
-                  </p>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">Curated form templates</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Click any template to preview it live on the right, or reset back to the clean default anytime.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => applyFormTemplate(DEFAULT_FORM_TEMPLATE)}
+                    className="h-8 shrink-0 gap-1.5 text-xs"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Use default
+                  </Button>
                 </div>
+
+                {/* Highlighted Default Template Card */}
+                {(() => {
+                  const isDefaultSelected = !config.templateId || config.templateId === DEFAULT_FORM_TEMPLATE.id
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => applyFormTemplate(DEFAULT_FORM_TEMPLATE)}
+                      aria-pressed={isDefaultSelected}
+                      className={`group flex w-full cursor-pointer flex-col justify-between border p-3.5 text-left transition-all active:scale-[0.99] sm:flex-row sm:items-center sm:gap-4 ${
+                        isDefaultSelected
+                          ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
+                          : 'border-dashed border-border bg-surface-raised/40 hover:border-lapis/55 hover:bg-lapis-soft/25'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-foreground">
+                            {DEFAULT_FORM_TEMPLATE.badge}
+                          </span>
+                          <span className="text-xs font-semibold text-foreground">{DEFAULT_FORM_TEMPLATE.name}</span>
+                        </div>
+                        <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{DEFAULT_FORM_TEMPLATE.tagline}</p>
+                      </div>
+                      <div className="mt-2.5 flex shrink-0 items-center gap-2 sm:mt-0">
+                        <span
+                          className="h-3 w-3 shrink-0 border border-foreground/20"
+                          style={{ backgroundColor: DEFAULT_FORM_TEMPLATE.config.primaryColor }}
+                        />
+                        <span className="font-mono text-[10px] uppercase text-muted-foreground">
+                          {DEFAULT_FORM_TEMPLATE.config.buttonStyle}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                            isDefaultSelected ? 'border-lapis bg-lapis text-white' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
+                          }`}
+                        >
+                          {isDefaultSelected ? <Check className="h-2.5 w-2.5" /> : null}
+                        </span>
+                      </div>
+                    </button>
+                  )
+                })()}
 
                 <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter form templates">
                   {(['All', ...FORM_TEMPLATE_CATEGORIES] as const).map((cat) => {
@@ -1479,52 +1795,149 @@ export function CustomizeTab({
                     </span>
                   </summary>
                   <div className="space-y-4 border-t border-border p-4">
-                    <label className="flex cursor-pointer items-start gap-3 border border-border bg-background p-4 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={!!config.requireCaptcha}
-                        onChange={(e) => {
-                          const enabled = e.target.checked
-                          setConfig((prev) => ({
-                            ...prev,
-                            requireCaptcha: enabled,
-                            ...(enabled && !prev.captchaProvider ? { captchaProvider: 'turnstile' } : {}),
-                          }))
-                          setSaveError('')
-                        }}
-                        className="mt-1 h-4 w-4 border"
-                      />
-                      <span>
-                        <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                          Require human verification (Captcha)
+                    <div className="flex flex-wrap items-start justify-between gap-3 border border-border bg-background p-4">
+                      <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={!!config.requireCaptcha}
+                          onChange={(e) => {
+                            const enabled = e.target.checked
+                            setConfig((prev) => ({
+                              ...prev,
+                              requireCaptcha: enabled,
+                              ...(enabled && !prev.captchaProvider ? { captchaProvider: 'hcaptcha' } : {}),
+                            }))
+                            setSaveError('')
+                          }}
+                          className="mt-1 h-4 w-4 border"
+                        />
+                        <span>
+                          <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                            Require human verification (Captcha)
+                          </span>
+                          <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                            Keep this off until your first test succeeds (and keep off on projects receiving direct native iOS/Android submissions).
+                          </span>
                         </span>
-                        <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                          Keep this off until your first test succeeds (and keep off on projects receiving direct native iOS/Android submissions).
-                        </span>
-                      </span>
-                    </label>
+                      </label>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openContextSidebarPanel('captcha-guide')}
+                        className="h-8 shrink-0 gap-1.5 text-xs"
+                      >
+                        <BookOpen className="h-3.5 w-3.5 text-lapis" />
+                        How to get a site key?
+                      </Button>
+                    </div>
                     {config.requireCaptcha && (
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                          <Label htmlFor="captcha-provider">Provider</Label>
-                          <select
-                            id="captcha-provider"
-                            className="h-10 w-full border border-border bg-background px-3 text-sm"
-                            value={config.captchaProvider || 'turnstile'}
-                            onChange={(e) => updateConfig('captchaProvider', e.target.value)}
-                          >
-                            <option value="turnstile">Cloudflare Turnstile</option>
-                            <option value="hcaptcha">hCaptcha</option>
-                          </select>
+                      <div className="space-y-4 border border-border bg-background p-4">
+                        {/* Status Pill */}
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          {activeCaptchaProvider === 'hcaptcha' && !activeCaptchaSiteKey && captchaSecrets.managedHcaptchaAvailable ? (
+                            <span className="inline-flex items-center gap-1.5 border border-live/40 bg-live/15 px-2.5 py-1 font-medium text-foreground">
+                              <Check className="h-3.5 w-3.5 text-live" />
+                              Managed hCaptcha active (no keys needed)
+                            </span>
+                          ) : activeCaptchaSiteKey && activeCaptchaSecret.configured ? (
+                            <span className="inline-flex items-center gap-1.5 border border-live/40 bg-live/15 px-2.5 py-1 font-medium text-foreground">
+                              <KeyRound className="h-3.5 w-3.5 text-live" />
+                              BYO {activeCaptchaProvider === 'hcaptcha' ? 'hCaptcha' : 'Turnstile'} active · Secret saved ••••{activeCaptchaSecret.lastFour || '****'}
+                            </span>
+                          ) : activeCaptchaSiteKey ? (
+                            <span className="inline-flex items-center gap-1.5 border border-amber-500/50 bg-amber-500/10 px-2.5 py-1 font-medium text-amber-800 dark:text-amber-300">
+                              <KeyRound className="h-3.5 w-3.5" />
+                              Site key set: add your secret key below so server verification succeeds
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 border border-border bg-surface-raised px-2.5 py-1 text-muted-foreground">
+                              Choose Managed hCaptcha or paste your own site key + encrypted secret key
+                            </span>
+                          )}
                         </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor="captcha-site-key">Site key</Label>
-                          <Input
-                            id="captcha-site-key"
-                            value={(config.captchaProvider || 'turnstile') === 'hcaptcha' ? config.hcaptchaSiteKey || '' : config.turnstileSiteKey || ''}
-                            onChange={(e) => updateConfig((config.captchaProvider || 'turnstile') === 'hcaptcha' ? 'hcaptchaSiteKey' : 'turnstileSiteKey', e.target.value)}
-                            placeholder="Public site key"
-                          />
+
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <div className="space-y-1.5">
+                            <Label htmlFor="captcha-provider">Provider</Label>
+                            <select
+                              id="captcha-provider"
+                              className="h-10 w-full border border-border bg-background px-3 text-sm"
+                              value={activeCaptchaProvider}
+                              onChange={(e) => {
+                                updateConfig('captchaProvider', e.target.value)
+                                setCaptchaSecretDraft('')
+                                setCaptchaSecretError('')
+                              }}
+                            >
+                              <option value="hcaptcha">hCaptcha (Managed available)</option>
+                              <option value="turnstile">Cloudflare Turnstile (BYO)</option>
+                            </select>
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor="captcha-site-key">
+                              Site key {activeCaptchaProvider === 'hcaptcha' && captchaSecrets.managedHcaptchaAvailable ? '(optional for Managed)' : ''}
+                            </Label>
+                            <Input
+                              id="captcha-site-key"
+                              value={activeCaptchaProvider === 'hcaptcha' ? config.hcaptchaSiteKey || '' : config.turnstileSiteKey || ''}
+                              onChange={(e) => updateConfig(activeCaptchaProvider === 'hcaptcha' ? 'hcaptchaSiteKey' : 'turnstileSiteKey', e.target.value)}
+                              placeholder={activeCaptchaProvider === 'hcaptcha' ? 'Leave blank for Managed hCaptcha' : 'Public site key (0x4AAA...)'}
+                              className="font-mono text-xs"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Encrypted Secret Key Input */}
+                        <div className="space-y-2 border-t border-border pt-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <Label htmlFor="captcha-secret-key" className="text-xs font-semibold">
+                              Secret key (encrypted at rest · AES-256-GCM)
+                            </Label>
+                            {activeCaptchaSecret.configured && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={captchaSecretBusy}
+                                onClick={() => void removeCaptchaSecret()}
+                                className="h-7 px-2 text-xs text-destructive hover:text-destructive"
+                              >
+                                Remove secret
+                              </Button>
+                            )}
+                          </div>
+                          <div className="flex flex-col gap-2 sm:flex-row">
+                            <Input
+                              id="captcha-secret-key"
+                              type="password"
+                              autoComplete="new-password"
+                              value={captchaSecretDraft}
+                              onChange={(e) => {
+                                setCaptchaSecretDraft(e.target.value)
+                                setCaptchaSecretError('')
+                              }}
+                              placeholder={activeCaptchaSecret.configured ? `Saved ••••${activeCaptchaSecret.lastFour || '****'} (paste to rotate)` : 'Paste private secret key from provider dashboard'}
+                              className="font-mono text-xs"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={captchaSecretBusy || !captchaSecretDraft.trim()}
+                              onClick={() => void saveCaptchaSecret()}
+                              className="h-10 shrink-0 gap-1.5"
+                            >
+                              {captchaSecretBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                              Save secret
+                            </Button>
+                          </div>
+                          {captchaSecretError && (
+                            <p className="text-xs text-destructive" role="alert">{captchaSecretError}</p>
+                          )}
+                          <p className="text-[11px] leading-4 text-muted-foreground">
+                            Saved independently via encrypted API storage and never sent to browsers or returned in plaintext.
+                          </p>
                         </div>
                       </div>
                     )}

@@ -48,15 +48,26 @@ export async function GET(request: NextRequest) {
   if (updateSettingsError) return NextResponse.json({ error: 'Bootstrap temporarily unavailable.' }, { status: 503, headers: cors })
   const feedback = !projectFrozen && (project as Project).settings?.widget_config?.feedbackEnabled !== false
   const updates = !projectFrozen && updateSettings?.enabled === true
+  const rawPublicConfig = buildPublicWidgetConfig(
+    projectKey!,
+    (project as Project).settings?.widget_config,
+    { appOrigin: publicEnv.NEXT_PUBLIC_APP_ORIGIN },
+  )
+  // Support Managed hCaptcha out of the box when enabled without a customer-supplied site key.
+  if (
+    rawPublicConfig.requireCaptcha
+    && rawPublicConfig.captchaProvider === 'hcaptcha'
+    && !rawPublicConfig.hcaptchaSiteKey
+    && process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY?.trim()
+  ) {
+    rawPublicConfig.hcaptchaSiteKey = process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY.trim()
+  }
+
   const response: WidgetBootstrapResponse = {
     configVersion: 2,
     modules: { feedback, updates },
     feedbackConfig: {
-      ...buildPublicWidgetConfig(
-        projectKey!,
-        (project as Project).settings?.widget_config,
-        { appOrigin: publicEnv.NEXT_PUBLIC_APP_ORIGIN },
-      ),
+      ...rawPublicConfig,
       showPoweredBy: !billing.entitlements.customBranding,
     },
   }

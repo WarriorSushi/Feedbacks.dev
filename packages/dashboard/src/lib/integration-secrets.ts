@@ -234,7 +234,13 @@ const CLOSED_LOOP_ENDPOINT_IDS = {
   linear: 'closed_loop_linear',
 } as const
 
+const CAPTCHA_ENDPOINT_IDS = {
+  turnstile: 'widget_captcha_turnstile',
+  hcaptcha: 'widget_captcha_hcaptcha',
+} as const
+
 export type ClosedLoopProvider = keyof typeof CLOSED_LOOP_ENDPOINT_IDS
+export type ProjectCaptchaProvider = keyof typeof CAPTCHA_ENDPOINT_IDS
 
 export async function removeStaleIntegrationSecrets(
   admin: SupabaseClient<Database>,
@@ -245,6 +251,8 @@ export async function removeStaleIntegrationSecrets(
     ...activeEndpointIds,
     CLOSED_LOOP_ENDPOINT_IDS.github,
     CLOSED_LOOP_ENDPOINT_IDS.linear,
+    CAPTCHA_ENDPOINT_IDS.turnstile,
+    CAPTCHA_ENDPOINT_IDS.hcaptcha,
   ])
   const { data: existingRows, error: listError } = await admin
     .from('project_integration_secrets')
@@ -348,6 +356,93 @@ export async function deleteClosedLoopWebhookSecret(
     .delete()
     .eq('project_id', projectId)
     .eq('endpoint_id', CLOSED_LOOP_ENDPOINT_IDS[provider])
+
+  if (error) throw new Error(error.message)
+}
+
+export async function saveProjectCaptchaSecret(
+  admin: SupabaseClient<Database>,
+  projectId: string,
+  provider: ProjectCaptchaProvider,
+  secret: string,
+): Promise<{ lastFour: string }> {
+  const clean = secret.trim()
+  if (clean.length < 10 || clean.length > 256) {
+    throw new Error('Captcha secret key must be 10 to 256 characters.')
+  }
+  const encrypted = encryptSecret({ token: clean })
+  const lastFour = clean.slice(-4)
+  const { error } = await admin
+    .from('project_integration_secrets')
+    .upsert({
+      project_id: projectId,
+      endpoint_id: CAPTCHA_ENDPOINT_IDS[provider],
+      kind: 'generic',
+      ...encrypted,
+      destination_hint: `${provider} ••••${lastFour}`,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'project_id,endpoint_id' })
+
+  if (error) throw new Error(error.message)
+  return { lastFour }
+}
+
+export async function getProjectCaptchaSecret(
+  admin: SupabaseClient<Database>,
+  projectId: string,
+  provider: ProjectCaptchaProvider,
+): Promise<string | null> {
+  const { data, error } = await admin
+    .from('project_integration_secrets')
+    .select('endpoint_id, kind, ciphertext, initialization_vector, auth_tag, key_version, destination_hint')
+    .eq('project_id', projectId)
+    .eq('endpoint_id', CAPTCHA_ENDPOINT_IDS[provider])
+    .maybeSingle()
+
+  if (error || !data) return null
+  try {
+    const decrypted = decryptSecret(data as StoredIntegrationSecret)
+    return decrypted.token || null
+  } catch {
+    return null
+  }
+}
+
+export async function getProjectCaptchaSecretStatus(
+  admin: SupabaseClient<Database>,
+  projectId: string,
+): Promise<Record<ProjectCaptchaProvider, { configured: boolean; lastFour: string | null }>> {
+  const { data } = await admin
+    .from('project_integration_secrets')
+    .select('endpoint_id, destination_hint')
+    .eq('project_id', projectId)
+    .in('endpoint_id', [CAPTCHA_ENDPOINT_IDS.turnstile, CAPTCHA_ENDPOINT_IDS.hcaptcha])
+
+  const map = new Map((data || []).map((row) => [row.endpoint_id, row.destination_hint]))
+  const extractLastFour = (hint?: string | null) => hint?.match(/••••(.{1,4})$/)?.[1] || null
+
+  return {
+    turnstile: {
+      configured: map.has(CAPTCHA_ENDPOINT_IDS.turnstile),
+      lastFour: extractLastFour(map.get(CAPTCHA_ENDPOINT_IDS.turnstile)),
+    },
+    hcaptcha: {
+      configured: map.has(CAPTCHA_ENDPOINT_IDS.hcaptcha),
+      lastFour: extractLastFour(map.get(CAPTCHA_ENDPOINT_IDS.hcaptcha)),
+    },
+  }
+}
+
+export async function deleteProjectCaptchaSecret(
+  admin: SupabaseClient<Database>,
+  projectId: string,
+  provider: ProjectCaptchaProvider,
+): Promise<void> {
+  const { error } = await admin
+    .from('project_integration_secrets')
+    .delete()
+    .eq('project_id', projectId)
+    .eq('endpoint_id', CAPTCHA_ENDPOINT_IDS[provider])
 
   if (error) throw new Error(error.message)
 }

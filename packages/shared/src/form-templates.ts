@@ -9,12 +9,29 @@ export type WidgetButtonStyle =
   | 'edge-tab'
   | 'icon'
 
+export type WidgetButtonIcon =
+  | 'chat'
+  | 'bug'
+  | 'spark'
+  | 'megaphone'
+  | 'heart'
+  | 'help'
+  | 'bolt'
+  | 'lightbulb'
+
 export type WidgetHeaderArt =
   | 'none'
   | 'terminal'
   | 'bug-radar'
   | 'spark'
   | 'roadmap'
+  | 'megaphone'
+  | 'shield'
+  | 'rocket'
+  | 'heart'
+  | 'bolt'
+  | 'layers'
+  | 'compass'
   | 'custom'
 
 export type WidgetCustomFieldType = 'text' | 'select' | 'checkbox'
@@ -45,6 +62,7 @@ export interface FormTemplateDefinition {
     templateId: string
     stylePreset: WidgetStylePreset
     buttonStyle: WidgetButtonStyle
+    buttonIcon?: WidgetButtonIcon
     headerArt: WidgetHeaderArt
     primaryColor: string
     buttonText: string
@@ -88,6 +106,21 @@ export const WIDGET_BUTTON_STYLES: ReadonlyArray<{
   { id: 'icon', label: 'Compact Icon', description: 'Minimal floating circular icon button with tooltip.' },
 ]
 
+export const WIDGET_BUTTON_ICON_OPTIONS: ReadonlyArray<{
+  id: WidgetButtonIcon
+  label: string
+  description: string
+}> = [
+  { id: 'chat', label: 'Chat Bubble', description: 'Classic feedback conversation icon.' },
+  { id: 'bug', label: 'Bug Report', description: 'Ideal for QA and issue reporting.' },
+  { id: 'spark', label: 'Idea Spark', description: 'Best for feature requests and ideas.' },
+  { id: 'megaphone', label: 'Megaphone', description: 'Loud callout for announcements & notes.' },
+  { id: 'heart', label: 'Heart', description: 'Friendly tone for praise and pulse checks.' },
+  { id: 'help', label: 'Question Mark', description: 'Helpful for support and docs pages.' },
+  { id: 'bolt', label: 'Lightning Bolt', description: 'Quick-action energy icon.' },
+  { id: 'lightbulb', label: 'Lightbulb', description: 'Great for suggestions & roadmaps.' },
+]
+
 export const WIDGET_HEADER_ART_OPTIONS: ReadonlyArray<{
   id: WidgetHeaderArt
   label: string
@@ -98,8 +131,44 @@ export const WIDGET_HEADER_ART_OPTIONS: ReadonlyArray<{
   { id: 'bug-radar', label: 'Bug Radar', description: 'Telemetry target icon for bug reports.' },
   { id: 'spark', label: 'Idea Spark', description: 'Feature & roadmap highlight icon.' },
   { id: 'roadmap', label: 'Roadmap Pulse', description: 'Changelog & voting board emblem.' },
+  { id: 'megaphone', label: 'Megaphone', description: 'Announcements & product updates emblem.' },
+  { id: 'shield', label: 'Shield', description: 'Security, trust, and verified support badge.' },
+  { id: 'rocket', label: 'Rocket', description: 'Launch, beta, and release feedback mark.' },
+  { id: 'heart', label: 'Heart', description: 'Warm customer appreciation mark.' },
+  { id: 'bolt', label: 'Bolt', description: 'Fast pulse and quick-report icon.' },
+  { id: 'layers', label: 'Layers', description: 'Full-stack product & workflow emblem.' },
+  { id: 'compass', label: 'Compass', description: 'Guidance, onboarding, and docs badge.' },
   { id: 'custom', label: 'Custom Image URL', description: 'Your own HTTPS brand logo or icon.' },
 ]
+
+export const DEFAULT_FORM_TEMPLATE: FormTemplateDefinition = {
+  id: 'default',
+  name: 'Default (Clean)',
+  category: 'Product & Growth',
+  tagline: 'Balanced feedbacks.dev default with category picker, star rating, and optional email.',
+  bestFor: 'Every app & website',
+  badge: 'Default',
+  config: {
+    templateId: 'default',
+    stylePreset: 'rounded',
+    buttonStyle: 'pill',
+    buttonIcon: 'chat',
+    headerArt: 'none',
+    primaryColor: '#6366f1',
+    buttonText: 'Feedback',
+    formTitle: 'Send Feedback',
+    formSubtitle: 'Help us improve by sharing your thoughts',
+    messageLabel: 'Your feedback',
+    messagePlaceholder: "What's on your mind?",
+    submitButtonText: 'Send Feedback',
+    successTitle: 'Thank you!',
+    successDescription: 'Your feedback has been sent successfully.',
+    enableType: true,
+    enableRating: true,
+    enableScreenshot: false,
+    requireEmail: false,
+  },
+}
 
 export const FORM_TEMPLATE_CATEGORIES: readonly FormTemplateCategory[] = [
   'Bugs & QA',
@@ -528,5 +597,6 @@ export const FORM_TEMPLATES: readonly FormTemplateDefinition[] = [
 
 export function getFormTemplate(templateId?: string | null): FormTemplateDefinition | undefined {
   if (!templateId) return undefined
+  if (templateId === 'default') return DEFAULT_FORM_TEMPLATE
   return FORM_TEMPLATES.find((template) => template.id === templateId)
 }

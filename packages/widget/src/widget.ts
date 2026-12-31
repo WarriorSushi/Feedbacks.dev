@@ -1,6 +1,7 @@
 import styles from './styles.css';
 import type { WidgetConfig, FeedbackData, FeedbackResponse, CategoryType } from './types';
 import { sanitizeFeedbackPageUrl } from './privacy';
+import { accentFor, darkenHex, isLightColor, mixRgb, parseHexRGB, relLum, rgbToHex } from './color';
 import type {
   WidgetBootstrapResponse,
   FeedbacksConfigUpdateEventDetail,
@@ -23,50 +24,6 @@ import {
 
 // ---- Helpers ----
 
-type RGB = [number, number, number];
-
-function parseHexRGB(hex: string): RGB | null {
-  const m = /^#([0-9a-f]{3,6})$/i.exec(hex.trim());
-  if (!m) return null;
-  const h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1];
-  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
-}
-
-function rgbToHex(rgb: RGB): string {
-  return `#${rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`;
-}
-
-function darkenHex(hex: string, amount = 20): string {
-  const rgb = parseHexRGB(hex);
-  return rgb ? rgbToHex(rgb.map((v) => v - amount) as RGB) : hex;
-}
-
-function relLum(rgb: RGB): number {
-  const [r, g, b] = rgb.map((c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function isLightColor(hex: string): boolean {
-  const rgb = parseHexRGB(hex);
-  return rgb ? relLum(rgb) > 0.2 : false;
-}
-
-function mixRgb(a: RGB, b: RGB, t: number): RGB {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-}
-
-function accentFor(fg: RGB, bg: RGB): string {
-  const bgL = relLum(bg);
-  const ratio = (c: RGB) => { const l = relLum(c); return (Math.max(l, bgL) + 0.05) / (Math.min(l, bgL) + 0.05); };
-  if (ratio(fg) >= 4.5) return rgbToHex(fg);
-  const target: RGB = bgL > 0.2 ? [17, 24, 39] : [255, 255, 255];
-  for (let i = 1; i <= 8; i++) {
-    const c = mixRgb(fg, target, i / 8);
-    if (ratio(c) >= 4.5) return rgbToHex(c);
-  }
-  return rgbToHex(target);
-}
-
 const HTML_ESCAPE_MAP: Record<string, string> = {
   '&': '&amp;',
   '<': '&lt;',
@@ -80,13 +37,30 @@ function escapeHtml(str: string): string {
 }
 
 const STAR_SVG = `<svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
-const CHAT_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`;
 const CHECK_SVG = `<svg viewBox="0 0 24 24"><polyline points="6 12 10 16 18 8"/></svg>`;
-const ART_PATHS: Record<string, string> = {
-  terminal: `<rect x="3" y="4" width="18" height="16"/><path d="M7 9l3 3-3 3m3 0h4"/>`,
-  'bug-radar': `<g stroke="#F386A1"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v4m0 10v4M3 12h4m10 0h4"/></g>`,
-  spark: `<path fill="#346BCB" stroke="none" d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12z"/>`,
-  roadmap: `<g stroke="#09AEA1"><rect x="3" y="5" width="10" height="4"/><rect x="7" y="11" width="12" height="4"/><rect x="11" y="17" width="10" height="3"/></g>`,
+const ICON_PATHS: Record<string, string> = {
+  chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+  bug: 'M8 6V4a4 4 0 0 1 8 0v2M6 12a6 6 0 0 1 12 0v2a6 6 0 0 1-12 0zM2 12h4m12 0h4',
+  spark: 'M12 2l2 7 7 3-7 3-2 7-2-7-7-3 7-3z',
+  megaphone: 'M3 11v2h3l4 5V6l-4 5zm8-3 8-3v14l-8-3',
+  heart: 'M12 21s-7-4.5-9-9a5 5 0 0 1 9-4 5 5 0 0 1 9 4c-2 4.5-9 9-9 9z',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm-2-11a2 2 0 1 1 3 1.7c-1 .6-1 1.3-1 2.3m0 3h.01',
+  bolt: 'M13 2L3 14h8l-1 8 10-12h-8z',
+  lightbulb: 'M9 18h6m-5 3h4M12 3a6 6 0 0 0-4 10.5c.6.6 1 1.5 1 2.5h6c0-1 .4-1.9 1-2.5A6 6 0 0 0 12 3z',
+};
+const btnIconSvg = (name?: string) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON_PATHS[name || 'chat'] || ICON_PATHS.chat}"/></svg>`;
+const ART_CFG: Record<string, [string, string]> = {
+  terminal: ['currentColor', 'M3 4h18v16H3zm4 5 3 3-3 3m3 0h4'],
+  'bug-radar': ['#F386A1', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0-5v4m0 10v4'],
+  spark: ['#346BCB', ICON_PATHS.spark],
+  roadmap: ['#09AEA1', 'M3 5h10v4H3zm4 6h12v4H7zm4 6h10v3H11z'],
+  megaphone: ['#8B6ECD', ICON_PATHS.megaphone],
+  shield: ['#03AA5C', 'M12 2l8 4v6c0 5-3 9-8 10-5-1-8-5-8-10V6zm-3 10 2 2 4-4'],
+  rocket: ['#EA580C', 'M12 2c4 3 6 7 6 11l-3 3H9l-3-3c0-4 2-8 6-11zM9 16l-2 4m8-4 2 4'],
+  heart: ['#E11D48', ICON_PATHS.heart],
+  bolt: ['#D97706', ICON_PATHS.bolt],
+  layers: ['#346BCB', 'M12 3l9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5'],
+  compass: ['#0F766E', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm4 5-2 6-6 2 2-6z'],
 };
 
 const CATEGORY_META: Record<CategoryType, { icon: string; label: string }> = {
@@ -424,6 +398,8 @@ class FeedbacksWidget {
     const bg = this.cfg.backgroundColor || (p === 'dark' ? '#1e1e1e' : undefined);
     const surfaceRgb = (bg && parseHexRGB(bg)) || [255, 255, 255];
     const darkSurface = relLum(surfaceRgb) <= 0.2;
+    this._fb_tv['--fb-pink'] = darkSurface ? '#f386a1' : '#d94d73';
+    this._fb_tv['--fb-dev'] = darkSurface ? '#f8f8f2' : '#111827';
     if (rgb) {
       this._fb_tv['--fb-accent-text'] = accentFor(rgb, surfaceRgb);
       this._fb_tv['--fb-soft-bg'] = rgbToHex(mixRgb(rgb, surfaceRgb, 0.86));
@@ -455,7 +431,7 @@ class FeedbacksWidget {
     const resetKeys = [
       '--fb-bg', '--fb-bg-secondary', '--fb-text', '--fb-text-muted', '--fb-border',
       '--fb-radius', '--fb-radius-sm', '--fb-modal-width', '--fb-accent-text',
-      '--fb-soft-bg', '--fb-primary-border',
+      '--fb-soft-bg', '--fb-primary-border', '--fb-pink', '--fb-dev',
       '--fb-error-bg', '--fb-error-border', '--fb-error-text',
     ];
     for (const k of resetKeys) el.style.removeProperty(k);
@@ -472,7 +448,8 @@ class FeedbacksWidget {
     const bs = this.cfg.buttonStyle || 'pill';
     this._fb_ln.className = `fb-launcher fb-pos-${pos} fb-btn-${bs}`;
     const label = this.cfg.buttonText ?? 'Feedback';
-    this._fb_ln.innerHTML = bs === 'icon' ? CHAT_SVG : `${CHAT_SVG}<span>${escapeHtml(label)}</span>`;
+    const iconSvg = btnIconSvg(this.cfg.buttonIcon);
+    this._fb_ln.innerHTML = bs === 'icon' ? iconSvg : `${iconSvg}<span>${escapeHtml(label)}</span>`;
     this._fb_ln.setAttribute('aria-label', label);
     this._fb_ln.setAttribute('aria-haspopup', 'dialog');
     if (bs === 'icon') this._fb_ln.title = label;
@@ -615,8 +592,8 @@ class FeedbacksWidget {
     const cap = t.requireCaptcha ? `<div class="fb-field"><div class="fb-captcha" id="fb-captcha-${id}"></div></div>` : '';
     const art = t.headerArt === 'custom' && t.headerArtUrl
       ? `<div class="fb-art"><img src="${escapeHtml(t.headerArtUrl)}" alt="" onerror="this.parentElement.style.display='none'"/></div>`
-      : t.headerArt && ART_PATHS[t.headerArt]
-        ? `<div class="fb-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ART_PATHS[t.headerArt]}</svg></div>`
+      : t.headerArt && ART_CFG[t.headerArt]
+        ? `<div class="fb-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="${t.headerArt === 'spark' ? '#346BCB' : 'none'}" stroke="${ART_CFG[t.headerArt][0]}" stroke-width="2"><path d="${ART_CFG[t.headerArt][1]}"/></svg></div>`
         : '';
     const cfs = (t.customFields || []).slice(0, 3).map((f) => {
       const fid = `fb-cf-${id}-${escapeHtml(f.id)}`;
@@ -630,7 +607,7 @@ class FeedbacksWidget {
       }
       return `<div class="fb-field"><label for="${fid}" class="fb-label">${lbl}</label><input id="${fid}" type="text" class="fb-input fb-cf" data-cf="${escapeHtml(f.id)}" placeholder="${escapeHtml(f.placeholder || '')}" maxlength="200"${req}/></div>`;
     }).join('');
-    const pwr = t.showPoweredBy !== false ? '<div class="fb-powered"><span>Powered by</span> <a href="https://www.feedbacks.dev/?utm_source=widget&utm_medium=powered_by" target="_blank" rel="noopener noreferrer">feedbacks.dev</a></div>' : '';
+    const pwr = t.showPoweredBy !== false ? '<div class="fb-powered"><span>Powered by</span> <a href="https://www.feedbacks.dev/?utm_source=widget&utm_medium=powered_by" target="_blank" rel="noopener noreferrer"><span class="fb-b-p">feedbacks</span><span class="fb-b-d">.dev</span></a></div>' : '';
     return `<div class="fb-header">${art}<div class="fb-header-text"><h3 class="fb-title">${escapeHtml(t.formTitle || 'Send Feedback')}</h3><p class="fb-subtitle">${escapeHtml(t.formSubtitle || 'Help us improve by sharing your thoughts')}</p></div>${isModal ? '<button type="button" class="fb-close" aria-label="Close">&times;</button>' : ''}</div><div class="fb-body"><form class="fb-form" novalidate>${cats}<div class="fb-field"><label for="fb-msg-${id}" class="fb-label">${escapeHtml(t.messageLabel || 'Your feedback')} *</label><textarea id="fb-msg-${id}" class="fb-textarea" placeholder="${escapeHtml(t.messagePlaceholder || "What's on your mind?")}" required minlength="2" maxlength="2000"></textarea><span class="fb-char-count">0 / 2,000</span><div class="fb-similar" hidden aria-live="polite"></div></div>${cfs}${stars}<div class="fb-field"><label for="fb-email-${id}" class="fb-label">${escapeHtml(t.emailLabel || 'Email')} ${t.requireEmail ? '*' : '(optional)'}</label><input id="fb-email-${id}" type="email" class="fb-input" placeholder="you@example.com"${t.requireEmail ? ' required' : ''}/></div>${shot}${att}<input type="text" name="fb_hp" class="fb-hp" autocomplete="off" tabindex="-1" aria-hidden="true"/>${cap}<div class="fb-actions">${isModal ? `<button type="button" class="fb-btn-cancel">${escapeHtml(t.cancelButtonText || 'Cancel')}</button>` : ''}<button type="submit" class="fb-btn-submit">${escapeHtml(t.submitButtonText || 'Send Feedback')}</button></div></form></div>${pwr}`;
   }
 
