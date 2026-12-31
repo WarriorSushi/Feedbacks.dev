@@ -48,7 +48,7 @@ const ICON_PATHS: Record<string, string> = {
   bolt: 'M13 2L3 14h8l-1 8 10-12h-8z',
   lightbulb: 'M9 18h6m-5 3h4M12 3a6 6 0 0 0-4 10.5c.6.6 1 1.5 1 2.5h6c0-1 .4-1.9 1-2.5A6 6 0 0 0 12 3z',
 };
-const btnIconSvg = (name?: string) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON_PATHS[name || 'chat'] || ICON_PATHS.chat}"/></svg>`;
+const btnIconSvg = (name?: string) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${ICON_PATHS[name || 'chat'] || ICON_PATHS.chat}"/></svg>`;
 const ART_CFG: Record<string, [string, string]> = {
   terminal: ['currentColor', 'M3 4h18v16H3zm4 5 3 3-3 3m3 0h4'],
   'bug-radar': ['#F386A1', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0-5v4m0 10v4'],
@@ -448,8 +448,12 @@ class FeedbacksWidget {
     const bs = this.cfg.buttonStyle || 'pill';
     this._fb_ln.className = `fb-launcher fb-pos-${pos} fb-btn-${bs}`;
     const label = this.cfg.buttonText ?? 'Feedback';
-    const iconSvg = btnIconSvg(this.cfg.buttonIcon);
-    this._fb_ln.innerHTML = bs === 'icon' ? iconSvg : `${iconSvg}<span>${escapeHtml(label)}</span>`;
+    const bi = this.cfg.buttonIcon;
+    this._fb_ln.innerHTML = bs === 'icon'
+      ? btnIconSvg(bi === 'none' ? 'chat' : bi)
+      : bi === 'none'
+        ? `<span>${escapeHtml(label)}</span>`
+        : `${btnIconSvg(bi)}<span>${escapeHtml(label)}</span>`;
     this._fb_ln.setAttribute('aria-label', label);
     this._fb_ln.setAttribute('aria-haspopup', 'dialog');
     if (bs === 'icon') this._fb_ln.title = label;

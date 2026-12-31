@@ -10,6 +10,7 @@ export type WidgetButtonStyle =
   | 'icon'
 
 export type WidgetButtonIcon =
+  | 'none'
   | 'chat'
   | 'bug'
   | 'spark'
@@ -111,6 +112,7 @@ export const WIDGET_BUTTON_ICON_OPTIONS: ReadonlyArray<{
   label: string
   description: string
 }> = [
+  { id: 'none', label: 'No icon (Text only)', description: 'Clean text-only launcher button with no icon.' },
   { id: 'chat', label: 'Chat Bubble', description: 'Classic feedback conversation icon.' },
   { id: 'bug', label: 'Bug Report', description: 'Ideal for QA and issue reporting.' },
   { id: 'spark', label: 'Idea Spark', description: 'Best for feature requests and ideas.' },

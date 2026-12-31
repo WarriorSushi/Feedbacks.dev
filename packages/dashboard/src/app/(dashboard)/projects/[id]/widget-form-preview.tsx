@@ -573,7 +573,11 @@ export function WidgetFormPreview({
       className={launcherProps.className}
       style={launcherProps.style}
     >
-      <LauncherIcon icon={config.buttonIcon} className={buttonStyle === 'icon' ? 'h-4 w-4' : 'h-3.5 w-3.5'} />
+      {buttonStyle === 'icon' ? (
+        <LauncherIcon icon={config.buttonIcon === 'none' ? 'chat' : config.buttonIcon} className="h-4 w-4" />
+      ) : config.buttonIcon === 'none' ? null : (
+        <LauncherIcon icon={config.buttonIcon} className="h-3.5 w-3.5" />
+      )}
       {buttonStyle !== 'icon' ? <span>{buttonText}</span> : null}
     </button>
   )
