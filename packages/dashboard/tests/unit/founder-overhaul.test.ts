@@ -125,3 +125,37 @@ test('Stripe-inspired /docs includes Cmd+K search, Quickstart Path Grid, DocsToc
   assert.match(page, /<DocsHelpful/)
   assert.match(page, /min read/)
 })
+
+test('ASCII art cards use pure box-drawing monospace font, container-query sizing, equal box widths, and safe note breakpoints', () => {
+  const css = read('../../src/app/globals.css')
+  const hero = read('../../src/components/landing-yc-hero.tsx')
+  const ascii = read('../../src/components/ui/ascii-art.tsx')
+
+  const asciiRule = css.match(/\.lp-fnode-ascii\s*\{[\s\S]*?\}/)?.[0] || ''
+  assert.ok(asciiRule, '.lp-fnode-ascii rule must exist')
+  assert.doesNotMatch(asciiRule, /--font-space-mono/)
+  assert.match(asciiRule, /overflow:\s*hidden/)
+  assert.match(asciiRule, /cqi/)
+  assert.match(asciiRule, /font-variant-ligatures:\s*none/)
+  assert.match(css, /\.lp-fnode\s*\{[\s\S]*?container-type:\s*inline-size/)
+  assert.match(css, /@media\s*\(max-width:\s*1140px\)\s*\{\s*\.lp-flow-sketch-note\s*\{\s*display:\s*none/)
+  assert.match(ascii, /ascii-art-box/)
+
+  for (const [label, source] of [['landing-yc-hero.tsx', hero], ['ascii-art.tsx', ascii]] as const) {
+    const lines = source.split('\n')
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].includes('\u250C')) {
+        const box: number[] = []
+        let j = i
+        while (j < lines.length) {
+          const m = lines[j].match(/[\u250C\u2502\u2514].*[\u2510\u2502\u2518]/)
+          if (m) box.push([...m[0]].length)
+          if (lines[j].includes('\u2514')) break
+          j++
+        }
+        assert.equal(new Set(box).size, 1, `Uneven ASCII box line lengths in ${label} at line ${i + 1}: ${box.join(',')}`)
+        i = j
+      }
+    }
+  }
+})

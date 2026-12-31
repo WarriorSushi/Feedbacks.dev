@@ -85,7 +85,7 @@ export function AsciiEmptyArt({
     <pre
       aria-hidden="true"
       className={cn(
-        'select-none whitespace-pre font-mono text-[10.5px] leading-[1.35] tracking-[0.02em]',
+        'ascii-art-box max-w-full select-none overflow-hidden whitespace-pre text-[10.5px] leading-[1.35]',
         isError ? 'text-destructive/80' : 'text-muted-foreground/75',
         className,
       )}
