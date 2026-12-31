@@ -533,8 +533,8 @@ test('theme tokens use V3 Flamingo Retro-OS OKLCH palette and sharp geometry in 
   const dashboardPage = read('../../src/app/(dashboard)/dashboard/page.tsx')
   const workspaceShell = read('../../src/components/console-workspace-shell.tsx')
 
-  assert.match(css, /--background: 1 0 0/)
-  assert.match(css, /\.dark[\s\S]*--background: 0\.235/)
+  assert.match(css, /--background: 0\.986 0\.005 98/)
+  assert.match(css, /\.dark[\s\S]*--background: 0\.262 0\.015 258/)
   assert.match(css, /--v3-flamingo: #F386A1/)
   assert.match(css, /--radius: 0rem/)
   assert.match(css, /\.v3-flamingo-desktop/)

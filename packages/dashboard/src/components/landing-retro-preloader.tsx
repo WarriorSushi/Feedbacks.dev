@@ -59,7 +59,7 @@ export function LandingRetroPreloader() {
       }`}
     >
       <div className="relative z-10 w-full max-w-[304px] border border-[#1E1E1E] bg-[#DEDEDE] text-[#1E1E1E] shadow-[4px_4px_0_#1E1E1E]">
-        <div className="flex items-center justify-between border-b border-[#1E1E1E] bg-[#1E1E1E] px-2.5 py-1.5 font-pixel text-[11px] tracking-[0.04em] text-[#FEFEFE]">
+        <div className="flex items-center justify-between border-b border-[#1E1E1E] bg-[#1E1E1E] px-2.5 py-1.5 font-pixel text-[11px] tracking-[0.04em] text-[#FAF9F5]">
           <span>feedbacks.dev 2.2</span>
           <span className="h-2 w-2 bg-[#F386A1]" aria-hidden="true" />
         </div>
@@ -68,7 +68,7 @@ export function LandingRetroPreloader() {
             <p>Loading ...</p>
             <p className="text-[#1E1E1E]/85">Flight-Recorder, Signals, MCP</p>
           </div>
-          <div className="relative h-5 w-full border border-[#1E1E1E] bg-[#FEFEFE] p-0.5">
+          <div className="relative h-5 w-full border border-[#1E1E1E] bg-[#FAF9F5] p-0.5">
             <div
               className="h-full bg-[#F386A1] transition-[width] duration-100 ease-linear"
               style={{ width: `${progress}%` }}

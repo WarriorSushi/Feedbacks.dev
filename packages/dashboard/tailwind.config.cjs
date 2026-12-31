@@ -41,7 +41,8 @@ module.exports = {
         sage: '#406728',
         vermillion: '#E74836',
         ink: '#1E1E1E',
-        paper: '#FEFEFE',
+        white: '#FAF9F5',
+        paper: '#FAF9F5',
         live: '#03AA5C',
         surface: {
           canvas: 'oklch(var(--surface-canvas) / <alpha-value>)',

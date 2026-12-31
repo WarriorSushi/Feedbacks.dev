@@ -136,7 +136,7 @@ export function ProductUpdatePreview({
               className="inline-flex rounded-md border px-3 py-2 text-sm font-semibold"
               style={
                 index === 0
-                  ? { backgroundColor: accent, borderColor: accent, color: "#fff" }
+                  ? { backgroundColor: accent, borderColor: accent, color: "#FAF9F5" }
                   : { borderColor: accent, color: accent }
               }
             >

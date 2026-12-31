@@ -190,7 +190,7 @@ export default function LandingPage() {
         <LandingCannyCalculator authHref={authHref} />
 
         {/* Transparent Flat Pricing */}
-        <section id="pricing" className="border-b-[1.5px] border-border bg-[#F2F2EC] px-4 py-14 dark:bg-[#151519] sm:px-8 sm:py-20">
+        <section id="pricing" className="border-b-[1.5px] border-border bg-[#F1F0E9] px-4 py-14 dark:bg-[#1E222D] sm:px-8 sm:py-20">
           <div className="mx-auto max-w-[1080px]">
             <h2 className="font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-foreground">
               Unlimited tracked users on every plan.

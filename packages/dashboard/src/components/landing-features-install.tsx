@@ -117,7 +117,7 @@ export function LandingFeaturesInstall({
   return (
     <>
       {/* SECTION 1: FOCUSED 4-TAB CAPABILITIES STAGE */}
-      <section id="features" className="border-b-[1.5px] border-border bg-[#F2F2EC] px-4 py-14 dark:bg-[#151519] sm:px-8 sm:py-20">
+      <section id="features" className="border-b-[1.5px] border-border bg-[#F2F2EC] px-4 py-14 dark:bg-[#252A38] sm:px-8 sm:py-20">
         <div className="mx-auto max-w-[1080px]">
           <h2 className="font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-foreground">
             One clear flow. Zero clutter.
@@ -127,7 +127,7 @@ export function LandingFeaturesInstall({
             <div
               role="tablist"
               aria-label="Platform capabilities"
-              className="flex flex-wrap gap-2.5 border-b-[1.5px] border-border bg-[#F6F6F1] px-4 py-4 dark:bg-[#101014] sm:px-5"
+              className="flex flex-wrap gap-2.5 border-b-[1.5px] border-border bg-[#F6F6F1] px-4 py-4 dark:bg-[#1E222D] sm:px-5"
             >
               {(
                 [
@@ -185,7 +185,7 @@ export function LandingFeaturesInstall({
                         <span>{label}</span>
                         <span className="font-medium text-muted-foreground">{meta}</span>
                       </div>
-                      <div className="h-2.5 border border-border/20 bg-[#F2F2EC] dark:bg-[#101014]">
+                      <div className="h-2.5 border border-border/20 bg-[#F2F2EC] dark:bg-[#1E222D]">
                         <div className="h-full" style={{ width, background: color }} />
                       </div>
                     </div>
@@ -265,19 +265,19 @@ export function LandingFeaturesInstall({
                     <circle r="4" fill="#09AEA1">
                       <animateMotion dur="2.5s" repeatCount="indefinite" path="M254 66 C280 66, 280 100, 322 100" />
                     </circle>
-                    <rect x="6" y="14" width="92" height="36" fill="#FFFFFF" stroke="#1A1A1A" strokeWidth="1.5" />
+                    <rect x="6" y="14" width="92" height="36" fill="#FAF9F5" stroke="#1A1A1A" strokeWidth="1.5" />
                     <text x="52" y="36" textAnchor="middle" fill="#1A1A1A" fontFamily="monospace" fontSize="11.5" fontWeight="700">Cursor</text>
-                    <rect x="6" y="82" width="92" height="36" fill="#FFFFFF" stroke="#1A1A1A" strokeWidth="1.5" />
+                    <rect x="6" y="82" width="92" height="36" fill="#FAF9F5" stroke="#1A1A1A" strokeWidth="1.5" />
                     <text x="52" y="104" textAnchor="middle" fill="#1A1A1A" fontFamily="monospace" fontSize="11.5" fontWeight="700">Claude</text>
                     <rect x="164" y="38" width="92" height="56" fill="#1A1A1A" stroke="#1A1A1A" strokeWidth="1.5" />
-                    <text x="210" y="64" textAnchor="middle" fill="#FFFFFF" fontFamily="monospace" fontSize="11" fontWeight="700">/api/mcp</text>
+                    <text x="210" y="64" textAnchor="middle" fill="#FAF9F5" fontFamily="monospace" fontSize="11" fontWeight="700">/api/mcp</text>
                     <text x="210" y="80" textAnchor="middle" fill="#F386A1" fontFamily="monospace" fontSize="9.5" fontWeight="700">28 TOOLS</text>
-                    <rect x="322" y="14" width="92" height="36" fill="#FFFFFF" stroke="#1A1A1A" strokeWidth="1.5" />
+                    <rect x="322" y="14" width="92" height="36" fill="#FAF9F5" stroke="#1A1A1A" strokeWidth="1.5" />
                     <text x="368" y="36" textAnchor="middle" fill="#1A1A1A" fontFamily="monospace" fontSize="11.5" fontWeight="700">Codex</text>
-                    <rect x="322" y="82" width="92" height="36" fill="#FFFFFF" stroke="#1A1A1A" strokeWidth="1.5" />
+                    <rect x="322" y="82" width="92" height="36" fill="#FAF9F5" stroke="#1A1A1A" strokeWidth="1.5" />
                     <text x="368" y="104" textAnchor="middle" fill="#1A1A1A" fontFamily="monospace" fontSize="11.5" fontWeight="700">Bot Key</text>
                   </svg>
-                  <pre className="min-h-[108px] overflow-x-auto whitespace-pre-wrap border-[1.5px] border-border bg-[#F6F6F1] p-3.5 font-mono text-[11.5px] leading-relaxed text-foreground dark:bg-[#101014]">
+                  <pre className="min-h-[108px] overflow-x-auto whitespace-pre-wrap border-[1.5px] border-border bg-[#F6F6F1] p-3.5 font-mono text-[11.5px] leading-relaxed text-foreground dark:bg-[#1E222D]">
                     {PINGS[pingIdx]}
                   </pre>
                 </div>
@@ -295,7 +295,7 @@ export function LandingFeaturesInstall({
                   </p>
                 </div>
                 <div className="flex flex-col gap-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-border/20 bg-[#F6F6F1] p-4 dark:bg-[#101014]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-border/20 bg-[#F6F6F1] p-4 dark:bg-[#1E222D]">
                     <div>
                       <div className="text-[15px] font-bold">Export Timeout Fixed</div>
                       <div className="mt-0.5 font-mono text-[11.5px] text-muted-foreground">
@@ -315,7 +315,7 @@ export function LandingFeaturesInstall({
                     className={`border-[1.5px] p-4 font-mono text-xs leading-relaxed ${
                       shipped
                         ? 'border-[#03A658] bg-[#03A658]/10 text-[#046C3A] dark:text-[#86EFAC]'
-                        : 'border-dashed border-border/30 bg-[#F6F6F1] text-muted-foreground dark:bg-[#101014]'
+                        : 'border-dashed border-border/30 bg-[#F6F6F1] text-muted-foreground dark:bg-[#1E222D]'
                     }`}
                   >
                     {shipped
@@ -372,7 +372,7 @@ export function LandingFeaturesInstall({
             {['Web <20KB', 'React Native', 'Flutter', 'SwiftUI', 'Jetpack Compose', 'Public Board'].map((sdk) => (
               <span
                 key={sdk}
-                className="border-[1.5px] border-border/20 bg-[#F6F6F1] px-2.5 py-1 font-mono text-[11px] text-muted-foreground dark:bg-[#101014]"
+                className="border-[1.5px] border-border/20 bg-[#F6F6F1] px-2.5 py-1 font-mono text-[11px] text-muted-foreground dark:bg-[#1E222D]"
               >
                 {sdk}
               </span>
@@ -381,7 +381,7 @@ export function LandingFeaturesInstall({
 
           <div className="mt-7 grid gap-5 lg:grid-cols-2">
             <div className="flex min-w-0 flex-col border-[1.5px] border-border bg-card shadow-[0_14px_36px_-14px_rgba(26,26,26,0.16)] dark:shadow-[0_18px_42px_-14px_rgba(0,0,0,0.65)]">
-              <div className="flex flex-wrap items-center gap-2 border-b-[1.5px] border-border bg-[#F2F2EC] p-3 dark:bg-[#151519]">
+              <div className="flex flex-wrap items-center gap-2 border-b-[1.5px] border-border bg-[#F2F2EC] p-3 dark:bg-[#252A38]">
                 {(
                   [
                     ['nextjs', 'Next.js'],
@@ -405,7 +405,7 @@ export function LandingFeaturesInstall({
                   )
                 })}
               </div>
-              <div className="flex flex-1 flex-col justify-between gap-4 bg-[#F6F6F1] p-4 dark:bg-[#101014] sm:p-5">
+              <div className="flex flex-1 flex-col justify-between gap-4 bg-[#F6F6F1] p-4 dark:bg-[#1E222D] sm:p-5">
                 <pre className="overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-foreground">
                   {widgetSnippets[stackTab]}
                 </pre>
@@ -422,7 +422,7 @@ export function LandingFeaturesInstall({
             </div>
 
             <div className="flex min-w-0 flex-col border-[1.5px] border-border bg-card shadow-[0_14px_36px_-14px_rgba(26,26,26,0.16)] dark:shadow-[0_18px_42px_-14px_rgba(0,0,0,0.65)]">
-              <div className="flex flex-wrap items-center gap-2 border-b-[1.5px] border-border bg-[#F2F2EC] p-3 dark:bg-[#151519]">
+              <div className="flex flex-wrap items-center gap-2 border-b-[1.5px] border-border bg-[#F2F2EC] p-3 dark:bg-[#252A38]">
                 {(
                   [
                     ['claude', 'Claude Code'],
@@ -445,7 +445,7 @@ export function LandingFeaturesInstall({
                   )
                 })}
               </div>
-              <div className="flex flex-1 flex-col justify-between gap-4 bg-[#F6F6F1] p-4 dark:bg-[#101014] sm:p-5">
+              <div className="flex flex-1 flex-col justify-between gap-4 bg-[#F6F6F1] p-4 dark:bg-[#1E222D] sm:p-5">
                 <pre className="overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-foreground">
                   {mcpSnippets[mcpTab]}
                 </pre>

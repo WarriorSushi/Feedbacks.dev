@@ -4,41 +4,41 @@
 
 @layer base {
   :root {
-    /* TypeSafe AI Console + Retro-OS Unified Token System (Light) */
-    --background: 1 0 0;                  /* #FFFFFF */
-    --foreground: 0 0 0;                  /* #000000 ink-strong */
-    --surface-canvas: 0.968 0.004 95;     /* #F5F5F0 warm alabaster workspace backdrop */
-    --surface-sidebar: 1 0 0;             /* #FFFFFF crisp white sidebar */
-    --surface-raised: 0.985 0.003 95;     /* #FAFAF7 subtle header tint */
-    --surface-soft: 0.974 0.004 95;       /* #F7F7F3 */
-    --surface-inset: 0.954 0.005 95;      /* #F1F1EB */
-    --surface-overlay: 1 0 0;             /* #FFFFFF */
-    --surface-selected: 0.942 0.024 256;  /* soft lapis hover/active wash */
-    --surface-code: 0.165 0 0;            /* #171717 crisp dark terminal surface */
-    --surface-code-foreground: 0.976 0.006 95; /* #F8F8F2 high-contrast code ink */
-    --card: 1 0 0;                        /* #FFFFFF elevated pure-white cards */
-    --card-foreground: 0 0 0;
-    --popover: 1 0 0;
-    --popover-foreground: 0 0 0;
-    --primary: 0.545 0.15 258;            /* TypeSafe Lapis Blue #346BCB */
-    --primary-foreground: 1 0 0;          /* #FFFFFF crisp white ink */
-    --secondary: 0.962 0.005 95;          /* #F3F3ED warm alabaster */
-    --secondary-foreground: 0.14 0 0;
-    --muted: 0.955 0.005 95;
-    --muted-foreground: 0.49 0.006 95;    /* #666661 ink-muted */
-    --accent: 0.942 0.024 256;            /* soft lapis tint */
-    --accent-foreground: 0 0 0;
-    --destructive: 0.577 0.215 27;        /* vermillion #E74836 */
-    --destructive-foreground: 1 0 0;
-    --border: 0.875 0.006 95;             /* crisp ~13% structural divider so cards clearly stand out */
-    --input: 0.825 0.006 95;              /* distinct input outline */
-    --ring: 0.545 0.15 258;               /* lapis #346BCB */
-    --lapis: 0.545 0.15 258;              /* #346BCB */
-    --lapis-soft: 0.946 0.024 256;
-    --radius: 0rem;                       /* architectural 0px corners */
+    /* Warm Editorial Ivory Paper Theme (Zero pure #FAF9F5, zero harsh #000000) */
+    --background: 0.986 0.005 98;           /* #FAF9F5 warm ivory paper */
+    --foreground: 0.185 0.012 258;          /* #171923 deep lapis-tinted ink */
+    --surface-canvas: 0.946 0.007 95;       /* #ECECE4 warm stone backdrop behind cards */
+    --surface-sidebar: 0.968 0.006 96;      /* #F4F3EC distinct calm sidebar plane */
+    --surface-raised: 0.972 0.005 96;       /* #F5F4EE subtle card header & toolbar tint */
+    --surface-soft: 0.958 0.006 95;         /* #F1F0E9 soft embedded section */
+    --surface-inset: 0.934 0.008 95;        /* #E8E7DE recessed well / input track */
+    --surface-overlay: 0.991 0.004 98;      /* #FCFBF8 floating overlay off-white */
+    --surface-selected: 0.938 0.026 256;    /* #E5ECFA soft lapis active wash */
+    --surface-code: 0.205 0.014 258;        /* #161922 rich dark code terminal */
+    --surface-code-foreground: 0.968 0.006 98; /* #F5F4EE */
+    --card: 0.986 0.005 98;                 /* #FAF9F5 elevated off-white cards */
+    --card-foreground: 0.185 0.012 258;
+    --popover: 0.991 0.004 98;              /* #FCFBF8 floating popovers & dropdowns */
+    --popover-foreground: 0.185 0.012 258;
+    --primary: 0.545 0.15 258;              /* #346BCB TypeSafe Lapis Blue */
+    --primary-foreground: 0.986 0.005 98;   /* #FAF9F5 */
+    --secondary: 0.952 0.007 96;            /* #EFEEE7 */
+    --secondary-foreground: 0.21 0.012 258;
+    --muted: 0.946 0.007 95;                /* #ECECE4 */
+    --muted-foreground: 0.465 0.014 256;    /* #585D6E high-contrast muted ink */
+    --accent: 0.938 0.026 256;
+    --accent-foreground: 0.185 0.012 258;
+    --destructive: 0.577 0.215 27;
+    --destructive-foreground: 0.986 0.005 98;
+    --border: 0.862 0.010 256;              /* #CFD2DC crisp lapis-tinted divider */
+    --input: 0.815 0.012 256;               /* #BFC4D1 distinct input border */
+    --ring: 0.545 0.15 258;
+    --lapis: 0.545 0.15 258;
+    --lapis-soft: 0.938 0.026 256;
+    --radius: 0rem;
 
     /* Brand & Full TypeSafe Color Palette */
-    --brand: 0.722 0.132 358;             /* Flamingo Pink #F386A1 */
+    --brand: 0.722 0.132 358;
     --brand-subtle: 0.945 0.036 358;
     --v3-flamingo: #F386A1;
     --v3-rose: #DB6A86;
@@ -50,7 +50,7 @@
     --v3-sage: #406728;
     --v3-vermillion: #E74836;
     --v3-ink: #1E1E1E;
-    --v3-paper: #FEFEFE;
+    --v3-paper: #FAF9F5;
     --v3-live: #03AA5C;
     --v3-lapis: #346BCB;
     --v3-border-width: 1px;
@@ -58,41 +58,41 @@
   }
 
   .dark {
-    /* TypeSafe AI Console Dark Theme (#141414 canvas + #1F1F1F elevated cards) */
-    --background: 0.235 0 0;              /* #1E1E1E --black-700 */
-    --foreground: 0.976 0.006 95;         /* #F8F8F2 --white-200 */
-    --surface-canvas: 0.185 0 0;          /* #141414 deeper console backdrop so cards lift cleanly */
-    --surface-sidebar: 0.212 0 0;         /* #191919 distinct sidebar plane */
-    --surface-raised: 0.27 0 0;           /* #272727 */
-    --surface-soft: 0.218 0 0;            /* #1A1A1A */
-    --surface-inset: 0.175 0 0;           /* #121212 */
-    --surface-overlay: 0.258 0 0;
-    --surface-selected: 0.305 0.048 256;  /* soft lapis dark wash */
-    --surface-code: 0.135 0 0;
-    --surface-code-foreground: 0.976 0.006 95;
-    --card: 0.245 0 0;                    /* #202020 clearly elevated above #141414 canvas */
-    --card-foreground: 0.976 0.006 95;
-    --popover: 0.265 0 0;
-    --popover-foreground: 0.976 0.006 95;
-    --primary: 0.62 0.155 258;            /* bright Lapis Blue #4882E3 */
-    --primary-foreground: 1 0 0;          /* #FFFFFF crisp white ink */
-    --secondary: 0.285 0 0;
-    --secondary-foreground: 0.95 0.006 95;
-    --muted: 0.28 0 0;
-    --muted-foreground: 0.75 0.008 95;    /* #BABAB4 --grey-500 */
-    --accent: 0.305 0.048 256;
-    --accent-foreground: 0.976 0.006 95;
-    --destructive: 0.63 0.21 25;
-    --destructive-foreground: 0.992 0 0;
-    --border: 0.345 0.005 95;             /* crisp ~13% white structural divider */
-    --input: 0.39 0.006 95;
-    --ring: 0.72 0.095 256;               /* lapis-400 #83A4DD */
-    --lapis: 0.72 0.095 256;              /* #83A4DD */
-    --lapis-soft: 0.30 0.048 256;
+    /* Lifted Lapis-Slate Dark Theme (Zero pitch-black #000/#141414) */
+    --background: 0.262 0.015 258;          /* #222734 lifted slate base */
+    --foreground: 0.968 0.006 98;           /* #F5F4EE warm off-white text */
+    --surface-canvas: 0.245 0.015 258;      /* #1E222D airy lifted dark backdrop */
+    --surface-sidebar: 0.262 0.015 258;     /* #222734 distinct sidebar plane */
+    --surface-raised: 0.318 0.016 258;      /* #31384A bright card header / toolbar */
+    --surface-soft: 0.272 0.015 258;        /* #252A38 soft inset group */
+    --surface-inset: 0.225 0.014 258;       /* #1A1E28 recessed well */
+    --surface-overlay: 0.332 0.017 258;     /* #353D50 floating modal / sheet */
+    --surface-selected: 0.355 0.048 258;    /* #2E3E61 lapis active wash */
+    --surface-code: 0.205 0.014 258;        /* #161922 deep ink terminal */
+    --surface-code-foreground: 0.968 0.006 98;
+    --card: 0.292 0.016 258;                /* #2A3040 clearly brighter elevated cards */
+    --card-foreground: 0.968 0.006 98;
+    --popover: 0.332 0.017 258;             /* #353D50 floating popovers & menus */
+    --popover-foreground: 0.968 0.006 98;
+    --primary: 0.635 0.15 258;              /* #4D86E8 bright readable Lapis Blue */
+    --primary-foreground: 0.986 0.005 98;   /* #FAF9F5 */
+    --secondary: 0.335 0.016 258;           /* #363E51 */
+    --secondary-foreground: 0.955 0.006 98;
+    --muted: 0.325 0.016 258;
+    --muted-foreground: 0.795 0.012 256;    /* #B8C0D2 high-visibility secondary text */
+    --accent: 0.355 0.048 258;
+    --accent-foreground: 0.968 0.006 98;
+    --destructive: 0.65 0.205 25;
+    --destructive-foreground: 0.986 0.005 98;
+    --border: 0.405 0.016 258;              /* #485167 crisp structural divider */
+    --input: 0.445 0.018 258;               /* #535D76 clear input frame */
+    --ring: 0.755 0.105 256;                /* #8FB4F5 bright focus ring */
+    --lapis: 0.755 0.105 256;
+    --lapis-soft: 0.355 0.048 258;
     --radius: 0rem;
 
     --brand: 0.722 0.132 358;
-    --brand-subtle: 0.29 0.065 358;
+    --brand-subtle: 0.31 0.06 358;
   }
 }
 
@@ -155,15 +155,15 @@
   --duration-fast: 120ms;
   --duration-base: 200ms;
   --duration-slow: 420ms;
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.05), 0 1px 1px rgba(0, 0, 0, 0.03);
+  --shadow-card: 0 1px 2px rgba(23, 25, 35, 0.06), 0 1px 1px rgba(23, 25, 35, 0.03);
   --shadow-os: 4px 4px 0 #1E1E1E;
-  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --shadow-float: 0 10px 28px rgba(23, 25, 35, 0.14);
 }
 
 .dark {
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.42);
+  --shadow-card: 0 2px 6px rgba(8, 12, 24, 0.35);
   --shadow-os: 4px 4px 0 rgba(243, 134, 161, 0.35);
-  --shadow-float: 0 12px 28px rgba(0, 0, 0, 0.48);
+  --shadow-float: 0 14px 34px rgba(8, 12, 24, 0.52);
 }
 
 /* ─── TypeSafe Console Editorial Scale ────────────────────────────────────── */
@@ -284,11 +284,11 @@
 .v3-hero-wash {
   position: relative;
   isolation: isolate;
-  background-color: #FEFEFE;
+  background-color: #FAF9F5;
   background-image:
     radial-gradient(ellipse 56% 52% at 24% -6%, rgba(164, 180, 228, 0.52), transparent 72%),
     radial-gradient(ellipse 54% 50% at 76% -6%, rgba(243, 134, 161, 0.48), transparent 70%),
-    linear-gradient(180deg, rgba(248, 244, 248, 0.45) 0%, #FEFEFE 56%);
+    linear-gradient(180deg, rgba(248, 244, 248, 0.45) 0%, #FAF9F5 56%);
 }
 
 .dark .v3-hero-wash {
@@ -344,7 +344,7 @@
 .v3-os-window {
   border: 1.2px solid #1E1E1E;
   border-radius: 0px;
-  background-color: #FEFEFE;
+  background-color: #FAF9F5;
   color: #1E1E1E;
   box-shadow: 4px 4px 0 #1E1E1E;
 }
@@ -359,7 +359,7 @@
 .v3-os-window-light {
   border: 1.2px solid #1E1E1E;
   border-radius: 0px;
-  background-color: #FEFEFE;
+  background-color: #FAF9F5;
   color: #1E1E1E;
   box-shadow: 4px 4px 0 #1E1E1E;
 }
@@ -398,7 +398,7 @@
 }
 
 .landing-header {
-  background-color: #FEFEFE;
+  background-color: #FAF9F5;
   border-bottom: 1px solid rgba(30, 30, 30, 0.16);
   color: #1E1E1E;
 }
@@ -544,7 +544,7 @@
 }
 
 .auth-form-pane {
-  background-color: #FFFFFF;
+  background-color: #FAF9F5;
 }
 
 .dark .auth-form-pane {
@@ -671,7 +671,7 @@
   gap: 7px;
   border: 1.5px solid #1A1A1A;
   border-radius: 0px;
-  background: #FFFFFF;
+  background: #FAF9F5;
   color: #1A1A1A;
   font-family: var(--font-space-mono), ui-monospace, Menlo, monospace;
   font-size: 12px;
@@ -718,7 +718,7 @@
 
 .lp-btn-3d.lp-btn-primary {
   background: #1A1A1A;
-  color: #FFFFFF;
+  color: #FAF9F5;
   box-shadow:
     1px 1px 0 #F386A1,
     2px 2px 0 #F386A1,
@@ -747,12 +747,12 @@
 }
 
 .lp-btn-3d.lp-btn-pink { background: #F386A1; color: #1A1A1A; }
-.lp-btn-3d.lp-btn-teal { background: #067A70; color: #FFFFFF; }
-.lp-btn-3d.lp-btn-green { background: #047843; color: #FFFFFF; }
+.lp-btn-3d.lp-btn-teal { background: #067A70; color: #FAF9F5; }
+.lp-btn-3d.lp-btn-green { background: #047843; color: #FAF9F5; }
 .lp-btn-3d.lp-btn-pink.is-pressed,
 .lp-btn-3d.lp-btn-pink[aria-pressed="true"] {
   background: #9E2449;
-  color: #FFFFFF;
+  color: #FAF9F5;
 }
 
 .dark .lp-btn-3d {
@@ -779,9 +779,9 @@
 
 .dark .lp-btn-3d.lp-btn-primary:hover { background: #F386A1; color: #1A1A1A; }
 .dark .lp-btn-3d.lp-btn-pink { background: #F386A1; color: #1A1A1A; }
-.dark .lp-btn-3d.lp-btn-pink.is-pressed { background: #9E2449; color: #FFFFFF; }
-.dark .lp-btn-3d.lp-btn-teal { background: #067A70; color: #FFFFFF; }
-.dark .lp-btn-3d.lp-btn-green { background: #047843; color: #FFFFFF; }
+.dark .lp-btn-3d.lp-btn-pink.is-pressed { background: #9E2449; color: #FAF9F5; }
+.dark .lp-btn-3d.lp-btn-teal { background: #067A70; color: #FAF9F5; }
+.dark .lp-btn-3d.lp-btn-green { background: #047843; color: #FAF9F5; }
 
 .lp-hero-textured {
   position: relative;
@@ -860,8 +860,7 @@
   border-top: 1.5px solid #1A1A1A;
 }
 
-.dark .lp-term-ticker {
-  background: #1A1A20;
+.dark .lp-term-ticker { background: #252A38;
   border-top-color: rgba(255, 255, 255, 0.22);
 }
 
@@ -977,7 +976,7 @@
   container-type: inline-size;
   position: relative;
   overflow: hidden;
-  background: #FFFFFF;
+  background: #FAF9F5;
   color: #1A1A1A;
   border: 1.5px solid rgba(26, 26, 26, 0.35);
   padding: 16px;
@@ -1013,8 +1012,7 @@
   animation: lpNodeHitRecoil 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.dark .lp-fnode {
-  background: #1B1B20;
+.dark .lp-fnode { background: #2A3040;
   color: #F5F5F0;
   border-color: rgba(255, 255, 255, 0.24);
 }
@@ -1074,8 +1072,7 @@
   font-size: clamp(8.5px, 3.75cqi, 11.5px);
 }
 
-.dark .lp-fnode-ascii {
-  background: #101014;
+.dark .lp-fnode-ascii { background: #1E222D;
   color: #F5F5F0;
   border-color: rgba(255, 255, 255, 0.14);
 }
@@ -1083,14 +1080,14 @@
 .lp-fnode-hub {
   text-align: center;
   background: #1A1A1A;
-  color: #FFFFFF;
+  color: #FAF9F5;
   border-color: #1A1A1A;
   opacity: 0.9;
 }
 
 .dark .lp-fnode-hub {
   background: #1A1A1A;
-  color: #FFFFFF;
+  color: #FAF9F5;
   border-color: #1A1A1A;
 }
 
@@ -1102,7 +1099,7 @@
 }
 
 .lp-flow-frontier-dot {
-  fill: #FFFFFF;
+  fill: #FAF9F5;
   stroke: #1A1A1A;
   stroke-width: 2.2;
   transition: opacity 200ms ease;

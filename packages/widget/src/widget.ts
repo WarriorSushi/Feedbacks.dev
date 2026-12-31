@@ -383,7 +383,7 @@ class FeedbacksWidget {
     const lightPrimary = isLightColor(color);
     this._fb_tv['--fb-primary'] = color;
     this._fb_tv['--fb-primary-hover'] = darkenHex(color);
-    this._fb_tv['--fb-primary-fg'] = lightPrimary ? '#111827' : '#ffffff';
+    this._fb_tv['--fb-primary-fg'] = lightPrimary ? '#111827' : '#faf9f5';
     const rgb = parseHexRGB(color);
     if (rgb) this._fb_tv['--fb-primary-rgb'] = rgb.join(', ');
 
@@ -395,8 +395,8 @@ class FeedbacksWidget {
       this._fb_tv['--fb-radius'] = '6px';
       this._fb_tv['--fb-radius-sm'] = '4px';
     }
-    const bg = this.cfg.backgroundColor || (p === 'dark' ? '#1e1e1e' : undefined);
-    const surfaceRgb = (bg && parseHexRGB(bg)) || [255, 255, 255];
+    const bg = this.cfg.backgroundColor || (p === 'dark' ? '#262b38' : undefined);
+    const surfaceRgb = (bg && parseHexRGB(bg)) || [250, 249, 245];
     const darkSurface = relLum(surfaceRgb) <= 0.2;
     this._fb_tv['--fb-pink'] = darkSurface ? '#f386a1' : '#d94d73';
     this._fb_tv['--fb-dev'] = darkSurface ? '#f8f8f2' : '#111827';
@@ -1155,7 +1155,7 @@ class FeedbacksWidget {
 
     const context = canvas.getContext('2d');
     if (!context) return null;
-    context.fillStyle = '#ffffff';
+    context.fillStyle = '#faf9f5';
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
 

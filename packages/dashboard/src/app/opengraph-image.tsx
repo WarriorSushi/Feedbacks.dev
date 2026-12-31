@@ -21,7 +21,7 @@ export default function OpenGraphImage() {
       >
         <div
           style={{
-            background: '#FEFEFE',
+            background: '#FAF9F5',
             border: '3px solid #1E1E1E',
             boxShadow: '12px 12px 0px #1E1E1E',
             display: 'flex',
@@ -47,7 +47,7 @@ export default function OpenGraphImage() {
             }}
           >
             <span>FEEDBACKS.DEV // REMOTE MCP &amp; FLIGHT-RECORDER</span>
-            <span style={{ color: '#FEFEFE' }}>28 MCP TOOLS · &lt;20KB GZIP</span>
+            <span style={{ color: '#FAF9F5' }}>28 MCP TOOLS · &lt;20KB GZIP</span>
           </div>
 
           {/* Main Body */}

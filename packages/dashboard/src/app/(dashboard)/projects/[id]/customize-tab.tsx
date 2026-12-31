@@ -1169,7 +1169,7 @@ export function CustomizeTab({
                             className="mt-0.5 h-6 w-8 shrink-0 border"
                             style={{
                               borderRadius: preset.id === 'rounded' ? '6px' : preset.id === 'minimal' ? '3px' : '0px',
-                              backgroundColor: preset.id === 'dark' ? '#1E1E1E' : '#FFFFFF',
+                              backgroundColor: preset.id === 'dark' ? '#262B38' : '#FAF9F5',
                               borderColor: preset.id === 'sharp' ? '#1E1E1E' : '#D4D4D8',
                             }}
                           />

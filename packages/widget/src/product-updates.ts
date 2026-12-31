@@ -119,7 +119,7 @@ export class ProductUpdatesController {
     const rgb = ac ? parseHexRGB(ac) : null
     if (ac && rgb) {
       m.style.setProperty('--fb-primary', ac)
-      m.style.setProperty('--fb-primary-fg', isLightColor(ac) ? '#111827' : '#ffffff')
+      m.style.setProperty('--fb-primary-fg', isLightColor(ac) ? '#111827' : '#faf9f5')
       m.style.setProperty('--fb-accent-text', accentFor(rgb, isDark ? [15, 23, 42] : [255, 255, 255]))
     }
     m.tabIndex = -1

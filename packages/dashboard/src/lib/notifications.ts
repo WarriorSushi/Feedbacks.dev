@@ -644,7 +644,7 @@ export async function notifyRequestersOfShippedFeedback(input: {
       <h2 style="margin: 0 0 12px; font-size: 22px; line-height: 1.25;">${safeTitle}</h2>
       <p style="margin: 0 0 16px; color: #3D3D3D;">${safeSummary}</p>
       <p style="margin: 0 0 20px; font-size: 13px; color: #666666;">Thanks for sharing feedback with <strong>${safeProjectName}</strong>.</p>
-      ${safeBoardUrl ? `<p style="margin: 0;"><a href="${safeBoardUrl}" style="display:inline-block;padding:10px 16px;background:#1E1E1E;color:#FEFEFE;text-decoration:none;font-weight:700;font-size:13px;">View public roadmap</a></p>` : ''}
+      ${safeBoardUrl ? `<p style="margin: 0;"><a href="${safeBoardUrl}" style="display:inline-block;padding:10px 16px;background:#1E1E1E;color:#FAF9F5;text-decoration:none;font-weight:700;font-size:13px;">View public roadmap</a></p>` : ''}
     </div>
   `
 

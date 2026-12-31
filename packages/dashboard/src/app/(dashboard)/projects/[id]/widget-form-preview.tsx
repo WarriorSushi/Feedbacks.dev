@@ -182,7 +182,7 @@ function PreviewForm({
   const cardRadius = isSharp ? '0px' : preset === 'minimal' ? '6px' : '12px'
   const fieldRadius = isSharp ? '0px' : preset === 'minimal' ? '4px' : '8px'
   const cardBorderColor = isDark ? 'rgba(255,255,255,0.18)' : preset === 'sharp' ? '#1E1E1E' : '#E5E7EB'
-  const submitFg = isLightHex(primary) ? '#111827' : '#ffffff'
+  const submitFg = isLightHex(primary) ? '#111827' : '#FAF9F5'
   const submitBorder = getPrimaryButtonBorder(primary, isDark)
   const accentText = getAccessibleAccentText(primary, isDark)
   const isModal = config.embedMode !== 'inline'
@@ -192,7 +192,7 @@ function PreviewForm({
       <div
         className={cn(
           'border text-center transition-all',
-          isDark ? 'bg-[#1E1E1E] text-[#F8F8F2]' : 'bg-white text-zinc-950',
+          isDark ? 'bg-[#262B38] text-[#F5F4EE]' : 'bg-[#FAF9F5] text-zinc-950',
           compact ? 'px-5 py-8' : 'px-6 py-10',
         )}
         style={{
@@ -235,7 +235,7 @@ function PreviewForm({
     <div
       className={cn(
         'border transition-all',
-        isDark ? 'bg-[#1E1E1E] text-[#F8F8F2]' : 'bg-white text-zinc-950',
+        isDark ? 'bg-[#262B38] text-[#F5F4EE]' : 'bg-[#FAF9F5] text-zinc-950',
         compact ? 'p-4' : 'p-5',
       )}
       style={{
@@ -481,7 +481,7 @@ export function WidgetFormPreview({
   const isLeft = position.endsWith('left')
   const alignLauncher = isLeft ? 'justify-start' : 'justify-end'
   const launcherIsTop = position.startsWith('top')
-  const filledFg = isLightHex(primary) ? '#111827' : '#ffffff'
+  const filledFg = isLightHex(primary) ? '#111827' : '#FAF9F5'
 
   React.useEffect(() => {
     if (controlledViewState === undefined) setInternalViewState('form')
@@ -515,7 +515,7 @@ export function WidgetFormPreview({
           style: {
             borderColor: launcherAccentText,
             color: launcherAccentText,
-            backgroundColor: launcherIsDark ? '#18181b' : '#ffffff',
+            backgroundColor: launcherIsDark ? '#262B38' : '#FAF9F5',
             borderRadius: '10px',
           } as React.CSSProperties,
         }
@@ -583,8 +583,8 @@ export function WidgetFormPreview({
   )
 
   const stageBg = backdrop === 'dark'
-    ? 'bg-[#121214] border-zinc-800'
-    : 'bg-[#F4F4F0] border-border'
+    ? 'bg-[#1E222D] border-zinc-700'
+    : 'bg-[#ECECE4] border-border'
 
   return (
     <div

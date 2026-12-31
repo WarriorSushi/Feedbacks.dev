@@ -126,7 +126,7 @@ export function AsciiDashboardHero({ className }: { className?: string }) {
 
     const draw = () => {
       if (w <= 0 || h <= 0) return
-      ctx.fillStyle = isDark ? '#141418' : '#F4F4F0'
+      ctx.fillStyle = isDark ? '#1E222D' : '#F1F0E9'
       ctx.fillRect(0, 0, w, h)
 
       const cellX = 11

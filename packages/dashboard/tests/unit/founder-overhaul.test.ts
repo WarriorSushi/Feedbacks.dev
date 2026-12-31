@@ -207,11 +207,32 @@ test('paid users do not see persistent sidebar plan card, unread badge is Flamin
   assert.match(sidebar, /border-l-2 border-lapis bg-lapis-soft\/75 font-medium text-lapis/)
 
   assert.match(globals, /--primary:\s*0\.545 0\.15 258;/)
-  assert.match(globals, /--primary:\s*0\.62 0\.155 258;/)
-  assert.match(globals, /--primary-foreground:\s*1 0 0;/)
+  assert.match(globals, /--primary:\s*0\.635 0\.15 258;/)
+  assert.match(globals, /--primary-foreground:\s*0\.986 0\.005 98;/)
 
   assert.match(badge, /accent:\s*"border-transparent bg-\[#F386A1\] text-\[#141414\]/)
   assert.match(studio, /border-lapis bg-lapis text-white/)
   assert.match(install, /border border-lapis bg-lapis text-white/)
   assert.match(home, /bg-lapis text-white/)
+})
+
+test('zero pure white tokens exist and dark mode uses lifted lapis-slate surface ladder', () => {
+  const tw = read('../../../dashboard/tailwind.config.cjs')
+  const globals = read('../../src/app/globals.css')
+  const widgetCss = read('../../../widget/src/styles.css')
+
+  assert.match(tw, /white:\s*'#FAF9F5'/)
+  assert.match(tw, /paper:\s*'#FAF9F5'/)
+
+  assert.doesNotMatch(globals, /#FFFFFF|#FEFEFE/i)
+  assert.doesNotMatch(globals, /:\s*1 0 0;/)
+  assert.doesNotMatch(widgetCss, /#fff\b|#ffffff/i)
+
+  assert.match(globals, /--surface-canvas:\s*0\.245 0\.015 258;/)
+  assert.match(globals, /--surface-sidebar:\s*0\.262 0\.015 258;/)
+  assert.match(globals, /--card:\s*0\.292 0\.016 258;/)
+  assert.match(globals, /--surface-raised:\s*0\.318 0\.016 258;/)
+  assert.match(globals, /--popover:\s*0\.332 0\.017 258;/)
+  assert.match(globals, /--border:\s*0\.405 0\.016 258;/)
+  assert.match(globals, /--muted-foreground:\s*0\.795 0\.012 256;/)
 })
