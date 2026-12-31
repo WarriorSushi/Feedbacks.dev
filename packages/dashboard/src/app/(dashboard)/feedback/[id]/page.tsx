@@ -216,7 +216,7 @@ export default async function FeedbackDetailPage({
         {/* Main content */}
         <div className="space-y-6 lg:col-span-2">
           {/* Feedback message */}
-          <Card className="overflow-hidden border-l-4 border-l-primary shadow-[var(--shadow-card)]">
+          <Card className="overflow-hidden border-l-[3px] border-l-lapis shadow-[var(--shadow-card)]">
             <CardHeader className="border-b bg-surface-raised/60 pb-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>

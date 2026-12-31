@@ -7,7 +7,11 @@ import type {
   WidgetStylePreset,
 } from './form-templates'
 
-export type EmbedMode = 'modal' | 'inline' | 'trigger'
+export type EmbedMode = 'modal' | 'popover' | 'drawer' | 'sidebar-tab' | 'inline' | 'trigger'
+
+export function isFloatingEmbedMode(mode?: EmbedMode): boolean {
+  return mode !== 'inline' && mode !== 'trigger'
+}
 export type WidgetPosition = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left'
 export type CaptchaProvider = 'turnstile' | 'hcaptcha'
 export const WIDGET_CONFIG_VERSION = 1
@@ -162,13 +166,13 @@ const DEFAULT_TRIGGER_TARGET_PREFIX = 'feedbacks-trigger'
 const DEFAULT_MODAL_POSITION: WidgetPosition = 'bottom-right'
 const DEFAULT_MODAL_MODE: EmbedMode = 'modal'
 const DEFAULT_BUTTON_TEXT = 'Feedback'
-const DEFAULT_PRIMARY_COLOR = '#6366f1'
+const DEFAULT_PRIMARY_COLOR = '#346BCB'
 const DEFAULT_FORM_TITLE = 'Send Feedback'
 const DEFAULT_MESSAGE_PLACEHOLDER = "What's on your mind?"
 const HEX_COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
 const MIME_TYPE_RE = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i
 
-const EMBED_MODES: readonly EmbedMode[] = ['modal', 'inline', 'trigger']
+const EMBED_MODES: readonly EmbedMode[] = ['modal', 'popover', 'drawer', 'sidebar-tab', 'inline', 'trigger']
 const POSITIONS: readonly WidgetPosition[] = ['bottom-right', 'bottom-left', 'top-right', 'top-left']
 const CAPTCHA_PROVIDERS: readonly CaptchaProvider[] = ['turnstile', 'hcaptcha']
 const STYLE_PRESETS: readonly WidgetStylePreset[] = ['sharp', 'rounded', 'minimal', 'dark']
@@ -331,7 +335,7 @@ export function sanitizeSavedWidgetConfig(
   }
 
   const embedMode = normalizeMode(input.embedMode) || DEFAULT_MODAL_MODE
-  const target = embedMode === 'modal'
+  const target = isFloatingEmbedMode(embedMode)
     ? undefined
     : normalizeWidgetTarget(
         sanitizeText(input.target, 120),
@@ -474,7 +478,7 @@ export function buildRuntimeWidgetConfig(
   })
   const mode = sanitizedConfig.embedMode || DEFAULT_MODAL_MODE
   const fallbackTarget = getDefaultWidgetTarget(mode, projectKey)
-  const nextTarget = mode === 'modal'
+  const nextTarget = isFloatingEmbedMode(mode)
     ? undefined
     : normalizeWidgetTarget(sanitizedConfig.target, fallbackTarget || '#feedbacks-widget')
 
@@ -516,6 +520,10 @@ export function buildWidgetEditorConfig(
     requireEmail: runtimeConfig.requireEmail ?? false,
     formTitle: runtimeConfig.formTitle || DEFAULT_FORM_TITLE,
     messagePlaceholder: runtimeConfig.messagePlaceholder || DEFAULT_MESSAGE_PLACEHOLDER,
+    stylePreset: runtimeConfig.stylePreset || 'rounded',
+    buttonStyle: runtimeConfig.buttonStyle || 'pill',
+    buttonIcon: runtimeConfig.buttonIcon || 'chat',
+    headerArt: runtimeConfig.headerArt || 'rocket',
   }
 }
 
@@ -615,11 +623,20 @@ export function writeCachedFeedbackEnabled(
 export function getWidgetModeLabel(
   config: Pick<SavedWidgetConfig, 'embedMode'> | Pick<WidgetConfig, 'embedMode'>,
 ): string {
-  return config.embedMode === 'inline'
-    ? 'Inline'
-    : config.embedMode === 'trigger'
-      ? 'Trigger'
-      : 'Modal'
+  switch (config.embedMode) {
+    case 'inline':
+      return 'Inline'
+    case 'trigger':
+      return 'Custom Trigger'
+    case 'popover':
+      return 'Corner Popover'
+    case 'drawer':
+      return 'Side Drawer'
+    case 'sidebar-tab':
+      return 'Edge Tab'
+    default:
+      return 'Floating Modal'
+  }
 }
 
 export function getWidgetLauncherPositionLabel(
@@ -648,6 +665,18 @@ export function getWidgetExpectation(
 
   if (config.embedMode === 'trigger') {
     return `Click "${buttonText}" to open the feedback form from your trigger element.`
+  }
+
+  if (config.embedMode === 'popover') {
+    return `Click the floating "${buttonText}" launcher in the ${getWidgetLauncherPositionLabel(config.position)} to open a corner popover.`
+  }
+
+  if (config.embedMode === 'drawer') {
+    return `Click the floating "${buttonText}" launcher to slide open the side drawer.`
+  }
+
+  if (config.embedMode === 'sidebar-tab') {
+    return `Click the docked "${buttonText}" edge tab along the side of your page to slide open the feedback panel.`
   }
 
   return `Look for the floating "${buttonText}" launcher near the ${getWidgetLauncherPositionLabel(config.position)}.`

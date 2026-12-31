@@ -19,7 +19,8 @@ import { CodeSnippet } from '@/components/code-snippet'
 import { Badge } from '@/components/ui/badge'
 import { PageHeader, SectionPanel } from '@/components/ui/workspace-shell'
 import { SendTestFeedbackButton } from '@/components/send-test-feedback-button'
-import { ArrowRight, Bot, CheckCircle2, KeyRound, Loader2, RefreshCw, Smartphone, X, XCircle } from 'lucide-react'
+import { ArrowRight, Bot, CheckCircle2, Code2, KeyRound, Loader2, RefreshCw, ShieldCheck, Smartphone, Sparkles, X, XCircle } from 'lucide-react'
+import { CopyButton } from '@/components/copy-button'
 import { buildMobileStackGuides, type MobileStackId } from '@/lib/mobile-snippets'
 
 interface InstallTabProps {
@@ -35,11 +36,13 @@ interface SetupTokenStatus {
 }
 
 type InstallPlatform = 'website' | 'wordpress' | 'html-block' | 'react' | 'next' | 'vue' | 'mobile'
+type InstallSection = 'quick' | 'agent' | 'identify' | 'security'
 
 export function InstallTab({
   project,
   projectKey,
 }: InstallTabProps) {
+  const [activeSection, setActiveSection] = React.useState<InstallSection>('quick')
   const [setupPacket, setSetupPacket] = React.useState<{ tokenId: string; packetUrl: string; expiresAt: string } | null>(null)
   const [setupPacketLoading, setSetupPacketLoading] = React.useState(false)
   const [setupTokensLoading, setSetupTokensLoading] = React.useState(false)
@@ -302,7 +305,7 @@ export function FeedbacksWidgetScript() {
       body: 'Drop-in lightweight clients + native feedback sheets for React Native / Expo, Flutter, iOS (SwiftUI), and Android (Jetpack Compose) using your publishable project key.',
       code: null,
       language: 'text',
-      placement: 'Copy the client helper & sheet into your mobile repo, or paste the 1-click AI Install Prompt into Cursor / Claude Code / Antigravity.',
+      placement: 'Copy the client helper & sheet into your mobile repo, or paste the 1-click AI Install Prompt into Claude Code, ChatGPT, Antigravity, or Cursor.',
       expected: 'Submissions arrive in your inbox with platform, device model, OS version, app version/build, and customer MRR attached.',
     },
   ]
@@ -315,8 +318,20 @@ export function FeedbacksWidgetScript() {
   const primaryTargets = installTargets.filter((target) => ['website', 'react', 'next', 'vue', 'mobile'].includes(target.id))
   const secondaryTargets = installTargets.filter((target) => !['website', 'react', 'next', 'vue', 'mobile'].includes(target.id))
 
+  const installSections: Array<{
+    id: InstallSection
+    label: string
+    hint: string
+    icon: React.ComponentType<{ className?: string }>
+  }> = [
+    { id: 'quick', label: 'Quick Install', hint: '1-line embed', icon: Code2 },
+    { id: 'agent', label: 'AI Agent Setup', hint: 'Prompt & link', icon: Bot },
+    { id: 'identify', label: 'Identify & MRR', hint: 'Optional SDK', icon: Sparkles },
+    { id: 'security', label: 'Security & Keys', hint: 'CSP · key', icon: ShieldCheck },
+  ]
+
   return (
-    <div className="space-y-6" data-tour="install-workspace">
+    <div className="space-y-5" data-tour="install-workspace">
       <PageHeader
         title="Install feedback"
         description="Choose your stack, copy the snippet once, then verify a real test."
@@ -339,7 +354,10 @@ export function FeedbacksWidgetScript() {
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => setActivePlatform('mobile')}
+                onClick={() => {
+                  setActiveSection('quick')
+                  setActivePlatform('mobile')
+                }}
               >
                 <Smartphone className="mr-1.5 h-3.5 w-3.5" />
                 Jump to Mobile SDKs
@@ -356,13 +374,47 @@ export function FeedbacksWidgetScript() {
             type="button"
             onClick={() => setCreatedBannerDismissed(true)}
             aria-label="Dismiss project ready banner"
-            className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground"
+            className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
       ) : null}
 
+      <div className="grid items-start gap-5 lg:grid-cols-[216px_minmax(0,1fr)]">
+        {/* Left Sub-Navigation Rail */}
+        <nav
+          aria-label="Install sections"
+          className="no-scrollbar flex gap-1 overflow-x-auto border border-border bg-card p-1.5 lg:sticky lg:top-14 lg:flex-col lg:gap-0.5"
+        >
+          {installSections.map((section) => {
+            const Icon = section.icon
+            const active = activeSection === section.id
+            return (
+              <button
+                key={section.id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => setActiveSection(section.id)}
+                className={`group flex shrink-0 items-center gap-2.5 border-l-2 px-3 py-2 text-left transition-colors lg:w-full ${
+                  active
+                    ? 'border-l-lapis bg-lapis-soft/60 text-foreground'
+                    : 'border-l-transparent text-muted-foreground hover:bg-surface-raised hover:text-foreground'
+                }`}
+              >
+                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-lapis' : 'text-muted-foreground group-hover:text-foreground'}`} />
+                <span className="min-w-0">
+                  <span className="block whitespace-nowrap text-xs font-semibold">{section.label}</span>
+                  <span className="hidden font-mono text-[10px] text-muted-foreground lg:block">{section.hint}</span>
+                </span>
+              </button>
+            )
+          })}
+        </nav>
+
+        {/* Right Active View Pane */}
+        <div className="min-w-0">
+      {activeSection === 'quick' && (
       <SectionPanel
         title="Choose your stack"
         description={selectedTarget.body}
@@ -411,18 +463,18 @@ export function FeedbacksWidgetScript() {
               onClick={() => setActivePlatform(target.id)}
               className={`min-h-9 px-3 text-xs font-medium transition-colors ${
                 activePlatform === target.id
-                  ? 'border border-border bg-surface-soft text-foreground'
+                  ? 'border border-lapis/40 bg-card text-foreground'
                   : 'border border-transparent text-muted-foreground hover:bg-lapis-soft hover:text-lapis'
               }`}
             >
               {target.label}
-              {target.id === 'website' && <span className="ml-1.5 bg-flamingo/30 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-foreground">Recommended</span>}
+              {target.id === 'website' && <span className="ml-1.5 bg-lapis-soft px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-lapis">Recommended</span>}
             </button>
           ))}
           <details ref={otherMenuRef} className="group relative">
             <summary className={`flex min-h-9 cursor-pointer list-none items-center px-3 text-xs font-medium transition-colors ${
               secondaryTargets.some((target) => target.id === activePlatform)
-                ? 'border border-border bg-surface-soft text-foreground'
+                ? 'border border-lapis/40 bg-card text-foreground'
                 : 'border border-transparent text-muted-foreground hover:bg-lapis-soft hover:text-lapis'
             }`}>
               Other
@@ -517,116 +569,71 @@ export function FeedbacksWidgetScript() {
             />
           </div>
         ) : (
-          <div className="rounded-md border border-dashed bg-surface-raised/60 p-4 text-sm leading-6 text-muted-foreground">
+          <div className="border border-dashed border-border bg-surface-raised/60 p-4 text-sm leading-6 text-muted-foreground">
             Native apps use the REST API. The browser snippet only works in web content or a WebView.
             <Link href={`/projects/${project.id}/api`} className="ml-1 font-medium text-primary hover:underline">Open API docs</Link>
           </div>
         )}
 
-        <div className="divide-y rounded-md border bg-surface-soft/65">
-          <div className="grid gap-1 px-4 py-3 md:grid-cols-[140px_minmax(0,1fr)]">
-            <p className="text-sm font-medium text-foreground">Paste it here</p>
-            <p className="text-sm leading-6 text-muted-foreground">{selectedTarget.placement}</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="border border-border border-l-[3px] border-l-lapis bg-surface-soft/55 px-4 py-3">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-lapis">Paste it here</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">{selectedTarget.placement}</p>
           </div>
-          <div className="grid gap-1 px-4 py-3 md:grid-cols-[140px_minmax(0,1fr)]">
-            <p className="text-sm font-medium text-foreground">You should see</p>
-            <p data-testid="install-verify-instruction" className="text-sm leading-6 text-muted-foreground">{verifyInstruction}</p>
+          <div className="border border-border border-l-[3px] border-l-live bg-surface-soft/55 px-4 py-3">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-live">You should see</p>
+            <p data-testid="install-verify-instruction" className="mt-1 text-xs leading-5 text-muted-foreground">{verifyInstruction}</p>
           </div>
         </div>
 
-        <div className="flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 gap-2.5 text-sm text-muted-foreground">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+        <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 gap-2 text-xs text-muted-foreground">
+            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-live" />
             <p>
-              <span className="font-medium text-foreground">The snippet stays the same.</span> Form and changelog updates publish remotely. Configure{' '}
-              <Link href={`/projects/${encodeURIComponent(project.id)}/settings#origin-restriction`} className="font-medium text-lapis hover:underline">
-                origin restrictions
-              </Link>{' '}
-              or{' '}
-              <Link href={`/projects/${encodeURIComponent(project.id)}/feedback-form?tab=placement`} className="font-medium text-lapis hover:underline">
-                human verification
-              </Link>{' '}
-              after verifying.
+              <span className="font-medium text-foreground">Install once.</span> Form and changelog edits sync remotely.
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <SendTestFeedbackButton projectId={project.id} variant="outline" />
-            <Button asChild className="min-h-10 shrink-0 gap-2">
+            <Button asChild size="sm" className="h-9 shrink-0 gap-2">
               <Link href={`/projects/${project.id}/verify`}>
                 {hasCopiedSnippet ? 'Test in your product' : 'Continue to product test'}
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </Button>
           </div>
         </div>
       </SectionPanel>
+      )}
 
-      <details className="group rounded-lg border bg-card shadow-[var(--shadow-card)]">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3">
-          <span className="flex items-center gap-2.5 text-sm font-medium text-foreground">
-            <KeyRound className="h-4 w-4 text-muted-foreground" />
-            Connection details
-          </span>
-          <span className="text-xs text-muted-foreground">{modeLabel}</span>
-        </summary>
-        <div className="grid gap-5 border-t bg-surface-inset/60 p-5 sm:grid-cols-2">
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground">Publishable project key (browser-safe)</p>
-            <p className="mt-1 break-all font-mono text-xs text-foreground">{projectKey}</p>
-            <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
-              Safe in browser HTML and mobile binaries. It can submit feedback but cannot read your inbox. For private server or MCP access, create a scoped <code className="font-mono text-[11px]">fb_live_</code> key in{' '}
-              <Link href={`/projects/${encodeURIComponent(project.id)}/api`} className="font-medium text-lapis hover:underline">
-                Remote MCP &amp; API
-              </Link>.
-            </p>
-          </div>
-          <div>
-            <p className="text-xs font-medium text-muted-foreground">Current form</p>
-            <p className="mt-1 text-sm font-medium text-foreground">{modeLabel}</p>
-            <p className="mt-1 text-sm leading-5 text-muted-foreground">{verifyInstruction}</p>
-          </div>
-        </div>
-      </details>
-
-      <details className="group rounded-lg border bg-card shadow-[var(--shadow-card)]">
-        <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-3 px-6 py-5">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Bot className="h-4 w-4" />
-              </div>
-              <Badge variant="secondary">Optional</Badge>
-            </div>
-            <p className="mt-3 text-base font-semibold text-foreground">Install with an AI coding agent</p>
-            <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-              Create a short-lived setup packet or copy a repo-aware prompt.
-            </p>
-          </div>
-          <span className="text-sm font-medium text-primary">
-            <span className="group-open:hidden">Show agent setup</span>
-            <span className="hidden group-open:inline">Hide agent setup</span>
-          </span>
-        </summary>
-        <div className="space-y-4 border-t px-6 py-5">
-          <div className="rounded-lg border bg-muted/20 p-4">
+      {activeSection === 'agent' && (
+      <SectionPanel
+        title="Install with an AI coding agent"
+        description="Hand a short-lived setup packet link or repo-aware prompt to Claude Code, ChatGPT, Antigravity, or Cursor."
+        action={<Badge variant="secondary">Optional</Badge>}
+        contentClassName="space-y-4"
+      >
+        <div className="space-y-4">
+          <div className="border border-border border-l-[3px] border-l-lapis bg-surface-soft/55 p-4">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
                 <p className="text-sm font-medium text-foreground">Short-lived setup packet link</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Create a 30-minute URL your AI builder can fetch for exact snippets and verification steps.
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Create a 30-minute URL your AI agent can fetch for exact snippets and verification steps.
                 </p>
               </div>
               <Button
                 variant="outline"
+                size="sm"
                 onClick={() => void createSetupPacketLink()}
                 disabled={setupPacketLoading}
               >
-                {setupPacketLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {setupPacketLoading && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
                 Create packet link
               </Button>
             </div>
             {setupPacketError && (
-              <p role="alert" className="mt-3 text-sm text-destructive">{setupPacketError}</p>
+              <p role="alert" className="mt-3 text-xs text-destructive">{setupPacketError}</p>
             )}
             {setupPacket && (
               <div className="mt-4 space-y-2">
@@ -646,11 +653,11 @@ export function FeedbacksWidgetScript() {
                 </p>
               </div>
             )}
-            <div className="mt-4 rounded-lg border bg-background/70 p-3">
+            <div className="mt-4 border border-border bg-card p-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-medium text-foreground">Packet link status</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
+                  <p className="text-xs font-semibold text-foreground">Packet link status</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
                     {activeSetupTokens.length > 0
                       ? `${activeSetupTokens.length} active setup ${activeSetupTokens.length === 1 ? 'link' : 'links'}`
                       : 'No active setup packet links.'}
@@ -659,11 +666,11 @@ export function FeedbacksWidgetScript() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-8 gap-1.5 text-xs"
+                  className="h-7 gap-1.5 text-xs"
                   onClick={() => void loadSetupTokens()}
                   disabled={setupTokensLoading}
                 >
-                  {setupTokensLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                  {setupTokensLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
                   Refresh
                 </Button>
               </div>
@@ -672,7 +679,7 @@ export function FeedbacksWidgetScript() {
                   {setupTokens.slice(0, 3).map((token) => {
                     const isActive = !token.revoked_at && new Date(token.expires_at).getTime() > Date.now()
                     return (
-                      <div key={token.token_id} className="flex flex-col gap-2 rounded-md border bg-muted/20 p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+                      <div key={token.token_id} className="flex flex-col gap-2 border border-border bg-surface-soft p-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">
                           <p className="font-medium text-foreground">
                             {isActive ? 'Active link' : token.revoked_at ? 'Revoked link' : 'Expired link'}
@@ -684,7 +691,7 @@ export function FeedbacksWidgetScript() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-8 shrink-0 gap-1.5 text-xs text-destructive hover:text-destructive"
+                          className="h-7 shrink-0 gap-1.5 text-xs text-destructive hover:text-destructive"
                           disabled={!isActive || revokingTokenId === token.token_id}
                           onClick={() => void revokeSetupToken(token.token_id)}
                         >
@@ -713,40 +720,46 @@ export function FeedbacksWidgetScript() {
             wrap
             maxHeightClassName="max-h-72"
           />
-          <div className="divide-y rounded-lg border bg-muted/10">
+          <div className="grid gap-2 sm:grid-cols-3">
             {[
-              'Best for Cursor, Claude Code, Codex, Windsurf, or any repo-aware builder.',
-              'The agent gets exact snippets instead of vague setup instructions.',
+              'Best for Claude Code, ChatGPT, Antigravity, Cursor, or any repo-aware agent.',
+              'Supplies exact snippets and verification URLs instead of vague prose.',
               'Verification stays explicit: one real test report must land in the inbox.',
             ].map((item) => (
-              <div key={item} className="px-4 py-3 text-sm leading-6 text-muted-foreground">
+              <div key={item} className="border border-border bg-surface-soft/55 px-3 py-2.5 text-xs leading-5 text-muted-foreground">
                 {item}
               </div>
             ))}
           </div>
         </div>
-      </details>
+      </SectionPanel>
+      )}
 
-      <details className="group border border-border bg-card">
-        <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-3 px-6 py-5">
-          <div>
-            <p className="text-base font-semibold text-foreground">Identify customers for MRR-weighted prioritization &amp; Flight Recorder</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              The widget automatically captures recent console errors, failed network requests, and user breadcrumbs (&lt;20KB gzip). Call <code className="font-mono text-xs">Feedbacks.identify()</code> after login to attach plan &amp; MRR to every report.
-            </p>
-          </div>
-          <span className="text-sm font-medium text-lapis">
-            <span className="group-open:hidden">Show SDK snippet</span>
-            <span className="hidden group-open:inline">Hide SDK snippet</span>
-          </span>
-        </summary>
-        <div className="space-y-4 border-t px-6 py-5">
-          <CodeSnippet
-            tabs={[
-              {
-                label: 'JavaScript / TypeScript',
-                language: 'ts',
-                code: `// Call after your user signs in - unlocks MRR impact ranking in Signals & Remote MCP
+      {activeSection === 'identify' && (
+      <SectionPanel
+        title="Identify customers & Flight Recorder"
+        description="Console errors, failed API calls, and breadcrumbs capture automatically (<20KB gzip). Call Feedbacks.identify() after login to rank signals by MRR."
+        action={<Badge variant="outline">Optional SDK</Badge>}
+        contentClassName="space-y-4"
+      >
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            ['Console errors', 'Automatic stack traces attached to bug reports.'],
+            ['Failed API calls', 'HTTP 4xx/5xx status codes and scrubbed paths.'],
+            ['MRR ranking', 'Sort Top Issues by paying customer impact.'],
+          ].map(([title, body]) => (
+            <div key={title} className="border border-border border-l-[3px] border-l-teal bg-surface-soft/55 p-3">
+              <p className="text-xs font-semibold text-foreground">{title}</p>
+              <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{body}</p>
+            </div>
+          ))}
+        </div>
+        <CodeSnippet
+          tabs={[
+            {
+              label: 'JavaScript / TypeScript',
+              language: 'ts',
+              code: `// Call after your user signs in - unlocks MRR impact ranking in Signals & Remote MCP
 window.Feedbacks?.identify({
   userId: user.id,
   email: user.email,
@@ -761,50 +774,66 @@ window.Feedbacks?.recordBreadcrumb('Exported CSV report');
 
 // Call on logout
 window.Feedbacks?.clearIdentity();`,
-              },
-            ]}
-          />
-        </div>
-      </details>
+            },
+          ]}
+        />
+      </SectionPanel>
+      )}
 
-      <details className="group rounded-lg border bg-card">
-        <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-3 px-6 py-5">
-          <div>
-            <p className="text-base font-semibold text-foreground">Security and deployment hardening</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Add CSP, SRI, or stronger human verification after the first test works.
+      {activeSection === 'security' && (
+      <SectionPanel
+        title="Security, keys & hardening"
+        description="Browser-safe publishable key, CSP baseline, SRI hash, and links to origin allowlists and captcha."
+        contentClassName="space-y-4"
+      >
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="border border-border border-l-[3px] border-l-teal bg-surface-soft/55 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <KeyRound className="h-3.5 w-3.5 text-teal" />
+                Connection details · Publishable key
+              </p>
+              <CopyButton value={projectKey} label="Copy" copiedLabel="Copied" variant="outline" size="sm" className="h-7 text-xs" />
+            </div>
+            <p className="mt-2 break-all border border-border bg-card px-2.5 py-1.5 font-mono text-xs text-foreground">{projectKey}</p>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              Browser-safe. Can submit feedback only and never reads your inbox. Create private <code className="font-mono text-[11px]">fb_live_</code> keys in{' '}
+              <Link href={`/projects/${encodeURIComponent(project.id)}/api`} className="font-medium text-lapis hover:underline">
+                API &amp; AI
+              </Link>.
             </p>
           </div>
-          <span className="text-sm font-medium text-primary">Show security guidance</span>
-        </summary>
-        <div className="space-y-5 border-t px-6 py-5">
-          <div className="grid gap-3 md:grid-cols-2">
-            <div className="rounded-lg border bg-muted/20 p-4">
-              <p className="text-sm font-medium text-foreground">Recommended CSP baseline</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Allow the widget script origin and the feedback API origin explicitly. If you self-host or pin a version, adjust the origins to match your deployment.
-              </p>
+          <div className="border border-border border-l-[3px] border-l-amber-500 bg-surface-soft/55 p-4">
+            <p className="text-xs font-semibold text-foreground">Current mode &amp; hardening</p>
+            <p className="mt-1 text-sm font-medium text-foreground">{modeLabel}</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              Configure after your first test works:
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button asChild variant="outline" size="sm" className="h-7 text-xs">
+                <Link href={`/projects/${encodeURIComponent(project.id)}/settings#origin-restriction`}>
+                  Origin allowlist
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm" className="h-7 text-xs">
+                <Link href={`/projects/${encodeURIComponent(project.id)}/feedback-form?tab=placement`}>
+                  Human verification
+                </Link>
+              </Button>
             </div>
-            <div className="rounded-lg border bg-muted/20 p-4">
-              <p className="text-sm font-medium text-foreground">Anti-spam baseline</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Public board submissions already use rate limiting. For the widget install, save captcha settings in <span className="font-medium text-foreground">Feedback form</span> if you need stronger protection on public forms.
-              </p>
-            </div>
-          </div>
-
-          <CodeSnippet
-            tabs={[
-              { label: 'CSP', code: cspSnippet, language: 'bash' },
-              { label: 'SRI Hash', code: sriCommand, language: 'bash' },
-            ]}
-          />
-
-          <div className="rounded-lg border border-dashed bg-muted/10 p-4 text-sm text-muted-foreground">
-            Verify the widget first. Add captcha only when the public form needs stronger abuse protection.
           </div>
         </div>
-      </details>
+
+        <CodeSnippet
+          tabs={[
+            { label: 'CSP', code: cspSnippet, language: 'bash' },
+            { label: 'SRI Hash', code: sriCommand, language: 'bash' },
+          ]}
+        />
+      </SectionPanel>
+      )}
+        </div>
+      </div>
     </div>
   )
 }

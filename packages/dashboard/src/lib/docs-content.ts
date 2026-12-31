@@ -169,7 +169,7 @@ export const DOCS_PAGES: DocsPage[] = [
         ['Android (Kotlin / Compose)', 'FeedbacksClient.kt + FeedbackBottomSheet + Build/PackageInfo context'],
       ] },
       { type: 'callout', tone: 'warning', title: 'Origin restrictions and captcha for direct mobile calls', body: 'Disable origin restrictions and captcha on projects receiving direct iOS/Android calls to POST /api/feedback (native apps do not send browser Origin headers). If you require origin restrictions or captcha, proxy submissions through your backend using POST /api/v1/feedback with a private fb_live_ key.' },
-      { type: 'callout', tone: 'success', title: 'Offload mobile setup to your AI agent', body: 'Open Install & SDKs -> Mobile (iOS / Android), choose your framework, and copy the AI Install Prompt straight into Cursor, Claude Code, or Antigravity.' },
+      { type: 'callout', tone: 'success', title: 'Offload mobile setup to your AI agent', body: 'Open Install & SDKs -> Mobile (iOS / Android), choose your framework, and copy the AI Install Prompt straight into Claude Code, ChatGPT, Antigravity, or Cursor.' },
     ],
   },
   {
@@ -324,27 +324,29 @@ export const DOCS_PAGES: DocsPage[] = [
   },
   {
     slug: 'api/mcp', category: 'Developers', title: 'Hosted Remote MCP (28 tools)',
-    description: 'Connect Claude Code, Cursor, Windsurf, Antigravity, Codex, and support chatbots over Streamable HTTP with scoped multi-keys.',
+    description: 'Connect Claude Code, ChatGPT, Antigravity, Cursor, Codex, and support chatbots over Streamable HTTP with scoped multi-keys.',
     blocks: [
       { type: 'heading', id: 'install', title: 'Connect in one command (Streamable HTTP)' },
       { type: 'paragraph', text: 'Create a least-privilege scoped key (fb_live_...) in your project Remote MCP & API hub. Keys are SHA-256 hashed at rest, rate-limited per key, and revocable individually. No local daemon or npm tarball required.' },
       { type: 'code', label: 'Claude Code CLI', language: 'bash', code: `claude mcp add --transport http feedbacks \\
   https://app.feedbacks.dev/api/mcp \\
   --header "Authorization: Bearer fb_live_YOUR_SCOPED_KEY"` },
-      { type: 'code', label: 'Cursor (~/.cursor/mcp.json)', language: 'json', code: `{
+      { type: 'code', label: 'ChatGPT / Claude.ai Connectors', language: 'text', code: `Server URL: https://app.feedbacks.dev/api/mcp
+Header: Authorization: Bearer fb_live_YOUR_SCOPED_KEY` },
+      { type: 'code', label: 'Antigravity (mcp_config.json)', language: 'json', code: `{
   "mcpServers": {
     "feedbacks": {
-      "url": "https://app.feedbacks.dev/api/mcp",
+      "serverUrl": "https://app.feedbacks.dev/api/mcp",
       "headers": {
         "Authorization": "Bearer fb_live_YOUR_SCOPED_KEY"
       }
     }
   }
 }` },
-      { type: 'code', label: 'Windsurf / Antigravity JSON (uses serverUrl)', language: 'json', code: `{
+      { type: 'code', label: 'Cursor (~/.cursor/mcp.json)', language: 'json', code: `{
   "mcpServers": {
     "feedbacks": {
-      "serverUrl": "https://app.feedbacks.dev/api/mcp",
+      "url": "https://app.feedbacks.dev/api/mcp",
       "headers": {
         "Authorization": "Bearer fb_live_YOUR_SCOPED_KEY"
       }

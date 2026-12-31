@@ -299,103 +299,120 @@ function SettingsTab({ project }: { project: Project }) {
         onSave={handleSave}
         onDiscard={handleDiscard}
       />
-      <PageHeader eyebrow={name.trim() || project.name} title="Project settings" description="Manage identity, allowed origins, and project lifecycle." />
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Project details</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="project-name">Project Name</Label>
-            <Input id="project-name" value={name} onChange={(e) => { setName(e.target.value); setFieldErrors((current) => ({ ...current, name: '' })) }} aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name ? 'project-settings-name-error' : undefined} maxLength={80} />
-            <FieldError id="project-settings-name-error">{fieldErrors.name}</FieldError>
+      <PageHeader eyebrow={name.trim() || project.name} title="Project settings" description="Manage identity, publishable keys, allowed origins, and project lifecycle." />
+      <div className="overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
+        <section className="grid gap-5 border-l-[3px] border-l-lapis p-5 sm:p-6 md:grid-cols-[180px_minmax(0,1fr)]">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">Identity</h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">How this project appears in the console and notifications.</p>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="project-domain">Domain</Label>
-            <Input
-              id="project-domain"
-              value={domain}
-              onChange={(e) => { setDomain(e.target.value); setFieldErrors((current) => ({ ...current, domain: '' })) }}
-              placeholder="myapp.com"
-              aria-invalid={Boolean(fieldErrors.domain)}
-              aria-describedby={fieldErrors.domain ? 'project-settings-domain-error' : undefined}
-            />
-            <FieldError id="project-settings-domain-error">{fieldErrors.domain}</FieldError>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="project-name" className="text-xs">Project name</Label>
+              <Input id="project-name" value={name} onChange={(e) => { setName(e.target.value); setFieldErrors((current) => ({ ...current, name: '' })) }} aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name ? 'project-settings-name-error' : undefined} maxLength={80} />
+              <FieldError id="project-settings-name-error">{fieldErrors.name}</FieldError>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="project-domain" className="text-xs">Domain</Label>
+              <Input
+                id="project-domain"
+                value={domain}
+                onChange={(e) => { setDomain(e.target.value); setFieldErrors((current) => ({ ...current, domain: '' })) }}
+                placeholder="myapp.com"
+                aria-invalid={Boolean(fieldErrors.domain)}
+                aria-describedby={fieldErrors.domain ? 'project-settings-domain-error' : undefined}
+              />
+              <FieldError id="project-settings-domain-error">{fieldErrors.domain}</FieldError>
+            </div>
           </div>
-          <div className="space-y-2 border border-border bg-surface-raised/60 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-semibold text-foreground">Publishable project key (browser-safe)</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Used in your website embed and Mobile SDKs. Cannot read your private inbox. For server or AI agent access, manage private <code className="font-mono text-[11px]">fb_live_</code> keys in{' '}
-                  <Link href={`/projects/${encodeURIComponent(project.id)}/api`} className="font-medium text-lapis hover:underline">
-                    Remote MCP &amp; API
-                  </Link>.
-                </p>
-              </div>
+        </section>
+
+        <section className="grid gap-5 border-l-[3px] border-t border-l-teal border-t-border p-5 sm:p-6 md:grid-cols-[180px_minmax(0,1fr)]">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">Publishable key</h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">Safe in browser HTML and mobile apps. Cannot read your inbox.</p>
+          </div>
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="min-w-0 flex-1 break-all border border-border bg-surface-soft px-3 py-2 font-mono text-xs text-foreground">
+                {publishableKey}
+              </code>
               <CopyButton value={publishableKey} label="Copy key" copiedLabel="Copied" variant="outline" size="sm" />
             </div>
-            <code className="block break-all border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-foreground">
-              {publishableKey}
-            </code>
+            <p className="text-xs text-muted-foreground">
+              Manage private <code className="font-mono text-[11px]">fb_live_</code> keys for AI agents and REST in{' '}
+              <Link href={`/projects/${encodeURIComponent(project.id)}/api`} className="font-medium text-lapis hover:underline">
+                API &amp; AI
+              </Link>.
+            </p>
           </div>
-          <div id="origin-restriction" className="scroll-mt-16 border border-border bg-surface-raised/40 p-4">
-            <div className="flex items-start gap-3">
+        </section>
+
+        <section id="origin-restriction" className="scroll-mt-16 grid gap-5 border-l-[3px] border-t border-l-amber-500 border-t-border p-5 sm:p-6 md:grid-cols-[180px_minmax(0,1fr)]">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">Origin security</h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">Optional allowlist to block submissions from other domains.</p>
+          </div>
+          <div className="space-y-3">
+            <label htmlFor="restrict-widget-origins" className="flex cursor-pointer items-start gap-2.5">
               <input
                 id="restrict-widget-origins"
                 type="checkbox"
-                className="mt-1 h-4 w-4 rounded border-border accent-primary"
+                className="mt-0.5 h-4 w-4 border-border accent-primary"
                 checked={restrictOrigins}
                 onChange={(event) => setRestrictOrigins(event.target.checked)}
               />
-              <div className="min-w-0 flex-1 space-y-2">
-                <Label htmlFor="restrict-widget-origins" className="text-sm font-semibold">
-                  Restrict widget submissions to my sites
-                </Label>
-                <p className="text-sm text-muted-foreground">
-                  Leave this off while installing. Turn it on after the widget works to block submissions from other websites using your project key.
-                </p>
-                <Textarea
-                  value={allowedOriginsText}
-                  onChange={(event) => { setAllowedOriginsText(event.target.value); setFieldErrors((current) => ({ ...current, origins: '' })) }}
-                  placeholder={`https://example.com\nhttps://app.example.com`}
-                  rows={3}
-                  disabled={!restrictOrigins}
-                  aria-label="Allowed widget origins"
-                  aria-invalid={Boolean(fieldErrors.origins)}
-                  aria-describedby={fieldErrors.origins ? 'project-origins-error' : undefined}
-                />
-                <FieldError id="project-origins-error">{fieldErrors.origins}</FieldError>
-                <p className="text-xs text-muted-foreground">
-                  One origin per line. Use only scheme and domain, like https://example.com. Do not include paths.
-                </p>
-              </div>
-            </div>
+              <span>
+                <span className="block text-xs font-semibold text-foreground">Restrict widget submissions to my sites</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">Keep off while installing; turn on after verifying.</span>
+              </span>
+            </label>
+            <Textarea
+              value={allowedOriginsText}
+              onChange={(event) => { setAllowedOriginsText(event.target.value); setFieldErrors((current) => ({ ...current, origins: '' })) }}
+              placeholder={`https://example.com\nhttps://app.example.com`}
+              rows={3}
+              disabled={!restrictOrigins}
+              aria-label="Allowed widget origins"
+              aria-invalid={Boolean(fieldErrors.origins)}
+              aria-describedby={fieldErrors.origins ? 'project-origins-error' : undefined}
+              className="font-mono text-xs"
+            />
+            <FieldError id="project-origins-error">{fieldErrors.origins}</FieldError>
+            <p className="text-[11px] text-muted-foreground">
+              One origin per line, scheme + domain only (no paths).
+            </p>
           </div>
-          <FormErrorSummary>{saveError}</FormErrorSummary>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-            <span className="font-mono text-[11px] text-muted-foreground">
-              {isDirty ? 'Unsaved changes' : 'All settings saved'}
-            </span>
-            <div className="flex items-center gap-2">
-              {isDirty ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={saving}
-                  onClick={handleDiscard}
-                >
-                  Discard
-                </Button>
-              ) : null}
-              <Button onClick={handleSave} disabled={saving || !isDirty}>
-                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Save
+        </section>
+
+        <section className="flex flex-wrap items-center justify-between gap-2 border-t border-t-border bg-surface-raised/60 px-5 py-3.5 sm:px-6">
+          <div className="min-w-0">
+            <FormErrorSummary>{saveError}</FormErrorSummary>
+            {!saveError && (
+              <span className="font-mono text-[11px] text-muted-foreground">
+                {isDirty ? 'Unsaved changes' : 'All settings saved'}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            {isDirty ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={saving}
+                onClick={handleDiscard}
+              >
+                Discard
               </Button>
-            </div>
+            ) : null}
+            <Button size="sm" onClick={handleSave} disabled={saving || !isDirty}>
+              {saving && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+              Save changes
+            </Button>
           </div>
-        </CardContent>
-      </Card>
+        </section>
+      </div>
 
       <Card id="delete-project" className="scroll-mt-6 border-destructive/50">
         <CardHeader>

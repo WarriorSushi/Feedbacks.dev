@@ -1,64 +1,31 @@
 type OverlayKind = 'feedback' | 'updates'
-
-interface OverlayRegistration {
-  owner: object
-  kind: OverlayKind
-  close: () => void
+interface Reg { o: object; k: OverlayKind; c: () => void }
+interface S { a: Reg | null; u: Map<string, object>; l: Set<() => void> }
+const K = Symbol.for('feedbacks.overlay-coordinator.v1')
+const s = (): S => {
+  const r = globalThis as Record<PropertyKey, unknown>
+  return (r[K] as S) || (r[K] = { a: null, u: new Map(), l: new Set() })
 }
-
-interface OverlayCoordinatorState {
-  active: OverlayRegistration | null
-  updateOwners: Map<string, object>
-  availableListeners: Set<() => void>
+export const hasActiveOverlay = () => s().a !== null
+export function acquireOverlay(o: object, k: OverlayKind, c: () => void): void {
+  const st = s(), p = st.a
+  if (p && p.o !== o) { st.a = null; p.c() }
+  st.a = { o, k, c }
 }
-
-const coordinatorKey = Symbol.for('feedbacks.overlay-coordinator.v1')
-
-function state(): OverlayCoordinatorState {
-  const root = globalThis as Record<PropertyKey, unknown>
-  const existing = root[coordinatorKey] as OverlayCoordinatorState | undefined
-  if (existing) return existing
-  const created: OverlayCoordinatorState = { active: null, updateOwners: new Map(), availableListeners: new Set() }
-  root[coordinatorKey] = created
-  return created
+export function releaseOverlay(o: object): void {
+  const st = s()
+  if (st.a?.o !== o) return
+  st.a = null
+  queueMicrotask(() => st.l.forEach((f) => f()))
 }
-
-export function hasActiveOverlay(): boolean {
-  return state().active !== null
-}
-
-export function acquireOverlay(owner: object, kind: OverlayKind, close: () => void): void {
-  const coordinator = state()
-  const previous = coordinator.active
-  if (previous && previous.owner !== owner) {
-    coordinator.active = null
-    previous.close()
-  }
-  coordinator.active = { owner, kind, close }
-}
-
-export function releaseOverlay(owner: object): void {
-  const coordinator = state()
-  if (coordinator.active?.owner !== owner) return
-  coordinator.active = null
-  queueMicrotask(() => coordinator.availableListeners.forEach((listener) => listener()))
-}
-
-export function onOverlayAvailable(listener: () => void): () => void {
-  const listeners = state().availableListeners
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-export function claimUpdatesOwner(projectKey: string, owner: object): boolean {
-  const coordinator = state()
-  const current = coordinator.updateOwners.get(projectKey)
-  if (current && current !== owner) return false
-  coordinator.updateOwners.set(projectKey, owner)
+export const onOverlayAvailable = (f: () => void) => { const l = s().l; l.add(f); return () => { l.delete(f) } }
+export function claimUpdatesOwner(k: string, o: object): boolean {
+  const u = s().u, c = u.get(k)
+  if (c && c !== o) return false
+  u.set(k, o)
   return true
 }
-
-export function releaseUpdatesOwner(projectKey: string, owner: object): void {
-  const coordinator = state()
-  if (coordinator.updateOwners.get(projectKey) === owner) coordinator.updateOwners.delete(projectKey)
+export function releaseUpdatesOwner(k: string, o: object): void {
+  const u = s().u
+  if (u.get(k) === o) u.delete(k)
 }

@@ -81,19 +81,19 @@ export function FeedbackTelemetryPanel({
         </span>
         <Button
           size="sm"
-          variant="outline"
+          variant="default"
           onClick={() => void handleCopySpec()}
-          className="h-7 gap-1.5 border-[#F386A1] bg-paper px-2.5 font-mono text-[11px] font-bold text-ink hover:bg-flamingo hover:text-ink"
+          className="h-7 gap-1.5 px-2.5 font-mono text-[11px] font-semibold"
         >
           {copied ? (
             <>
-              <Check className="h-3 w-3 text-live" />
-              COPIED SPEC
+              <Check className="h-3 w-3" />
+              Copied spec
             </>
           ) : (
             <>
               <Copy className="h-3 w-3" />
-              COPY FIX SPEC
+              Copy Fix Spec
             </>
           )}
         </Button>
@@ -264,7 +264,7 @@ export function FeedbackTelemetryPanel({
           </div>
         ) : (
           <p className="font-mono text-xs text-muted-foreground">
-            No runtime errors or failed network calls were captured on this submission. You can still copy the Agent Fix Spec above for Claude Code or Cursor.
+            No runtime errors or failed network calls were captured on this submission. You can still copy the Agent Fix Spec above for Claude Code, ChatGPT, or Antigravity.
           </p>
         )}
       </div>

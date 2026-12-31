@@ -159,7 +159,10 @@ test('packages/mcp-server stdio bridge stays 100% synced with all Remote MCP too
 
 test('Remote MCP endpoint enforces auth, rate limits, JSON-RPC 2.0, and audit logging', async () => {
   const routeSource = read('../../src/app/api/mcp/route.ts')
-  const implSource = read('../../src/lib/remote-mcp.ts')
+  const implSource = [
+    read('../../src/lib/remote-mcp.ts'),
+    read('../../src/lib/remote-mcp-resources.ts'),
+  ].join('\n')
 
   assert.match(routeSource, /authenticateApiKey\(request, 'any'\)/)
   assert.match(routeSource, /status:\s*401|rpcError\(null,\s*-32001[\s\S]*401/)

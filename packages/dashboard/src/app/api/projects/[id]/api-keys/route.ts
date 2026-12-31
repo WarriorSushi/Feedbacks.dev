@@ -25,40 +25,20 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 
     const { project, admin } = result
 
-    // Select extended columns if migration 067 is applied, else graceful fallback
-    let keys: Array<Record<string, unknown>> = []
-    const extended = await admin
-      .from('project_api_keys')
-      .select('id, project_id, name, description, preset, key_last_four, scopes, rate_limit_per_min, request_count, created_at, expires_at, revoked_at, last_used_at')
-      .eq('project_id', project.id)
-      .order('created_at', { ascending: false })
-      .limit(50)
-
-    if (extended.error) {
-      const fallback = await admin
-        .from('project_api_keys')
-        .select('id, project_id, name, key_last_four, scopes, created_at, expires_at, revoked_at, last_used_at')
-        .eq('project_id', project.id)
-        .order('created_at', { ascending: false })
-        .limit(50)
-      keys = (fallback.data || []).map((row) => ({
-        ...row,
-        description: null,
-        preset: 'custom',
-        rate_limit_per_min: 60,
-        request_count: 0,
-      }))
-    } else {
-      keys = extended.data || []
-    }
-
-    // Recent MCP tool call logs + lightweight playground context (best-effort)
+    // Fetch scoped keys, recent MCP tool call logs, and lightweight playground context in parallel
     const [
+      extended,
       { data: logs },
       { data: recentFeedback },
       { data: recentSignals },
       { data: recentUpdates },
     ] = await Promise.all([
+      admin
+        .from('project_api_keys')
+        .select('id, project_id, name, description, preset, key_last_four, scopes, rate_limit_per_min, request_count, created_at, expires_at, revoked_at, last_used_at')
+        .eq('project_id', project.id)
+        .order('created_at', { ascending: false })
+        .limit(50),
       admin
         .from('mcp_tool_logs')
         .select('id, project_id, api_key_id, key_name, tool_name, status, duration_ms, summary, created_at')
@@ -85,6 +65,26 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
         .order('updated_at', { ascending: false })
         .limit(8),
     ])
+
+    // Graceful fallback if migration 067 extended columns are not applied
+    let keys: Array<Record<string, unknown>> = []
+    if (extended.error) {
+      const fallback = await admin
+        .from('project_api_keys')
+        .select('id, project_id, name, key_last_four, scopes, created_at, expires_at, revoked_at, last_used_at')
+        .eq('project_id', project.id)
+        .order('created_at', { ascending: false })
+        .limit(50)
+      keys = (fallback.data || []).map((row) => ({
+        ...row,
+        description: null,
+        preset: 'custom',
+        rate_limit_per_min: 60,
+        request_count: 0,
+      }))
+    } else {
+      keys = extended.data || []
+    }
 
     const playgroundContext = {
       feedback: (recentFeedback || []).map((row) => ({

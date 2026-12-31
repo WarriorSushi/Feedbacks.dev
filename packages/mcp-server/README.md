@@ -4,14 +4,14 @@ MCP server for [feedbacks.dev](https://feedbacks.dev) - let AI coding agents and
 
 ## Recommended: Zero-Install Hosted Remote MCP
 
-Most modern MCP clients (Claude Code, Cursor, VS Code, Windsurf, Antigravity, ChatGPT, Claude.ai) support Streamable HTTP directly with zero local installation:
+Most modern MCP clients (Claude Code, ChatGPT, Antigravity, Cursor, VS Code, Codex CLI) support Streamable HTTP directly with zero local installation:
 
 ```bash
 claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp \
   --header "Authorization: Bearer fb_live_YOUR_SCOPED_KEY"
 ```
 
-See [docs/MCP.md](../../docs/MCP.md) for Cursor, VS Code, Windsurf, Codex, and Antigravity configs.
+See [docs/MCP.md](../../docs/MCP.md) for Claude Code, ChatGPT, Antigravity, Cursor, VS Code, and Codex CLI configs.
 
 ## Local Stdio Bridge (Legacy Clients)
 

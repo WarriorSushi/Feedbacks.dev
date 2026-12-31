@@ -11,7 +11,7 @@ export function Toaster() {
   return (
     <div
       data-toast-viewport
-      className="pointer-events-none fixed left-1/2 top-3 z-[90] flex w-[min(92vw,360px)] -translate-x-1/2 flex-col items-center gap-1.5"
+      className="pointer-events-none fixed left-1/2 top-3 z-[90] mt-9 flex w-[min(92vw,360px)] -translate-x-1/2 flex-col items-center gap-1.5"
       aria-live="polite"
       aria-atomic="true"
     >

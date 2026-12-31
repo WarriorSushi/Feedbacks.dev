@@ -1,10 +1,9 @@
 import { redirect } from 'next/navigation'
 import { Check, Gift, ShieldCheck, UserPlus } from 'lucide-react'
-import { createServerSupabase } from '@/lib/supabase-server'
+import { getRequestUser } from '@/lib/supabase-server'
 import { getReferralProgramSummary } from '@/lib/referrals'
 import { getMarketingOrigin } from '@/lib/domain-routing'
 import { PageHeader } from '@/components/ui/workspace-shell'
-import { MascotSpotlight } from '@/components/mascot-spotlight'
 import { InviteLink } from './invite-link'
 import { InviteGuide } from './invite-guide'
 
@@ -12,8 +11,7 @@ export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Invite friends' }
 
 export default async function InvitesPage() {
-  const supabase = await createServerSupabase()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getRequestUser()
   if (!user) redirect('/auth')
   const program = await getReferralProgramSummary(user.id)
   const inviteUrl = `${getMarketingOrigin()}/r/${program.code}`
@@ -25,7 +23,7 @@ export default async function InvitesPage() {
         eyebrow="Invite program"
         title="Give feedbacks.dev a proper introduction"
         description="Five genuinely activated accounts unlock one complimentary month of Pro. Email confirmation alone does not fill a spot."
-        action={<div className="flex items-end justify-between gap-3 sm:justify-end"><MascotSpotlight variant="pro-for-free" className="h-24 w-24" sizes="96px" /><InviteGuide /></div>}
+        action={<InviteGuide />}
       />
 
       <section className="overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
@@ -39,7 +37,7 @@ export default async function InvitesPage() {
             <p className="text-xs font-medium text-muted-foreground">Progress</p>
             <p className="mt-1 text-3xl font-semibold tracking-tight">{count}<span className="text-base text-muted-foreground"> / 5</span></p>
             <div className="mt-3 grid grid-cols-5 gap-1.5" aria-label={`${count} of 5 successful invitations`}>
-              {Array.from({ length: 5 }, (_, index) => <span key={index} className={`flex h-8 items-center justify-center border font-mono text-xs font-bold ${index < count ? 'border-border bg-flamingo text-ink' : 'border-border/40 bg-surface-raised text-muted-foreground/50'}`}>{index < count ? <Check className="h-4 w-4" /> : index + 1}</span>)}
+              {Array.from({ length: 5 }, (_, index) => <span key={index} className={`flex h-8 items-center justify-center border font-mono text-xs font-bold ${index < count ? 'border-lapis bg-lapis text-white' : 'border-border bg-surface-soft text-muted-foreground/60'}`}>{index < count ? <Check className="h-4 w-4" /> : index + 1}</span>)}
             </div>
             {program.pending_referrals > 0 && <p className="mt-3 text-xs text-muted-foreground">{program.pending_referrals} {program.pending_referrals === 1 ? 'invite is' : 'invites are'} completing the safety check.</p>}
             {program.review_referrals > 0 && <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{program.review_referrals} {program.review_referrals === 1 ? 'invite needs' : 'invites need'} a manual safety review.</p>}

@@ -398,7 +398,7 @@ function AuthPageInner() {
                 <p aria-live="polite" className="sr-only">A secure link was sent to {email}.</p>
                 <Button
                   variant="secondary"
-                  className="h-11 w-full dark:border-white/20 dark:bg-[#1E1E24] dark:text-white dark:hover:bg-[#272730]"
+                  className="h-11 w-full dark:border-border dark:bg-surface-raised dark:text-foreground dark:hover:bg-surface-overlay"
                   disabled={loading || resendSeconds > 0}
                   onClick={(event) => void handleEmailSubmit(event as unknown as React.FormEvent)}
                 >
@@ -406,7 +406,7 @@ function AuthPageInner() {
                 </Button>
                 <Button
                   variant="outline"
-                  className="h-11 w-full dark:border-white/20 dark:text-zinc-200 dark:hover:bg-[#16161A]"
+                  className="h-11 w-full dark:border-border dark:text-foreground dark:hover:bg-card"
                   onClick={() => {
                     setSent(false)
                     setEmail('')
@@ -443,7 +443,7 @@ function AuthPageInner() {
                 <div className="grid grid-cols-2 gap-2.5">
                   <Button
                     variant="outline"
-                    className="h-11 border-border bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-foreground/40 hover:bg-surface-raised dark:border-white/20 dark:bg-[#16161A] dark:text-white dark:hover:border-white/40 dark:hover:bg-[#1E1E24]"
+                    className="h-11 border-border bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-foreground/40 hover:bg-surface-raised dark:border-border dark:bg-card dark:text-foreground dark:hover:border-foreground/40 dark:hover:bg-surface-raised"
                     type="button"
                     onClick={() => void handleOAuth('google')}
                     disabled={oauthLoading !== null || loading}
@@ -453,7 +453,7 @@ function AuthPageInner() {
                   </Button>
                   <Button
                     variant="outline"
-                    className="h-11 border-border bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-foreground/40 hover:bg-surface-raised dark:border-white/20 dark:bg-[#16161A] dark:text-white dark:hover:border-white/40 dark:hover:bg-[#1E1E24]"
+                    className="h-11 border-border bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:border-foreground/40 hover:bg-surface-raised dark:border-border dark:bg-card dark:text-foreground dark:hover:border-foreground/40 dark:hover:bg-surface-raised"
                     type="button"
                     onClick={() => void handleOAuth('github')}
                     disabled={oauthLoading !== null || loading}
@@ -499,7 +499,7 @@ function AuthPageInner() {
                         setEmail(event.target.value)
                         if (modeHint) setModeHint(null)
                       }}
-                      className="h-11 border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:border-foreground dark:border-white/20 dark:bg-[#151519] dark:text-white dark:placeholder:text-zinc-500 dark:focus-visible:border-white/60"
+                      className="h-11 border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:border-foreground dark:border-input dark:bg-surface-soft dark:text-foreground dark:placeholder:text-muted-foreground/70 dark:focus-visible:border-ring"
                       required
                       autoFocus
                     />
@@ -518,7 +518,7 @@ function AuthPageInner() {
                           placeholder={mode === 'signup' ? 'Create a password' : 'Your password'}
                           value={password}
                           onChange={(event) => setPassword(event.target.value)}
-                          className="h-11 border-border bg-background pr-10 text-foreground placeholder:text-muted-foreground focus-visible:border-foreground dark:border-white/20 dark:bg-[#151519] dark:text-white dark:placeholder:text-zinc-500 dark:focus-visible:border-white/60"
+                          className="h-11 border-border bg-background pr-10 text-foreground placeholder:text-muted-foreground focus-visible:border-foreground dark:border-input dark:bg-surface-soft dark:text-foreground dark:placeholder:text-muted-foreground/70 dark:focus-visible:border-ring"
                           required
                           minLength={mode === 'signup' ? 8 : undefined}
                         />

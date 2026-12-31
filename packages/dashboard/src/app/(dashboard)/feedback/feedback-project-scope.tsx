@@ -1,4 +1,5 @@
 import { Layers3 } from 'lucide-react'
+import { CustomSelect } from '@/components/ui/custom-select'
 import { DEFAULT_PROJECT_ICON } from '@/lib/project-icons'
 import { ProjectScopeButton } from './feedback-ui'
 
@@ -21,18 +22,41 @@ export function FeedbackProjectScope({
 }) {
   if (projects.length === 0) return null
 
-  return (
-    <div className="border-b border-border pb-3">
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 px-0.5">
-        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-          Project scope
-        </p>
+  if (projects.length > 4) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+            <Layers3 className="h-3.5 w-3.5" />
+            Project
+          </span>
+          <CustomSelect
+            value={showingAllProjects ? 'all' : selectedProjectId}
+            onChange={onSelect}
+            ariaLabel="Filter by project"
+            size="sm"
+            className="w-auto min-w-[180px] max-w-[260px]"
+            triggerClassName="font-medium"
+            options={[
+              { value: 'all', label: `All projects (${projects.length})` },
+              ...projects.map((project) => ({
+                value: project.id,
+                label: project.name,
+              })),
+            ]}
+          />
+        </div>
         <p className="text-[11px] text-muted-foreground">
-          Filter to one project or review the whole workspace.
+          {showingAllProjects ? `Showing all ${projects.length} projects` : 'Scoped to selected project'}
         </p>
       </div>
-      <div className="-mx-2 px-2 md:mx-0 md:px-0">
-        <div className="scroll-fade-x flex snap-x items-center gap-1.5 overflow-x-auto pb-0.5 pr-6 scrollbar-thin md:pr-0">
+    )
+  }
+
+  return (
+    <div className="border-t border-border/70 pt-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <ProjectScopeButton
             active={showingAllProjects}
             onClick={() => onSelect('all')}

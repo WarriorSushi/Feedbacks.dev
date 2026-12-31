@@ -101,7 +101,7 @@ test('Phase 1.2: Form Studio uses progressive disclosure, Cmd+S shortcut, and pr
   assert.match(preview, /Capture screenshot/)
   assert.match(preview, /Choose image/)
   assert.match(preview, /cancelButtonText \|\| 'Cancel'/)
-  assert.match(preview, /viewport === 'mobile' \? 'grid-cols-2' : 'grid-cols-4'/)
+  assert.match(preview, /grid grid-cols-2 gap-1\.5/)
 })
 
 test('Phase 2: widget WCAG AA contrast, trigger focus return, and mobile CSS polish', () => {
@@ -149,7 +149,11 @@ test('Phase 2: widget WCAG AA contrast, trigger focus return, and mobile CSS pol
 
 test('Phase 3: MCP playground auto-populates real IDs, patches targets, and avoids dummy UUIDs', () => {
   const apiKeysRoute = read('../../src/app/api/projects/[id]/api-keys/route.ts')
-  const apiDocs = read('../../src/app/(dashboard)/projects/[id]/api-docs.tsx')
+  const apiDocs = [
+    read('../../src/app/(dashboard)/projects/[id]/api-docs.tsx'),
+    read('../../src/app/(dashboard)/projects/[id]/api-docs-snippets.ts'),
+    read('../../src/app/(dashboard)/projects/[id]/api-docs-playground-drawer.tsx'),
+  ].join('\n')
 
   assert.match(apiKeysRoute, /playground_context: playgroundContext/)
   assert.match(apiKeysRoute, /from\('feedback_signals'\)/)

@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import Link from 'next/link'
-import { ArrowRight, CheckCircle2, ExternalLink, Loader2, PanelsTopLeft, Rocket } from 'lucide-react'
+import { ArrowRight, CheckCircle2, ExternalLink, Eye, FileText, Loader2, Palette, PanelsTopLeft, Rocket, ShieldCheck } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import { BoardIdentitySection } from './BoardIdentitySection'
@@ -46,11 +46,11 @@ interface BoardStats {
 
 type TabId = 'identity' | 'content' | 'visibility' | 'advanced'
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: 'identity', label: 'Name and look' },
-  { id: 'content', label: 'Page content' },
-  { id: 'visibility', label: 'Who can see it' },
-  { id: 'advanced', label: 'Safety' },
+const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'identity', label: 'Name and look', icon: Palette },
+  { id: 'content', label: 'Page content', icon: FileText },
+  { id: 'visibility', label: 'Who can see it', icon: Eye },
+  { id: 'advanced', label: 'Safety', icon: ShieldCheck },
 ]
 
 function slugify(text: string): string {
@@ -412,10 +412,10 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
         }
         action={
           <div className="flex flex-wrap gap-2">
-              <Button variant="outline" asChild>
+              <Button variant="ghost" size="sm" asChild>
                 <a href="/boards" target="_blank" rel="noopener noreferrer">
                   <PanelsTopLeft className="mr-2 h-4 w-4" />
-                  Browse public boards
+                  Browse boards
                 </a>
               </Button>
               {!canOpenBoard && (
@@ -445,9 +445,6 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
         projectId={project.id}
         projectName={settings.display_name || project.name}
         accentColor={settings.branding.accentColor}
-        published={canOpenBoard}
-        publishing={saving}
-        onPublishNow={() => void handleEnableAndSave()}
       />
       {justPublished && canOpenBoard ? (
         <div role="status" className="flex flex-col gap-3 border border-live/45 bg-live/10 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
@@ -481,26 +478,34 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
       </div>
 
       {/* Tab bar */}
-      <div className="flex gap-2 overflow-x-auto rounded-lg border bg-[oklch(var(--surface-raised))] p-1.5 scrollbar-thin">
-        {TABS.map((tab) => (
+      <div role="tablist" aria-label="Public board settings sections" className="no-scrollbar flex items-center gap-1 overflow-x-auto border-b border-border">
+        {TABS.map((tab) => {
+          const TabIcon = tab.icon
+          const selected = activeTab === tab.id
+          return (
           <button
             key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={selected}
             onClick={() => setActiveTab(tab.id)}
             className={cn(
-              'min-h-10 shrink-0 rounded-md border px-4 py-2 text-sm font-medium transition-colors',
-              activeTab === tab.id
-                ? 'border-border bg-card text-foreground shadow-sm'
-                : 'border-transparent text-muted-foreground hover:bg-card/55 hover:text-foreground',
+              'inline-flex min-h-10 shrink-0 items-center gap-2 border-b-2 px-3.5 py-2 text-xs font-medium transition-colors',
+              selected
+                ? 'border-lapis text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
             )}
           >
+            <TabIcon className={cn('h-3.5 w-3.5', selected ? 'text-lapis' : 'text-muted-foreground')} />
             {tab.label}
             {tab.id === 'advanced' && stats.openReportCount > 0 && (
-              <Badge variant="secondary" className="ml-2 h-5 px-1.5 text-[10px]">
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-[10px]">
                 {stats.openReportCount}
               </Badge>
             )}
           </button>
-        ))}
+          )
+        })}
       </div>
 
       {/* Tab content */}
@@ -546,33 +551,35 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
         />
       )}
 
-      <div className="sticky bottom-4 border border-border bg-card p-3 shadow-[var(--shadow-float)]">
-        <FormErrorSummary className="mb-3">{saveError}</FormErrorSummary>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="px-1 font-mono text-[11px] text-muted-foreground">
-            {isDirty ? 'Unsaved changes' : canOpenBoard ? 'Published · all changes saved' : 'Draft · publish to make public URL active'}
-          </span>
-          <div className="flex items-center gap-2">
-            {isDirty ? (
-              <Button
-                variant="outline"
-                disabled={saving}
-                onClick={() => {
-                  setSettings(savedSettings)
-                  setSaveError('')
-                  setFieldErrors({})
-                }}
-              >
-                Discard
+      {(isDirty || saveError) ? (
+        <div className="sticky bottom-4 z-30 border border-lapis/50 bg-card p-3 shadow-[var(--shadow-float)]">
+          <FormErrorSummary className="mb-3">{saveError}</FormErrorSummary>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="px-1 font-mono text-[11px] text-muted-foreground">
+              {isDirty ? 'Unsaved changes' : 'Review the error above and try again'}
+            </span>
+            <div className="flex items-center gap-2">
+              {isDirty ? (
+                <Button
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => {
+                    setSettings(savedSettings)
+                    setSaveError('')
+                    setFieldErrors({})
+                  }}
+                >
+                  Discard
+                </Button>
+              ) : null}
+              <Button onClick={() => void handleSave()} disabled={saving || !isDirty}>
+                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save changes
               </Button>
-            ) : null}
-            <Button onClick={() => void handleSave()} disabled={saving || !isDirty}>
-              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save changes
-            </Button>
+            </div>
           </div>
         </div>
-      </div>
+      ) : null}
     </div>
   )
 }

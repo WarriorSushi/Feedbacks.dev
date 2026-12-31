@@ -32,7 +32,9 @@ import { RightDrawer } from '@/components/ui/right-drawer'
 import { FormErrorSummary } from '@/components/ui/field-error'
 import {
   ChevronRight,
+  GitMerge,
   Github,
+  History,
   Loader2,
   Mail,
   MessageSquareMore,
@@ -71,34 +73,44 @@ const SECTION_META: Array<{
   description: string
   icon: typeof MessageSquareMore
   placeholder: string
+  accentBorder: string
+  iconBg: string
 }> = [
   {
     kind: 'slack',
     title: 'Slack',
-    description: 'Send new feedback into a Slack channel with one or more incoming webhooks.',
+    description: 'Send new feedback into a Slack channel.',
     icon: MessageSquareMore,
     placeholder: 'https://hooks.slack.com/services/...',
+    accentBorder: 'border-l-purple',
+    iconBg: 'bg-purple/15 text-purple',
   },
   {
     kind: 'discord',
     title: 'Discord',
-    description: 'Route project feedback to Discord when that is where your team already works.',
+    description: 'Route project feedback into a Discord channel.',
     icon: MessageSquareMore,
     placeholder: 'https://discord.com/api/webhooks/...',
+    accentBorder: 'border-l-lapis',
+    iconBg: 'bg-lapis-soft text-lapis',
   },
   {
     kind: 'generic',
     title: 'Generic Webhook',
-    description: 'Fan feedback into your own workflow, automation layer, or internal service.',
+    description: 'Forward events to your own API or automation.',
     icon: Webhook,
     placeholder: 'https://example.com/webhooks/feedback',
+    accentBorder: 'border-l-teal',
+    iconBg: 'bg-teal/15 text-teal',
   },
   {
     kind: 'github',
     title: 'GitHub Issues',
-    description: 'Open issues directly in a GitHub repository when feedback matches your rules.',
+    description: 'Open issues in a repository when rules match.',
     icon: Github,
     placeholder: 'owner/repo',
+    accentBorder: 'border-l-foreground/50',
+    iconBg: 'bg-surface-raised text-foreground',
   },
 ]
 
@@ -163,6 +175,8 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
   const [lastTestResult, setLastTestResult] = React.useState<Record<string, { ok: boolean; message: string; at: string }>>({})
   const [resendingId, setResendingId] = React.useState<string | null>(null)
   const [activeChannelKind, setActiveChannelKind] = React.useState<WebhookKind | null>(null)
+  const [activeView, setActiveView] = React.useState<'channels' | 'autoship' | 'logs'>('channels')
+  const [logFilter, setLogFilter] = React.useState<'all' | 'webhook' | 'email' | 'failed'>('all')
   const [featureLocked, setFeatureLocked] = React.useState(initialBillingSummary?.entitlements.webhooks === false)
   const [lockReason, setLockReason] = React.useState(() => webhooksLockReason(initialBillingSummary))
   const endpointLimit = billingSummary?.entitlements.webhookEndpointLimit ?? null
@@ -438,28 +452,88 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
     }
   }
 
+  const filteredDeliveries = React.useMemo(() => {
+    if (logFilter === 'email') return []
+    if (logFilter === 'failed') return deliveries.filter((d) => d.status === 'failed')
+    return deliveries
+  }, [deliveries, logFilter])
+
+  const filteredEmailDeliveries = React.useMemo(() => {
+    if (logFilter === 'webhook' || logFilter === 'failed') return []
+    return emailDeliveries
+  }, [emailDeliveries, logFilter])
+
+  const failedDeliveryCount = React.useMemo(
+    () => deliveries.filter((d) => d.status === 'failed').length,
+    [deliveries],
+  )
+  const totalLogCount = deliveries.length + emailDeliveries.length
+
   return (
-    <div className="space-y-4" data-tour="integration-workspace">
+    <div className="space-y-5" data-tour="integration-workspace">
       <PageHeader
         eyebrow={project.name}
-        title="Integrations"
-        description="Send important feedback to Slack, Discord, GitHub, or your own webhook."
+        title="Webhooks"
+        description="Route feedback to your team tools and auto-ship linked issues."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {!featureLocked && billingSummary && (
+              <span className="border border-border bg-card px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">
+                {endpointLimit === null
+                  ? 'Unlimited · Pro'
+                  : `${activeEndpointCount}/${endpointLimit} active · Free`}
+              </span>
+            )}
+            <Button variant="outline" size="sm" asChild className="gap-1.5">
+              <Link href="/settings">
+                <Mail className="h-3.5 w-3.5" />
+                Email alerts
+              </Link>
+            </Button>
+          </div>
+        }
       />
 
-      {!featureLocked && billingSummary && (
-        <div className="flex flex-col gap-3 border-b pb-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="text-sm font-medium text-foreground">
-                {endpointLimit === null
-                  ? 'Unlimited active endpoints on Pro'
-                  : `${activeEndpointCount} of ${endpointLimit} active endpoint${endpointLimit === 1 ? '' : 's'} used on Free`}
-              </p>
-            </div>
-            {billingSummary.entitlements.label === 'Free' && (
-              <Link href="/billing">
-                <Button variant="outline" size="sm">View Pro limits</Button>
-              </Link>
-            )}
+      {!featureLocked && (
+        <div
+          role="tablist"
+          aria-label="Webhook sections"
+          className="no-scrollbar flex items-center gap-1 overflow-x-auto border-b border-border"
+        >
+          {([
+            { id: 'channels', label: 'Outbound Channels', icon: Webhook, badge: activeEndpointCount > 0 ? String(activeEndpointCount) : undefined },
+            { id: 'autoship', label: 'Closed-Loop Auto-Ship', icon: GitMerge, badge: undefined },
+            { id: 'logs', label: 'Delivery Logs', icon: History, badge: failedDeliveryCount > 0 ? `${failedDeliveryCount} failed` : totalLogCount > 0 ? String(totalLogCount) : undefined },
+          ] as const).map((tab) => {
+            const TabIcon = tab.icon
+            const selected = activeView === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setActiveView(tab.id)}
+                className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-xs font-medium transition-colors ${
+                  selected
+                    ? 'border-lapis text-foreground'
+                    : 'border-transparent text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <TabIcon className={`h-3.5 w-3.5 ${selected ? 'text-lapis' : 'text-muted-foreground'}`} />
+                <span>{tab.label}</span>
+                {tab.badge ? (
+                  <span className={`px-1.5 py-0.5 font-mono text-[10px] ${
+                    tab.id === 'logs' && failedDeliveryCount > 0
+                      ? 'bg-destructive/15 text-destructive'
+                      : 'border border-border bg-surface-raised text-muted-foreground'
+                  }`}>
+                    {tab.badge}
+                  </span>
+                ) : null}
+              </button>
+            )
+          })}
         </div>
       )}
 
@@ -486,7 +560,7 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
         </Card>
       )}
 
-      {!featureLocked && (
+      {!featureLocked && activeView === 'channels' && (
         <div className="grid gap-4 md:grid-cols-2">
           {SECTION_META.map((section) => {
             const endpoints = getEndpoints(config, section.kind)
@@ -509,77 +583,58 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
                 key={section.kind}
                 data-webhook-kind={section.kind}
                 data-tour="integration-endpoint"
-                className="group flex flex-col justify-between gap-4 border border-border bg-card p-5 transition-colors hover:border-lapis/55"
+                className={`group flex flex-col justify-between gap-4 border border-border border-l-[3px] ${section.accentBorder} bg-card p-5 transition-colors hover:border-lapis/55`}
               >
-                <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-surface-raised">
-                        <Icon className="h-4 w-4 text-lapis" />
-                      </span>
-                      <div>
-                        <h3 className="text-sm font-semibold text-foreground">{section.title}</h3>
-                        <p className="font-mono text-[11px] text-muted-foreground">
-                          {endpoints.length > 0
-                            ? `${enabledCount}/${endpoints.length} active`
-                            : 'Not configured'}
-                        </p>
-                      </div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center ${section.iconBg}`}>
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-semibold text-foreground">{section.title}</h3>
+                      <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{section.description}</p>
                     </div>
-                    {healthBadge ? (
-                      <span className={`inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${healthBadge.tone}`}>
-                        <span className={`h-1.5 w-1.5 rounded-full ${healthBadge.dot}`} />
-                        {healthBadge.label}
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 border border-border bg-surface-raised px-2 py-0.5 font-mono text-[10px] font-medium uppercase text-muted-foreground">
-                        <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50" />
-                        {endpoints.length > 0 ? 'Configured' : 'Not configured'}
-                      </span>
-                    )}
                   </div>
-                  <p className="text-xs leading-relaxed text-muted-foreground">{section.description}</p>
+                  {healthBadge ? (
+                    <span className={`inline-flex shrink-0 items-center gap-1.5 border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${healthBadge.tone}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${healthBadge.dot}`} />
+                      {healthBadge.label}
+                    </span>
+                  ) : (
+                    <span className="inline-flex shrink-0 items-center gap-1.5 border border-border bg-surface-soft px-2 py-0.5 font-mono text-[10px] font-medium uppercase text-muted-foreground">
+                      <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50" />
+                      {endpoints.length > 0 ? `${enabledCount}/${endpoints.length} on` : 'Idle'}
+                    </span>
+                  )}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
+                <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {endpoints.length > 0
+                      ? `${enabledCount} of ${endpoints.length} active`
+                      : endpointLimitReached
+                        ? 'Free limit reached'
+                        : 'Ready to connect'}
+                  </span>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setActiveChannelKind(section.kind)}
-                    className="gap-1.5"
+                    className="h-8 gap-1.5 text-xs"
                   >
                     <Settings2 className="h-3.5 w-3.5" />
                     {endpoints.length > 0 ? 'Configure' : 'Set up'}
                     <ChevronRight className="h-3.5 w-3.5 opacity-70 transition-transform group-hover:translate-x-0.5" />
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      addEndpoint(section.kind)
-                      setActiveChannelKind(section.kind)
-                    }}
-                    disabled={endpointLimitReached}
-                    title={endpointLimitReached ? 'Free includes one active endpoint. Disable another endpoint or upgrade.' : undefined}
-                    className="gap-1.5 text-xs"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add endpoint
-                  </Button>
                 </div>
-                {endpointLimitReached && endpoints.length === 0 ? (
-                  <p className="font-mono text-[10.5px] text-muted-foreground">
-                    Free plan limit (1 active endpoint).{' '}
-                    <Link href="/billing" className="font-semibold text-lapis hover:underline">
-                      Upgrade to Pro
-                    </Link>{' '}
-                    for unlimited routing.
-                  </p>
-                ) : null}
               </div>
             )
           })}
         </div>
+      )}
+
+      {!featureLocked && activeView === 'autoship' && (
+        <ClosedLoopSecretsCard projectId={project.id} bare />
       )}
 
       {/* Channel Configuration Slide-Over Drawer */}
@@ -854,65 +909,68 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
         )
       })()}
 
-      <ClosedLoopSecretsCard projectId={project.id} />
-
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed bg-surface-raised/35 p-4 text-sm text-muted-foreground">
-            <div className="flex items-center gap-2">
-              <Mail className="h-4 w-4" />
-              Personal email alerts are managed in account settings.
-            </div>
-            <Link href="/settings">
-              <Button variant="outline" size="sm">Manage email alerts</Button>
-            </Link>
-      </div>
-
-      {!featureLocked && (
-        <>
-          <Card className="overflow-hidden rounded-lg shadow-[var(--shadow-card)]">
-            <CardHeader className="flex flex-col gap-3 border-b bg-surface-raised/55 md:flex-row md:items-start md:justify-between">
-              <div>
-                <CardTitle className="text-base">Recent delivery history</CardTitle>
-                <CardDescription>
-                  Email activity for your account and webhook deliveries for this project. Failed webhooks can be replayed.
-                </CardDescription>
-              </div>
-              <Button variant="outline" size="sm" onClick={() => void loadOperations()} disabled={loadingOps}>
-                {loadingOps ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-                Refresh logs
-              </Button>
-            </CardHeader>
-            <CardContent className="pt-6">
-              <IntegrationDeliveryHistory
-                deliveries={deliveries}
-                emailDeliveries={emailDeliveries}
-                resendingId={resendingId}
-                onResend={handleResend}
-              />
-            </CardContent>
-          </Card>
-
-          {isDirty && (
-            <div className="sticky bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-20 rounded-lg border bg-background/95 p-3 shadow-xl backdrop-blur">
-              <FormErrorSummary className="mb-3">{saveError}</FormErrorSummary>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-muted-foreground">You have unsaved integration changes.</p>
-                <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  disabled={saving}
-                  onClick={() => { setConfig(savedConfig); setSaveError('') }}
+      {!featureLocked && activeView === 'logs' && (
+        <Card className="overflow-hidden border border-border">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-raised/60 px-5 py-3">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter delivery history">
+              {([
+                ['all', `All (${totalLogCount})`],
+                ['webhook', `Webhooks (${deliveries.length})`],
+                ['email', `Email (${emailDeliveries.length})`],
+                ['failed', `Failed (${failedDeliveryCount})`],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={logFilter === key}
+                  onClick={() => setLogFilter(key)}
+                  className={`border px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                    logFilter === key
+                      ? 'border-lapis bg-lapis text-white'
+                      : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                  }`}
                 >
-                  Discard
-                </Button>
-                <Button onClick={handleSave} disabled={saving}>
-                  {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Save integrations
-                </Button>
-                </div>
-              </div>
+                  {label}
+                </button>
+              ))}
             </div>
-          )}
-        </>
+            <Button variant="outline" size="sm" onClick={() => void loadOperations()} disabled={loadingOps} className="h-8 gap-1.5 text-xs">
+              {loadingOps ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+              Refresh
+            </Button>
+          </div>
+          <CardContent className="p-5">
+            <IntegrationDeliveryHistory
+              deliveries={filteredDeliveries}
+              emailDeliveries={filteredEmailDeliveries}
+              resendingId={resendingId}
+              onResend={handleResend}
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      {!featureLocked && isDirty && (
+        <div className="sticky bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-20 border border-lapis/50 bg-card p-3 shadow-[var(--shadow-float)]">
+          <FormErrorSummary className="mb-3">{saveError}</FormErrorSummary>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">You have unsaved integration changes.</p>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={saving}
+                onClick={() => { setConfig(savedConfig); setSaveError('') }}
+              >
+                Discard
+              </Button>
+              <Button size="sm" onClick={handleSave} disabled={saving}>
+                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save integrations
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

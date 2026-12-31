@@ -107,11 +107,9 @@ export class ProductUpdatesController {
     this._fb_focus = document.activeElement as HTMLElement | null
     this._fb_ovf = document.body.style.overflow
 
-    const ov = document.createElement('div')
-    ov.className = 'fb-update-overlay'
+    const ov = this._fb_el('div', '', 'fb-update-overlay')
     ov.setAttribute('data-feedbacks-capture-exclude', 'true')
-    const m = document.createElement('section')
-    m.className = 'fb-update-modal'
+    const m = this._fb_el('section', '', 'fb-update-modal')
     const ac = this._fb_res?.settings.accentColor
     const th = this._fb_res?.settings.theme || 'auto'
     const isDark = th === 'dark' || (th === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
@@ -125,14 +123,13 @@ export class ProductUpdatesController {
     m.tabIndex = -1
     m.setAttribute('role', 'dialog')
     m.setAttribute('aria-modal', 'true')
-    const tid = `fb-update-title-${u.id}`
-    const sid = `fb-update-summary-${u.id}`
+    const tid = `fb-ut-${u.id}`, sid = `fb-us-${u.id}`
     m.setAttribute('aria-labelledby', tid)
     m.setAttribute('aria-describedby', sid)
 
     const close = this._fb_el('button', '×', 'fb-update-close') as HTMLButtonElement
     close.type = 'button'
-    close.setAttribute('aria-label', 'Close What’s New')
+    close.setAttribute('aria-label', 'Close')
     m.append(close)
 
     if (u.imageUrl) {
@@ -150,16 +147,14 @@ export class ProductUpdatesController {
     const p = this._fb_el('p', u.summary, 'fb-update-summary'); p.id = sid; m.append(p)
 
     if (u.highlights.length) {
-      const ul = document.createElement('ul')
-      ul.className = 'fb-update-list'
+      const ul = this._fb_el('ul', '', 'fb-update-list')
       u.highlights.forEach((x) => ul.append(this._fb_el('li', x)))
       m.append(ul)
     }
 
     const ctas = u.ctas?.length ? u.ctas : u.ctaLabel && u.ctaUrl ? [{ label: u.ctaLabel, url: u.ctaUrl }] : []
     if (ctas.length) {
-      const act = document.createElement('div')
-      act.className = 'fb-update-actions'
+      const act = this._fb_el('div', '', 'fb-update-actions')
       ctas.forEach((c) => act.append(this._fb_cta(u, c, manual)))
       m.append(act)
     }
@@ -190,7 +185,7 @@ export class ProductUpdatesController {
     const el = this._fb_el('a', a.label, 'fb-update-cta') as HTMLAnchorElement
     try {
       const url = new URL(a.url, location.href)
-      if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('bad')
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') throw 0
       el.href = url.href
       if (url.origin !== location.origin) { el.target = '_blank'; el.rel = 'noopener noreferrer' }
     } catch { el.removeAttribute('href') }
@@ -250,7 +245,7 @@ export class ProductUpdatesController {
   private _fb_el(tag: string, value: string, cls?: string) {
     const el = document.createElement(tag)
     if (cls) el.className = cls
-    el.textContent = value
+    if (value) el.textContent = value
     return el
   }
 

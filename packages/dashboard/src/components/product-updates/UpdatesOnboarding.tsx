@@ -7,6 +7,7 @@ import { generateInstallSnippets } from "@feedbacks/shared";
 import { ArrowRight, Bot, CheckCircle2, Code2, Copy, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/workspace-shell";
 import { toast } from "@/hooks/use-toast";
 
 type ModuleState = { feedback: boolean; updates: boolean };
@@ -167,19 +168,11 @@ export function UpdatesOnboarding({
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <section className="rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
-        <p className="text-xs font-semibold text-primary">
-          Updates for your users
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.035em]">
-          Show what changed inside your product
-        </h1>
-        <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-          Publish a focused “What’s new” popup for your users. This is where you
-          announce improvements to your product, not changes to the
-          feedbacks.dev website.
-        </p>
-      </section>
+      <PageHeader
+        eyebrow="Updates for your users"
+        title="Show what changed inside your product"
+        description='Publish a focused "What&#39;s new" popup for your users. This is where you announce improvements to your product, not changes to the feedbacks.dev website.'
+      />
 
       <section className="space-y-5 rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
         <Step title="Choose what the shared embed should do" />
@@ -348,7 +341,7 @@ function ChoiceButton({
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="font-semibold text-foreground">{title}</span>
           {recommended ? (
-            <span className="bg-flamingo/35 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-foreground">
+            <span className="border border-lapis/35 bg-lapis-soft px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-lapis">
               Best
             </span>
           ) : null}

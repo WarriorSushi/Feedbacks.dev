@@ -38,7 +38,7 @@ export const API_KEY_PRESETS: readonly ApiKeyPreset[] = [
     id: 'coding_agent',
     label: 'AI Coding Agent',
     description: 'Pull agent-ready bug fix packets (with console/network telemetry), inspect top MRR signals, triage items, and draft release notes when shipped.',
-    recommendedFor: 'Claude Code, Cursor, Codex, Windsurf, Devin',
+    recommendedFor: 'Claude Code, ChatGPT, Antigravity, Cursor, Codex CLI',
     scopes: [
       'feedback:read',
       'feedback:write',

@@ -43,7 +43,7 @@ const CALM_LANES = [
       '[ Fix spec + 504 trace via /api/mcp ]',
       '[ Console stack + screenshot attached ]',
       '[ Claude Code fetched fix packet ]',
-      '[ Cursor agent linked Linear ENG-412 ]',
+      '[ Antigravity agent linked Linear ENG-412 ]',
       '[ Network 422 trace scrubbed & ready ]',
     ],
   },
@@ -636,7 +636,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
 
     // Rotator word interval
     const rotatorInterval = window.setInterval(() => {
-      if (reducedMotion || !rotatorWordRef.current) return
+      if (reducedMotion || document.visibilityState !== 'visible' || !rotatorWordRef.current) return
       const el = rotatorWordRef.current
       el.classList.add('is-out')
       wordTimeout = window.setTimeout(() => {
@@ -651,7 +651,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
 
     // Auto-cycle live ticker every 3.8s
     const tickerInterval = window.setInterval(() => {
-      if (reducedMotion) return
+      if (reducedMotion || document.visibilityState !== 'visible') return
       setTickerIdx((prev) => (prev + 1) % TICKER_ITEMS.length)
     }, 3800)
 
@@ -1025,7 +1025,7 @@ scoped keys · 28 tools · live fix specs`}</pre>
           <div className="lp-flow-stage-row lp-flow-row-3">
             <article className="lp-fnode accent-purple" data-threshold="0.69" data-exit="0.77">
               <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Cursor &amp; Claude Code</span>
+                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Claude Code, ChatGPT &amp; Antigravity</span>
                 <span className="lp-fnode-dot" />
               </div>
               <pre className="lp-fnode-ascii relative z-[1]">{`- return rows.join("\\n")

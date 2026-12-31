@@ -121,7 +121,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     const [{ data: feedbackRows }, { data: persistedSignals, error: signalsErr }] = await Promise.all([
       admin
         .from('feedback')
-        .select('*')
+        .select('id, project_id, message, email, url, type, rating, priority, status, tags, metadata, is_archived, is_public, vote_count, structured_data, telemetry, end_user_id, customer_mrr_cents, customer_plan, customer_company, signal_id, created_at, updated_at')
         .eq('project_id', project.id)
         .eq('is_archived', false)
         .order('created_at', { ascending: false })
@@ -134,12 +134,19 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
         .limit(60),
     ])
 
-    const items = (feedbackRows || []) as Feedback[]
+    const items = (feedbackRows || []) as unknown as Feedback[]
     const itemsById = new Map(items.map((f) => [f.id, f]))
 
     if (!signalsErr && persistedSignals && persistedSignals.length > 0) {
+      const itemsBySignalId = new Map<string, Feedback[]>()
+      for (const item of items) {
+        if (!item.signal_id) continue
+        const bucket = itemsBySignalId.get(item.signal_id)
+        if (bucket) bucket.push(item)
+        else itemsBySignalId.set(item.signal_id, [item])
+      }
       const signals = (persistedSignals as FeedbackSignal[]).map((sig) => {
-        const linked = items.filter((f) => f.signal_id === sig.id)
+        const linked = itemsBySignalId.get(sig.id) || []
         const packet = linked.length > 0
           ? buildAgentFixPacket({ projectName: project.name, signal: sig, items: linked })
           : null

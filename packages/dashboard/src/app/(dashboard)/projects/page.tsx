@@ -52,19 +52,103 @@ export default async function ProjectsPage() {
     createServerSupabase(),
     getRequestUser(),
   ])
-  const [billingSummary, { data: projects }, { data: projectHealth }] = await Promise.all([
+  const [billingSummary, { data: projects }] = await Promise.all([
     getCurrentUserBillingSummary(),
     supabase
       .from('projects')
       .select('id, name, domain, created_at, plan_frozen_at')
       .eq('owner_user_id', user!.id)
       .order('created_at', { ascending: false }),
-    supabase.rpc('get_owner_project_health'),
   ])
-  const healthMap = new Map(
-    ((projectHealth || []) as ProjectHealth[]).map((health) => [health.project_id, health]),
-  )
-  const currentProjectId = getSelectedProject((projects as Project[] | null) || [], cookieStore.get(CURRENT_PROJECT_COOKIE)?.value)?.id
+  const projectList = (projects as Project[] | null) || []
+  const projectIds = projectList.map((project) => project.id)
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+
+  const healthMap = new Map<string, ProjectHealth>()
+  for (const project of projectList) {
+    healthMap.set(project.id, {
+      project_id: project.id,
+      feedback_count: 0,
+      unread_count: 0,
+      latest_feedback_at: null,
+      embed_last_seen_at: null,
+      failed_delivery_count: 0,
+      board_enabled: false,
+      board_visibility: null,
+      board_listed: false,
+      updates_enabled: false,
+    })
+  }
+
+  if (projectIds.length > 0) {
+    const [
+      { data: feedbackRows },
+      { data: embedRows },
+      { data: boardRows },
+      { data: updateRows },
+      { data: failedDeliveryRows },
+    ] = await Promise.all([
+      supabase
+        .from('feedback')
+        .select('project_id, read_at, created_at')
+        .in('project_id', projectIds)
+        .eq('is_archived', false),
+      supabase
+        .from('project_embed_installations')
+        .select('project_id, last_seen_at')
+        .in('project_id', projectIds),
+      supabase
+        .from('public_board_settings')
+        .select('project_id, enabled, directory_opt_in, branding')
+        .in('project_id', projectIds),
+      supabase
+        .from('product_update_settings')
+        .select('project_id, enabled')
+        .in('project_id', projectIds),
+      supabase
+        .from('webhook_deliveries')
+        .select('project_id')
+        .in('project_id', projectIds)
+        .eq('status', 'failed')
+        .gte('created_at', sevenDaysAgo),
+    ])
+
+    for (const row of (feedbackRows || []) as Array<{ project_id: string; read_at: string | null; created_at: string }>) {
+      const entry = healthMap.get(row.project_id)
+      if (!entry) continue
+      entry.feedback_count += 1
+      if (!row.read_at) entry.unread_count += 1
+      if (!entry.latest_feedback_at || row.created_at > entry.latest_feedback_at) {
+        entry.latest_feedback_at = row.created_at
+      }
+    }
+
+    for (const row of (embedRows || []) as Array<{ project_id: string; last_seen_at: string | null }>) {
+      const entry = healthMap.get(row.project_id)
+      if (entry && row.last_seen_at) entry.embed_last_seen_at = row.last_seen_at
+    }
+
+    for (const row of (boardRows || []) as Array<{ project_id: string; enabled: boolean; directory_opt_in: boolean; branding: { visibility?: string } | null }>) {
+      const entry = healthMap.get(row.project_id)
+      if (!entry) continue
+      entry.board_enabled = Boolean(row.enabled)
+      const visibility = row.branding && typeof row.branding === 'object' ? row.branding.visibility || null : null
+      entry.board_visibility = visibility
+      entry.board_listed = Boolean(row.directory_opt_in) && visibility !== 'unlisted' && visibility !== 'private'
+    }
+
+    for (const row of (updateRows || []) as Array<{ project_id: string; enabled: boolean }>) {
+      const entry = healthMap.get(row.project_id)
+      if (entry) entry.updates_enabled = Boolean(row.enabled)
+    }
+
+    for (const row of (failedDeliveryRows || []) as Array<{ project_id: string }>) {
+      const entry = healthMap.get(row.project_id)
+      if (entry) entry.failed_delivery_count += 1
+    }
+  }
+
+  const currentProjectId = getSelectedProject(projectList, cookieStore.get(CURRENT_PROJECT_COOKIE)?.value)?.id
 
   return (
     <div data-tour="project-surface" className="space-y-6">
@@ -133,12 +217,13 @@ export default async function ProjectsPage() {
             >
               <Link
                 href={next.href}
-                className="group flex min-w-0 items-center justify-between gap-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="group flex min-w-0 items-center gap-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <div className="min-w-0">
                   <div className="flex min-w-0 items-center gap-2">
                     <FolderOpen className="h-4 w-4 shrink-0 text-lapis" />
                     <h2 className="truncate text-base font-semibold transition-colors group-hover:text-lapis">{project.name}</h2>
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/45 transition-transform group-hover:translate-x-0.5 group-hover:text-lapis" />
                     {project.id === currentProjectId && <Badge variant="outline">Current</Badge>}
                     {project.plan_frozen_at && <Badge variant="secondary"><LockKeyhole className="mr-1 h-3 w-3" />Frozen</Badge>}
                   </div>
@@ -149,7 +234,7 @@ export default async function ProjectsPage() {
                     <span className="hidden h-1 w-1 rounded-full bg-border sm:inline-block" />
                     <span className="inline-flex items-center gap-1">
                       {health?.embed_last_seen_at
-                        ? <><CheckCircle2 className="h-3 w-3 text-emerald-500" /> Embed seen {formatDate(health.embed_last_seen_at)}</>
+                        ? <><CheckCircle2 className="h-3 w-3 text-emerald-700 dark:text-live" /> Embed seen {formatDate(health.embed_last_seen_at)}</>
                         : <><Code2 className="h-3 w-3" /> Embed not detected</>}
                     </span>
                     {health?.board_enabled && (
@@ -159,7 +244,6 @@ export default async function ProjectsPage() {
                     {project.plan_frozen_at && <span>Data preserved, public collection paused</span>}
                   </div>
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/45 transition-transform group-hover:translate-x-0.5 group-hover:text-lapis" />
               </Link>
 
               <div className="flex flex-wrap items-center gap-2 md:justify-end">
@@ -187,7 +271,7 @@ export default async function ProjectsPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                   asChild
                 >
                   <Link href={`/projects/${project.id}/settings#delete-project`}>

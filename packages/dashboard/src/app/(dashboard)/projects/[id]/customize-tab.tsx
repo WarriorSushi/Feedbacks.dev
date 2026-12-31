@@ -1,12 +1,10 @@
 'use client'
 
 import * as React from 'react'
-import { createPortal } from 'react-dom'
 import { useSearchParams } from 'next/navigation'
 import {
   DEFAULT_FORM_TEMPLATE,
   FEEDBACKS_CONFIG_UPDATE_EVENT,
-  FORM_TEMPLATE_CATEGORIES,
   FORM_TEMPLATES,
   WIDGET_BUTTON_ICON_OPTIONS,
   WIDGET_BUTTON_STYLES,
@@ -17,6 +15,7 @@ import {
   getDefaultWidgetTarget,
   getFormTemplate,
   getWidgetModeLabel,
+  isFloatingEmbedMode,
   type EmbedMode,
   type FormTemplateCategory,
   type FormTemplateDefinition,
@@ -31,56 +30,49 @@ import Link from 'next/link'
 import type { Project, WidgetConfig } from '@/lib/types'
 import { publicEnv } from '@/lib/public-env'
 import { Button } from '@/components/ui/button'
+import { CustomSelect } from '@/components/ui/custom-select'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Separator } from '@/components/ui/separator'
 import {
   BookOpen,
-  Bug,
   Check,
-  ChevronDown,
-  Compass,
-  Heart,
-  HelpCircle,
   KeyRound,
   Layers,
-  Lightbulb,
   Loader2,
-  Megaphone,
   MessageSquareText,
-  Monitor,
-  Moon,
   MousePointerClick,
   Palette,
-  PanelTop,
   Pipette,
   Plus,
-  Rocket,
-  RotateCcw,
-  Send,
-  Shield,
   ShieldCheck,
   SlidersHorizontal,
-  Smartphone,
   Sparkles,
-  Sun,
-  Terminal,
   Trash2,
-  Zap,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import {
-  WidgetFormPreview,
   type PreviewBackdrop,
   type PreviewViewState,
   type PreviewViewport,
 } from './widget-form-preview'
+import {
+  HEX_COLOR_RE,
+  QUICK_COLOR_SWATCHES,
+  TRACKED_WIDGET_FIELDS,
+  VisualDropdown,
+  fieldValueEqual,
+  renderHeaderArtGlyph,
+  renderLauncherIconGlyph,
+  triggerMarkupForSelector,
+} from './customize-tab-dropdowns'
+import { CustomizeTemplatesTab } from './customize-tab-templates'
+import { CustomizePreviewPane } from './customize-tab-preview-pane'
+import { CustomizePlacementSection } from './customize-tab-placement'
 import { mutationVersionHeaders } from '@/lib/optimistic-concurrency'
 import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
 import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-errors'
-import { CopyButton } from '@/components/copy-button'
 import {
   openContextSidebarPanel,
   publishConsoleFormSelection,
@@ -96,50 +88,6 @@ interface CustomizeTabProps {
 
 type DesignerTab = 'design' | 'templates' | 'fields' | 'placement'
 
-const QUICK_COLOR_SWATCHES = [
-  '#18181B',
-  '#346BCB',
-  '#F386A1',
-  '#03AA5C',
-  '#4F46E5',
-  '#8B6ECD',
-  '#0F766E',
-  '#EA580C',
-  '#DC2626',
-] as const
-
-const TRACKED_WIDGET_FIELDS: Array<[keyof WidgetConfig, string]> = [
-  ['embedMode', 'Embed mode'],
-  ['target', 'Placement target'],
-  ['primaryColor', 'Primary color'],
-  ['buttonText', 'Button text'],
-  ['buttonStyle', 'Button style'],
-  ['buttonIcon', 'Launcher icon'],
-  ['position', 'Launcher position'],
-  ['formTitle', 'Form title'],
-  ['formSubtitle', 'Form subtitle'],
-  ['messageLabel', 'Message label'],
-  ['messagePlaceholder', 'Message placeholder'],
-  ['submitButtonText', 'Submit button'],
-  ['successTitle', 'Success title'],
-  ['successDescription', 'Success description'],
-  ['enableRating', 'Rating stars'],
-  ['enableType', 'Feedback type picker'],
-  ['enableScreenshot', 'Screenshot capture'],
-  ['requireEmail', 'Require email'],
-  ['requireCaptcha', 'Human verification'],
-  ['captchaProvider', 'Captcha provider'],
-  ['turnstileSiteKey', 'Turnstile site key'],
-  ['hcaptchaSiteKey', 'hCaptcha site key'],
-  ['templateId', 'Form template'],
-  ['stylePreset', 'Visual style preset'],
-  ['headerArt', 'Header artwork'],
-  ['headerArtUrl', 'Custom header image'],
-  ['customFields', 'Custom fields'],
-]
-
-const HEX_COLOR_RE = /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i
-
 interface CaptchaSecretProviderStatus {
   configured: boolean
   lastFour: string | null
@@ -151,211 +99,6 @@ interface CaptchaSecretState {
   managedHcaptchaAvailable: boolean
 }
 
-function renderLauncherIconGlyph(id: WidgetButtonIcon, className = 'h-4 w-4') {
-  switch (id) {
-    case 'none': return <span className="font-mono text-[10px] text-muted-foreground">&empty;</span>
-    case 'bug': return <Bug className={className} />
-    case 'spark': return <Sparkles className={className} />
-    case 'megaphone': return <Megaphone className={className} />
-    case 'heart': return <Heart className={className} />
-    case 'help': return <HelpCircle className={className} />
-    case 'bolt': return <Zap className={className} />
-    case 'lightbulb': return <Lightbulb className={className} />
-    default: return <MessageSquareText className={className} />
-  }
-}
-
-function renderHeaderArtGlyph(id: WidgetHeaderArt, className = 'h-4 w-4') {
-  switch (id) {
-    case 'terminal': return <Terminal className={className} />
-    case 'bug-radar': return <Bug className={`${className} text-[#F386A1]`} />
-    case 'spark': return <Sparkles className={`${className} text-[#346BCB]`} />
-    case 'roadmap': return <Layers className={`${className} text-[#09AEA1]`} />
-    case 'megaphone': return <Megaphone className={`${className} text-[#8B6ECD]`} />
-    case 'shield': return <Shield className={`${className} text-[#03AA5C]`} />
-    case 'rocket': return <Rocket className={`${className} text-[#EA580C]`} />
-    case 'heart': return <Heart className={`${className} text-[#E11D48]`} />
-    case 'bolt': return <Zap className={`${className} text-[#D97706]`} />
-    case 'layers': return <Layers className={`${className} text-[#346BCB]`} />
-    case 'compass': return <Compass className={`${className} text-[#0F766E]`} />
-    case 'custom': return <Palette className={`${className} text-muted-foreground`} />
-    default: return <span className="font-mono text-[10px] text-muted-foreground">&empty;</span>
-  }
-}
-
-interface VisualDropdownOption<T extends string> {
-  id: T
-  label: string
-  description: string
-  preview: React.ReactNode
-}
-
-function VisualDropdown<T extends string>({
-  id,
-  label,
-  value,
-  options,
-  onChange,
-  columns = 1,
-}: {
-  id: string
-  label: string
-  value: T
-  options: VisualDropdownOption<T>[]
-  onChange: (next: T) => void
-  columns?: 1 | 2
-}) {
-  const [open, setOpen] = React.useState(false)
-  const [menuStyle, setMenuStyle] = React.useState<React.CSSProperties | null>(null)
-  const triggerRef = React.useRef<HTMLButtonElement>(null)
-  const menuRef = React.useRef<HTMLDivElement>(null)
-  const selected = options.find((opt) => opt.id === value) ?? options[0]
-
-  const updatePosition = React.useCallback(() => {
-    const btn = triggerRef.current
-    if (!btn) return
-    const rect = btn.getBoundingClientRect()
-    if (rect.bottom < 0 || rect.top > window.innerHeight) {
-      setOpen(false)
-      return
-    }
-    const spaceBelow = window.innerHeight - rect.bottom - 12
-    const spaceAbove = rect.top - 12
-    const openUp = spaceBelow < 240 && spaceAbove > spaceBelow
-    const maxHeight = Math.max(140, Math.min(288, openUp ? spaceAbove : spaceBelow))
-    const desiredWidth = columns === 2 ? Math.max(rect.width, Math.min(440, window.innerWidth - 24)) : rect.width
-    const left = Math.max(12, Math.min(rect.left, window.innerWidth - desiredWidth - 12))
-
-    setMenuStyle({
-      position: 'fixed',
-      left,
-      width: desiredWidth,
-      maxHeight,
-      zIndex: 80,
-      ...(openUp
-        ? { bottom: window.innerHeight - rect.top + 6 }
-        : { top: rect.bottom + 6 }),
-    })
-  }, [columns])
-
-  React.useEffect(() => {
-    if (!open) return
-    updatePosition()
-    const onPointerDown = (event: MouseEvent) => {
-      const target = event.target as Node
-      if (!triggerRef.current?.contains(target) && !menuRef.current?.contains(target)) {
-        setOpen(false)
-      }
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false)
-        triggerRef.current?.focus()
-      }
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    window.addEventListener('resize', updatePosition)
-    window.addEventListener('scroll', updatePosition, true)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('resize', updatePosition)
-      window.removeEventListener('scroll', updatePosition, true)
-    }
-  }, [open, updatePosition])
-
-  return (
-    <div className="relative">
-      <button
-        ref={triggerRef}
-        id={id}
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={label}
-        onClick={() => setOpen((prev) => !prev)}
-        className="flex h-11 w-full cursor-pointer items-center justify-between gap-2.5 border border-border bg-background px-3 text-left transition-colors hover:border-lapis/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-      >
-        <span className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-border/70 bg-surface-raised">
-            {selected.preview}
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-xs font-semibold text-foreground">{selected.label}</span>
-            <span className="block truncate text-[10.5px] text-muted-foreground">{selected.description}</span>
-          </span>
-        </span>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-
-      {open && menuStyle && typeof document !== 'undefined'
-        ? createPortal(
-          <div
-            ref={menuRef}
-            role="listbox"
-            aria-label={label}
-            style={menuStyle}
-            className={`overflow-y-auto border border-border bg-popover p-1.5 shadow-[var(--shadow-float)] ${
-              columns === 2 ? 'grid gap-1 sm:grid-cols-2' : 'space-y-1'
-            }`}
-          >
-            {options.map((opt) => {
-              const active = opt.id === value
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="option"
-                  aria-selected={active}
-                  onClick={() => {
-                    onChange(opt.id)
-                    setOpen(false)
-                  }}
-                  className={`flex w-full cursor-pointer items-center justify-between gap-2 border px-2.5 py-2 text-left transition-colors ${
-                    active
-                      ? 'border-lapis bg-lapis-soft/70 text-foreground'
-                      : 'border-transparent bg-transparent hover:border-border hover:bg-surface-raised'
-                  }`}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-border/70 bg-background">
-                      {opt.preview}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-xs font-semibold text-foreground">{opt.label}</span>
-                      <span className="line-clamp-1 text-[10.5px] text-muted-foreground">{opt.description}</span>
-                    </span>
-                  </span>
-                  {active ? <Check className="h-3.5 w-3.5 shrink-0 text-lapis" /> : null}
-                </button>
-              )
-            })}
-          </div>,
-          document.body,
-        )
-        : null}
-    </div>
-  )
-}
-
-function triggerMarkupForSelector(selector: string): string {
-  const trimmed = selector.trim()
-  const id = trimmed.match(/^#([a-zA-Z][\w:-]*)$/)?.[1]
-  if (id) return `<button id="${id}" type="button">Send feedback</button>`
-  const className = trimmed.match(/^\.([a-zA-Z][\w-]*)$/)?.[1]
-  if (className) return `<button class="${className}" type="button">Send feedback</button>`
-  const attribute = trimmed.match(/^\[([a-zA-Z][\w-]*)\]$/)?.[1]
-  if (attribute) return `<button ${attribute} type="button">Send feedback</button>`
-  return `<!-- Make an existing button match this selector: ${trimmed || '#feedback-button'} -->`
-}
-
-function fieldValueEqual(a: unknown, b: unknown): boolean {
-  if (a === b) return true
-  if ((a == null || a === '') && (b == null || b === '')) return true
-  return JSON.stringify(a) === JSON.stringify(b)
-}
-
 export function CustomizeTab({
   project,
   projectKey,
@@ -364,7 +107,7 @@ export function CustomizeTab({
   const appOrigin = publicEnv.NEXT_PUBLIC_APP_ORIGIN
   const previewProjectKey = projectKey
 
-  const [activeTab, setActiveTab] = React.useState<DesignerTab>('design')
+  const [activeTab, setActiveTab] = React.useState<DesignerTab>('placement')
   const [templateCategory, setTemplateCategory] = React.useState<'All' | FormTemplateCategory>('All')
   const [previewBackdrop, setPreviewBackdrop] = React.useState<PreviewBackdrop>('light')
   const [previewViewport, setPreviewViewport] = React.useState<PreviewViewport>('desktop')
@@ -474,14 +217,6 @@ export function CustomizeTab({
   React.useEffect(() => {
     let cancelled = false
 
-    void loadLatestProject()
-      .then((latestProject) => {
-        if (cancelled) return
-        setProjectVersion(latestProject.updated_at)
-        setSavedConfig(editorConfigFromProject(latestProject))
-      })
-      .catch(() => undefined)
-
     void fetch(`/api/projects/${project.id}/captcha-secret`, { cache: 'no-store' })
       .then(async (res) => {
         if (!res.ok) return null
@@ -500,7 +235,7 @@ export function CustomizeTab({
     return () => {
       cancelled = true
     }
-  }, [editorConfigFromProject, loadLatestProject, project.id])
+  }, [project.id])
 
   React.useEffect(() => {
     setDraftHydrated(false)
@@ -738,7 +473,7 @@ export function CustomizeTab({
       return {
         ...current,
         embedMode: mode,
-        target: mode === 'modal' ? undefined : getDefaultWidgetTarget(mode, previewProjectKey),
+        target: isFloatingEmbedMode(mode) ? undefined : getDefaultWidgetTarget(mode, previewProjectKey),
       }
     })
     setFieldErrors((current) => ({ ...current, embedMode: '', target: '' }))
@@ -894,7 +629,7 @@ export function CustomizeTab({
   }, [conflictingProject, hasUnsavedChanges, saving])
 
   const embedMode = config.embedMode || 'modal'
-  const isFloatingButton = embedMode === 'modal'
+  const isFloatingButton = isFloatingEmbedMode(embedMode)
   const isInlineForm = embedMode === 'inline'
   const inlineHostMarkup = `<div data-feedbacks-host="${previewProjectKey}"></div>`
   const triggerSelector = runtimePreviewConfig.target || getDefaultWidgetTarget('trigger', previewProjectKey) || '#feedback-button'
@@ -907,10 +642,10 @@ export function CustomizeTab({
     badge?: string
     icon: React.ComponentType<{ className?: string }>
   }> = [
+    { id: 'placement', label: 'Placement', icon: MousePointerClick },
     { id: 'design', label: 'Design', icon: Palette },
     { id: 'templates', label: 'Templates', badge: String(FORM_TEMPLATES.length), icon: Sparkles },
     { id: 'fields', label: 'Copy & Fields', badge: config.customFields?.length ? `+${config.customFields.length}` : undefined, icon: SlidersHorizontal },
-    { id: 'placement', label: 'Placement & Security', icon: ShieldCheck },
   ]
 
   return (
@@ -930,7 +665,7 @@ export function CustomizeTab({
             {hasUnsavedChanges ? 'Unsaved' : 'Live'}
           </Badge>
           {lastSavedAt && !hasUnsavedChanges ? (
-            <span className="inline-flex items-center gap-1 border border-live/40 bg-live/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-live">
+            <span className="inline-flex items-center gap-1 border border-live/40 bg-live/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-live">
               <Check className="h-3 w-3" />
               Published just now
             </span>
@@ -969,11 +704,11 @@ export function CustomizeTab({
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_440px]">
         {/* LEFT COLUMN: Tabbed Controls Studio */}
         <Card data-tour="widget-settings" className="min-w-0 overflow-visible">
-          {/* Studio Tab Bar */}
+          {/* Studio Tab Bar - Single non-wrapping row */}
           <div
             role="tablist"
             aria-label="Form designer sections"
-            className="flex flex-wrap items-center gap-1 border-b border-border bg-surface-raised/60 px-3 pt-2.5"
+            className="no-scrollbar flex items-center gap-0.5 overflow-x-auto border-b border-border bg-surface-raised/65 px-2.5 pt-2"
           >
             {studioTabs.map((tab) => {
               const Icon = tab.icon
@@ -985,7 +720,7 @@ export function CustomizeTab({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2 text-xs font-medium transition-colors ${
                     selected
                       ? 'border-lapis text-foreground'
                       : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -1006,15 +741,13 @@ export function CustomizeTab({
           <CardContent className="p-5 sm:p-6">
             {/* TAB 1: DESIGN & VISUAL STYLE */}
             {activeTab === 'design' && (
-              <div className="space-y-6">
-                {/* Active Template Quick Switcher Strip (Compact, Non-Intrusive) */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-surface-raised/50 px-3.5 py-2.5">
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-foreground">
-                      {activeTemplate ? `Starting template: ${activeTemplate.name}` : 'Custom form configuration'}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      Want a fast starting point? Browse 12 curated templates side-by-side with the live preview.
+              <div className="space-y-4">
+                {/* Active Template Quick Switcher Strip */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 border border-lapis/30 bg-lapis-soft/25 px-3.5 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-lapis" />
+                    <p className="truncate text-xs font-medium text-foreground">
+                      {activeTemplate ? `Template: ${activeTemplate.name}` : 'Custom configuration'}
                     </p>
                   </div>
                   <Button
@@ -1022,18 +755,26 @@ export function CustomizeTab({
                     variant="outline"
                     size="sm"
                     onClick={() => setActiveTab('templates')}
-                    className="h-8 shrink-0 gap-1.5 text-xs"
+                    className="h-7 shrink-0 gap-1.5 text-xs"
                   >
-                    <Sparkles className="h-3.5 w-3.5 text-flamingo" />
-                    Browse templates
+                    Browse 12 templates
                   </Button>
                 </div>
 
-                {/* Brand Color + Quick Swatches */}
-                <div data-tour="widget-appearance" className="space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-2">
+                {/* Zone 1: Brand Accent + Launcher Basics */}
+                <section data-tour="widget-appearance" className="overflow-hidden border border-border border-l-[3px] border-l-lapis bg-surface-soft/50">
+                  <header className="flex items-center gap-2.5 border-b border-border/70 bg-lapis-soft/20 px-4 py-2.5">
+                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-lapis-soft text-lapis">
+                      <Palette className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="text-xs font-semibold text-foreground">Brand accent &amp; launcher</h2>
+                      <p className="text-[11px] text-muted-foreground">Primary button color, label, and corner placement.</p>
+                    </div>
+                  </header>
+                  <div className="grid gap-4 p-4 sm:grid-cols-2">
                     <div className="space-y-2">
-                      <Label htmlFor="primary-color">Brand accent color</Label>
+                      <Label htmlFor="primary-color" className="text-xs">Brand accent color</Label>
                       <div className="flex gap-2">
                         <label
                           htmlFor="primary-color"
@@ -1043,7 +784,7 @@ export function CustomizeTab({
                           <span
                             aria-hidden="true"
                             className="h-5 w-5 border border-foreground/20 shadow-inner"
-                            style={{ backgroundColor: /^#[0-9a-f]{6}$/i.test(config.primaryColor || '') ? config.primaryColor : '#6366f1' }}
+                            style={{ backgroundColor: /^#[0-9a-f]{6}$/i.test(config.primaryColor || '') ? config.primaryColor : '#346BCB' }}
                           />
                           <Pipette className="h-3.5 w-3.5 text-muted-foreground" />
                           <span>Pick</span>
@@ -1051,7 +792,7 @@ export function CustomizeTab({
                             type="color"
                             id="primary-color"
                             aria-label="Pick brand accent color"
-                            value={/^#[0-9a-f]{6}$/i.test(config.primaryColor || '') ? config.primaryColor : '#6366f1'}
+                            value={/^#[0-9a-f]{6}$/i.test(config.primaryColor || '') ? config.primaryColor : '#346BCB'}
                             onChange={(e) => updateConfig('primaryColor', e.target.value)}
                             className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                           />
@@ -1066,7 +807,7 @@ export function CustomizeTab({
                           className="font-mono text-xs"
                         />
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <div className="grid max-w-[180px] grid-cols-6 gap-1.5 pt-1">
                         {QUICK_COLOR_SWATCHES.map((hex) => {
                           const selected = (config.primaryColor || '').toLowerCase() === hex.toLowerCase()
                           return (
@@ -1092,7 +833,7 @@ export function CustomizeTab({
                     {isFloatingButton ? (
                       <div className="space-y-3">
                         <div className="space-y-1.5">
-                          <Label htmlFor="button-text">Launcher label</Label>
+                          <Label htmlFor="button-text" className="text-xs">Launcher label</Label>
                           <Input
                             id="button-text"
                             value={config.buttonText || ''}
@@ -1100,42 +841,44 @@ export function CustomizeTab({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="position-select">Corner position</Label>
-                          <select
+                          <Label htmlFor="position-select" className="text-xs">Corner position</Label>
+                          <CustomSelect
                             id="position-select"
-                            aria-label="Widget position"
-                            className="h-10 w-full border border-border bg-background px-3 text-sm"
+                            ariaLabel="Widget position"
                             value={config.position || 'bottom-right'}
-                            onChange={(e) => updateConfig('position', e.target.value)}
-                          >
-                            <option value="bottom-right">Bottom right</option>
-                            <option value="bottom-left">Bottom left</option>
-                            <option value="top-right">Top right</option>
-                            <option value="top-left">Top left</option>
-                          </select>
+                            onChange={(nextPosition) => updateConfig('position', nextPosition)}
+                            triggerClassName="h-10"
+                            options={[
+                              { value: 'bottom-right', label: 'Bottom right' },
+                              { value: 'bottom-left', label: 'Bottom left' },
+                              { value: 'top-right', label: 'Top right' },
+                              { value: 'top-left', label: 'Top left' },
+                            ]}
+                          />
                         </div>
                       </div>
                     ) : (
                       <div className="flex items-center border border-border bg-surface-raised/50 p-3.5 text-xs leading-5 text-muted-foreground">
                         {isInlineForm
                           ? 'Inline mode renders directly inside your host element, so launcher label and corner position are not needed.'
-                          : 'Custom trigger mode uses your own app button. Switch to Placement & Security to edit your trigger selector.'}
+                          : 'Custom trigger mode uses your own app button. Switch to Placement to edit your trigger selector.'}
                       </div>
                     )}
                   </div>
-                </div>
+                </section>
 
-                <Separator />
-
-                {/* Visual Surface Preset Cards */}
-                <div className="space-y-3">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">Form surface style</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Controls card corners, border contrast, and light/dark form surface.
-                    </p>
-                  </div>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
+                {/* Zone 2: Visual Surface Style */}
+                <section className="overflow-hidden border border-border border-l-[3px] border-l-teal bg-surface-soft/50">
+                  <header className="flex items-center gap-2.5 border-b border-border/70 bg-teal/10 px-4 py-2.5">
+                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-teal/15 text-teal">
+                      <Layers className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="text-xs font-semibold text-foreground">Form surface style</h2>
+                      <p className="text-[11px] text-muted-foreground">Card corners, border contrast, and light/dark form tone.</p>
+                    </div>
+                  </header>
+                  <div className="grid gap-2.5 p-4 sm:grid-cols-2">
                     {WIDGET_STYLE_PRESETS.map((preset) => {
                       const active = (config.stylePreset || 'rounded') === preset.id
                       return (
@@ -1146,8 +889,8 @@ export function CustomizeTab({
                           onClick={() => updateConfig('stylePreset', preset.id as WidgetStylePreset)}
                           className={`group flex cursor-pointer items-start justify-between gap-3 border p-3 text-left transition-all active:scale-[0.99] ${
                             active
-                              ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
-                              : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25'
+                              ? 'border-lapis bg-lapis-soft/55 ring-1 ring-lapis/25'
+                              : 'border-border bg-card hover:border-lapis/55 hover:bg-lapis-soft/20'
                           }`}
                         >
                           <div className="min-w-0">
@@ -1166,42 +909,69 @@ export function CustomizeTab({
                           </div>
                           <span
                             aria-hidden="true"
-                            className="mt-0.5 h-6 w-8 shrink-0 border"
+                            className="mt-0.5 flex h-9 w-12 shrink-0 flex-col justify-between p-1.5"
                             style={{
                               borderRadius: preset.id === 'rounded' ? '6px' : preset.id === 'minimal' ? '3px' : '0px',
                               backgroundColor: preset.id === 'dark' ? '#262B38' : '#FAF9F5',
-                              borderColor: preset.id === 'sharp' ? '#1E1E1E' : '#D4D4D8',
+                              border: preset.id === 'sharp' ? '1.5px solid #1E1E1E' : preset.id === 'dark' ? '1px solid #4A5265' : '1px solid #CBD5E1',
+                              boxShadow: preset.id === 'minimal' ? 'none' : preset.id === 'sharp' ? '2px 2px 0 #1E1E1E' : '0 2px 5px rgba(15,23,42,0.08)',
                             }}
-                          />
+                          >
+                            <span
+                              className="h-1 w-6"
+                              style={{
+                                borderRadius: preset.id === 'rounded' ? '2px' : '0px',
+                                backgroundColor: preset.id === 'dark' ? '#CBD5E1' : '#334155',
+                              }}
+                            />
+                            <span
+                              className="h-1 w-full opacity-50"
+                              style={{
+                                borderRadius: preset.id === 'rounded' ? '2px' : '0px',
+                                backgroundColor: preset.id === 'dark' ? '#64748B' : '#94A3B8',
+                              }}
+                            />
+                            <span
+                              className="ml-auto h-1.5 w-4"
+                              style={{
+                                borderRadius: preset.id === 'rounded' ? '2px' : '0px',
+                                backgroundColor: '#3B76E1',
+                              }}
+                            />
+                          </span>
                         </button>
                       )
                     })}
                   </div>
-                </div>
+                </section>
 
-                {isFloatingButton && (
-                  <>
-                    <Separator />
-                    {/* Compact Visual Dropdowns for Button Style & Icon */}
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-semibold text-foreground">Launcher style &amp; icon</p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            Pick how the floating button looks and which icon appears inside it.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setPreviewViewState(previewViewState === 'launcher' ? 'form' : 'launcher')}
-                          className="font-mono text-[11px] text-lapis hover:underline"
-                        >
-                          {previewViewState === 'launcher' ? 'Show open form' : 'Preview launcher'}
-                        </button>
+                {/* Zone 3: Launcher Style, Icon & Header Artwork */}
+                <section className="overflow-hidden border border-border border-l-[3px] border-l-purple bg-surface-soft/50">
+                  <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-purple/10 px-4 py-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-purple/15 text-purple">
+                        <Sparkles className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="text-xs font-semibold text-foreground">Launcher &amp; header artwork</h2>
+                        <p className="text-[11px] text-muted-foreground">Shape, icon, and optional brand emblem inside the header.</p>
                       </div>
+                    </div>
+                    {isFloatingButton && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewViewState(previewViewState === 'launcher' ? 'form' : 'launcher')}
+                        className="font-mono text-[11px] font-medium text-lapis hover:underline"
+                      >
+                        {previewViewState === 'launcher' ? 'Show open form' : 'Preview launcher'}
+                      </button>
+                    )}
+                  </header>
+                  <div className="space-y-4 p-4">
+                    {isFloatingButton && (
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div className="space-y-1.5">
-                          <Label htmlFor="launcher-style-picker">Launcher button style</Label>
+                          <Label htmlFor="launcher-style-picker" className="text-xs">Launcher button style</Label>
                           <VisualDropdown
                             id="launcher-style-picker"
                             label="Launcher button style"
@@ -1229,12 +999,12 @@ export function CustomizeTab({
                                       styleOpt.id === 'outline'
                                         ? 'transparent'
                                         : styleOpt.id === 'soft'
-                                          ? `${config.primaryColor || '#6366f1'}33`
-                                          : config.primaryColor || '#6366f1',
+                                          ? `${config.primaryColor || '#2563EB'}33`
+                                          : config.primaryColor || '#2563EB',
                                     borderColor:
                                       styleOpt.id === 'sharp'
                                         ? '#1E1E1E'
-                                        : config.primaryColor || '#6366f1',
+                                        : config.primaryColor || '#2563EB',
                                   }}
                                 />
                               ),
@@ -1242,7 +1012,7 @@ export function CustomizeTab({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="launcher-icon-picker">Launcher icon</Label>
+                          <Label htmlFor="launcher-icon-picker" className="text-xs">Launcher icon</Label>
                           <VisualDropdown
                             id="launcher-icon-picker"
                             label="Launcher icon"
@@ -1258,346 +1028,269 @@ export function CustomizeTab({
                           />
                         </div>
                       </div>
-                      {config.buttonStyle === 'icon' && (
-                        <p className="text-[11px] text-muted-foreground">
-                          {config.buttonIcon === 'none'
-                            ? 'Compact icon mode uses the Chat Bubble fallback so the circular button stays visible.'
-                            : 'Compact icon mode displays only this icon inside the circular floating button (with your label as hover tooltip and ARIA name).'}
-                        </p>
-                      )}
-                    </div>
-                  </>
-                )}
-
-                <Separator />
-
-                {/* Header Artwork Visual Dropdown */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <Label htmlFor="header-art-picker" className="text-sm font-semibold text-foreground">
+                    )}
+                    {isFloatingButton && config.buttonStyle === 'icon' && (
+                      <p className="text-[11px] text-muted-foreground">
+                        {config.buttonIcon === 'none'
+                          ? 'Compact icon mode uses the Chat Bubble fallback so the circular button stays visible.'
+                          : 'Compact icon mode displays only this icon inside the circular floating button (with your label as hover tooltip and ARIA name).'}
+                      </p>
+                    )}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="header-art-picker" className="text-xs">
                         Header artwork <span className="font-normal text-muted-foreground">· Optional</span>
                       </Label>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Add an emblem or your own HTTPS brand mark beside the form title.
-                      </p>
-                    </div>
-                  </div>
-                  <VisualDropdown
-                    id="header-art-picker"
-                    label="Header artwork"
-                    value={(config.headerArt || 'none') as WidgetHeaderArt}
-                    onChange={(next) => updateConfig('headerArt', next)}
-                    columns={2}
-                    options={WIDGET_HEADER_ART_OPTIONS.map((art) => ({
-                      id: art.id,
-                      label: art.label,
-                      description: art.description,
-                      preview: renderHeaderArtGlyph(art.id, 'h-4 w-4'),
-                    }))}
-                  />
-                  {config.headerArt === 'custom' && (
-                    <div className="space-y-1.5 pt-1">
-                      <Label htmlFor="header-art-url">Custom header image URL (HTTPS)</Label>
-                      <Input
-                        id="header-art-url"
-                        placeholder="https://example.com/logo-mark.png"
-                        value={config.headerArtUrl || ''}
-                        onChange={(e) => updateConfig('headerArtUrl', e.target.value)}
+                      <VisualDropdown
+                        id="header-art-picker"
+                        label="Header artwork"
+                        value={(config.headerArt || 'none') as WidgetHeaderArt}
+                        onChange={(next) => updateConfig('headerArt', next)}
+                        columns={2}
+                        options={WIDGET_HEADER_ART_OPTIONS.map((art) => ({
+                          id: art.id,
+                          label: art.label,
+                          description: art.description,
+                          preview: renderHeaderArtGlyph(art.id, 'h-4 w-4'),
+                        }))}
                       />
                     </div>
-                  )}
-                </div>
+                    {config.headerArt === 'custom' && (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="header-art-url" className="text-xs">Custom header image URL (HTTPS)</Label>
+                        <Input
+                          id="header-art-url"
+                          placeholder="https://example.com/logo-mark.png"
+                          value={config.headerArtUrl || ''}
+                          onChange={(e) => updateConfig('headerArtUrl', e.target.value)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </section>
               </div>
             )}
 
             {/* TAB 2: CURATED FORM TEMPLATES (Right Beside Live Preview!) */}
             {activeTab === 'templates' && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">Curated form templates</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Instant local preview (zero server calls). Click Save &amp; publish when ready.
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => applyFormTemplate(DEFAULT_FORM_TEMPLATE)}
-                    className="h-8 shrink-0 gap-1.5 text-xs"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Use default
-                  </Button>
-                </div>
-
-                {/* Highlighted Default Template Card */}
-                {(() => {
-                  const isDefaultSelected = !config.templateId || config.templateId === DEFAULT_FORM_TEMPLATE.id
-                  return (
-                    <button
-                      type="button"
-                      onClick={() => applyFormTemplate(DEFAULT_FORM_TEMPLATE)}
-                      aria-pressed={isDefaultSelected}
-                      className={`group flex w-full cursor-pointer flex-col justify-between border p-3.5 text-left transition-all active:scale-[0.99] sm:flex-row sm:items-center sm:gap-4 ${
-                        isDefaultSelected
-                          ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
-                          : 'border-dashed border-border bg-surface-raised/40 hover:border-lapis/55 hover:bg-lapis-soft/25'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-foreground">
-                            {DEFAULT_FORM_TEMPLATE.badge}
-                          </span>
-                          <span className="text-xs font-semibold text-foreground">{DEFAULT_FORM_TEMPLATE.name}</span>
-                        </div>
-                        <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{DEFAULT_FORM_TEMPLATE.tagline}</p>
-                      </div>
-                      <div className="mt-2.5 flex shrink-0 items-center gap-2 sm:mt-0">
-                        <span
-                          className="h-3 w-3 shrink-0 border border-foreground/20"
-                          style={{ backgroundColor: DEFAULT_FORM_TEMPLATE.config.primaryColor }}
-                        />
-                        <span className="font-mono text-[10px] uppercase text-muted-foreground">
-                          {DEFAULT_FORM_TEMPLATE.config.buttonStyle}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                            isDefaultSelected ? 'border-lapis bg-lapis text-white' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
-                          }`}
-                        >
-                          {isDefaultSelected ? <Check className="h-2.5 w-2.5" /> : null}
-                        </span>
-                      </div>
-                    </button>
-                  )
-                })()}
-
-                <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter form templates">
-                  {(['All', ...FORM_TEMPLATE_CATEGORIES] as const).map((cat) => {
-                    const active = templateCategory === cat
-                    const count = cat === 'All'
-                      ? FORM_TEMPLATES.length
-                      : FORM_TEMPLATES.filter((t) => t.category === cat).length
-                    return (
-                      <button
-                        key={cat}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setTemplateCategory(cat)}
-                        className={`border px-2.5 py-1 font-mono text-[11px] transition-colors ${
-                          active
-                            ? 'border-lapis bg-lapis text-white'
-                            : 'border-border bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground'
-                        }`}
-                      >
-                        {cat} ({count})
-                      </button>
-                    )
-                  })}
-                </div>
-
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {FORM_TEMPLATES.filter((t) => templateCategory === 'All' || t.category === templateCategory).map((template) => {
-                    const isSelected = config.templateId === template.id
-                    return (
-                      <button
-                        key={template.id}
-                        type="button"
-                        onClick={() => applyFormTemplate(template)}
-                        aria-pressed={isSelected}
-                        className={`group flex cursor-pointer flex-col justify-between border p-3.5 text-left transition-all active:scale-[0.99] ${
-                          isSelected
-                            ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
-                            : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25'
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
-                              {template.badge}
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className="h-2.5 w-2.5 shrink-0 border border-foreground/20"
-                                style={{ backgroundColor: template.config.primaryColor }}
-                              />
-                              <span
-                                aria-hidden="true"
-                                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                                  isSelected ? 'border-lapis bg-lapis text-white' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
-                                }`}
-                              >
-                                {isSelected ? <Check className="h-2.5 w-2.5" /> : null}
-                              </span>
-                            </div>
-                          </div>
-                          <p className="mt-1.5 text-xs font-semibold text-foreground">{template.name}</p>
-                          <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{template.tagline}</p>
-                        </div>
-                        <div className="mt-2.5 flex items-center justify-between gap-2 font-mono text-[10px]">
-                          <span className="truncate text-lapis">{template.bestFor}</span>
-                          <span className="shrink-0 whitespace-nowrap border border-border/70 px-1.5 py-0.5 uppercase text-muted-foreground">
-                            {template.config.buttonStyle}
-                          </span>
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
+              <CustomizeTemplatesTab
+                config={config}
+                templateCategory={templateCategory}
+                setTemplateCategory={setTemplateCategory}
+                onApplyTemplate={applyFormTemplate}
+              />
             )}
 
-            {/* TAB 3: COPY, OPTIONAL FIELDS & CUSTOM FIELDS BUILDER */}
-            {activeTab === 'fields' && (
-              <div className="space-y-6">
-                <div data-tour="widget-content" className="space-y-4">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">Form copy</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Customize every heading, label, placeholder, and post-submit confirmation.
-                    </p>
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="form-title">Form title</Label>
-                      <Input
-                        id="form-title"
-                        value={config.formTitle || ''}
-                        onChange={(e) => updateConfig('formTitle', e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="form-subtitle">Form subtitle</Label>
-                      <Input
-                        id="form-subtitle"
-                        value={config.formSubtitle || ''}
-                        onChange={(e) => updateConfig('formSubtitle', e.target.value)}
-                        placeholder="Help us improve by sharing your thoughts"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="message-label">Message label</Label>
-                      <Input
-                        id="message-label"
-                        value={config.messageLabel || ''}
-                        onChange={(e) => updateConfig('messageLabel', e.target.value)}
-                        placeholder="Your feedback"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="submit-button-text">Submit button text</Label>
-                      <Input
-                        id="submit-button-text"
-                        value={config.submitButtonText || ''}
-                        onChange={(e) => updateConfig('submitButtonText', e.target.value)}
-                        placeholder="Send Feedback"
-                      />
-                    </div>
-                    <div className="space-y-1.5 sm:col-span-2">
-                      <Label htmlFor="msg-placeholder">Message placeholder</Label>
-                      <Input
-                        id="msg-placeholder"
-                        value={config.messagePlaceholder || ''}
-                        onChange={(e) => updateConfig('messagePlaceholder', e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="success-title">Success heading</Label>
-                      <Input
-                        id="success-title"
-                        value={config.successTitle || ''}
-                        onChange={(e) => updateConfig('successTitle', e.target.value)}
-                        placeholder="Thank you!"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="success-desc">Success message</Label>
-                      <Input
-                        id="success-desc"
-                        value={config.successDescription || ''}
-                        onChange={(e) => updateConfig('successDescription', e.target.value)}
-                        placeholder="Your feedback has been sent successfully."
-                      />
-                    </div>
-                  </div>
-                </div>
+            {/* TAB 3: COPY, OPTIONAL FIELDS & CUSTOM FIELDS BUILDER - 4 Color-Coded Visual Zones */}
+            {activeTab === 'fields' && (() => {
+              const builtInToggles = [
+                ['enableType', 'Type picker', 'Bug, Idea, Praise, Question'],
+                ['enableRating', 'Rating stars (1–5)', 'Quick satisfaction pulse'],
+                ['enableScreenshot', 'Screenshot capture', 'Viewport capture or upload'],
+                ['requireEmail', 'Require email', 'Make email mandatory'],
+              ] as const
+              const enabledCount = builtInToggles.filter(([key]) => Boolean(config[key])).length
 
-                <Separator />
-
-                {/* Standard Optional Fields */}
-                <div className="space-y-3">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">Optional fields and protection</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Keep required fields minimal so users actually submit.
-                    </p>
-                  </div>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {(
-                      [
-                        ['enableType', 'Feedback type picker', 'Bug, Idea, Praise, Question'],
-                        ['enableRating', 'Rating stars (1–5)', 'Quick satisfaction pulse'],
-                        ['enableScreenshot', 'Screenshot capture', 'Viewport capture or image upload'],
-                        ['requireEmail', 'Require email', 'Make contact email mandatory'],
-                      ] as const
-                    ).map(([key, label, hint]) => (
-                      <label
-                        key={key}
-                        className="flex cursor-pointer items-start gap-2.5 border border-border bg-surface-raised/40 p-3 text-sm transition-colors hover:bg-surface-raised"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={!!config[key]}
-                          onChange={(e) => updateConfig(key, e.target.checked)}
-                          className="mt-0.5 h-4 w-4 border"
+              return (
+                <div className="space-y-4">
+                  {/* ZONE 1: Header & Prompt Copy (Lapis Blue) */}
+                  <section
+                    data-tour="widget-content"
+                    className="overflow-hidden border border-border border-l-[3px] border-l-lapis bg-surface-soft/50"
+                  >
+                    <header className="flex items-center gap-2.5 border-b border-border/70 bg-lapis-soft/25 px-4 py-2.5">
+                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-lapis-soft text-lapis">
+                        <MessageSquareText className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="text-xs font-semibold text-foreground">Header &amp; prompt copy</h2>
+                        <p className="text-[11px] text-muted-foreground">What users read before typing their message.</p>
+                      </div>
+                    </header>
+                    <div className="grid gap-3.5 p-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="form-title" className="text-xs text-muted-foreground">Form title</Label>
+                        <Input
+                          id="form-title"
+                          value={config.formTitle || ''}
+                          onChange={(e) => updateConfig('formTitle', e.target.value)}
+                          className="bg-card"
                         />
-                        <span className="min-w-0">
-                          <span className="block text-xs font-medium text-foreground">{label}</span>
-                          <span className="block text-[11px] text-muted-foreground">{hint}</span>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="form-subtitle" className="text-xs text-muted-foreground">Form subtitle</Label>
+                        <Input
+                          id="form-subtitle"
+                          value={config.formSubtitle || ''}
+                          onChange={(e) => updateConfig('formSubtitle', e.target.value)}
+                          placeholder="Help us improve by sharing your thoughts"
+                          className="bg-card"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="message-label" className="text-xs text-muted-foreground">Message label</Label>
+                        <Input
+                          id="message-label"
+                          value={config.messageLabel || ''}
+                          onChange={(e) => updateConfig('messageLabel', e.target.value)}
+                          placeholder="Your feedback"
+                          className="bg-card"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="submit-button-text" className="text-xs text-muted-foreground">Submit button text</Label>
+                        <Input
+                          id="submit-button-text"
+                          value={config.submitButtonText || ''}
+                          onChange={(e) => updateConfig('submitButtonText', e.target.value)}
+                          placeholder="Send Feedback"
+                          className="bg-card"
+                        />
+                      </div>
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label htmlFor="msg-placeholder" className="text-xs text-muted-foreground">Message placeholder</Label>
+                        <Input
+                          id="msg-placeholder"
+                          value={config.messagePlaceholder || ''}
+                          onChange={(e) => updateConfig('messagePlaceholder', e.target.value)}
+                          className="bg-card"
+                        />
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* ZONE 2: Post-Submit Confirmation (Live Green) */}
+                  <section className="overflow-hidden border border-border border-l-[3px] border-l-live bg-surface-soft/50">
+                    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-live/10 px-4 py-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-live/15 text-emerald-700 dark:text-live">
+                          <Check className="h-3.5 w-3.5" />
                         </span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
+                        <div className="min-w-0">
+                          <h2 className="text-xs font-semibold text-foreground">Post-submit confirmation</h2>
+                          <p className="text-[11px] text-muted-foreground">Shown right after a visitor sends feedback.</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewViewState(previewViewState === 'success' ? 'form' : 'success')}
+                        className="font-mono text-[11px] font-medium text-emerald-700 hover:underline dark:text-live"
+                      >
+                        {previewViewState === 'success' ? 'Back to form' : 'Preview success'}
+                      </button>
+                    </header>
+                    <div className="grid gap-3.5 p-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="success-title" className="text-xs text-muted-foreground">Success heading</Label>
+                        <Input
+                          id="success-title"
+                          value={config.successTitle || ''}
+                          onChange={(e) => updateConfig('successTitle', e.target.value)}
+                          placeholder="Thank you!"
+                          className="bg-card"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="success-desc" className="text-xs text-muted-foreground">Success message</Label>
+                        <Input
+                          id="success-desc"
+                          value={config.successDescription || ''}
+                          onChange={(e) => updateConfig('successDescription', e.target.value)}
+                          placeholder="Your feedback has been sent successfully."
+                          className="bg-card"
+                        />
+                      </div>
+                    </div>
+                  </section>
 
-                <Separator />
+                  {/* ZONE 3: Built-in Fields (Teal) - Interactive ON/OFF Toggle Cards */}
+                  <section className="overflow-hidden border border-border border-l-[3px] border-l-teal bg-surface-soft/50">
+                    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-teal/10 px-4 py-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-teal/15 text-teal">
+                          <SlidersHorizontal className="h-3.5 w-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <h2 className="text-xs font-semibold text-foreground">Built-in fields</h2>
+                          <p className="text-[11px] text-muted-foreground">Keep required fields minimal so more users reply.</p>
+                        </div>
+                      </div>
+                      <span className="border border-teal/35 bg-teal/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-foreground">
+                        {enabledCount}/4 enabled
+                      </span>
+                    </header>
+                    <div className="grid gap-2.5 p-4 sm:grid-cols-2">
+                      {builtInToggles.map(([key, label, hint]) => {
+                        const checked = Boolean(config[key])
+                        return (
+                          <label
+                            key={key}
+                            className={`flex cursor-pointer items-center justify-between gap-3 border p-3 transition-colors ${
+                              checked
+                                ? 'border-lapis/55 bg-card'
+                                : 'border-border/70 bg-surface-inset/45 hover:border-border hover:bg-surface-soft'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => updateConfig(key, e.target.checked)}
+                              className="sr-only"
+                            />
+                            <span className="min-w-0">
+                              <span className="block text-xs font-semibold text-foreground">{label}</span>
+                              <span className="block text-[11px] text-muted-foreground">{hint}</span>
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full border p-0.5 transition-colors ${
+                                checked ? 'justify-end border-lapis bg-lapis' : 'justify-start border-border bg-surface-raised'
+                              }`}
+                            >
+                              <span className="h-3.5 w-3.5 rounded-full bg-[#FAF9F5] shadow-sm" />
+                            </span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  </section>
 
-                {/* Custom Fields Builder (Stable Keys - Zero Focus Loss, progressive disclosure) */}
-                <details
-                  open={(config.customFields?.length || 0) > 0}
-                  className="group overflow-hidden border border-border bg-surface-raised/35"
-                >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-foreground">
-                    <span>
-                      Custom fields · {config.customFields?.length || 0}/3{' '}
-                      <span className="font-normal text-muted-foreground">· Optional</span>
-                    </span>
-                    <span className="font-mono text-[11px] font-normal text-lapis">
-                      <span className="group-open:hidden">Configure</span>
-                      <span className="hidden group-open:inline">Hide</span>
-                    </span>
-                  </summary>
-                  <div className="space-y-3 border-t border-border p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs text-muted-foreground">
-                      Add up to 3 structured fields. Responses appear in Inbox, Signals, and MCP Fix Packets.
-                    </p>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={addCustomField}
-                      disabled={(config.customFields?.length || 0) >= 3}
-                      className="gap-1.5"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Add field
+                  {/* ZONE 4: Custom Fields Builder (Purple, Progressive Disclosure) */}
+                  <details
+                    open={(config.customFields?.length || 0) > 0}
+                    className="group overflow-hidden border border-border border-l-[3px] border-l-purple bg-surface-soft/50"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 bg-purple/10 px-4 py-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-purple/15 text-purple">
+                          <Layers className="h-3.5 w-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <span className="block text-xs font-semibold text-foreground">
+                            Custom fields · {config.customFields?.length || 0}/3
+                          </span>
+                          <span className="block text-[11px] text-muted-foreground">Optional structured dropdown, text, or checkbox inputs.</span>
+                        </div>
+                      </div>
+                      <span className="font-mono text-[11px] font-medium text-lapis">
+                        <span className="group-open:hidden">Configure</span>
+                        <span className="hidden group-open:inline">Hide</span>
+                      </span>
+                    </summary>
+                    <div className="space-y-3 border-t border-border/70 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-muted-foreground">
+                          Responses appear in Inbox, Signals, and MCP Fix Packets.
+                        </p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={addCustomField}
+                          disabled={(config.customFields?.length || 0) >= 3}
+                          className="gap-1.5"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          Add field
                     </Button>
                   </div>
 
@@ -1708,131 +1401,41 @@ export function CustomizeTab({
                   )}
                   </div>
                 </details>
-              </div>
-            )}
-
-            {/* TAB 4: PLACEMENT & ANTI-SPAM PROTECTION */}
-            {activeTab === 'placement' && (
-              <div className="space-y-6">
-                <div data-tour="widget-placement" className="space-y-3">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">Placement mode</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Choose how users open the feedback form. Saving applies remotely without replacing your script.
-                    </p>
-                  </div>
-                  <div className="grid gap-3 md:grid-cols-3">
-                    {[
-                      {
-                        mode: 'modal',
-                        title: 'Floating button',
-                        body: 'Adds a floating feedback launcher to your site.',
-                        Icon: Send,
-                      },
-                      {
-                        mode: 'trigger',
-                        title: 'Custom trigger',
-                        body: 'Connect feedback to your own button.',
-                        Icon: MousePointerClick,
-                      },
-                      {
-                        mode: 'inline',
-                        title: 'Inline form',
-                        body: 'Embeds the full form directly inside a page section.',
-                        Icon: PanelTop,
-                      },
-                    ].map(({ mode, title, body, Icon }) => {
-                      const active = embedMode === mode
-                      return (
-                        <button
-                          key={mode}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => selectEmbedMode(mode as EmbedMode)}
-                          className={`group cursor-pointer border p-4 text-left transition-all active:scale-[0.99] ${
-                            active
-                              ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
-                              : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <Icon className="h-4 w-4 text-lapis" />
-                            <span
-                              aria-hidden="true"
-                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                                active ? 'border-lapis bg-lapis' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
-                              }`}
-                            >
-                              {active ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
-                            </span>
-                          </div>
-                          <p className="mt-2.5 text-xs font-semibold text-foreground">{title}</p>
-                          <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{body}</p>
-                        </button>
-                      )
-                    })}
-                  </div>
-
-                  <div className="border border-border bg-surface-raised/50 p-4">
-                    {isFloatingButton ? (
-                      <div>
-                        <p className="text-xs font-semibold text-foreground">No code change needed</p>
-                        <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                          Save this setting and every installed embed switches to the floating launcher remotely. Keep your existing host and script right where they are.
-                        </p>
-                      </div>
-                    ) : isInlineForm ? (
-                      <div>
-                        <p className="text-xs font-semibold text-foreground">The existing host becomes the inline form</p>
-                        <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                          Save to switch remotely without replacing the script. Move only this host element wherever you want the inline form to appear:
-                        </p>
-                        <div className="mt-3 flex items-center gap-2 border border-border bg-surface-code p-2 text-surface-code-foreground">
-                          <code className="min-w-0 flex-1 overflow-x-auto px-1 text-xs">{inlineHostMarkup}</code>
-                          <CopyButton value={inlineHostMarkup} label="Copy host" copiedLabel="Copied" variant="secondary" size="sm" />
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <div>
-                          <p className="text-xs font-semibold text-foreground">Attach to your own trigger button</p>
-                          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                            Keep the shared host and script installed, and add an element matching this CSS selector wherever you want users to open the form. (No floating button is rendered in custom-trigger mode.)
-                          </p>
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor="trigger-selector">Trigger selector</Label>
-                          <Input
-                            id="trigger-selector"
-                            value={config.target || triggerSelector}
-                            onChange={(event) => updateConfig('target', event.target.value)}
-                            placeholder="#feedback-button"
-                            maxLength={120}
-                            className="font-mono text-xs"
-                          />
-                        </div>
-                        <div className="flex items-center gap-2 border border-border bg-surface-code p-2 text-surface-code-foreground">
-                          <code className="min-w-0 flex-1 overflow-x-auto px-1 text-xs">{triggerMarkup}</code>
-                          <CopyButton value={triggerMarkup} label="Copy button" copiedLabel="Copied" variant="secondary" size="sm" />
-                        </div>
-                      </div>
-                    )}
-                  </div>
                 </div>
+              )
+            })()}
 
-                <Separator />
+            {/* TAB 1: PLACEMENT & ANTI-SPAM PROTECTION */}
+            {activeTab === 'placement' && (
+              <div className="space-y-4">
+                <CustomizePlacementSection
+                  embedMode={embedMode}
+                  config={config}
+                  isFloatingButton={isFloatingButton}
+                  isInlineForm={isInlineForm}
+                  inlineHostMarkup={inlineHostMarkup}
+                  triggerSelector={triggerSelector}
+                  triggerMarkup={triggerMarkup}
+                  onSelectMode={selectEmbedMode}
+                  onUpdateConfig={updateConfig}
+                  onContinueToDesign={() => setActiveTab('design')}
+                />
 
                 {/* Anti-Spam / Human Verification & Origin Security (progressive disclosure) */}
                 <details
                   open={Boolean(config.requireCaptcha)}
                   data-tour="widget-protection"
-                  className="group overflow-hidden border border-border bg-surface-raised/35"
+                  className="group overflow-hidden border border-border border-l-[3px] border-l-amber-500 bg-surface-soft/50"
                 >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-foreground">
-                    <span className="flex items-center gap-2">
-                      <ShieldCheck className="h-4 w-4 text-lapis" />
-                      Advanced anti-spam &amp; origin security{' '}
-                      <span className="font-normal text-muted-foreground">· Optional</span>
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-foreground">
+                    <span className="flex items-center gap-2.5">
+                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="text-xs font-semibold">
+                        Advanced anti-spam &amp; origin security{' '}
+                        <span className="font-normal text-muted-foreground">· Optional</span>
+                      </span>
                     </span>
                     <span className="font-mono text-[11px] font-normal text-muted-foreground">
                       {config.requireCaptcha ? 'Captcha on' : 'Rate limit active'}
@@ -2002,87 +1605,21 @@ export function CustomizeTab({
         </Card>
 
         {/* RIGHT COLUMN: Sticky Interactive Preview Studio (Clears 44px Topbar with xl:top-14) */}
-        <Card data-tour="widget-preview" className="xl:sticky xl:top-14">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-raised/60 px-4 py-2.5">
-            <div className="flex items-center gap-1" role="group" aria-label="Preview state">
-              {([
-                ['form', 'Form'],
-                ['launcher', 'Launcher'],
-                ['success', 'Success'],
-              ] as const).map(([state, label]) => (
-                <button
-                  key={state}
-                  type="button"
-                  aria-pressed={previewViewState === state}
-                  onClick={() => setPreviewViewState(state)}
-                  className={`px-2 py-1 font-mono text-[10.5px] font-medium transition-colors ${
-                    previewViewState === state
-                      ? 'border border-border bg-card text-foreground'
-                      : 'border border-transparent text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setPreviewBackdrop((b) => (b === 'light' ? 'dark' : 'light'))}
-                title={`Switch preview backdrop to ${previewBackdrop === 'light' ? 'dark' : 'light'} site`}
-                aria-label="Toggle host site backdrop theme"
-                className="inline-flex h-7 w-7 items-center justify-center border border-border bg-card text-muted-foreground hover:text-foreground"
-              >
-                {previewBackdrop === 'light' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewViewport((v) => (v === 'desktop' ? 'mobile' : 'desktop'))}
-                title={`Switch preview to ${previewViewport === 'desktop' ? 'mobile' : 'desktop'} width`}
-                aria-label="Toggle desktop or mobile preview width"
-                className="inline-flex h-7 w-7 items-center justify-center border border-border bg-card text-muted-foreground hover:text-foreground"
-              >
-                {previewViewport === 'desktop' ? <Smartphone className="h-3.5 w-3.5" /> : <Monitor className="h-3.5 w-3.5" />}
-              </button>
-            </div>
-          </div>
-
-          <CardContent className="space-y-4 p-4 sm:p-5">
-            <WidgetFormPreview
-              config={config}
-              showPoweredBy={!canRemoveBranding}
-              viewState={previewViewState}
-              onViewStateChange={setPreviewViewState}
-              backdrop={previewBackdrop}
-              viewport={previewViewport}
-            />
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border border-border bg-surface-raised/50 px-3 py-2.5 text-xs">
-              <div className="min-w-0">
-                <p className="font-medium text-foreground">
-                  {canRemoveBranding ? 'Custom branding enabled (Pro)' : 'Powered by feedbacks.dev badge active'}
-                </p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {canRemoveBranding
-                    ? 'The Powered by footer is hidden automatically on your Pro plan.'
-                    : 'Free plan shows "Powered by feedbacks.dev" at the bottom of your form.'}
-                </p>
-              </div>
-              {!canRemoveBranding && (
-                <Link href="/billing" className="shrink-0">
-                  <Button variant="outline" size="sm" className="h-7 text-xs">
-                    Upgrade
-                  </Button>
-                </Link>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+        <CustomizePreviewPane
+          config={config}
+          canRemoveBranding={canRemoveBranding}
+          previewViewState={previewViewState}
+          setPreviewViewState={setPreviewViewState}
+          previewBackdrop={previewBackdrop}
+          setPreviewBackdrop={setPreviewBackdrop}
+          previewViewport={previewViewport}
+          setPreviewViewport={setPreviewViewport}
+        />
       </div>
 
       {/* Unsaved Draft Action Bar */}
       {hasUnsavedChanges && (
-        <div className="sticky bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 border border-lapis/50 bg-card p-3.5 shadow-[var(--shadow-float)]">
+        <div className="sticky bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 border border-lapis/50 bg-card p-3.5 shadow-[var(--shadow-float)]">
           {conflictingProject ? (
             <div className="mb-3 border border-destructive/40 bg-destructive/10 p-3" role="alert">
               <p className="text-sm font-semibold text-foreground">Saved settings changed</p>

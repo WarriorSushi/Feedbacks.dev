@@ -23,18 +23,19 @@ export function CodeSnippet({ tabs, className, wrap = false, maxHeightClassName,
 
   return (
     <div className={cn('min-w-0 max-w-full overflow-hidden border border-border bg-surface-code text-surface-code-foreground', className)}>
-      <div className="flex min-h-10 items-center justify-between gap-3 border-b border-white/10 bg-[#222224] px-2.5">
-        <div className="flex min-w-0 items-center">
+      <div className="flex min-h-10 items-start justify-between gap-3 border-b border-border/40 bg-surface-code/90 px-2.5">
+        <div className="flex min-w-0 flex-1 items-center">
           {tabs.length > 1 ? (
-            <div className="flex min-w-0">
+            <div className="flex min-w-0 flex-wrap items-center gap-y-0.5">
               {tabs.map((tab, i) => (
                 <button
                   key={tab.label}
+                  type="button"
                   onClick={() => setActiveTab(i)}
                   className={cn(
-                    'min-h-10 border-b-2 px-3 text-xs font-medium transition-colors',
+                    'min-h-9 shrink-0 border-b-2 px-2.5 text-xs font-medium transition-colors',
                     i === activeTab
-                      ? 'border-flamingo text-white'
+                      ? 'border-lapis text-[#FAF9F5]'
                       : 'border-transparent text-zinc-400 hover:text-zinc-100',
                   )}
                 >
@@ -43,7 +44,7 @@ export function CodeSnippet({ tabs, className, wrap = false, maxHeightClassName,
               ))}
             </div>
           ) : (
-            <span className="truncate px-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-zinc-300">
+            <span className="flex min-h-10 items-center truncate px-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-zinc-300">
               {tabs[activeTab].label}
             </span>
           )}
@@ -54,7 +55,7 @@ export function CodeSnippet({ tabs, className, wrap = false, maxHeightClassName,
           copiedLabel="Copied"
           size="sm"
           onCopied={onCopied}
-          className="h-7 shrink-0 border border-white/15 bg-white/10 px-2.5 text-xs text-zinc-100 shadow-none hover:bg-white/20 hover:text-white"
+          className="mt-1.5 h-7 shrink-0 border border-white/15 bg-white/10 px-2.5 text-xs text-zinc-100 shadow-none hover:bg-white/20 hover:text-white"
         />
       </div>
       <div>

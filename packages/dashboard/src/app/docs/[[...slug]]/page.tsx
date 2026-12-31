@@ -28,7 +28,7 @@ const QUICKSTART_PATHS = [
   {
     href: '/docs/api/mcp',
     title: 'Remote MCP & AI Agents',
-    description: 'Connect Claude Code, Cursor, or Codex to all 28 hosted MCP tools.',
+    description: 'Connect Claude Code, ChatGPT, Antigravity, or Cursor to all 28 hosted MCP tools.',
     icon: Sparkles,
   },
   {

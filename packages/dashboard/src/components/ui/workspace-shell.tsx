@@ -19,11 +19,11 @@ export function PageHeader({
   className?: string
 }) {
   return (
-    <header className={cn('workspace-page-header flex flex-col gap-3 border-b border-border pb-5 lg:flex-row lg:items-end lg:justify-between', className)}>
+    <header className={cn('workspace-page-header flex flex-col gap-3 border-b border-border pb-4 lg:flex-row lg:items-end lg:justify-between', className)}>
       <div className="min-w-0 flex-1">
         {eyebrow && (
-          <p className="mb-1.5 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
-            <span aria-hidden="true" className="h-1.5 w-1.5 bg-flamingo" />
+          <p className="mb-1 inline-flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground">
+            <span aria-hidden="true" className="h-1.5 w-1.5 bg-lapis" />
             {eyebrow}
           </p>
         )}
@@ -31,7 +31,7 @@ export function PageHeader({
           {title}
         </h1>
         {description && (
-          <p className="mt-1.5 max-w-[68ch] text-sm leading-6 text-muted-foreground">
+          <p className="mt-1 max-w-[62ch] text-sm leading-6 text-muted-foreground">
             {description}
           </p>
         )}
@@ -62,7 +62,7 @@ export function SectionPanel({
   return (
     <section data-tour={dataTour} className={cn('workspace-panel overflow-hidden rounded-lg border border-border bg-card', className)}>
       {(title || description || action) && (
-        <header className="relative flex flex-col gap-3 border-b border-border bg-surface-raised/60 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <header className="relative flex flex-col gap-3 border-b border-border bg-surface-raised/65 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             {title && <h2 className="text-sm font-medium tracking-[-0.015em] text-foreground">{title}</h2>}
             {description && <p className="mt-0.5 max-w-[68ch] text-xs leading-5 text-muted-foreground">{description}</p>}
@@ -119,7 +119,7 @@ export function CompactSteps({
             >
               {complete ? <Check className="h-3 w-3" /> : index + 1}
             </span>
-            <span className={cn('truncate font-medium', current ? 'text-foreground' : 'text-muted-foreground')}>
+            <span className={cn('truncate font-medium', current ? 'text-foreground' : 'hidden text-muted-foreground sm:inline')}>
               {step.label}
             </span>
           </>
@@ -127,7 +127,7 @@ export function CompactSteps({
 
         return (
           <li key={step.label} className="flex min-w-0 items-center gap-1">
-            {index > 0 && <span aria-hidden="true" className="mx-1 h-px w-4 bg-border sm:w-8" />}
+            {index > 0 && <span aria-hidden="true" className="mx-0.5 h-px w-2.5 bg-border sm:mx-1 sm:w-8" />}
             {step.href ? (
               <Link href={step.href} aria-current={current ? 'step' : undefined} className="flex min-w-0 items-center gap-1.5">
                 {content}

@@ -8,12 +8,11 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PageHeader } from '@/components/ui/workspace-shell'
-import { AlertTriangle, Loader2, Mail } from 'lucide-react'
+import { AlertTriangle, Bell, Loader2, Palette, ShieldCheck, UserRound } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import Link from 'next/link'
 import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
 import { PrivacyChoicesButton } from '@/components/privacy-choices-button'
-import { MascotSpotlight } from '@/components/mascot-spotlight'
 import { ThemeToggle } from '@/components/theme-toggle'
 
 type EmailDeliveryStatus = 'ready' | 'configured' | 'unconfigured' | 'domain_unverified' | 'provider_unavailable'
@@ -228,13 +227,16 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
-      <PageHeader eyebrow="Account" title="Settings" description="Manage your profile, alerts, privacy, appearance, and account." action={<MascotSpotlight variant="settings" className="h-24 w-24" sizes="96px" />} />
+      <PageHeader eyebrow="Account" title="Settings" description="Manage your profile, alerts, privacy, appearance, and account." />
 
-      <div className="divide-y overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
-        <section className="grid gap-6 p-5 sm:p-6 md:grid-cols-[150px_minmax(0,1fr)]">
+      <div className="overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
+        <section className="grid gap-6 border-l-[3px] border-l-lapis p-5 sm:p-6 md:grid-cols-[170px_minmax(0,1fr)]">
           <div>
-            <h2 className="font-semibold">Profile</h2>
-            <p className="mt-1 text-sm text-muted-foreground">How your account appears.</p>
+            <span className="inline-flex h-7 w-7 items-center justify-center bg-lapis-soft text-lapis">
+              <UserRound className="h-3.5 w-3.5" />
+            </span>
+            <h2 className="mt-2 text-sm font-semibold">Profile</h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">How your account appears.</p>
           </div>
           <div className="space-y-4">
             <div className="space-y-2">
@@ -257,10 +259,13 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="grid gap-6 p-5 sm:p-6 md:grid-cols-[150px_minmax(0,1fr)]">
+        <section className="grid gap-6 border-l-[3px] border-t border-l-teal border-t-border p-5 sm:p-6 md:grid-cols-[170px_minmax(0,1fr)]">
           <div>
-            <h2 className="font-semibold">Notifications</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Choose which account alerts reach your email.</p>
+            <span className="inline-flex h-7 w-7 items-center justify-center bg-teal/15 text-teal">
+              <Bell className="h-3.5 w-3.5" />
+            </span>
+            <h2 className="mt-2 text-sm font-semibold">Notifications</h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">Choose which alerts reach your email.</p>
           </div>
           <div className="space-y-3">
             {!emailAlertsAvailable && (
@@ -360,14 +365,14 @@ export default function SettingsPage() {
                 <Button variant="ghost" size="sm">View billing</Button>
               </Link>
             </div>
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Mail className="h-4 w-4" />
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Bell className="h-3.5 w-3.5" />
               Slack, Discord, GitHub, and webhooks are set up inside each project.
             </div>
           </div>
         </section>
 
-        <section className="flex flex-col gap-3 bg-surface-raised/60 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <section className="flex flex-col gap-3 border-t border-t-border bg-surface-raised/60 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="space-y-1">
             <FormErrorSummary>{saveError}</FormErrorSummary>
             <p
@@ -392,10 +397,13 @@ export default function SettingsPage() {
           </Button>
         </section>
 
-        <section className="grid gap-6 p-5 sm:p-6 md:grid-cols-[150px_minmax(0,1fr)]">
+        <section className="grid gap-6 border-l-[3px] border-t border-l-live border-t-border p-5 sm:p-6 md:grid-cols-[170px_minmax(0,1fr)]">
           <div>
-            <h2 className="font-semibold">Privacy</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Control optional advertising measurement.</p>
+            <span className="inline-flex h-7 w-7 items-center justify-center bg-live/15 text-emerald-700 dark:text-live">
+              <ShieldCheck className="h-3.5 w-3.5" />
+            </span>
+            <h2 className="mt-2 text-sm font-semibold">Privacy</h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">Control optional advertising measurement.</p>
           </div>
           <div className="space-y-3">
             <p className="text-sm leading-6 text-muted-foreground">
@@ -408,10 +416,13 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="grid gap-6 p-5 sm:p-6 md:grid-cols-[150px_minmax(0,1fr)]">
+        <section className="grid gap-6 border-l-[3px] border-t border-l-purple border-t-border p-5 sm:p-6 md:grid-cols-[170px_minmax(0,1fr)]">
           <div>
-            <h2 className="font-semibold">Appearance</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Choose light mode, dark mode, or follow your device preference.</p>
+            <span className="inline-flex h-7 w-7 items-center justify-center bg-purple/15 text-purple">
+              <Palette className="h-3.5 w-3.5" />
+            </span>
+            <h2 className="mt-2 text-sm font-semibold">Appearance</h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">Choose light mode, dark mode, or system preference.</p>
           </div>
           <div className="flex items-center">
             <ThemeToggle showLabels />

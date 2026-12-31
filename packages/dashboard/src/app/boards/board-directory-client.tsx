@@ -181,7 +181,7 @@ export function BoardDirectoryClient({
                     className={cn(
                       'min-h-9 shrink-0 border px-2.5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.05em] transition-colors sm:px-3 sm:text-xs',
                       sort === option.value
-                        ? 'border-border bg-flamingo text-ink shadow-[2px_2px_0_#1E1E1E]'
+                        ? 'border-lapis bg-lapis-soft text-lapis'
                         : 'border-border/50 bg-card text-muted-foreground hover:border-border hover:text-foreground',
                     )}
                   >

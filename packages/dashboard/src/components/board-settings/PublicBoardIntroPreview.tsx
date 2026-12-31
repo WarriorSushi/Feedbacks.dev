@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { ArrowUp, CheckCircle2, Eye, Rocket, Sparkles, X } from 'lucide-react'
+import { ArrowUp, CheckCircle2, Eye, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -9,24 +9,18 @@ interface PublicBoardIntroPreviewProps {
   projectId: string
   projectName: string
   accentColor?: string
-  published: boolean
-  onPublishNow?: () => void
-  publishing?: boolean
 }
 
 const DEMO_STATUSES = [
   { label: 'Under Review', tone: 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300' },
   { label: 'Planned', tone: 'border-lapis/40 bg-lapis-soft/75 text-lapis' },
-  { label: 'Shipped', tone: 'border-live/45 bg-live/15 text-live' },
+  { label: 'Shipped', tone: 'border-live/45 bg-live/15 text-emerald-700 dark:text-live' },
 ] as const
 
 export function PublicBoardIntroPreview({
   projectId,
   projectName,
   accentColor = '#346BCB',
-  published,
-  onPublishNow,
-  publishing = false,
 }: PublicBoardIntroPreviewProps) {
   const storageKey = `fb_board_oriented:${projectId}`
   const [open, setOpen] = React.useState(false)
@@ -47,6 +41,7 @@ export function PublicBoardIntroPreview({
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (reduced) return
     const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return
       setStepIndex((prev) => (prev + 1) % DEMO_STATUSES.length)
       setUpvoted((prev) => !prev)
     }, 2200)
@@ -124,14 +119,8 @@ export function PublicBoardIntroPreview({
             ))}
           </ol>
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            {!published && onPublishNow ? (
-              <Button type="button" size="sm" disabled={publishing} onClick={() => { onPublishNow(); dismiss() }}>
-                <Rocket className="mr-1.5 h-3.5 w-3.5" />
-                Publish board now
-              </Button>
-            ) : null}
             <Button type="button" variant="outline" size="sm" onClick={dismiss}>
-              <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-live" />
+              <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-emerald-700 dark:text-live" />
               Got it, start customizing
             </Button>
           </div>
@@ -175,7 +164,7 @@ export function PublicBoardIntroPreview({
             <div className="flex items-center justify-between gap-2.5 border border-border/70 bg-card/75 p-2.5">
               <div className="min-w-0">
                 <p className="truncate text-[11.5px] font-medium text-foreground">Dark mode mobile widget</p>
-                <span className="mt-1 inline-flex border border-live/40 bg-live/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-live">
+                <span className="mt-1 inline-flex border border-live/40 bg-live/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-emerald-700 dark:text-live">
                   Shipped
                 </span>
               </div>

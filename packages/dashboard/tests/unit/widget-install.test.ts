@@ -29,7 +29,7 @@ test('widget editor config applies canonical defaults used by runtime and snippe
   const runtimeConfig = buildRuntimeWidgetConfig('fb_live_demo', editorConfig, {
     appOrigin: 'https://feedbacks.dev',
   })
-  assert.equal(getWidgetModeLabel(runtimeConfig), 'Modal')
+  assert.equal(getWidgetModeLabel(runtimeConfig), 'Floating Modal')
   assert.equal(
     getWidgetExpectation(runtimeConfig),
     'Look for the floating "Feedback" launcher near the lower-right corner.',
@@ -64,7 +64,7 @@ test('widget expectation reflects non-default trigger and modal positioning', as
     },
     { appOrigin: 'https://feedbacks.dev' },
   )
-  assert.equal(getWidgetModeLabel(triggerConfig), 'Trigger')
+  assert.equal(getWidgetModeLabel(triggerConfig), 'Custom Trigger')
   assert.equal(
     getWidgetExpectation(triggerConfig),
     'Click "Report issue" to open the feedback form from your trigger element.',

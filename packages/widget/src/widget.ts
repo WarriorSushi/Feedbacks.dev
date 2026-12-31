@@ -24,6 +24,8 @@ import {
 
 // ---- Helpers ----
 
+const emit = (n: string, detail?: unknown) => dispatchEvent(new CustomEvent(n, { detail }));
+const DEFAULT_API_URL = 'https://app.feedbacks.dev/api/feedback';
 const HTML_ESCAPE_MAP: Record<string, string> = {
   '&': '&amp;',
   '<': '&lt;',
@@ -101,14 +103,7 @@ type ScreenshotCaptureDiagnostic = {
 };
 
 class ScreenshotError extends Error {
-  constructor(
-    readonly code: ScreenshotErrorCode,
-    message: string,
-    readonly cause?: unknown,
-  ) {
-    super(message);
-    this.name = 'ScreenshotError';
-  }
+  constructor(readonly code: ScreenshotErrorCode, message: string, _c?: unknown) { super(message); }
 }
 
 const captureRendererPromises = new Map<string, Promise<CaptureRendererModule>>();
@@ -243,10 +238,8 @@ class FeedbacksWidget {
   private hasActiveFeedbackDraft(): boolean {
     if (this._fb_io) return true;
     const fields = this._fb_ic?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select');
-    return Array.from(fields || []).some((field) =>
-      field instanceof HTMLInputElement && (field.type === 'checkbox' || field.type === 'radio')
-        ? field.checked
-        : Boolean(field.value),
+    return Array.from(fields || []).some((f) =>
+      f instanceof HTMLInputElement && /^(checkbox|radio)$/.test(f.type) ? f.checked : Boolean(f.value),
     );
   }
 
@@ -324,10 +317,10 @@ class FeedbacksWidget {
     const timeout = window.setTimeout(() => controller.abort(), 4_000);
     try {
       const response = await fetch(endpoint, { signal: controller.signal });
-      if (!response.ok) throw new Error(`Bootstrap request failed: ${response.status}`);
+      if (!response.ok) return null;
       const payload = await response.json() as Partial<WidgetBootstrapResponse> | null;
       if (!payload || typeof payload !== 'object' || typeof payload.modules?.feedback !== 'boolean' || !payload.feedbackConfig || typeof payload.feedbackConfig !== 'object') {
-        throw new Error('Invalid bootstrap response');
+        return null;
       }
       return payload as WidgetBootstrapResponse;
     } catch {
@@ -339,10 +332,8 @@ class FeedbacksWidget {
   }
 
   private _fb_bu(): string {
-    const feedbackUrl = this.cfg.apiUrl || 'https://app.feedbacks.dev/api/feedback';
-    const url = new URL('/api/widget/bootstrap', feedbackUrl);
-    url.searchParams.set('projectKey', this.cfg.projectKey);
-    url.searchParams.set('runtimeVersion', '2.0.0');
+    const url = new URL('/api/widget/bootstrap', this.cfg.apiUrl || DEFAULT_API_URL);
+    url.search = `projectKey=${encodeURIComponent(this.cfg.projectKey)}&runtimeVersion=2.0.0`;
     return url.toString();
   }
 
@@ -362,11 +353,12 @@ class FeedbacksWidget {
 
   private _fb_is(): void {
     activeWidgetInstances += 1;
-    if (document.getElementById('fb-widget-styles')) return;
-    this._fb_st = document.createElement('style');
-    this._fb_st.id = 'fb-widget-styles';
-    this._fb_st.textContent = styles;
-    document.head.appendChild(this._fb_st);
+    if (!document.getElementById('fb-widget-styles')) {
+      this._fb_st = document.createElement('style');
+      this._fb_st.id = 'fb-widget-styles';
+      this._fb_st.textContent = styles;
+      document.head.appendChild(this._fb_st);
+    }
   }
 
   private _fb_th(): void {
@@ -379,7 +371,7 @@ class FeedbacksWidget {
       if (hostFont) this._fb_tv['--fb-font'] = hostFont;
     } catch { /* ignore */ }
 
-    const color = this.cfg.primaryColor || '#6366f1';
+    const color = this.cfg.primaryColor || '#346BCB';
     const lightPrimary = isLightColor(color);
     this._fb_tv['--fb-primary'] = color;
     this._fb_tv['--fb-primary-hover'] = darkenHex(color);
@@ -387,7 +379,7 @@ class FeedbacksWidget {
     const rgb = parseHexRGB(color);
     if (rgb) this._fb_tv['--fb-primary-rgb'] = rgb.join(', ');
 
-    const p = this.cfg.stylePreset;
+    const p = this.cfg.stylePreset || 'rounded';
     if (p === 'sharp' || p === 'dark') {
       this._fb_tv['--fb-radius'] = '0px';
       this._fb_tv['--fb-radius-sm'] = '0px';
@@ -428,13 +420,8 @@ class FeedbacksWidget {
   }
 
   private _fb_at(el: HTMLElement): void {
-    const resetKeys = [
-      '--fb-bg', '--fb-bg-secondary', '--fb-text', '--fb-text-muted', '--fb-border',
-      '--fb-radius', '--fb-radius-sm', '--fb-modal-width', '--fb-accent-text',
-      '--fb-soft-bg', '--fb-primary-border', '--fb-pink', '--fb-dev',
-      '--fb-error-bg', '--fb-error-border', '--fb-error-text',
-    ];
-    for (const k of resetKeys) el.style.removeProperty(k);
+    const resetKeys = ['bg','bg-secondary','text','text-muted','border','radius','radius-sm','modal-width','accent-text','soft-bg','primary-border','pink','dev','error-bg','error-border','error-text'];
+    for (const k of resetKeys) el.style.removeProperty(`--fb-${k}`);
     for (const [key, value] of Object.entries(this._fb_tv)) {
       el.style.setProperty(key, value);
     }
@@ -445,10 +432,10 @@ class FeedbacksWidget {
   private _fb_rl(): void {
     this._fb_ln = document.createElement('button');
     const pos = this.cfg.position || 'bottom-right';
-    const bs = this.cfg.buttonStyle || 'pill';
+    const bs = this.cfg.embedMode === 'sidebar-tab' ? 'edge-tab' : (this.cfg.buttonStyle || 'pill');
     this._fb_ln.className = `fb-launcher fb-pos-${pos} fb-btn-${bs}`;
     const label = this.cfg.buttonText ?? 'Feedback';
-    const bi = this.cfg.buttonIcon;
+    const bi = this.cfg.buttonIcon || 'chat';
     this._fb_ln.innerHTML = bs === 'icon'
       ? btnIconSvg(bi === 'none' ? 'chat' : bi)
       : bi === 'none'
@@ -460,7 +447,7 @@ class FeedbacksWidget {
     this._fb_ln.dataset.feedbacksCaptureExclude = 'true';
     this._fb_ln.addEventListener('click', () => this.open(this._fb_ln));
     this._fb_at(this._fb_ln);
-    document.body.appendChild(this._fb_ln);
+    document.body.append(this._fb_ln);
   }
 
   // ---- Trigger Mode ----
@@ -479,10 +466,10 @@ class FeedbacksWidget {
     try {
       target = this.cfg.target ? document.querySelector(this.cfg.target) : null;
     } catch {
-      this._fb_lg('Invalid inline selector');
+      this._fb_lg('Bad inline sel');
     }
     target ||= this._fb_fh();
-    if (!target) { this._fb_lg('Inline target not found'); return; }
+    if (!target) { this._fb_lg('No inline target'); return; }
     const container = document.createElement('div');
     this._fb_ic = container;
     container.className = 'fb-inline';
@@ -505,15 +492,22 @@ class FeedbacksWidget {
     this._fb_io = true;
     this._fb_lf = opener && opener.isConnected ? opener : (document.activeElement as HTMLElement | null);
 
+    const mode = this.cfg.embedMode || 'modal';
+    const pos = this.cfg.position || 'bottom-right';
+    const isDr = mode === 'drawer' || mode === 'sidebar-tab';
+    const isPop = mode === 'popover';
+    const isL = pos.endsWith('left');
+    const isT = pos.startsWith('top');
+
     this._fb_ov = document.createElement('div');
-    this._fb_ov.className = 'fb-overlay';
+    this._fb_ov.className = `fb-overlay${isDr ? ` fb-od${isL ? ' fb-odl' : ''}` : isPop ? ` fb-op fb-op${isT ? 't' : 'b'} fb-op${isL ? 'l' : 'r'}` : ''}`;
     this._fb_ov.dataset.feedbacksCaptureExclude = 'true';
-    this._fb_ov.addEventListener('click', (e) => { if (e.target === this._fb_ov) this.close(); });
+    this._fb_ov.onclick = (e) => { if (e.target === this._fb_ov) this.close(); };
 
     const modal = document.createElement('div');
-    modal.className = 'fb-modal';
+    modal.className = `fb-modal${isDr ? ' fb-pd' : isPop ? ' fb-pp' : ''}`;
     modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-modal', String(!isPop));
     modal.setAttribute('aria-label', this.cfg.formTitle || 'Send Feedback');
     modal.innerHTML = this._fb_bf(true);
 
@@ -523,8 +517,8 @@ class FeedbacksWidget {
 
     this._fb_ov.appendChild(modal);
     this._fb_at(this._fb_ov);
-    document.body.appendChild(this._fb_ov);
-    document.body.style.overflow = 'hidden';
+    document.body.append(this._fb_ov);
+    if (!isPop) document.body.style.overflow = 'hidden';
 
     // Trigger animation
     requestAnimationFrame(() => this._fb_ov?.classList.add('fb-visible'));
@@ -572,7 +566,7 @@ class FeedbacksWidget {
   }
 
   private _fb_ft(container: HTMLElement): void {
-    const sel = 'button:not([disabled]),textarea:not([disabled]),input:not([disabled]):not([tabindex="-1"]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    const sel = ':is(button,textarea,input,select,[tabindex]):not([disabled],[tabindex="-1"])';
     container.addEventListener('keydown', (e) => {
       if (e.key !== 'Tab') return;
       const focusable = Array.from(container.querySelectorAll<HTMLElement>(sel));
@@ -591,13 +585,14 @@ class FeedbacksWidget {
     const id = isModal ? 'm' : 'i';
     const cats = t.enableType !== false ? `<div class="fb-field"><label class="fb-label">Category</label><div class="fb-categories" role="radiogroup" aria-label="Feedback category">${(['bug','idea','praise','question'] as const).map(c => `<button type="button" class="fb-cat-btn" data-cat="${c}" role="radio" aria-checked="false" aria-label="${CATEGORY_META[c].label}"><span class="fb-cat-icon">${CATEGORY_META[c].icon}</span>${CATEGORY_META[c].label}</button>`).join('')}</div></div>` : '';
     const stars = t.enableRating !== false ? `<div class="fb-field"><label class="fb-label">Rating</label><div class="fb-stars" role="radiogroup" aria-label="Rating">${[1,2,3,4,5].map(n => `<button type="button" class="fb-star" data-val="${n}" role="radio" aria-checked="false" aria-label="${n} star${n>1?'s':''}">${STAR_SVG}</button>`).join('')}<span class="fb-star-label"></span></div></div>` : '';
-    const shot = t.enableScreenshot ? `<div class="fb-field"><div class="fb-screenshot-row"><button type="button" class="fb-btn-sm fb-capture-btn">\u{1F4F8} Capture screenshot</button><button type="button" class="fb-btn-sm fb-choose-screenshot-btn">Choose image</button><input id="fb-screenshot-${id}" type="file" class="fb-screenshot-input" accept="image/png,image/jpeg" tabindex="-1" aria-hidden="true"/><span class="fb-screenshot-badge" role="status" aria-live="polite"></span></div><span class="fb-help">Captures the visible page. If automatic capture is blocked, choose a PNG or JPG instead.${t.screenshotRequired ? ' Required.' : ''}</span></div>` : '';
+    const shot = t.enableScreenshot ? `<div class="fb-field"><div class="fb-screenshot-row"><button type="button" class="fb-btn-sm fb-capture-btn">\u{1F4F8} Capture screenshot</button><button type="button" class="fb-btn-sm fb-choose-screenshot-btn">Choose image</button><input id="fb-screenshot-${id}" type="file" class="fb-screenshot-input" accept="image/png,image/jpeg" tabindex="-1" aria-hidden="true"/><span class="fb-screenshot-badge" role="status" aria-live="polite"></span></div><span class="fb-help">Captures visible page or upload PNG/JPG.${t.screenshotRequired ? ' Required.' : ''}</span></div>` : '';
     const att = t.enableAttachment ? `<div class="fb-field"><label for="fb-file-${id}" class="fb-label">Attachment (optional)</label><input id="fb-file-${id}" type="file" class="fb-file-input" accept="image/png,image/jpeg"/><span class="fb-help">PNG or JPG, max ${t.attachmentMaxMB || 5} MB</span></div>` : '';
     const cap = t.requireCaptcha ? `<div class="fb-field"><div class="fb-captcha" id="fb-captcha-${id}"></div></div>` : '';
-    const art = t.headerArt === 'custom' && t.headerArtUrl
+    const effectiveArt = t.headerArt || 'rocket';
+    const art = effectiveArt === 'custom' && t.headerArtUrl
       ? `<div class="fb-art"><img src="${escapeHtml(t.headerArtUrl)}" alt="" onerror="this.parentElement.style.display='none'"/></div>`
-      : t.headerArt && ART_CFG[t.headerArt]
-        ? `<div class="fb-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="${t.headerArt === 'spark' ? '#346BCB' : 'none'}" stroke="${ART_CFG[t.headerArt][0]}" stroke-width="2"><path d="${ART_CFG[t.headerArt][1]}"/></svg></div>`
+      : effectiveArt !== 'none' && ART_CFG[effectiveArt]
+        ? `<div class="fb-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="${effectiveArt === 'spark' ? '#346BCB' : 'none'}" stroke="${ART_CFG[effectiveArt][0]}" stroke-width="2"><path d="${ART_CFG[effectiveArt][1]}"/></svg></div>`
         : '';
     const cfs = (t.customFields || []).slice(0, 3).map((f) => {
       const fid = `fb-cf-${id}-${escapeHtml(f.id)}`;
@@ -612,25 +607,26 @@ class FeedbacksWidget {
       return `<div class="fb-field"><label for="${fid}" class="fb-label">${lbl}</label><input id="${fid}" type="text" class="fb-input fb-cf" data-cf="${escapeHtml(f.id)}" placeholder="${escapeHtml(f.placeholder || '')}" maxlength="200"${req}/></div>`;
     }).join('');
     const pwr = t.showPoweredBy !== false ? '<div class="fb-powered"><span>Powered by</span> <a href="https://www.feedbacks.dev/?utm_source=widget&utm_medium=powered_by" target="_blank" rel="noopener noreferrer"><span class="fb-b-p">feedbacks</span><span class="fb-b-d">.dev</span></a></div>' : '';
-    return `<div class="fb-header">${art}<div class="fb-header-text"><h3 class="fb-title">${escapeHtml(t.formTitle || 'Send Feedback')}</h3><p class="fb-subtitle">${escapeHtml(t.formSubtitle || 'Help us improve by sharing your thoughts')}</p></div>${isModal ? '<button type="button" class="fb-close" aria-label="Close">&times;</button>' : ''}</div><div class="fb-body"><form class="fb-form" novalidate>${cats}<div class="fb-field"><label for="fb-msg-${id}" class="fb-label">${escapeHtml(t.messageLabel || 'Your feedback')} *</label><textarea id="fb-msg-${id}" class="fb-textarea" placeholder="${escapeHtml(t.messagePlaceholder || "What's on your mind?")}" required minlength="2" maxlength="2000"></textarea><span class="fb-char-count">0 / 2,000</span><div class="fb-similar" hidden aria-live="polite"></div></div>${cfs}${stars}<div class="fb-field"><label for="fb-email-${id}" class="fb-label">${escapeHtml(t.emailLabel || 'Email')} ${t.requireEmail ? '*' : '(optional)'}</label><input id="fb-email-${id}" type="email" class="fb-input" placeholder="you@example.com"${t.requireEmail ? ' required' : ''}/></div>${shot}${att}<input type="text" name="fb_hp" class="fb-hp" autocomplete="off" tabindex="-1" aria-hidden="true"/>${cap}<div class="fb-actions">${isModal ? `<button type="button" class="fb-btn-cancel">${escapeHtml(t.cancelButtonText || 'Cancel')}</button>` : ''}<button type="submit" class="fb-btn-submit">${escapeHtml(t.submitButtonText || 'Send Feedback')}</button></div></form></div>${pwr}`;
+    return `<div class="fb-header">${art}<div class="fb-header-text"><h3 class="fb-title">${escapeHtml(t.formTitle || 'Send Feedback')}</h3><p class="fb-subtitle">${escapeHtml(t.formSubtitle || 'Share your thoughts')}</p></div>${isModal ? '<button type="button" class="fb-close" aria-label="Close">&times;</button>' : ''}</div><div class="fb-body"><form class="fb-form" novalidate>${cats}<div class="fb-field"><label for="fb-msg-${id}" class="fb-label">${escapeHtml(t.messageLabel || 'Your feedback')} *</label><textarea id="fb-msg-${id}" class="fb-textarea" placeholder="${escapeHtml(t.messagePlaceholder || "What's on your mind?")}" required minlength="2" maxlength="2000"></textarea><span class="fb-char-count">0 / 2,000</span><div class="fb-similar" hidden aria-live="polite"></div></div>${cfs}${stars}<div class="fb-field"><label for="fb-email-${id}" class="fb-label">${escapeHtml(t.emailLabel || 'Email')} ${t.requireEmail ? '*' : '(optional)'}</label><input id="fb-email-${id}" type="email" class="fb-input" placeholder="you@example.com"${t.requireEmail ? ' required' : ''}/></div>${shot}${att}<input type="text" name="fb_hp" class="fb-hp" autocomplete="off" tabindex="-1" aria-hidden="true"/>${cap}<div class="fb-actions">${isModal ? `<button type="button" class="fb-btn-cancel">${escapeHtml(t.cancelButtonText || 'Cancel')}</button>` : ''}<button type="submit" class="fb-btn-submit">${escapeHtml(t.submitButtonText || 'Send Feedback')}</button></div></form></div>${pwr}`;
   }
 
   // ---- Bind Form Logic ----
 
   private _fb_bn(container: HTMLElement, isModal: boolean): void {
+    const q = (s: string) => container.querySelector<HTMLElement>(s);
     const id = isModal ? 'm' : 'i';
-    const form = container.querySelector('.fb-form') as HTMLFormElement;
-    const textarea = container.querySelector(`#fb-msg-${id}`) as HTMLTextAreaElement;
-    const emailInput = container.querySelector(`#fb-email-${id}`) as HTMLInputElement;
-    const charCount = container.querySelector('.fb-char-count') as HTMLElement;
-    const submitBtn = container.querySelector('.fb-btn-submit') as HTMLButtonElement;
-    const closeBtn = container.querySelector('.fb-close') as HTMLElement | null;
-    const cancelBtn = container.querySelector('.fb-btn-cancel') as HTMLElement | null;
-    const captureBtn = container.querySelector('.fb-capture-btn') as HTMLButtonElement | null;
-    const chooseScreenshotBtn = container.querySelector('.fb-choose-screenshot-btn') as HTMLButtonElement | null;
-    const screenshotInput = container.querySelector(`#fb-screenshot-${id}`) as HTMLInputElement | null;
-    const screenshotBadge = container.querySelector('.fb-screenshot-badge') as HTMLElement | null;
-    const fileInput = container.querySelector(`#fb-file-${id}`) as HTMLInputElement | null;
+    const form = q('.fb-form') as HTMLFormElement;
+    const textarea = q(`#fb-msg-${id}`) as HTMLTextAreaElement;
+    const emailInput = q(`#fb-email-${id}`) as HTMLInputElement;
+    const charCount = q('.fb-char-count') as HTMLElement;
+    const submitBtn = q('.fb-btn-submit') as HTMLButtonElement;
+    const closeBtn = q('.fb-close');
+    const cancelBtn = q('.fb-btn-cancel');
+    const captureBtn = q('.fb-capture-btn') as HTMLButtonElement | null;
+    const chooseScreenshotBtn = q('.fb-choose-screenshot-btn') as HTMLButtonElement | null;
+    const screenshotInput = q(`#fb-screenshot-${id}`) as HTMLInputElement | null;
+    const screenshotBadge = q('.fb-screenshot-badge');
+    const fileInput = q(`#fb-file-${id}`) as HTMLInputElement | null;
     const draftStorage = this._fb_gs('sessionStorage');
     const draftKey = `feedbacks:draft:${this.cfg.projectKey}`;
     let restoredDraft: { message?: string; email?: string; category?: CategoryType; rating?: number; customFields?: Record<string, string | boolean> } = {};
@@ -686,13 +682,14 @@ class FeedbacksWidget {
     // Char count & live duplicate deflection
     const similarBox = container.querySelector('.fb-similar') as HTMLElement | null;
     const votedSimilar = new Set<string>();
-    const similarBase = new URL('/api/widget/similar', this.cfg.apiUrl || 'https://app.feedbacks.dev/api/feedback').toString();
+    const similarBase = new URL('/api/widget/similar', this.cfg.apiUrl || DEFAULT_API_URL).toString();
 
+    const hideSim = () => { if (similarBox) { similarBox.hidden = true; similarBox.innerHTML = ''; } };
     const lookupSimilar = (q: string) => {
       if (!similarBox) return;
       if (this._fb_stmr !== null) window.clearTimeout(this._fb_stmr);
       this._fb_sctl?.abort();
-      if (q.length < 8) { similarBox.hidden = true; similarBox.innerHTML = ''; return; }
+      if (q.length < 8) { hideSim(); return; }
       this._fb_stmr = window.setTimeout(async () => {
         const ctrl = new AbortController();
         this._fb_sctl = ctrl;
@@ -702,11 +699,11 @@ class FeedbacksWidget {
           if (!res.ok) return;
           const data = await res.json() as { matches?: Array<{ id: string; message: string; vote_count: number }> };
           const matches = data.matches || [];
-          if (!matches.length) { similarBox.hidden = true; similarBox.innerHTML = ''; return; }
+          if (!matches.length) { hideSim(); return; }
           similarBox.hidden = false;
-          similarBox.innerHTML = `<div class="fb-sim-hd">Already requested? Save time with +1</div>` + matches.map((m) => {
+          similarBox.innerHTML = `<div class="fb-sim-hd">Already requested? +1</div>` + matches.map((m) => {
             const done = votedSimilar.has(m.id);
-            return `<div class="fb-sim-row"><span class="fb-sim-txt">${escapeHtml(m.message)}</span><button type="button" class="fb-sim-btn" data-id="${escapeHtml(m.id)}" ${done ? 'disabled' : ''}>${done ? 'Voted' : `+1 Me too (${m.vote_count})`}</button></div>`;
+            return `<div class="fb-sim-row"><span class="fb-sim-txt">${escapeHtml(m.message)}</span><button type="button" class="fb-sim-btn" data-id="${escapeHtml(m.id)}" ${done ? 'disabled' : ''}>${done ? 'Voted' : `+1 (${m.vote_count})`}</button></div>`;
           }).join('');
           similarBox.querySelectorAll<HTMLButtonElement>('.fb-sim-btn').forEach((btn) => {
             btn.addEventListener('click', async () => {
@@ -814,78 +811,69 @@ class FeedbacksWidget {
     updateStars();
 
     // Screenshot
+    const setBusy = (on: boolean) => { if (captureBtn) captureBtn.disabled = on; if (chooseScreenshotBtn) chooseScreenshotBtn.disabled = on; };
     const setScreenshotStatus = (message: string, tone: 'success' | 'error' | 'muted', title = '') => {
       if (!screenshotBadge) return;
       screenshotBadge.textContent = message;
       screenshotBadge.className = `fb-screenshot-badge fb-screenshot-${tone}`;
       screenshotBadge.title = title;
     };
-    if (captureBtn) {
-      captureBtn.addEventListener('click', async () => {
-        captureBtn.disabled = true;
-        if (chooseScreenshotBtn) chooseScreenshotBtn.disabled = true;
-        captureBtn.textContent = 'Capturing...';
-        setScreenshotStatus('Preparing capture...', 'muted');
-        try {
-          this.screenshotData = await this._fb_cs();
-          this.screenshotDiagnostic = null;
-          setScreenshotStatus('Screenshot ready', 'success');
-        } catch (error) {
-          const diagnostic = this._fb_rsf(error);
-          setScreenshotStatus(
-            `Automatic capture failed (${diagnostic.code}). Choose an image instead.`,
-            'error',
-            diagnostic.message,
-          );
-        }
-        captureBtn.disabled = false;
-        if (chooseScreenshotBtn) chooseScreenshotBtn.disabled = false;
-        captureBtn.textContent = '\u{1F4F8} Capture screenshot';
-      });
-    }
+    captureBtn?.addEventListener('click', async () => {
+      setBusy(true);
+      captureBtn.textContent = 'Capturing...';
+      setScreenshotStatus('Capturing...', 'muted');
+      try {
+        this.screenshotData = await this._fb_cs();
+        this.screenshotDiagnostic = null;
+        setScreenshotStatus('Screenshot ready', 'success');
+      } catch (error) {
+        const d = this._fb_rsf(error);
+        setScreenshotStatus(`Capture failed (${d.code}). Choose image.`, 'error', d.message);
+      }
+      setBusy(false);
+      captureBtn.textContent = '\u{1F4F8} Capture screenshot';
+    });
     chooseScreenshotBtn?.addEventListener('click', () => screenshotInput?.click());
     screenshotInput?.addEventListener('change', async () => {
       const image = screenshotInput.files?.[0];
       if (!image) return;
-      if (captureBtn) captureBtn.disabled = true;
-      if (chooseScreenshotBtn) chooseScreenshotBtn.disabled = true;
-      setScreenshotStatus('Preparing image...', 'muted');
+      setBusy(true);
+      setScreenshotStatus('Loading...', 'muted');
       try {
         this.screenshotData = await this._fb_esf(image);
         setScreenshotStatus('Screenshot ready', 'success');
       } catch (error) {
-        const diagnostic = this._fb_rsf(error);
+        const d = this._fb_rsf(error);
         this.screenshotData = null;
-        setScreenshotStatus(`Could not use image (${diagnostic.code}).`, 'error', diagnostic.message);
+        setScreenshotStatus(`Invalid image (${d.code}).`, 'error', d.message);
       } finally {
         screenshotInput.value = '';
-        if (captureBtn) captureBtn.disabled = false;
-        if (chooseScreenshotBtn) chooseScreenshotBtn.disabled = false;
+        setBusy(false);
       }
     });
 
-    // Submit
+    const err = (msg: string, field?: HTMLElement | null) => this._fb_se(container, msg, field);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
 
       // Honeypot
       const hp = form.querySelector<HTMLInputElement>('[name="fb_hp"]');
-      if (hp && hp.value) { this._fb_lg('Spam detected'); return; }
+      if (hp && hp.value) { this._fb_lg('Spam'); return; }
 
       const message = textarea.value.trim();
       const email = emailInput?.value.trim() || '';
 
-      if (!message || message.length < 2) { this._fb_se(container, 'Feedback message: enter at least 2 characters.', textarea); return; }
-      if (message.length > 2000) { this._fb_se(container, 'Feedback message: use no more than 2,000 characters.', textarea); return; }
-      if (this.cfg.requireEmail && !email) { this._fb_se(container, 'Email: enter an address.', emailInput); return; }
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { this._fb_se(container, 'Email: enter a valid address.', emailInput); return; }
+      if (!message || message.length < 2) { err('Enter at least 2 characters.', textarea); return; }
+      if (message.length > 2000) { err('Max 2,000 characters.', textarea); return; }
+      if (this.cfg.requireEmail && !email) { err('Enter an email address.', emailInput); return; }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err('Enter a valid email.', emailInput); return; }
       if (this.cfg.screenshotRequired && !this.screenshotData) {
-        this._fb_se(container, 'Screenshot: capture the page or choose an image before sending.', captureBtn || chooseScreenshotBtn);
+        err('Screenshot: capture the page or choose an image before sending.', captureBtn || chooseScreenshotBtn);
         return;
       }
-      if (!this.cfg.projectKey) { this._fb_se(container, 'Widget is missing a project key.'); return; }
+      if (!this.cfg.projectKey) { err('Missing key.'); return; }
       if (navigator.onLine === false) {
-        this._fb_se(container, 'You appear to be offline. Your draft is saved in this tab - reconnect and try again.');
+        err('Offline. Draft saved.');
         return;
       }
 
@@ -897,19 +885,19 @@ class FeedbacksWidget {
         const fieldMeta = (this.cfg.customFields || []).find((f) => f.id === key);
         const label = fieldMeta?.label || 'Required field';
         if (el instanceof HTMLInputElement && el.type === 'checkbox') {
-          if (el.required && !el.checked) { this._fb_se(container, `${label}: please check this box.`, el); return; }
+          if (el.required && !el.checked) { err(`${label}: required.`, el); return; }
           customFields[key] = el.checked;
         } else {
           const val = el.value.trim();
-          if (el.required && !val) { this._fb_se(container, `${label}: this field is required.`, el); return; }
+          if (el.required && !val) { err(`${label}: required.`, el); return; }
           if (val) customFields[key] = val.slice(0, 200);
         }
       }
 
       // Captcha check
       if (this.cfg.requireCaptcha) {
-        const tokenEl = container.querySelector<HTMLInputElement>(`#fb-captcha-token-${id}`);
-        if (!tokenEl?.value) { this._fb_se(container, 'Please complete the captcha.'); return; }
+        const tokenEl = q(`#fb-captcha-token-${id}`) as HTMLInputElement | null;
+        if (!tokenEl?.value) { err('Complete the captcha.'); return; }
       }
 
       // Attachment validation
@@ -918,8 +906,8 @@ class FeedbacksWidget {
         const maxMB = this.cfg.attachmentMaxMB || 5;
         const allowed = (this.cfg.allowedAttachmentMimes || ['image/png','image/jpeg'])
           .filter((type): type is 'image/png' | 'image/jpeg' => type === 'image/png' || type === 'image/jpeg');
-        if (!allowed.some(type => type === file.type)) { this._fb_se(container, 'Attachment: choose a PNG or JPG file.', fileInput); return; }
-        if (file.size > maxMB * 1024 * 1024) { this._fb_se(container, `Attachment: choose a file smaller than ${maxMB} MB.`, fileInput); return; }
+        if (!allowed.some(type => type === file.type)) { err('PNG or JPG only.', fileInput); return; }
+        if (file.size > maxMB * 1024 * 1024) { err(`Under ${maxMB} MB.`, fileInput); return; }
       }
 
       this._fb_sl(submitBtn, true);
@@ -962,16 +950,13 @@ class FeedbacksWidget {
           response = await this._fb_sm(data);
         }
 
-        window.dispatchEvent(new CustomEvent('feedbacks:submitted', {
-          detail: { id: response.id, submissionContext: this.cfg.submissionContext },
-        }));
+        emit('feedbacks:submitted', { id: response.id, submissionContext: this.cfg.submissionContext });
         draftStorage?.removeItem(draftKey);
         this.screenshotData = null;
         this.screenshotDiagnostic = null;
         this._fb_ss(container, isModal);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Failed to send feedback. Please try again.';
-        this._fb_se(container, msg);
+      } catch (e) {
+        err(e instanceof Error ? e.message : 'Send failed. Retry.');
         this._fb_sl(submitBtn, false);
       }
     });
@@ -980,7 +965,7 @@ class FeedbacksWidget {
   // ---- API ----
 
   private async _fb_sm(data: FeedbackData | FormData, attempt = 1): Promise<FeedbackResponse> {
-    const url = this.cfg.apiUrl || 'https://app.feedbacks.dev/api/feedback';
+    const url = this.cfg.apiUrl || DEFAULT_API_URL;
     const controller = new AbortController();
     const timeoutMs = data instanceof FormData ? 20_000 : 8_000;
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -1007,12 +992,12 @@ class FeedbacksWidget {
         || err instanceof TypeError
         || (err instanceof DOMException && err.name === 'AbortError');
       if (attempt < this._fb_mr && retryable) {
-        this._fb_lg(`Attempt ${attempt} failed, retrying...`);
+        this._fb_lg(`Retry ${attempt}`);
         await new Promise(r => setTimeout(r, 500 * attempt));
         return this._fb_sm(data, attempt + 1);
       }
       if (err instanceof DOMException && err.name === 'AbortError') {
-        throw new Error('Upload timed out. Check your connection and try again.');
+        throw new Error('Upload timed out. Try again.');
       }
       throw err;
     }
@@ -1031,21 +1016,21 @@ class FeedbacksWidget {
         'CAPTURE_TIMEOUT',
       );
       const encoded = this._fb_eis(canvas, canvas.width, canvas.height);
-      if (!encoded) throw new ScreenshotError('ENCODE_FAILED', 'Image exceeds 2.8 MB limit.');
+      if (!encoded) throw new ScreenshotError('ENCODE_FAILED', 'Over 2.8 MB');
       return encoded;
     } catch (error) {
       if (error instanceof ScreenshotError) throw error;
-      throw new ScreenshotError('CAPTURE_FAILED', this._fb_em(error, 'Page capture failed.'), error);
+      throw new ScreenshotError('CAPTURE_FAILED', this._fb_em(error, 'Capture failed.'), error);
     }
   }
 
   private async _fb_lcr(): Promise<CaptureRendererModule> {
     let rendererUrl: string;
     try {
-      const feedbackUrl = new URL(this.cfg.apiUrl || 'https://app.feedbacks.dev/api/feedback', window.location.href);
+      const feedbackUrl = new URL(this.cfg.apiUrl || DEFAULT_API_URL, window.location.href);
       rendererUrl = new URL('/widget/capture.mjs', feedbackUrl.origin).href;
     } catch (error) {
-      throw new ScreenshotError('RENDERER_LOAD_FAILED', 'Invalid renderer URL.', error);
+      throw new ScreenshotError('RENDERER_LOAD_FAILED', 'Bad URL', error);
     }
 
     let rendererPromise = captureRendererPromises.get(rendererUrl);
@@ -1056,17 +1041,17 @@ class FeedbacksWidget {
     }
     try {
       const renderer = await rendererPromise;
-      if (typeof renderer.captureVisibleViewport !== 'function') throw new Error('Missing renderer.');
+      if (typeof renderer.captureVisibleViewport !== 'function') throw new Error('Missing');
       return renderer;
     } catch (error) {
-      throw new ScreenshotError('RENDERER_LOAD_FAILED', this._fb_em(error, 'Renderer failed to load.'), error);
+      throw new ScreenshotError('RENDERER_LOAD_FAILED', this._fb_em(error, 'Load failed'), error);
     }
   }
 
   private _fb_wst<T>(promise: Promise<T>, timeoutCode: ScreenshotErrorCode): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const timeout = window.setTimeout(() => {
-        reject(new ScreenshotError(timeoutCode, 'Capture timed out.'));
+        reject(new ScreenshotError(timeoutCode, 'Timed out'));
       }, SCREENSHOT_CAPTURE_TIMEOUT_MS);
       promise.then(
         value => { window.clearTimeout(timeout); resolve(value); },
@@ -1077,10 +1062,10 @@ class FeedbacksWidget {
 
   private async _fb_esf(file: File): Promise<string> {
     if (file.type !== 'image/png' && file.type !== 'image/jpeg') {
-      throw new ScreenshotError('IMAGE_TYPE_UNSUPPORTED', 'Choose a PNG or JPG image.');
+      throw new ScreenshotError('IMAGE_TYPE_UNSUPPORTED', 'PNG or JPG only.');
     }
     if (file.size > 12 * 1024 * 1024) {
-      throw new ScreenshotError('IMAGE_TOO_LARGE', 'Image must be under 12 MB.');
+      throw new ScreenshotError('IMAGE_TOO_LARGE', 'Max 12 MB.');
     }
 
     let source: CanvasImageSource;
@@ -1102,14 +1087,14 @@ class FeedbacksWidget {
       const width = 'naturalWidth' in source ? source.naturalWidth : source.width;
       const height = 'naturalHeight' in source ? source.naturalHeight : source.height;
       if (width < 1 || height < 1 || width * height > 40_000_000) {
-        throw new ScreenshotError('IMAGE_DIMENSIONS_TOO_LARGE', 'Image exceeds 40MP limit.');
+        throw new ScreenshotError('IMAGE_DIMENSIONS_TOO_LARGE', 'Max 40MP.');
       }
       const encoded = this._fb_eis(source, width, height);
-      if (!encoded) throw new ScreenshotError('IMAGE_TOO_LARGE', 'Image still too large after compression.');
+      if (!encoded) throw new ScreenshotError('IMAGE_TOO_LARGE', 'Image too large.');
       return encoded;
     } catch (error) {
       if (error instanceof ScreenshotError) throw error;
-      throw new ScreenshotError('IMAGE_DECODE_FAILED', this._fb_em(error, 'Could not read image.'), error);
+      throw new ScreenshotError('IMAGE_DECODE_FAILED', this._fb_em(error, 'Bad image.'), error);
     } finally {
       cleanup();
     }
@@ -1117,26 +1102,25 @@ class FeedbacksWidget {
 
   private dataUrlToBlob(dataUrl: string): Blob {
     const [header, payload] = dataUrl.split(',', 2);
-    if (!header || !payload) throw new ScreenshotError('ENCODE_FAILED', 'Invalid image data.');
+    if (!header || !payload) throw new ScreenshotError('ENCODE_FAILED', 'Bad image');
     const mime = /^data:([^;]+);base64$/.exec(header)?.[1] || 'image/jpeg';
-    const binary = atob(payload);
-    const bytes = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    const b = atob(payload), bytes = new Uint8Array(b.length);
+    for (let i = 0; i < b.length; i++) bytes[i] = b.charCodeAt(i);
     return new Blob([bytes], { type: mime });
   }
 
   private _fb_rsf(error: unknown): ScreenshotCaptureDiagnostic {
     const diagnostic = error instanceof ScreenshotError
       ? error
-      : new ScreenshotError('CAPTURE_FAILED', this._fb_em(error, 'The page could not be captured.'), error);
+      : new ScreenshotError('CAPTURE_FAILED', this._fb_em(error, 'Capture failed.'), error);
     const detail = {
       code: diagnostic.code,
       message: diagnostic.message.slice(0, 240),
       renderer: 'snapdom' as const,
     };
     this.screenshotDiagnostic = detail;
-    console.warn('[feedbacks.dev] Screenshot capture failed', detail);
-    window.dispatchEvent(new CustomEvent('feedbacks:screenshot-error', { detail }));
+    console.warn('[feedbacks.dev] capture', detail);
+    emit('feedbacks:screenshot-error', detail);
     return detail;
   }
 
@@ -1181,9 +1165,9 @@ class FeedbacksWidget {
     el.parentElement?.appendChild(hidden);
     try {
       await this._fb_ls(isTurnstile ? 'https://challenges.cloudflare.com/turnstile/v0/api.js' : 'https://js.hcaptcha.com/1/api.js?render=explicit');
-      const api = (window as unknown as Record<string, { render?: (e: HTMLElement, o: Record<string, unknown>) => void }>)[isTurnstile ? 'turnstile' : 'hcaptcha'];
-      api?.render?.(el, { sitekey, callback: (token: string) => { hidden.value = token; } });
-    } catch { this._fb_lg('Captcha load failed'); }
+    const api = (window as unknown as Record<string, { render?: (e: HTMLElement, o: Record<string, unknown>) => void }>)[isTurnstile ? 'turnstile' : 'hcaptcha'];
+    api?.render?.(el, { sitekey, callback: (token: string) => { hidden.value = token; } });
+    } catch { this._fb_lg('Captcha err'); }
   }
 
   private async _fb_ls(src: string): Promise<void> {
@@ -1201,11 +1185,8 @@ class FeedbacksWidget {
 
   private _fb_sl(btn: HTMLButtonElement, loading: boolean): void {
     btn.disabled = loading;
-    if (loading) {
-      btn.innerHTML = `<span class="fb-spinner"></span> Sending…`;
-    } else {
-      btn.textContent = this.cfg.submitButtonText || 'Send Feedback';
-    }
+    if (loading) btn.innerHTML = '<span class="fb-spinner"></span> Sending...';
+    else btn.textContent = this.cfg.submitButtonText || 'Send Feedback';
   }
 
   private _fb_ce(field: HTMLElement): void {
@@ -1221,31 +1202,29 @@ class FeedbacksWidget {
   private _fb_se(container: HTMLElement, message: string, field?: HTMLElement | null): void {
     container.querySelector('.fb-error')?.remove();
     container.querySelectorAll<HTMLElement>('[aria-invalid="true"]').forEach((item) => this._fb_ce(item));
-    const body = container.querySelector('.fb-body');
-    if (!body) return;
-    const div = document.createElement('div');
-    div.className = 'fb-error';
-    div.setAttribute('role', 'alert');
+    const b = container.querySelector('.fb-body');
+    if (!b) return;
+    const d = document.createElement('div');
+    d.className = 'fb-error';
+    d.setAttribute('role', 'alert');
     if (field) {
-      const errorId = `fb-field-error-${field.id || 'field'}`;
-      div.id = errorId;
+      const eid = `fb-field-error-${field.id || 'field'}`;
+      d.id = eid;
       field.setAttribute('aria-invalid', 'true');
-      field.setAttribute('aria-describedby', errorId);
+      field.setAttribute('aria-describedby', eid);
     }
-    div.textContent = message;
-    body.insertBefore(div, body.firstChild);
+    d.textContent = message;
+    b.insertBefore(d, b.firstChild);
     field?.focus();
   }
 
   private _fb_ss(container: HTMLElement, isModal: boolean): void {
     const title = this.cfg.successTitle || 'Thank you!';
-    const desc = this.cfg.successDescription || 'Your feedback has been sent successfully.';
+    const desc = this.cfg.successDescription || 'Your feedback has been sent.';
 
-    const header = container.querySelector('.fb-header');
-    const body = container.querySelector('.fb-body');
-    const powered = container.querySelector('.fb-powered');
-    if (header) header.remove();
-    if (powered) powered.remove();
+    const header = container.querySelector('.fb-header'), body = container.querySelector('.fb-body'), powered = container.querySelector('.fb-powered');
+    header?.remove();
+    powered?.remove();
     if (body) {
       body.innerHTML = `<div class="fb-success"><div class="fb-success-icon">${CHECK_SVG}</div><h3>${escapeHtml(title)}</h3><p>${escapeHtml(desc)}</p>${isModal ? '<button type="button" class="fb-btn-submit">Close</button>' : ''}</div>`;
       body.querySelector('.fb-btn-submit')?.addEventListener('click', () => this.close());
@@ -1265,7 +1244,7 @@ class FeedbacksWidget {
   }
 
   private _fb_lg(msg: string): void {
-    if (this.cfg.debug) console.log('[Feedbacks]', msg);
+    if (this.cfg.debug) console.log('[fb]', msg);
   }
 
   destroy(): void {

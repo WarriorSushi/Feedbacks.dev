@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import { cookies } from 'next/headers'
-import { createServerSupabase, getRequestUser } from '@/lib/supabase-server'
+import { createServerSupabase, getOwnedProjects, getRequestUser } from '@/lib/supabase-server'
 import { Sidebar } from '@/components/sidebar'
 import { ProductTour } from '@/components/product-tour'
 import { CURRENT_PROJECT_COOKIE } from '@/lib/project-selection'
@@ -31,18 +31,14 @@ export default async function DashboardLayout({
   }
 
   const [
-    { data: projects },
+    projects,
     billingSummary,
     { data: userSettings },
     earlyAdopterMembership,
     headersList,
     cookieStore,
   ] = await Promise.all([
-    supabase
-      .from('projects')
-      .select('id, name, settings')
-      .eq('owner_user_id', user.id)
-      .order('created_at', { ascending: false }),
+    getOwnedProjects(user.id),
     getCurrentUserBillingSummary(),
     supabase
       .from('user_settings')
@@ -55,7 +51,11 @@ export default async function DashboardLayout({
   ])
 
   const billingAccount = billingSummary?.account ?? null
-  const projectList = (projects as Array<{ id: string; name: string; settings: { icon?: string } }> | null) || []
+  const projectList = projects.map((project) => ({
+    id: project.id,
+    name: project.name,
+    settings: (project.settings || {}) as { icon?: string },
+  }))
   const projectIds = projectList.map((project) => project.id)
   const { data: boardSettings } = projectIds.length > 0
     ? await supabase

@@ -148,8 +148,8 @@ export function DocsCodeBlock({ label, language, code }: { label: string; langua
   }
 
   return (
-    <div className="my-6 overflow-hidden rounded-lg border border-zinc-800 bg-[#0B1020] text-zinc-100 shadow-sm">
-      <div className="flex min-h-10 items-center justify-between gap-3 border-b border-zinc-800/90 bg-zinc-950/60 px-3">
+    <div className="my-6 overflow-hidden rounded-lg border border-border bg-surface-code text-zinc-100 shadow-sm">
+      <div className="flex min-h-10 items-center justify-between gap-3 border-b border-white/10 bg-[#2A2E37] px-3">
         <div className="flex min-w-0 items-center gap-2 text-xs">
           <span className="truncate font-mono font-medium text-zinc-200">{label}</span>
           <span className="shrink-0 rounded border border-zinc-700/80 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400">

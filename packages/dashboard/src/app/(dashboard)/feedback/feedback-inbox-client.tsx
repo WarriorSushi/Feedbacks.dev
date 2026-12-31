@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase-browser'
 import { Button } from '@/components/ui/button'
+import { CustomSelect } from '@/components/ui/custom-select'
 import { Input } from '@/components/ui/input'
 import {
   cn,
@@ -14,6 +15,7 @@ import { toast } from '@/hooks/use-toast'
 import type { Feedback, FeedbackStatus, FeedbackType } from '@/lib/types'
 import { FeedbackProjectScope } from './feedback-project-scope'
 import { SavedInboxViews } from './saved-inbox-views'
+import { CURRENT_PROJECT_COOKIE } from '@/lib/project-selection'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import {
   FEEDBACK_INBOX_PAGE_SIZE,
@@ -724,14 +726,14 @@ export function FeedbackInboxClient({
 
       {/* ─── Filters ─────────────────────────────────────── */}
       <div className="flex flex-col gap-3 border border-border bg-card p-4 shadow-[var(--shadow-card)]">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <form data-tour="inbox-search" onSubmit={handleSearch} className="w-full lg:max-w-md">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <form data-tour="inbox-search" onSubmit={handleSearch} className="w-full sm:max-w-md">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search feedback…"
                 aria-label="Search feedback"
-                className="h-10 w-full pl-9 text-sm"
+                className="h-9 w-full pl-9 text-sm"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
               />
@@ -743,7 +745,7 @@ export function FeedbackInboxClient({
                     setSearchInput('')
                     updateParams({ q: '' })
                   }}
-                  className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                  className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -751,8 +753,22 @@ export function FeedbackInboxClient({
             </div>
           </form>
 
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <div data-tour="inbox-filters" className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <CustomSelect
+            value={sort}
+            onChange={(nextSort) => updateParams({ sort: nextSort })}
+            ariaLabel="Sort feedback"
+            className="w-auto min-w-[168px] shrink-0 self-start sm:self-auto"
+            triggerClassName="font-mono text-xs"
+            leadingIcon={<ArrowUpDown aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />}
+            options={[
+              { value: 'newest', label: 'Newest' },
+              { value: 'oldest', label: 'Oldest' },
+              { value: 'recently_updated', label: 'Recently updated' },
+            ]}
+          />
+        </div>
+
+        <div data-tour="inbox-filters" className="flex min-w-0 flex-wrap items-center gap-1.5">
           <FeedbackFilterPill
             active={!status && read === 'all'}
             onClick={() => updateParams({ status: '', read: '' })}
@@ -779,7 +795,7 @@ export function FeedbackInboxClient({
             </FeedbackFilterPill>
           ))}
 
-          <button type="button" onClick={() => setShowMoreFilters((value) => !value)} aria-expanded={showMoreFilters} className={cn('flex min-h-11 flex-shrink-0 items-center gap-1.5 border px-3 font-mono text-[11px] font-semibold uppercase md:min-h-8', showMoreFilters ? 'border-border bg-flamingo text-ink' : 'border-border/50 bg-surface-raised text-muted-foreground hover:border-border hover:text-foreground')}><SlidersHorizontal className="h-3.5 w-3.5"/> More filters</button>
+          <button type="button" onClick={() => setShowMoreFilters((value) => !value)} aria-expanded={showMoreFilters} className={cn('flex min-h-11 flex-shrink-0 items-center gap-1.5 border px-3 font-mono text-[11px] font-semibold uppercase md:min-h-8', showMoreFilters ? 'border-lapis bg-lapis-soft text-lapis' : 'border-border bg-surface-soft text-muted-foreground hover:border-foreground/30 hover:text-foreground')}><SlidersHorizontal className="h-3.5 w-3.5"/> More filters</button>
 
           {hasFilters && (
             <button
@@ -794,29 +810,19 @@ export function FeedbackInboxClient({
               Clear
             </button>
           )}
-          </div>
-          <label className="relative flex shrink-0 items-center">
-            <ArrowUpDown aria-hidden="true" className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground" />
-            <span className="sr-only">Sort feedback</span>
-            <select
-              aria-label="Sort feedback"
-              value={sort}
-              onChange={(event) => updateParams({ sort: event.target.value })}
-              className="h-10 border border-border bg-background pl-8 pr-7 font-mono text-xs md:h-8"
-            >
-              <option value="newest">Newest</option>
-              <option value="oldest">Oldest</option>
-              <option value="recently_updated">Recently updated</option>
-            </select>
-          </label>
-          </div>
         </div>
 
         <FeedbackProjectScope
           projects={projects}
           selectedProjectId={projectId}
           showingAllProjects={showingAllProjects}
-          onSelect={(nextProjectId) => updateParams({ projectId: nextProjectId })}
+          onSelect={(nextProjectId) => {
+            if (nextProjectId && nextProjectId !== 'all') {
+              document.cookie = `${CURRENT_PROJECT_COOKIE}=${encodeURIComponent(nextProjectId)}; Path=/; Max-Age=31536000; SameSite=Lax`
+              window.dispatchEvent(new CustomEvent('feedbacks:project-selected', { detail: { projectId: nextProjectId } }))
+            }
+            updateParams({ projectId: nextProjectId })
+          }}
         />
 
         {showMoreFilters && (
@@ -842,12 +848,6 @@ export function FeedbackInboxClient({
         aria-busy={loading || refreshing}
         className="relative overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]"
       >
-        {refreshing && feedbacks.length > 0 ? (
-          <div className="absolute right-3 top-2.5 z-10 inline-flex items-center gap-1.5 border border-border bg-background/95 px-2 py-1 font-mono text-[11px] font-medium text-muted-foreground" role="status">
-            <Loader2 className="h-3 w-3 animate-spin" />
-            Updating results
-          </div>
-        ) : null}
         {loading ? (
           <div className="flex items-center justify-center py-20">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -887,7 +887,14 @@ export function FeedbackInboxClient({
                     : `Select all on this page`}
                 </span>
               </div>
-              <div className="hidden items-center gap-2 sm:flex">
+              <div className="flex items-center gap-2">
+                {refreshing && feedbacks.length > 0 ? (
+                  <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10.5px] font-medium text-lapis" role="status">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    <span className="hidden sm:inline">Updating results</span>
+                  </span>
+                ) : null}
+                <div className="hidden items-center gap-2 sm:flex">
                 <span className="font-mono text-[10px] text-muted-foreground">
                   Click row to inspect · [j/k] move · [c] fix spec · [s] ship
                 </span>
@@ -901,6 +908,7 @@ export function FeedbackInboxClient({
                   <Keyboard className="h-3 w-3" />
                   ?
                 </button>
+              </div>
               </div>
             </div>
 

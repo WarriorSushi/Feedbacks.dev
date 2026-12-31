@@ -4,7 +4,7 @@ import * as React from 'react'
 
 type StageTab = 'context' | 'revenue' | 'mcp' | 'changelog'
 type StackTab = 'nextjs' | 'html' | 'identify' | 'rn' | 'flutter'
-type McpTab = 'claude' | 'cursor' | 'codex' | 'prompt'
+type McpTab = 'claude' | 'chatgpt' | 'antigravity' | 'cursor'
 
 const RANKS = [
   {
@@ -43,7 +43,7 @@ const MOAT_CARDS = [
   {
     eyebrow: 'Remote MCP Hub',
     title: '28 Streamable HTTP MCP tools with scoped multi-keys',
-    body: 'Issue least-privilege keys for Support Chatbots (check known issues and upvote duplicates), Claude Code/Cursor (pull bug telemetry and fix packets), and Analytics Bots with a live browser playground.',
+    body: 'Issue least-privilege keys for Support Chatbots (check known issues and upvote duplicates), Claude Code, ChatGPT, Antigravity, or Cursor (pull bug telemetry and fix packets), and Analytics Bots with a live browser playground.',
   },
   {
     eyebrow: 'Form Studio + Mobile Helpers',
@@ -58,7 +58,7 @@ const MOAT_CARDS = [
   {
     eyebrow: 'Closed-Loop Shipping',
     title: 'Agent Fix Spec → Linear/GitHub → Auto Changelog',
-    body: "Hand any cluster straight to Cursor or Claude Code in one click. When Linear or GitHub closes the issue, feedbacks.dev drafts the What's New release note and notifies voters.",
+    body: "Hand any cluster straight to Claude Code, ChatGPT, or Antigravity in one click. When Linear or GitHub closes the issue, feedbacks.dev drafts the What's New release note and notifies voters.",
   },
   {
     eyebrow: 'Public Board + Deflection',
@@ -99,9 +99,9 @@ export function LandingFeaturesInstall({
 
   const mcpSnippets: Record<McpTab, string> = {
     claude: `claude mcp add --transport http feedbacks \\\n  ${appOrigin}/api/mcp \\\n  --header "Authorization: Bearer fb_live_YOUR_KEY"`,
-    cursor: `{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${appOrigin}/api/mcp",\n      "headers": { "Authorization": "Bearer fb_live_YOUR_KEY" }\n    }\n  }\n}`,
-    codex: `[mcp_servers.feedbacks]\nurl = "${appOrigin}/api/mcp"\nbearer_token_env_var = "FEEDBACKS_API_KEY"`,
-    prompt: `Install feedbacks.dev in this app:\n1. Add the 18.9 KB gzip widget script with my public key\n2. Connect Remote MCP at ${appOrigin}/api/mcp`,
+    chatgpt: `Remote MCP URL: ${appOrigin}/api/mcp\nHeader: Authorization: Bearer fb_live_YOUR_KEY\n\nPrompt: "Summarize our top 5 MRR bugs and draft a fix plan"`,
+    antigravity: `// mcp_config.json\n{\n  "mcpServers": {\n    "feedbacks": {\n      "serverUrl": "${appOrigin}/api/mcp",\n      "headers": { "Authorization": "Bearer fb_live_YOUR_KEY" }\n    }\n  }\n}`,
+    cursor: `// .cursor/mcp.json\n{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${appOrigin}/api/mcp",\n      "headers": { "Authorization": "Bearer fb_live_YOUR_KEY" }\n    }\n  }\n}`,
   }
 
   const copyCode = async (target: 'widget' | 'mcp', text: string) => {
@@ -117,7 +117,7 @@ export function LandingFeaturesInstall({
   return (
     <>
       {/* SECTION 1: FOCUSED 4-TAB CAPABILITIES STAGE */}
-      <section id="features" className="border-b-[1.5px] border-border bg-[#F2F2EC] px-4 py-14 dark:bg-[#252A38] sm:px-8 sm:py-20">
+      <section id="features" className="border-b-[1.5px] border-border bg-[#F2F2EC] px-4 py-14 dark:bg-surface-soft sm:px-8 sm:py-20">
         <div className="mx-auto max-w-[1080px]">
           <h2 className="font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-foreground">
             One clear flow. Zero clutter.
@@ -127,7 +127,7 @@ export function LandingFeaturesInstall({
             <div
               role="tablist"
               aria-label="Platform capabilities"
-              className="flex flex-wrap gap-2.5 border-b-[1.5px] border-border bg-[#F6F6F1] px-4 py-4 dark:bg-[#1E222D] sm:px-5"
+              className="flex flex-wrap gap-2.5 border-b-[1.5px] border-border bg-[#F6F6F1] px-4 py-4 dark:bg-surface-canvas sm:px-5"
             >
               {(
                 [
@@ -185,7 +185,7 @@ export function LandingFeaturesInstall({
                         <span>{label}</span>
                         <span className="font-medium text-muted-foreground">{meta}</span>
                       </div>
-                      <div className="h-2.5 border border-border/20 bg-[#F2F2EC] dark:bg-[#1E222D]">
+                      <div className="h-2.5 border border-border/20 bg-[#F2F2EC] dark:bg-surface-canvas">
                         <div className="h-full" style={{ width, background: color }} />
                       </div>
                     </div>
@@ -239,7 +239,7 @@ export function LandingFeaturesInstall({
                     Stream feedbacks straight into AI editors.
                   </h3>
                   <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                    Connect Cursor, Claude Code, Codex, or support bots to one hosted endpoint with 28 scoped tools and revocable keys.
+                    Connect Claude Code, ChatGPT, Antigravity, Cursor, or support bots to one hosted endpoint with 28 scoped tools and revocable keys.
                   </p>
                   <div className="mt-5">
                     <button
@@ -265,19 +265,19 @@ export function LandingFeaturesInstall({
                     <circle r="4" fill="#09AEA1">
                       <animateMotion dur="2.5s" repeatCount="indefinite" path="M254 66 C280 66, 280 100, 322 100" />
                     </circle>
-                    <rect x="6" y="14" width="92" height="36" fill="#FAF9F5" stroke="#1A1A1A" strokeWidth="1.5" />
-                    <text x="52" y="36" textAnchor="middle" fill="#1A1A1A" fontFamily="monospace" fontSize="11.5" fontWeight="700">Cursor</text>
-                    <rect x="6" y="82" width="92" height="36" fill="#FAF9F5" stroke="#1A1A1A" strokeWidth="1.5" />
-                    <text x="52" y="104" textAnchor="middle" fill="#1A1A1A" fontFamily="monospace" fontSize="11.5" fontWeight="700">Claude</text>
+                    <rect x="6" y="14" width="94" height="36" fill="#FAF9F5" stroke="#1A1A1A" strokeWidth="1.5" />
+                    <text x="53" y="36" textAnchor="middle" fill="#1A1A1A" fontFamily="monospace" fontSize="11" fontWeight="700">Claude Code</text>
+                    <rect x="6" y="82" width="94" height="36" fill="#FAF9F5" stroke="#1A1A1A" strokeWidth="1.5" />
+                    <text x="53" y="104" textAnchor="middle" fill="#1A1A1A" fontFamily="monospace" fontSize="11" fontWeight="700">ChatGPT</text>
                     <rect x="164" y="38" width="92" height="56" fill="#1A1A1A" stroke="#1A1A1A" strokeWidth="1.5" />
                     <text x="210" y="64" textAnchor="middle" fill="#FAF9F5" fontFamily="monospace" fontSize="11" fontWeight="700">/api/mcp</text>
                     <text x="210" y="80" textAnchor="middle" fill="#F386A1" fontFamily="monospace" fontSize="9.5" fontWeight="700">28 TOOLS</text>
-                    <rect x="322" y="14" width="92" height="36" fill="#FAF9F5" stroke="#1A1A1A" strokeWidth="1.5" />
-                    <text x="368" y="36" textAnchor="middle" fill="#1A1A1A" fontFamily="monospace" fontSize="11.5" fontWeight="700">Codex</text>
-                    <rect x="322" y="82" width="92" height="36" fill="#FAF9F5" stroke="#1A1A1A" strokeWidth="1.5" />
-                    <text x="368" y="104" textAnchor="middle" fill="#1A1A1A" fontFamily="monospace" fontSize="11.5" fontWeight="700">Bot Key</text>
+                    <rect x="320" y="14" width="94" height="36" fill="#FAF9F5" stroke="#1A1A1A" strokeWidth="1.5" />
+                    <text x="367" y="36" textAnchor="middle" fill="#1A1A1A" fontFamily="monospace" fontSize="11" fontWeight="700">Antigravity</text>
+                    <rect x="320" y="82" width="94" height="36" fill="#FAF9F5" stroke="#1A1A1A" strokeWidth="1.5" />
+                    <text x="367" y="104" textAnchor="middle" fill="#1A1A1A" fontFamily="monospace" fontSize="11" fontWeight="700">Bot Key</text>
                   </svg>
-                  <pre className="min-h-[108px] overflow-x-auto whitespace-pre-wrap border-[1.5px] border-border bg-[#F6F6F1] p-3.5 font-mono text-[11.5px] leading-relaxed text-foreground dark:bg-[#1E222D]">
+                  <pre className="min-h-[108px] overflow-x-auto whitespace-pre-wrap border-[1.5px] border-border bg-[#F6F6F1] p-3.5 font-mono text-[11.5px] leading-relaxed text-foreground dark:bg-surface-canvas">
                     {PINGS[pingIdx]}
                   </pre>
                 </div>
@@ -295,7 +295,7 @@ export function LandingFeaturesInstall({
                   </p>
                 </div>
                 <div className="flex flex-col gap-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-border/20 bg-[#F6F6F1] p-4 dark:bg-[#1E222D]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-border/20 bg-[#F6F6F1] p-4 dark:bg-surface-canvas">
                     <div>
                       <div className="text-[15px] font-bold">Export Timeout Fixed</div>
                       <div className="mt-0.5 font-mono text-[11.5px] text-muted-foreground">
@@ -315,7 +315,7 @@ export function LandingFeaturesInstall({
                     className={`border-[1.5px] p-4 font-mono text-xs leading-relaxed ${
                       shipped
                         ? 'border-[#03A658] bg-[#03A658]/10 text-[#046C3A] dark:text-[#86EFAC]'
-                        : 'border-dashed border-border/30 bg-[#F6F6F1] text-muted-foreground dark:bg-[#1E222D]'
+                        : 'border-dashed border-border/30 bg-[#F6F6F1] text-muted-foreground dark:bg-surface-canvas'
                     }`}
                   >
                     {shipped
@@ -343,7 +343,7 @@ export function LandingFeaturesInstall({
             {MOAT_CARDS.map((card) => (
               <article
                 key={card.eyebrow}
-                className="flex flex-col gap-2.5 border-b-[1.5px] border-r-[1.5px] border-border bg-card p-6 transition-colors hover:bg-[#F2F2EC]/70 dark:hover:bg-[#1E1E24]"
+                className="flex flex-col gap-2.5 border-b-[1.5px] border-r-[1.5px] border-border bg-card p-6 transition-colors hover:bg-[#F2F2EC]/70 dark:hover:bg-surface-raised"
               >
                 <span className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#9E2449] dark:text-[#F79BB2]">
                   {card.eyebrow}
@@ -372,7 +372,7 @@ export function LandingFeaturesInstall({
             {['Web <20KB', 'React Native', 'Flutter', 'SwiftUI', 'Jetpack Compose', 'Public Board'].map((sdk) => (
               <span
                 key={sdk}
-                className="border-[1.5px] border-border/20 bg-[#F6F6F1] px-2.5 py-1 font-mono text-[11px] text-muted-foreground dark:bg-[#1E222D]"
+                className="border-[1.5px] border-border/20 bg-[#F6F6F1] px-2.5 py-1 font-mono text-[11px] text-muted-foreground dark:bg-surface-canvas"
               >
                 {sdk}
               </span>
@@ -381,7 +381,7 @@ export function LandingFeaturesInstall({
 
           <div className="mt-7 grid gap-5 lg:grid-cols-2">
             <div className="flex min-w-0 flex-col border-[1.5px] border-border bg-card shadow-[0_14px_36px_-14px_rgba(26,26,26,0.16)] dark:shadow-[0_18px_42px_-14px_rgba(0,0,0,0.65)]">
-              <div className="flex flex-wrap items-center gap-2 border-b-[1.5px] border-border bg-[#F2F2EC] p-3 dark:bg-[#252A38]">
+              <div className="flex flex-wrap items-center gap-2 border-b-[1.5px] border-border bg-[#F2F2EC] p-3 dark:bg-surface-soft">
                 {(
                   [
                     ['nextjs', 'Next.js'],
@@ -405,7 +405,7 @@ export function LandingFeaturesInstall({
                   )
                 })}
               </div>
-              <div className="flex flex-1 flex-col justify-between gap-4 bg-[#F6F6F1] p-4 dark:bg-[#1E222D] sm:p-5">
+              <div className="flex flex-1 flex-col justify-between gap-4 bg-[#F6F6F1] p-4 dark:bg-surface-canvas sm:p-5">
                 <pre className="overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-foreground">
                   {widgetSnippets[stackTab]}
                 </pre>
@@ -422,13 +422,13 @@ export function LandingFeaturesInstall({
             </div>
 
             <div className="flex min-w-0 flex-col border-[1.5px] border-border bg-card shadow-[0_14px_36px_-14px_rgba(26,26,26,0.16)] dark:shadow-[0_18px_42px_-14px_rgba(0,0,0,0.65)]">
-              <div className="flex flex-wrap items-center gap-2 border-b-[1.5px] border-border bg-[#F2F2EC] p-3 dark:bg-[#252A38]">
+              <div className="flex flex-wrap items-center gap-2 border-b-[1.5px] border-border bg-[#F2F2EC] p-3 dark:bg-surface-soft">
                 {(
                   [
                     ['claude', 'Claude Code'],
+                    ['chatgpt', 'ChatGPT'],
+                    ['antigravity', 'Antigravity'],
                     ['cursor', 'Cursor'],
-                    ['codex', 'Codex CLI'],
-                    ['prompt', 'Vibe Prompt'],
                   ] as const
                 ).map(([key, label]) => {
                   const active = mcpTab === key
@@ -445,7 +445,7 @@ export function LandingFeaturesInstall({
                   )
                 })}
               </div>
-              <div className="flex flex-1 flex-col justify-between gap-4 bg-[#F6F6F1] p-4 dark:bg-[#1E222D] sm:p-5">
+              <div className="flex flex-1 flex-col justify-between gap-4 bg-[#F6F6F1] p-4 dark:bg-surface-canvas sm:p-5">
                 <pre className="overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-foreground">
                   {mcpSnippets[mcpTab]}
                 </pre>

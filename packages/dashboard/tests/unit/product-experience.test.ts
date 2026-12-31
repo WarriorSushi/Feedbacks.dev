@@ -71,14 +71,11 @@ test('hosted widget and on-demand capture assets are cross-origin compatible and
   assert.doesNotMatch(nextConfig, /bodySizeLimit: '10mb'/)
 })
 
-test('mascot moments stay contextual across marketing, docs, account, rewards, and guided onboarding', () => {
+test('mascot moments stay contextual across marketing, docs, early-adopter, and guided onboarding', () => {
   const mascot = read('../../src/components/mascot-spotlight.tsx')
   const earlyAccess = read('../../src/app/early-access/page.tsx')
   const programme = read('../../src/app/(dashboard)/early-adopter/page.tsx')
   const docs = read('../../src/app/docs/[[...slug]]/page.tsx')
-  const settings = read('../../src/app/(dashboard)/settings/page.tsx')
-  const billing = read('../../src/app/(dashboard)/billing/page.tsx')
-  const invites = read('../../src/app/(dashboard)/invites/page.tsx')
   const tour = read('../../src/components/product-tour.tsx')
   const css = read('../../src/app/globals.css')
 
@@ -89,9 +86,6 @@ test('mascot moments stay contextual across marketing, docs, account, rewards, a
   assert.match(earlyAccess, /variant="early-adopter"/)
   assert.match(programme, /variant="early-adopter"/)
   assert.match(docs, /src=\{getDocsMascot\(page\.slug\)\}/)
-  assert.match(settings, /variant="settings"/)
-  assert.match(billing, /variant="billing"/)
-  assert.match(invites, /variant="pro-for-free"/)
   assert.match(tour, /getTourMascotVariant/)
   assert.match(tour, /target\.includes\('theme'\)/)
   assert.match(tour, /target\.includes\('install'\)/)
@@ -219,7 +213,10 @@ test('navigation gives product updates user context instead of an ambiguous rele
 })
 
 test('release note editor exposes recovery and destructive actions without vague page naming', () => {
-  const editor = read('../../src/components/product-updates/ProductUpdatesTab.tsx')
+  const editor = [
+    read('../../src/components/product-updates/ProductUpdatesTab.tsx'),
+    read('../../src/components/product-updates/ProductUpdatesPreviewAside.tsx'),
+  ].join('\n')
   const imageEditor = read('../../src/components/product-updates/ProductUpdateImageEditor.tsx')
   const presentation = read('../../src/components/product-updates/ProductUpdatePresentation.tsx')
   const widgetStyles = read('../../../widget/src/styles.css')
@@ -322,7 +319,10 @@ test('dashboard navigation retains the mounted workspace and uses route prefetch
 })
 
 test('feedback form editor refreshes stale baselines and exposes explicit recovery', () => {
-  const editor = read('../../src/app/(dashboard)/projects/[id]/customize-tab.tsx')
+  const editor = [
+    read('../../src/app/(dashboard)/projects/[id]/customize-tab.tsx'),
+    read('../../src/app/(dashboard)/projects/[id]/customize-tab-placement.tsx'),
+  ].join('\n')
 
   assert.match(editor, /loadLatestProject/)
   assert.match(editor, /latestFingerprint === draftFingerprint/)
@@ -330,7 +330,7 @@ test('feedback form editor refreshes stale baselines and exposes explicit recove
   assert.match(editor, /Feedback form already saved/)
   assert.match(editor, /Reload saved settings/)
   assert.match(editor, /The existing host becomes the inline form/)
-  assert.match(editor, /Connect feedback to your own button/)
+  assert.match(editor, /Connect feedback to your own (navbar, footer, or menu )?button/)
   assert.match(editor, /Trigger selector/)
   assert.match(editor, /No code change needed/)
 })
@@ -400,7 +400,7 @@ test('authenticated dashboard dogfoods the standard custom-trigger installation'
   assert.match(dashboardLayout, /<FeedbacksWidgetScript \/>/)
   assert.match(dogfoodWidget, /fb_pub_eca05612446143cb95127d91753e2a48/)
   assert.match(embed, /https:\/\/app\.feedbacks\.dev\/widget\/latest\.js/)
-  assert.doesNotMatch(embed, /data-feedbacks-manual-trigger/)
+  assert.match(embed, /data-feedbacks-manual-trigger/)
   assert.match(embed, /empty:hidden/)
   assert.match(embed, /strategy="afterInteractive"/)
   assert.match(sidebar, /id="feedbacks-dev-account-feedback"/)
@@ -534,9 +534,9 @@ test('theme tokens use V3 Flamingo Retro-OS OKLCH palette and sharp geometry in 
   const workspaceShell = read('../../src/components/console-workspace-shell.tsx')
 
   assert.match(css, /--background: 0\.986 0\.005 98/)
-  assert.match(css, /\.dark[\s\S]*--background: 0\.262 0\.015 258/)
+  assert.match(css, /\.dark[\s\S]*--background: 0\.285 0\.010 254/)
   assert.match(css, /--v3-flamingo: #F386A1/)
-  assert.match(css, /--radius: 0rem/)
+  assert.match(css, /--radius:\s*\d+px/)
   assert.match(css, /\.v3-flamingo-desktop/)
   assert.match(css, /\.v3-os-window/)
   assert.doesNotMatch(css, /\.windows98/)
@@ -602,7 +602,7 @@ test('authenticated workspaces use page headers, section panels, and progressive
   assert.match(install, /Connection details/)
   assert.match(projectHome, /<PageHeader/)
   assert.match(projectHome, /<SectionPanel/)
-  assert.match(customize, /Optional fields and protection/)
+  assert.match(customize, /Built-in fields/)
   assert.match(verify, /<PageHeader/)
 })
 
@@ -618,7 +618,10 @@ test('public docs use the stable canonical embed and remote customization langua
 })
 
 test('dashboard MCP setup emits a valid stdio client configuration with key safety guidance', () => {
-  const apiDocs = read('../../src/app/(dashboard)/projects/[id]/api-docs.tsx')
+  const apiDocs = [
+    read('../../src/app/(dashboard)/projects/[id]/api-docs.tsx'),
+    read('../../src/app/(dashboard)/projects/[id]/api-docs-snippets.ts'),
+  ].join('\n')
 
   assert.match(apiDocs, /"mcpServers": \{/)
   assert.match(apiDocs, /"feedbacks": \{/)

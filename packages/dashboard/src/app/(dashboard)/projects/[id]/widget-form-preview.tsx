@@ -162,14 +162,12 @@ function PreviewForm({
   showPoweredBy = true,
   compact = false,
   viewState = 'form',
-  viewport = 'desktop',
   onCloseSuccess,
 }: {
   config: SavedWidgetConfig
   showPoweredBy?: boolean
   compact?: boolean
   viewState?: PreviewViewState
-  viewport?: PreviewViewport
   onCloseSuccess?: () => void
 }) {
   const primary = colorOrDefault(config.primaryColor, '#6366f1')
@@ -273,7 +271,7 @@ function PreviewForm({
             <p className={cn('mb-1.5 text-xs font-semibold', isDark ? 'text-zinc-200' : 'text-zinc-700')}>
               Category
             </p>
-            <div className={cn('grid gap-1.5', viewport === 'mobile' ? 'grid-cols-2' : 'grid-cols-4')}>
+            <div className="grid grid-cols-2 gap-1.5">
               {PREVIEW_CATEGORIES.map((cat, index) => (
                 <div
                   key={cat.id}
@@ -474,9 +472,13 @@ export function WidgetFormPreview({
   }, [onViewStateChange])
 
   const mode = config.embedMode || 'modal'
-  const primary = colorOrDefault(config.primaryColor, '#6366f1')
+  const isFloatingMode = mode !== 'inline' && mode !== 'trigger'
+  const isEdgeTabMode = mode === 'sidebar-tab'
+  const isDrawerMode = mode === 'drawer' || mode === 'sidebar-tab'
+  const isPopoverMode = mode === 'popover'
+  const primary = colorOrDefault(config.primaryColor, '#346BCB')
   const buttonText = config.buttonText || 'Feedback'
-  const buttonStyle = config.buttonStyle || 'pill'
+  const buttonStyle = isEdgeTabMode ? 'edge-tab' : (config.buttonStyle || 'pill')
   const position = config.position || 'bottom-right'
   const isLeft = position.endsWith('left')
   const alignLauncher = isLeft ? 'justify-start' : 'justify-end'
@@ -574,16 +576,16 @@ export function WidgetFormPreview({
       style={launcherProps.style}
     >
       {buttonStyle === 'icon' ? (
-        <LauncherIcon icon={config.buttonIcon === 'none' ? 'chat' : config.buttonIcon} className="h-4 w-4" />
+        <LauncherIcon icon={config.buttonIcon === 'none' ? 'chat' : (config.buttonIcon || 'chat')} className="h-4 w-4" />
       ) : config.buttonIcon === 'none' ? null : (
-        <LauncherIcon icon={config.buttonIcon} className="h-3.5 w-3.5" />
+        <LauncherIcon icon={config.buttonIcon || 'chat'} className="h-3.5 w-3.5" />
       )}
       {buttonStyle !== 'icon' ? <span>{buttonText}</span> : null}
     </button>
   )
 
   const stageBg = backdrop === 'dark'
-    ? 'bg-[#1E222D] border-zinc-700'
+    ? 'bg-[#2B2E35] border-border'
     : 'bg-[#ECECE4] border-border'
 
   return (
@@ -612,7 +614,6 @@ export function WidgetFormPreview({
             config={config}
             showPoweredBy={showPoweredBy}
             viewState={viewState === 'launcher' ? 'form' : viewState}
-            viewport={viewport}
             onCloseSuccess={() => setViewState('form')}
           />
         ) : (
@@ -634,7 +635,7 @@ export function WidgetFormPreview({
               </button>
             )}
 
-            {mode === 'modal' && launcherIsTop && buttonStyle !== 'edge-tab' && (
+            {isFloatingMode && launcherIsTop && buttonStyle !== 'edge-tab' && (
               <div className={cn('flex', alignLauncher)}>
                 {launcher}
               </div>
@@ -651,7 +652,7 @@ export function WidgetFormPreview({
               >
                 <p>Simulated host page canvas</p>
                 <p className="mt-1 text-[11px] opacity-80">Click the launcher to open the form.</p>
-                {mode === 'modal' && buttonStyle === 'edge-tab' && (
+                {isFloatingMode && buttonStyle === 'edge-tab' && (
                   <div
                     className={cn(
                       'absolute top-1/2',
@@ -667,23 +668,34 @@ export function WidgetFormPreview({
                 )}
               </div>
             ) : (
-              <PreviewForm
-                config={config}
-                showPoweredBy={showPoweredBy}
-                compact
-                viewState={viewState}
-                viewport={viewport}
-                onCloseSuccess={() => setViewState('form')}
-              />
+              <div
+                className={cn(
+                  isDrawerMode && (isLeft ? 'mr-6 border-r-2 border-lapis/55 pr-1' : 'ml-6 border-l-2 border-lapis/55 pl-1'),
+                  isPopoverMode && (isLeft ? 'max-w-[330px] mr-auto' : 'max-w-[330px] ml-auto'),
+                )}
+              >
+                {isDrawerMode || isPopoverMode ? (
+                  <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] text-zinc-500">
+                    <span>{isEdgeTabMode ? 'Edge tab slide-over' : isDrawerMode ? `Side drawer (${isLeft ? 'left' : 'right'})` : `Corner popover (${position})`}</span>
+                  </div>
+                ) : null}
+                <PreviewForm
+                  config={config}
+                  showPoweredBy={showPoweredBy}
+                  compact
+                  viewState={viewState}
+                  onCloseSuccess={() => setViewState('form')}
+                />
+              </div>
             )}
 
-            {mode === 'modal' && !launcherIsTop && buttonStyle !== 'edge-tab' && (
+            {isFloatingMode && !launcherIsTop && buttonStyle !== 'edge-tab' && (
               <div className={cn('flex', alignLauncher)}>
                 {launcher}
               </div>
             )}
 
-            {mode === 'modal' && buttonStyle === 'edge-tab' && viewState !== 'launcher' && (
+            {isFloatingMode && buttonStyle === 'edge-tab' && viewState !== 'launcher' && (
               <div className={cn('flex items-center gap-2', alignLauncher)}>
                 <span className={cn('font-mono text-[10px]', backdrop === 'dark' ? 'text-zinc-500' : 'text-zinc-500')}>
                   Docked {isLeft ? 'left' : 'right'} edge tab:

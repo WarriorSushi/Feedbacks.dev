@@ -40,7 +40,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'feedbacks.dev | Agent-native feedbacks engine & Remote MCP',
     description:
-      'Flight-recorder widget + MRR-ranked signals + Hosted Remote MCP for Claude, Cursor, ChatGPT & support bots. Flat $19/mo.',
+      'Flight-recorder widget + MRR-ranked signals + Hosted Remote MCP for Claude Code, ChatGPT, Antigravity, Cursor & support bots. Flat $19/mo.',
   },
 }
 
@@ -105,7 +105,7 @@ const landingGraphJsonLd = {
         '12 Form Studio templates, 4 style presets, 7 button styles, and up to 3 custom fields',
         '28-tool Hosted Remote Streamable HTTP MCP server with scoped fb_live_ keys',
         'MRR-weighted AI signal clustering & live duplicate deflection',
-        '1-click Agent Fix Packets for Claude Code, Cursor, Codex & Windsurf',
+        '1-click Agent Fix Packets for Claude Code, ChatGPT, Antigravity, Cursor & Codex',
         'Public voting boards & in-app What\'s New changelog from one script',
         'Zero-dependency Mobile SDK helpers for React Native, Flutter, SwiftUI & Jetpack Compose',
         'GitHub Issues & Linear closed-loop webhooks plus Slack, Discord & signed webhooks',
@@ -190,7 +190,7 @@ export default function LandingPage() {
         <LandingCannyCalculator authHref={authHref} />
 
         {/* Transparent Flat Pricing */}
-        <section id="pricing" className="border-b-[1.5px] border-border bg-[#F1F0E9] px-4 py-14 dark:bg-[#1E222D] sm:px-8 sm:py-20">
+        <section id="pricing" className="border-b-[1.5px] border-border bg-[#F1F0E9] px-4 py-14 dark:bg-surface-canvas sm:px-8 sm:py-20">
           <div className="mx-auto max-w-[1080px]">
             <h2 className="font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-foreground">
               Unlimited tracked users on every plan.

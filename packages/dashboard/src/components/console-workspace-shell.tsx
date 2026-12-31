@@ -13,14 +13,6 @@ const STORAGE_KEY = 'fb_console_copilot_pref_v3'
 
 function shouldAutoOpenCopilot(pathname: string): boolean {
   if (pathname.includes('/feedback-form')) return false
-  if (pathname.startsWith('/dashboard')) return true
-  if (pathname.startsWith('/signals')) return true
-  if (pathname.startsWith('/feedback')) return true
-  if (pathname.includes('/install')) return true
-  if (pathname.includes('/verify')) return true
-  if (pathname.includes('/api')) return true
-  if (pathname.includes('/release-notes') || pathname.includes('/updates')) return true
-  if (pathname.includes('/integrations')) return true
   return false
 }
 
@@ -201,7 +193,7 @@ export function ConsoleWorkspaceShell({
           contextRailOpen={effectiveRailOpen}
           onToggleContextRail={toggleRail}
         />
-        <div className="workspace-route-enter mx-auto w-full max-w-[1220px] px-4 py-6 pb-20 sm:px-6 md:px-8 md:py-7">
+        <div className="workspace-route-enter mx-auto w-full max-w-[1260px] px-5 py-6 pb-20 sm:px-6 md:px-8 md:py-7">
           {children}
         </div>
       </main>

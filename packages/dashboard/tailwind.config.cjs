@@ -85,6 +85,7 @@ module.exports = {
         },
       },
       borderRadius: {
+        DEFAULT: 'var(--radius)',
         xl: 'var(--radius)',
         lg: 'var(--radius)',
         md: 'var(--radius)',

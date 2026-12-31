@@ -19,7 +19,7 @@ interface FlightRecorderState {
   appVersion?: string;
 }
 
-const STATE_KEY = '__feedbacksFlightRecorder__';
+const STATE_KEY = '__fbFR__';
 
 function getState(): FlightRecorderState {
   const win = window as unknown as Record<string, FlightRecorderState | undefined>;
@@ -35,7 +35,7 @@ function getState(): FlightRecorderState {
   return win[STATE_KEY]!;
 }
 
-const nowIso = () => new Date().toISOString();
+const d = () => new Date().toISOString();
 
 function pushRing<T>(arr: T[], item: T, max: number): void {
   arr.push(item);
@@ -50,11 +50,21 @@ function safePath(raw: string): string {
   }
 }
 
+function safeSerializeArg(v: unknown): string {
+  if (v instanceof Error) return v.message;
+  if (typeof v === 'string' || v == null || typeof v !== 'object') return String(v);
+  if (typeof Element !== 'undefined' && v instanceof Element) return `<${v.tagName.toLowerCase()}>`;
+  if (Array.isArray(v)) return `[Array(${v.length})]`;
+  const r = v as Record<string, unknown>;
+  if (typeof r.message === 'string') return r.message;
+  try { return `{${Object.keys(r).slice(0, 6).join(',')}}`; } catch { return '[Object]'; }
+}
+
 function scrubSecrets(msg: string): string {
   return msg
-    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [redacted]')
-    .replace(/fb_live_[A-Za-z0-9_-]+/g, '[redacted]')
-    .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[jwt]')
+    .replace(/Bearer\s+[\w.-]+/gi, 'Bearer [redacted]')
+    .replace(/fb_live_[\w-]+/g, '[redacted]')
+    .replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[jwt]')
     .replace(/("(?:password|token|secret|api_?key|authorization)"\s*:\s*")[^"]+"/gi, '$1[redacted]"')
     .replace(/([?&](?:token|key|secret|auth|password|api_key)=)[^&\s]+/gi, '$1[redacted]')
     .slice(0, 260);
@@ -81,32 +91,26 @@ export function installFlightRecorder(appVersion?: string): void {
   const pushErr = (level: 'error' | 'unhandledrejection', msg: string, source?: string) => {
     const clean = scrubSecrets(msg);
     if (clean && !clean.includes('[feedbacks.dev]')) {
-      pushRing(state.consoleErrors, { level, message: clean, ...(source ? { source } : {}), timestamp: nowIso() }, MAX_ERRORS);
+      pushRing(state.consoleErrors, { level, message: clean, ...(source ? { source } : {}), timestamp: d() }, MAX_ERRORS);
     }
   };
   const pushReq = (method: string, url: string, status: number, started: number) => {
     if (!isWidgetEndpoint(url)) {
-      pushRing(state.failedRequests, { method: method.slice(0, 10), path: safePath(url), status, durationMs: Date.now() - started, timestamp: nowIso() }, MAX_REQUESTS);
+      pushRing(state.failedRequests, { method: method.slice(0, 10), path: safePath(url), status, durationMs: Date.now() - started, timestamp: d() }, MAX_REQUESTS);
     }
   };
   const pushNav = () => {
     const path = safePath(window.location.href);
     const last = state.breadcrumbs[state.breadcrumbs.length - 1];
     if (last && last.type === 'navigation' && last.label === path) return;
-    pushRing(state.breadcrumbs, { type: 'navigation', label: path, timestamp: nowIso() }, MAX_BREADCRUMBS);
+    pushRing(state.breadcrumbs, { type: 'navigation', label: path, timestamp: d() }, MAX_BREADCRUMBS);
   };
 
-  // 1) Console error hook (non-intrusive, secret-scrubbed, circular-safe)
+  // 1) Console error hook (non-intrusive, secret-scrubbed, bounded shallow serialization)
   const origError = console.error;
   console.error = (...args: unknown[]) => {
     try {
-      const msg = args
-        .map((a) => {
-          if (a instanceof Error) return a.message;
-          if (typeof a === 'string') return a;
-          try { return JSON.stringify(a); } catch { return String(a); }
-        })
-        .join(' ');
+      const msg = args.slice(0, 5).map(safeSerializeArg).join(' ').slice(0, 320);
       pushErr('error', msg);
     } catch { /* ignore */ }
     return origError.apply(console, args);
@@ -143,24 +147,20 @@ export function installFlightRecorder(appVersion?: string): void {
 
   // 4) Failed XMLHttpRequest (XHR) ring buffer (pathname only, never captures headers/tokens/bodies)
   if (typeof XMLHttpRequest !== 'undefined') {
-    const proto = XMLHttpRequest.prototype;
-    const origOpen = proto.open;
-    const origSend = proto.send;
-    proto.open = function (method: string, url: string | URL, ...rest: unknown[]) {
-      (this as XMLHttpRequest & { __fb?: [string, string, boolean?] }).__fb = [(method || 'GET').toUpperCase(), String(url), false];
-      return origOpen.apply(this, [method, url, ...rest] as Parameters<typeof origOpen>);
+    const proto = XMLHttpRequest.prototype, oO = proto.open, oS = proto.send;
+    proto.open = function (m: string, u: string | URL, ...r: unknown[]) {
+      (this as XMLHttpRequest & { __fb?: [string, string, boolean?] }).__fb = [(m || 'GET').toUpperCase(), String(u), false];
+      return oO.apply(this, [m, u, ...r] as Parameters<typeof oO>);
     };
-    proto.send = function (...args: Parameters<typeof origSend>) {
-      const meta = (this as XMLHttpRequest & { __fb?: [string, string, boolean?] }).__fb;
-      if (meta && !isWidgetEndpoint(meta[1])) {
+    proto.send = function (...a: Parameters<typeof oS>) {
+      const m = (this as XMLHttpRequest & { __fb?: [string, string, boolean?] }).__fb;
+      if (m && !isWidgetEndpoint(m[1])) {
         const s = Date.now();
-        meta[2] = false;
-        this.addEventListener('abort', () => { meta[2] = true; }, { once: true });
-        this.addEventListener('loadend', () => {
-          if (!meta[2] && (this.status >= 400 || this.status === 0)) pushReq(meta[0], meta[1], this.status, s);
-        }, { once: true });
+        m[2] = false;
+        this.addEventListener('abort', () => { m[2] = true; }, { once: true });
+        this.addEventListener('loadend', () => { if (!m[2] && (this.status >= 400 || !this.status)) pushReq(m[0], m[1], this.status, s); }, { once: true });
       }
-      return origSend.apply(this, args);
+      return oS.apply(this, a);
     };
   }
 
@@ -182,7 +182,7 @@ export function installFlightRecorder(appVersion?: string): void {
     if (!t || t.closest('.fb-overlay,.fb-launcher,.fb-inline,.fb-update-overlay')) return;
     const el = t.closest('button,a,[role="button"]') as HTMLElement | null;
     const label = el && scrubSecrets((el.getAttribute('aria-label') || el.textContent || el.tagName).replace(/\s+/g, ' ').trim()).slice(0, 80);
-    if (el && label) pushRing(state.breadcrumbs, { type: 'click', label: `${el.tagName.toLowerCase()}: ${label}`, timestamp: nowIso() }, MAX_BREADCRUMBS);
+    if (el && label) pushRing(state.breadcrumbs, { type: 'click', label: `${el.tagName.toLowerCase()}: ${label}`, timestamp: d() }, MAX_BREADCRUMBS);
   }, { capture: true, passive: true });
 
   pushNav();
@@ -211,22 +211,18 @@ export function getIdentifiedCustomer(): FeedbacksIdentifyPayload | null {
 
 export function recordBreadcrumb(label: string): void {
   if (typeof window === 'undefined' || !label) return;
-  pushRing(getState().breadcrumbs, {
-    type: 'custom',
-    label: label.slice(0, 120),
-    timestamp: new Date().toISOString(),
-  }, MAX_BREADCRUMBS);
+  pushRing(getState().breadcrumbs, { type: 'custom', label: label.slice(0, 120), timestamp: d() }, MAX_BREADCRUMBS);
 }
 
 export function snapshotTelemetry(): WidgetTelemetryPayload | undefined {
   if (typeof window === 'undefined') return undefined;
-  const state = getState();
+  const s = getState();
   return {
-    ...(state.consoleErrors.length > 0 ? { consoleErrors: [...state.consoleErrors] } : {}),
-    ...(state.failedRequests.length > 0 ? { failedRequests: [...state.failedRequests] } : {}),
-    ...(state.breadcrumbs.length > 0 ? { breadcrumbs: [...state.breadcrumbs] } : {}),
+    ...(s.consoleErrors.length ? { consoleErrors: [...s.consoleErrors] } : {}),
+    ...(s.failedRequests.length ? { failedRequests: [...s.failedRequests] } : {}),
+    ...(s.breadcrumbs.length ? { breadcrumbs: [...s.breadcrumbs] } : {}),
     viewport: { width: window.innerWidth, height: window.innerHeight },
-    ...(state.appVersion ? { appVersion: state.appVersion } : {}),
-    capturedAt: new Date().toISOString(),
+    ...(s.appVersion ? { appVersion: s.appVersion } : {}),
+    capturedAt: d(),
   };
 }

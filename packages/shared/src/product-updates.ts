@@ -93,7 +93,7 @@ const PUBLIC_WIDGET_CONFIG_KEYS = new Set([
   'attachmentMaxMB', 'allowedAttachmentMimes', 'requireCaptcha', 'captchaProvider', 'turnstileSiteKey',
   'hcaptchaSiteKey', 'formTitle', 'formSubtitle', 'messageLabel', 'messagePlaceholder', 'emailLabel',
   'submitButtonText', 'cancelButtonText', 'successTitle', 'successDescription', 'showPoweredBy', 'openOnKey', 'openAfterMs',
-  'templateId', 'stylePreset', 'buttonStyle', 'headerArt', 'headerArtUrl', 'customFields',
+  'templateId', 'stylePreset', 'buttonStyle', 'buttonIcon', 'headerArt', 'headerArtUrl', 'customFields',
 ])
 
 function isHttpUrl(value: unknown): value is string {
@@ -114,10 +114,10 @@ function isPublicWidgetConfig(value: unknown): value is PublicWidgetConfig {
     || !isHttpUrl(config.apiUrl)
     || !isHttpUrl(config.updatesApiUrl)
     || !isHttpUrl(config.updatesEventsApiUrl)
-    || !['modal', 'inline', 'trigger'].includes(config.embedMode as string)
+    || !['modal', 'popover', 'drawer', 'sidebar-tab', 'inline', 'trigger'].includes(config.embedMode as string)
     || !['bottom-right', 'bottom-left', 'top-right', 'top-left'].includes(config.position as string)) return false
 
-  const stringFields = ['target', 'buttonText', 'primaryColor', 'backgroundColor', 'captchaProvider', 'turnstileSiteKey', 'hcaptchaSiteKey', 'formTitle', 'formSubtitle', 'messageLabel', 'messagePlaceholder', 'emailLabel', 'submitButtonText', 'cancelButtonText', 'successTitle', 'successDescription', 'openOnKey', 'templateId', 'stylePreset', 'buttonStyle', 'headerArt', 'headerArtUrl']
+  const stringFields = ['target', 'buttonText', 'primaryColor', 'backgroundColor', 'captchaProvider', 'turnstileSiteKey', 'hcaptchaSiteKey', 'formTitle', 'formSubtitle', 'messageLabel', 'messagePlaceholder', 'emailLabel', 'submitButtonText', 'cancelButtonText', 'successTitle', 'successDescription', 'openOnKey', 'templateId', 'stylePreset', 'buttonStyle', 'buttonIcon', 'headerArt', 'headerArtUrl']
   const booleanFields = ['debug', 'requireEmail', 'enableType', 'enableRating', 'enableScreenshot', 'screenshotRequired', 'enableAttachment', 'requireCaptcha', 'showPoweredBy']
   const numberFields = ['scale', 'modalWidth', 'attachmentMaxMB', 'openAfterMs']
   if (stringFields.some((field) => config[field] !== undefined && typeof config[field] !== 'string')) return false

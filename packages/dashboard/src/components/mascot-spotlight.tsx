@@ -35,7 +35,6 @@ export function MascotSpotlight({
 
   return (
     <span className={cn('mascot-spotlight relative isolate block shrink-0', className)} aria-hidden="true">
-      <span className="mascot-spotlight-glow pointer-events-none absolute inset-[24%] -z-10 rounded-full bg-primary/20 blur-2xl" />
       <Image
         src={src || asset.src}
         alt=""
@@ -44,7 +43,7 @@ export function MascotSpotlight({
         sizes={sizes}
         priority={priority}
         draggable={false}
-        className="mascot-spotlight-image h-full w-full select-none object-contain drop-shadow-[0_16px_22px_rgb(0_0_0/0.2)]"
+        className="mascot-spotlight-image h-full w-full select-none object-contain drop-shadow-[0_6px_12px_rgb(0_0_0/0.12)]"
       />
     </span>
   )

@@ -87,8 +87,8 @@ export const WIDGET_STYLE_PRESETS: ReadonlyArray<{
   label: string
   description: string
 }> = [
-  { id: 'sharp', label: 'TypeSafe Sharp', description: 'Crisp 0px architectural corners and strong ink framing.' },
   { id: 'rounded', label: 'Classic Rounded', description: 'Balanced modern SaaS card with soft corners.' },
+  { id: 'sharp', label: 'TypeSafe Sharp', description: 'Crisp 0px architectural corners and strong ink framing.' },
   { id: 'minimal', label: 'Soft Minimal', description: 'Airy flat form that blends into clean editorial layouts.' },
   { id: 'dark', label: 'High-Contrast Dark', description: 'Deep #1E1E1E surface with warm alabaster text.' },
 ]
@@ -155,8 +155,8 @@ export const DEFAULT_FORM_TEMPLATE: FormTemplateDefinition = {
     stylePreset: 'rounded',
     buttonStyle: 'pill',
     buttonIcon: 'chat',
-    headerArt: 'none',
-    primaryColor: '#6366f1',
+    headerArt: 'rocket',
+    primaryColor: '#346BCB',
     buttonText: 'Feedback',
     formTitle: 'Send Feedback',
     formSubtitle: 'Help us improve by sharing your thoughts',
@@ -189,10 +189,11 @@ export const FORM_TEMPLATES: readonly FormTemplateDefinition[] = [
     badge: 'Recommended',
     config: {
       templateId: 'bug-flight-recorder',
-      stylePreset: 'sharp',
-      buttonStyle: 'sharp',
-      headerArt: 'bug-radar',
-      primaryColor: '#F386A1',
+      stylePreset: 'rounded',
+      buttonStyle: 'pill',
+      buttonIcon: 'chat',
+      headerArt: 'rocket',
+      primaryColor: '#346BCB',
       buttonText: 'Report a bug',
       formTitle: 'Spot a bug?',
       formSubtitle: 'We automatically attach recent errors so you do not have to explain everything.',

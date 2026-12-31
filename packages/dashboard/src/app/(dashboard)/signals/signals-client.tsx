@@ -377,7 +377,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
               onClick={() => setFilterCategory(cat)}
               className={`border-r border-border px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] last:border-r-0 transition-colors ${
                 filterCategory === cat
-                  ? 'bg-flamingo text-ink'
+                  ? 'bg-lapis text-white'
                   : 'text-muted-foreground hover:bg-surface-raised hover:text-foreground'
               }`}
             >

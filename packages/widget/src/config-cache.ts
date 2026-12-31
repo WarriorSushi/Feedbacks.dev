@@ -5,6 +5,8 @@ export const FEEDBACKS_CONFIG_UPDATE_EVENT = 'feedbacks:config-update' as const;
 const CONFIG_PREFIX = 'feedbacks:widget-config:';
 const ENABLED_PREFIX = 'feedbacks:feedback-enabled:';
 const DEFAULT_ORIGIN = 'https://app.feedbacks.dev';
+const EMBED_MODES = ['modal', 'popover', 'drawer', 'sidebar-tab', 'inline', 'trigger'];
+const POSITIONS = ['bottom-right', 'bottom-left', 'top-right', 'top-left'];
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -23,7 +25,7 @@ export function readCachedRemoteWidgetConfig(
       !isRecord(v)
       || v.configVersion !== 1
       || typeof v.apiUrl !== 'string'
-      || !['modal', 'inline', 'trigger'].includes(String(v.embedMode))
+      || !EMBED_MODES.includes(String(v.embedMode))
     ) {
       return null;
     }
@@ -95,10 +97,10 @@ export function parseScriptWidgetConfig(script: HTMLScriptElement): WidgetConfig
   } catch { /* fallback */ }
 
   const apiUrl = attr('api-url') || `${origin}/api/feedback`;
-  const embedMode = (['modal', 'inline', 'trigger'].includes(attr('embed-mode') || '')
+  const embedMode = (EMBED_MODES.includes(attr('embed-mode') || '')
     ? attr('embed-mode')
     : 'modal') as WidgetConfig['embedMode'];
-  const position = (['bottom-right', 'bottom-left', 'top-right', 'top-left'].includes(attr('position') || '')
+  const position = (POSITIONS.includes(attr('position') || '')
     ? attr('position')
     : 'bottom-right') as WidgetConfig['position'];
 

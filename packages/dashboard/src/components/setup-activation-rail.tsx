@@ -53,14 +53,14 @@ export function SetupActivationRail({
     },
     {
       id: 'install',
-      label: 'Install widget or Mobile SDK',
+      label: 'Install embed',
       desc: embedConnected ? 'Embed ping detected' : 'Copy snippet once',
       done: embedConnected,
       href: `/projects/${encodeURIComponent(projectId)}/install`,
     },
     {
       id: 'verify',
-      label: 'Verify first live ping',
+      label: 'Verify live ping',
       desc: feedbackDone ? 'Feedback received' : 'Real app or 1-click test',
       done: feedbackDone,
       href: createdFeedbackId
@@ -69,16 +69,16 @@ export function SetupActivationRail({
     },
     {
       id: 'customize',
-      label: 'Customize Form Studio',
-      desc: 'Optional templates & fields',
+      label: 'Style form',
+      desc: 'Optional templates',
       done: hasCustomizedForm,
       optional: true,
       href: `/projects/${encodeURIComponent(projectId)}/feedback-form`,
     },
     {
       id: 'connect',
-      label: 'Connect MCP or Public Board',
-      desc: 'AI agents, board, or changelog',
+      label: 'Connect AI / Board',
+      desc: 'MCP, board, or updates',
       done: hasConnectedLoop,
       href: `/projects/${encodeURIComponent(projectId)}/api`,
     },
@@ -150,7 +150,7 @@ export function SetupActivationRail({
         </div>
       </header>
 
-      <ol className="grid divide-y divide-border sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+      <ol className="grid divide-y divide-border sm:grid-cols-2 xl:grid-cols-5 xl:divide-x xl:divide-y-0">
         {steps.map((step, index) => {
           const isNext = nextStep?.id === step.id
           return (
@@ -178,7 +178,7 @@ export function SetupActivationRail({
                   <div className="min-w-0">
                     <p
                       className={cn(
-                        'truncate text-xs font-medium',
+                        'text-xs font-medium leading-4',
                         step.done ? 'text-muted-foreground' : 'text-foreground group-hover:text-lapis',
                       )}
                     >

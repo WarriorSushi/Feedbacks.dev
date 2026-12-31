@@ -86,7 +86,7 @@ export function ConsoleContextRail({
   const [copied, setCopied] = React.useState(false)
   const [copiedKeyChip, setCopiedKeyChip] = React.useState<string | null>(null)
   const [copiedSelectionSpec, setCopiedSelectionSpec] = React.useState(false)
-  const [mcpClient, setMcpClient] = React.useState<'claude' | 'cursor' | 'antigravity'>('claude')
+  const [mcpClient, setMcpClient] = React.useState<'claude' | 'chatgpt' | 'antigravity' | 'cursor'>('claude')
   const [triageSelection, setTriageSelection] = React.useState<ConsoleTriageSelection | null>(null)
   const [formSelection, setFormSelection] = React.useState<ConsoleFormSelection | null>(null)
   const [activeApiKey, setActiveApiKey] = React.useState<string | null>(null)
@@ -223,7 +223,7 @@ export function ConsoleContextRail({
       return {
         eyebrow: 'TRIAGE COPILOT',
         title: 'Turn feedback into PRs',
-        summary: 'Pull MRR-ranked signals, mobile telemetry, custom fields, and Flight-Recorder errors straight into Claude Code or Cursor.',
+        summary: 'Pull MRR-ranked signals, mobile telemetry, custom fields, and Flight-Recorder errors straight into Claude Code, ChatGPT, or Antigravity.',
         promptTitle: 'Fix Top Bug Prompt',
         copyLabel: 'Copy prompt',
         promptCode: `Using feedbacks.dev MCP (${mcpUrl}):\n1. Call list_top_signals and list_actionable_bugs.\n2. Call get_agent_fix_packet on the #1 highest-MRR bug.\n3. Implement the fix, run tests, then call mark_shipped_and_notify.`,
@@ -237,9 +237,11 @@ export function ConsoleContextRail({
     if (isApiPage) {
       const clientSnippet = mcpClient === 'claude'
         ? `claude mcp add --transport http feedbacks \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer ${effectiveKeyToken}"`
-        : mcpClient === 'cursor'
-          ? `{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer ${effectiveKeyToken}" }\n    }\n  }\n}`
-          : `{\n  "mcpServers": {\n    "feedbacks": {\n      "serverUrl": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer ${effectiveKeyToken}" }\n    }\n  }\n}`
+        : mcpClient === 'chatgpt'
+          ? `Remote MCP URL: ${mcpUrl}\nHeader: Authorization: Bearer ${effectiveKeyToken}`
+          : mcpClient === 'antigravity'
+            ? `{\n  "mcpServers": {\n    "feedbacks": {\n      "serverUrl": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer ${effectiveKeyToken}" }\n    }\n  }\n}`
+            : `{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer ${effectiveKeyToken}" }\n    }\n  }\n}`
 
       return {
         eyebrow: 'REMOTE MCP · 28 TOOLS',
@@ -289,8 +291,8 @@ export function ConsoleContextRail({
     return {
       eyebrow: 'QUICKSTART COPILOT',
       title: 'Connect your AI coding agent',
-      summary: 'Offload widget installation, form templates, bug triage, and changelog drafting to Claude Code, Cursor, or Antigravity.',
-      promptTitle: 'Claude Code / Cursor MCP',
+      summary: 'Offload widget installation, form templates, bug triage, and changelog drafting to Claude Code, ChatGPT, Antigravity, or Cursor.',
+      promptTitle: 'Claude Code Remote MCP',
       promptCode: `claude mcp add --transport http feedbacks \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer ${effectiveKeyToken}"`,
       links: [
         { label: 'Install & Mobile SDKs', href: installHref, icon: Code2 },
@@ -394,9 +396,6 @@ export function ConsoleContextRail({
           <Sparkles className="h-3.5 w-3.5 shrink-0 text-lapis" />
           <span className="truncate font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground">
             AI Copilot
-          </span>
-          <span className="hidden truncate font-mono text-[9.5px] uppercase tracking-[0.06em] text-muted-foreground sm:inline">
-            · {context.eyebrow}
           </span>
         </div>
         <button
@@ -773,34 +772,34 @@ export function ConsoleContextRail({
 
         {/* Code / AI Prompt Box */}
         <div className="overflow-hidden border border-border bg-surface-code text-surface-code-foreground">
-          <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#222224] px-3 py-2">
+          <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#2A2E37] px-3 py-2">
             <span className="truncate font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-300">
               {context.promptTitle}
             </span>
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="inline-flex h-6 shrink-0 items-center gap-1 border border-white/15 bg-white/10 px-2 text-[11px] font-medium text-white transition-colors hover:border-flamingo hover:bg-flamingo hover:text-black"
+              className="inline-flex h-6 shrink-0 items-center gap-1 border border-white/15 bg-white/10 px-2 text-[11px] font-medium text-white transition-colors hover:border-lapis hover:bg-lapis hover:text-white"
             >
               {copied ? <Check className="h-3 w-3 text-live" /> : <Copy className="h-3 w-3" />}
               {copied ? 'Copied' : context.copyLabel || 'Copy'}
             </button>
           </div>
           {isApiPage ? (
-            <div className="flex border-b border-white/10 bg-[#1a1a1c] px-2 pt-1.5">
-              {(['claude', 'cursor', 'antigravity'] as const).map((client) => (
+            <div className="flex overflow-x-auto border-b border-white/10 bg-[#252831] px-2 pt-1.5">
+              {(['claude', 'chatgpt', 'antigravity', 'cursor'] as const).map((client) => (
                 <button
                   key={client}
                   type="button"
                   onClick={() => setMcpClient(client)}
                   className={cn(
-                    'border-b-2 px-2.5 pb-1.5 font-mono text-[10px] uppercase transition-colors',
+                    'shrink-0 border-b-2 px-2 pb-1.5 font-mono text-[9.5px] uppercase transition-colors',
                     mcpClient === client
-                      ? 'border-flamingo text-white'
+                      ? 'border-lapis text-[#FAF9F5]'
                       : 'border-transparent text-zinc-400 hover:text-zinc-200',
                   )}
                 >
-                  {client}
+                  {client === 'claude' ? 'Claude' : client === 'chatgpt' ? 'ChatGPT' : client === 'antigravity' ? 'Antigravity' : 'Cursor'}
                 </button>
               ))}
             </div>

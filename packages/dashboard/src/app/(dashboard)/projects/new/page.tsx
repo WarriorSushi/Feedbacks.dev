@@ -447,7 +447,7 @@ export default function NewProjectPage() {
                 {!loading && <ArrowRight className="h-4 w-4" />}
               </Button>
               <p className="text-center text-xs leading-5 text-muted-foreground">
-                Next: paste into your app or hand the 1-click prompt to Claude Code / Cursor / Antigravity.
+                Next: paste into your app or hand the 1-click prompt to Claude Code, ChatGPT, Antigravity, or Cursor.
               </p>
             </form>
           </CardContent>

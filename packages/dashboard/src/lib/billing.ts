@@ -177,9 +177,36 @@ export async function getUsageSnapshot(userId: string, entitlements: Entitlement
 }
 
 export const getBillingSummaryForUser = cache(async (userId: string, email?: string | null): Promise<BillingSummary> => {
-  const account = await getOrCreateBillingAccount(userId, email)
+  const admin = await createAdminSupabase()
+  const monthStart = startOfCurrentMonth()
+
+  const [account, { count: projectCount }, { data: usageRow, error: usageError }] = await Promise.all([
+    getOrCreateBillingAccount(userId, email),
+    admin
+      .from('projects')
+      .select('*', { count: 'exact', head: true })
+      .eq('owner_user_id', userId)
+      .not('settings', 'cs', JSON.stringify({ internal_feedback_project: true })),
+    admin
+      .from('usage_counters')
+      .select('count')
+      .eq('user_id', userId)
+      .eq('metric', FEEDBACK_USAGE_METRIC)
+      .eq('period_start', monthStart)
+      .maybeSingle(),
+  ])
+
   const entitlements = getEntitlementsForPlan(resolvePlanTier(account))
-  const usage = await getUsageSnapshot(userId, entitlements)
+  if (usageError && isMissingBillingSchemaError(usageError)) {
+    warnBillingSchemaGap('usage counter lookup', usageError)
+  }
+
+  const usage: UsageSnapshot = {
+    projectCount: projectCount ?? 0,
+    feedbackThisMonth: usageError && isMissingBillingSchemaError(usageError) ? 0 : (usageRow?.count ?? 0),
+    feedbackLimit: entitlements.feedbackMonthlyLimit,
+    historyDays: entitlements.historyDays,
+  }
 
   return {
     account,

@@ -16,6 +16,24 @@ claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp \
   --header "Authorization: Bearer fb_live_YOUR_SCOPED_KEY"
 ```
 
+### ChatGPT / Claude.ai Connectors
+- **Server URL:** `https://app.feedbacks.dev/api/mcp`
+- **Authentication:** Bearer token (`fb_live_YOUR_SCOPED_KEY`)
+
+### Antigravity (`mcp_config.json`)
+```json
+{
+  "mcpServers": {
+    "feedbacks": {
+      "serverUrl": "https://app.feedbacks.dev/api/mcp",
+      "headers": {
+        "Authorization": "Bearer fb_live_YOUR_SCOPED_KEY"
+      }
+    }
+  }
+}
+```
+
 ### Remote HTTP: Cursor (`.cursor/mcp.json`)
 ```json
 {
@@ -45,30 +63,12 @@ claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp \
 }
 ```
 
-### Windsurf / Antigravity (`mcp_config.json`)
-```json
-{
-  "mcpServers": {
-    "feedbacks": {
-      "serverUrl": "https://app.feedbacks.dev/api/mcp",
-      "headers": {
-        "Authorization": "Bearer fb_live_YOUR_SCOPED_KEY"
-      }
-    }
-  }
-}
-```
-
 ### Codex CLI (`~/.codex/config.toml`)
 ```toml
 [mcp_servers.feedbacks]
 url = "https://app.feedbacks.dev/api/mcp"
 http_headers = { Authorization = "Bearer fb_live_YOUR_SCOPED_KEY" }
 ```
-
-### ChatGPT / Claude.ai Connectors
-- **Server URL:** `https://app.feedbacks.dev/api/mcp`
-- **Authentication:** Bearer token (`fb_live_YOUR_SCOPED_KEY`)
 
 ---
 

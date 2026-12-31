@@ -324,7 +324,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: 'get_agent_fix_packet',
-    description: 'Generate an executable engineering fix spec (Markdown + structured JSON) for a feedback ID or signal ID, combining user quotes, MRR weight, console errors, failed API requests, and reproduction steps for Claude Code / Cursor / Codex.',
+    description: 'Generate an executable engineering fix spec (Markdown + structured JSON) for a feedback ID or signal ID, combining user quotes, MRR weight, console errors, failed API requests, and reproduction steps for Claude Code, ChatGPT, Antigravity, or Cursor.',
     requiredScopes: ['agent:specs'],
     annotations: { ...READ_ONLY_ANNOTATIONS, title: 'Get Agent Fix Packet' },
     inputSchema: {

@@ -40,6 +40,20 @@ export const getRequestUser = cache(async () => {
   return user
 })
 
+/**
+ * Request-memoized list of the current user's projects so dashboard layout
+ * and nested pages share a single database round-trip per request.
+ */
+export const getOwnedProjects = cache(async (userId: string) => {
+  const supabase = await createServerSupabase()
+  const { data } = await supabase
+    .from('projects')
+    .select('id, name, settings')
+    .eq('owner_user_id', userId)
+    .order('created_at', { ascending: false })
+  return (data as Array<{ id: string; name: string; settings: { icon?: string; widget_config?: { templateId?: string } } | null }> | null) || []
+})
+
 export async function createAdminSupabase() {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

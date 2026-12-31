@@ -233,19 +233,29 @@ export function Sidebar({
       )
     }
 
+    const syncSelectedProject = (event: Event) => {
+      const nextId = (event as CustomEvent<{ projectId?: string }>).detail?.projectId
+      if (nextId && nextId !== 'all' && nextId !== 'new') {
+        setSelectedProjectOverride(nextId)
+      }
+    }
+
     window.addEventListener('feedbacks:project-deleted', removeDeletedProject)
     window.addEventListener('feedbacks:project-updated', updateProject)
     window.addEventListener('feedbacks:project-created', addProject)
+    window.addEventListener('feedbacks:project-selected', syncSelectedProject)
     return () => {
       window.removeEventListener('feedbacks:project-deleted', removeDeletedProject)
       window.removeEventListener('feedbacks:project-updated', updateProject)
       window.removeEventListener('feedbacks:project-created', addProject)
+      window.removeEventListener('feedbacks:project-selected', syncSelectedProject)
     }
   }, [])
 
   const currentProject = visibleProjects.find((p) => p.id === resolvedCurrentProjectId) || visibleProjects[0]
   const currentUnreadProjectId = currentProject?.id
   const [unreadCount, setUnreadCount] = React.useState(0)
+  const lastUnreadFetchRef = React.useRef(0)
   const showProBrand = hasActivePro(billingAccount) || proActivatedInSession
   const hasPaidPlan = showProBrand || Boolean(planUsage?.planLabel && planUsage.planLabel.toLowerCase() !== 'free')
 
@@ -258,7 +268,10 @@ export function Sidebar({
     let cancelled = false
     setUnreadCount(0)
 
-    const refreshUnreadCount = async () => {
+    const refreshUnreadCount = async (force = false) => {
+      const now = Date.now()
+      if (!force && now - lastUnreadFetchRef.current < 15_000) return
+      lastUnreadFetchRef.current = now
       try {
         const response = await fetch(`/api/projects/${currentUnreadProjectId}/unread-count`, { cache: 'no-store' })
         if (!response.ok) return
@@ -272,24 +285,27 @@ export function Sidebar({
     }
 
     const refreshWhenVisible = () => {
-      if (document.visibilityState === 'visible') void refreshUnreadCount()
+      if (document.visibilityState === 'visible') void refreshUnreadCount(false)
+    }
+    const refreshImmediately = () => {
+      void refreshUnreadCount(true)
     }
 
-    void refreshUnreadCount()
+    void refreshUnreadCount(true)
     const interval = window.setInterval(refreshWhenVisible, 60_000)
     window.addEventListener('focus', refreshWhenVisible)
     document.addEventListener('visibilitychange', refreshWhenVisible)
-    window.addEventListener('feedbacks:submitted', refreshWhenVisible)
-    window.addEventListener('feedbacks:unread-count-changed', refreshWhenVisible)
+    window.addEventListener('feedbacks:submitted', refreshImmediately)
+    window.addEventListener('feedbacks:unread-count-changed', refreshImmediately)
     return () => {
       cancelled = true
       window.clearInterval(interval)
       window.removeEventListener('focus', refreshWhenVisible)
       document.removeEventListener('visibilitychange', refreshWhenVisible)
-      window.removeEventListener('feedbacks:submitted', refreshWhenVisible)
-      window.removeEventListener('feedbacks:unread-count-changed', refreshWhenVisible)
+      window.removeEventListener('feedbacks:submitted', refreshImmediately)
+      window.removeEventListener('feedbacks:unread-count-changed', refreshImmediately)
     }
-  }, [currentUnreadProjectId, pathname])
+  }, [currentUnreadProjectId])
 
   React.useEffect(() => {
     const landProBrand = () => setProActivatedInSession(true)
@@ -602,8 +618,8 @@ export function Sidebar({
       )}
 
       {/* Primary TypeSafe Console Navigation */}
-      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-1">
-        <div className="space-y-2">
+      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-2">
+        <div className="space-y-4">
           {primaryNavGroups.map((group, groupIndex) => {
             const groupLabel = group.label
             const groupCollapsed = Boolean(groupLabel && collapsedNavGroups.has(groupLabel))
@@ -612,8 +628,8 @@ export function Sidebar({
             return (
               <div key={groupLabel || 'home'} className="space-y-0.5">
                 {!collapsed && group.label && (
-                  <div className="mt-1 flex h-6 items-center justify-between px-2.5">
-                    <p className="text-[11px] font-medium text-muted-foreground/80">
+                  <div className="flex h-6 items-center justify-between px-2.5">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/75">
                       {group.label}
                     </p>
                     {groupCanCollapse ? (
@@ -799,7 +815,7 @@ export function Sidebar({
                   rel={item.external ? 'noopener noreferrer' : undefined}
                   onClick={() => { if (!item.external) beginNavigation(item.href) }}
                   className={cn(
-                    'group flex min-h-8 items-center gap-2.5 rounded-[6px] py-1.5 text-[13px] transition-colors duration-150',
+                    'group flex min-h-8 items-center gap-2.5 rounded-md py-1.5 text-[13px] transition-colors duration-150',
                     collapsed ? 'justify-center px-2' : 'px-2.5',
                     isActive
                       ? 'border-l-2 border-lapis bg-lapis-soft/75 font-medium text-lapis'
@@ -850,7 +866,7 @@ export function Sidebar({
             <button
               type="button"
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-[6px] p-1.5 text-left transition-colors hover:bg-foreground/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                'flex w-full items-center gap-2.5 rounded-md p-1.5 text-left transition-colors hover:bg-foreground/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
                 collapsed && 'justify-center p-1',
               )}
               aria-label={`Open account menu for ${displayName}`}
@@ -988,7 +1004,7 @@ export function Sidebar({
           <Link
             href="/dashboard"
             onClick={() => beginNavigation('/dashboard')}
-            className="shrink-0 font-semibold transition-opacity active:opacity-70"
+            className="min-w-0 shrink truncate font-semibold transition-opacity active:opacity-70"
             aria-label="Go to Home"
           >
             <BrandWordmark
@@ -1024,7 +1040,7 @@ export function Sidebar({
           >
             <Search className="h-4 w-4" />
           </Button>
-          <ThemeToggle className="h-8" />
+          <ThemeToggle className="hidden h-8 sm:inline-flex" />
           <Button
             variant="ghost"
             size="sm"

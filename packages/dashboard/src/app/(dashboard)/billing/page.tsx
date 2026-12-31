@@ -3,7 +3,6 @@ import { getCurrentUserBillingSummary } from '@/lib/billing'
 import { BillingClient } from './billing-client'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import { getBillingMode } from '@/lib/env'
-import { MascotSpotlight } from '@/components/mascot-spotlight'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Billing' }
@@ -20,7 +19,6 @@ export default async function BillingPage() {
         eyebrow="Account"
         title="Billing"
         description="Review plan usage, upgrade, or manage the active subscription."
-        action={<MascotSpotlight variant="billing" className="h-28 w-28" sizes="112px" />}
       />
 
       <BillingClient initialSummary={summary} billingMode={getBillingMode()} />

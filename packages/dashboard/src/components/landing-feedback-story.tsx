@@ -18,7 +18,10 @@ export function LandingFeedbackStory() {
 
   React.useEffect(() => {
     if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const timer = window.setInterval(() => setActive((value) => (value + 1) % steps.length), AUTO_ADVANCE_MS)
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      setActive((value) => (value + 1) % steps.length)
+    }, AUTO_ADVANCE_MS)
     return () => window.clearInterval(timer)
   }, [paused])
 

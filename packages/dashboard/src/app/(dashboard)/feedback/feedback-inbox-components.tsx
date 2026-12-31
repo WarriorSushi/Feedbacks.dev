@@ -140,9 +140,9 @@ export function FeedbackInboxRow({
       className={cn(
         "group relative flex cursor-pointer items-start gap-3 border-b border-border/35 px-4 py-3 transition-colors last:border-b-0",
         active
-          ? "bg-flamingo/25 border-l-[3px] border-l-ink dark:border-l-flamingo"
+          ? "bg-lapis-soft/65 border-l-[3px] border-l-lapis"
           : isUnread
-            ? "bg-surface-selected/35 hover:bg-surface-selected/55"
+            ? "bg-surface-selected/25 hover:bg-surface-selected/45"
             : "hover:bg-surface-raised/65",
         selected && "bg-surface-selected/60",
       )}
@@ -201,7 +201,7 @@ export function FeedbackInboxRow({
               {truncate(firstLine || fb.message, 92)}
             </Link>
             {mrrCents > 0 && (
-              <span className="shrink-0 border border-live bg-live/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-live">
+              <span className="shrink-0 border border-live/50 bg-live/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 dark:text-live">
                 {formatMrr(mrrCents)}/mo
               </span>
             )}
@@ -392,75 +392,80 @@ export function FeedbackTriagePreviewPane({
         </Link>
       }
       footer={
-        <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[10px] text-muted-foreground">
+        <div className="w-full space-y-2.5">
+          <span className="block font-mono text-[10px] text-muted-foreground">
             [j/k] move · [c] spec · [s] ship · [esc] close
           </span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {feedback.status === "new" && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={updatingStatus}
-                onClick={() => onQuickStatus(feedback, "reviewed")}
-                className="h-8 gap-1.5 font-mono text-[11px]"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Review [r]
-              </Button>
-            )}
-            {feedback.status !== "closed" && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={updatingStatus}
-                onClick={async () => {
-                  const firstLine = feedback.message.split("\n")[0].trim();
-                  setPendingChangelogDraft({
-                    title: `Resolved: ${firstLine.slice(0, 80)}`,
-                    summary: `We shipped an update addressing "${firstLine}". Thanks for reporting this!`,
-                    highlights: [firstLine.slice(0, 110)],
-                    sourceFeedbackIds: [feedback.id],
-                  });
-                  await Promise.resolve(onQuickStatus(feedback, "closed"));
-                  onClose();
-                  router.push(`/projects/${encodeURIComponent(feedback.project_id)}/release-notes/new`);
-                }}
-                className="h-8 gap-1.5 font-mono text-[11px]"
-              >
-                <Megaphone className="h-3.5 w-3.5 text-lapis" />
-                Ship &amp; Draft
-              </Button>
-            )}
-            {feedback.status !== "closed" && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={updatingStatus}
-                onClick={() => onQuickStatus(feedback, "closed")}
-                className="h-8 gap-1.5 font-mono text-[11px]"
-              >
-                {updatingStatus ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Rocket className="h-3.5 w-3.5 text-live" />
-                )}
-                Ship [s]
-              </Button>
-            )}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              {feedback.status === "new" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={updatingStatus}
+                  title="Mark reviewed (r)"
+                  onClick={() => onQuickStatus(feedback, "reviewed")}
+                  className="h-8 gap-1 px-2.5 font-mono text-[11px]"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Review
+                </Button>
+              )}
+              {feedback.status !== "closed" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={updatingStatus}
+                  title="Ship & draft changelog note"
+                  onClick={async () => {
+                    const firstLine = feedback.message.split("\n")[0].trim();
+                    setPendingChangelogDraft({
+                      title: `Resolved: ${firstLine.slice(0, 80)}`,
+                      summary: `We shipped an update addressing "${firstLine}". Thanks for reporting this!`,
+                      highlights: [firstLine.slice(0, 110)],
+                      sourceFeedbackIds: [feedback.id],
+                    });
+                    await Promise.resolve(onQuickStatus(feedback, "closed"));
+                    onClose();
+                    router.push(`/projects/${encodeURIComponent(feedback.project_id)}/release-notes/new`);
+                  }}
+                  className="h-8 gap-1 px-2.5 font-mono text-[11px]"
+                >
+                  <Megaphone className="h-3.5 w-3.5 text-lapis" />
+                  Draft
+                </Button>
+              )}
+              {feedback.status !== "closed" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={updatingStatus}
+                  title="Mark shipped (s)"
+                  onClick={() => onQuickStatus(feedback, "closed")}
+                  className="h-8 gap-1 px-2.5 font-mono text-[11px]"
+                >
+                  {updatingStatus ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Rocket className="h-3.5 w-3.5 text-emerald-700 dark:text-live" />
+                  )}
+                  Ship
+                </Button>
+              )}
+            </div>
             <Button
               type="button"
               size="sm"
               variant="default"
               onClick={() => onCopyFixSpec(feedback)}
-              className="h-8 gap-1.5 font-mono text-[11px]"
+              className="h-8 shrink-0 gap-1.5 px-2.5 font-mono text-[11px]"
             >
               {copiedFixSpec ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-live" />
+                  <Check className="h-3.5 w-3.5" />
                   Copied [c]
                 </>
               ) : (

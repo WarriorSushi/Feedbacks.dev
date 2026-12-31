@@ -1,4 +1,4 @@
-import { createServerSupabase, getRequestUser } from '@/lib/supabase-server'
+import { createServerSupabase, getOwnedProjects, getRequestUser } from '@/lib/supabase-server'
 import { cookies } from 'next/headers'
 import { getCurrentUserBillingSummary, getHistoryCutoff } from '@/lib/billing'
 import { Button } from '@/components/ui/button'
@@ -83,15 +83,11 @@ export default async function DashboardPage({
     createServerSupabase(),
     getRequestUser(),
   ])
-  const [billingSummary, cookieStore, requestedParams, { data: ownedProjects }] = await Promise.all([
+  const [billingSummary, cookieStore, requestedParams, ownedProjects] = await Promise.all([
     getCurrentUserBillingSummary(),
     cookies(),
     searchParams,
-    supabase
-      .from('projects')
-      .select('id, name, settings')
-      .eq('owner_user_id', user!.id)
-      .order('created_at', { ascending: false }),
+    getOwnedProjects(user!.id),
   ])
   const historyCutoff = billingSummary ? getHistoryCutoff(billingSummary) : null
   const selectedProject = getSelectedProject(
@@ -144,8 +140,8 @@ export default async function DashboardPage({
     ? supabase.from('feedback').select('rating').not('rating', 'is', null).eq('is_archived', false).gte('created_at', historyCutoff)
     : supabase.from('feedback').select('rating').not('rating', 'is', null).eq('is_archived', false)
   let recentQuery = historyCutoff
-    ? supabase.from('feedback').select('*, projects(id, name)').eq('is_archived', false).gte('created_at', historyCutoff).order('created_at', { ascending: false }).limit(6)
-    : supabase.from('feedback').select('*, projects(id, name)').eq('is_archived', false).order('created_at', { ascending: false }).limit(6)
+    ? supabase.from('feedback').select('id, project_id, message, type, status, rating, agent_name, read_at, created_at, projects(id, name)').eq('is_archived', false).gte('created_at', historyCutoff).order('created_at', { ascending: false }).limit(6)
+    : supabase.from('feedback').select('id, project_id, message, type, status, rating, agent_name, read_at, created_at, projects(id, name)').eq('is_archived', false).order('created_at', { ascending: false }).limit(6)
   let typeQuery = historyCutoff
     ? supabase.from('feedback').select('type').eq('is_archived', false).gte('created_at', historyCutoff)
     : supabase.from('feedback').select('type').eq('is_archived', false)
@@ -280,7 +276,7 @@ export default async function DashboardPage({
                 Welcome, {displayName}
               </h1>
               <p className="mt-3 max-w-lg text-sm leading-6 text-muted-foreground">
-                Create one project, drop the &lt;20KB Flight-Recorder snippet into your app, and connect Claude Code or Cursor over Remote MCP.
+                Create one project, drop the &lt;20KB Flight-Recorder snippet into your app, and connect Claude Code, ChatGPT, or Antigravity over Remote MCP.
               </p>
               <Button asChild size="lg" className="mt-6 gap-2">
                 <Link href="/projects/new">
@@ -315,6 +311,8 @@ export default async function DashboardPage({
     )
   }
 
+  const hasConnectedLoop = Boolean((apiKeysCount || 0) > 0 || (boardEnabledCount || 0) > 0 || (updatesEnabledCount || 0) > 0)
+  const hasCompletedCoreSetup = Boolean(embedInstallation && total > 0 && hasConnectedLoop)
   const projectApiHref = primaryProject ? `/projects/${encodeURIComponent(primaryProject.id)}/api` : '/projects/new'
   const projectInstallHref = primaryProject ? `/projects/${encodeURIComponent(primaryProject.id)}/install` : '/projects/new'
   const projectBoardHref = primaryProject ? `/projects/${encodeURIComponent(primaryProject.id)}/board` : '/projects/new'
@@ -415,13 +413,18 @@ export default async function DashboardPage({
               href={stat.href}
               className={cn(
                 'group block border-b border-border px-5 py-4 transition-colors hover:bg-lapis-soft/55 sm:px-6 lg:border-b-0 lg:border-r',
+                stat.urgent && 'bg-flamingo/15',
                 idx % 2 === 0 && 'border-r',
                 idx === 2 && 'border-b-0',
-                stat.urgent && 'bg-flamingo/15',
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground group-hover:text-lapis">{stat.label}</p>
+                <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground group-hover:text-lapis">
+                  {stat.urgent ? (
+                    <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose" />
+                  ) : null}
+                  {stat.label}
+                </p>
                 <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/45 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-lapis" />
               </div>
               <div className="mt-1.5 flex items-baseline justify-between gap-2">
@@ -469,11 +472,11 @@ export default async function DashboardPage({
           embedConnected={Boolean(embedInstallation)}
           hasFeedback={total > 0}
           hasCustomizedForm={Boolean(primaryProject.settings?.widget_config?.templateId)}
-          hasConnectedLoop={Boolean((apiKeysCount || 0) > 0 || (boardEnabledCount || 0) > 0 || (updatesEnabledCount || 0) > 0)}
+          hasConnectedLoop={hasConnectedLoop}
         />
       ) : null}
 
-      {/* First-Run Action Callout or Full-Width Refresher */}
+      {/* First-Run Action Callout or Full-Width Refresher (never stack alongside active setup checklist) */}
       {total === 0 && primaryProject ? (
         <div
           data-tour="dashboard-capabilities"
@@ -504,9 +507,9 @@ export default async function DashboardPage({
             </Button>
           </div>
         </div>
-      ) : (
+      ) : (showingAllProjects || hasCompletedCoreSetup) ? (
         <DashboardRefresher />
-      )}
+      ) : null}
 
       {/* Section 2: Balanced 2-Column Content (Recent Feedback + Signal Mix & Workflow Cards) */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(290px,1fr)]">
@@ -544,7 +547,7 @@ export default async function DashboardPage({
             </div>
           ) : (
             <div className="divide-y divide-border">
-              {(recentFeedback as Feedback[]).map((fb) => (
+              {(recentFeedback as unknown as Array<Pick<Feedback, 'id' | 'project_id' | 'message' | 'type' | 'status' | 'rating' | 'agent_name' | 'read_at' | 'created_at' | 'projects'>>).map((fb) => (
                 <Link
                   key={fb.id}
                   href={`/feedback/${fb.id}`}
@@ -648,7 +651,9 @@ export default async function DashboardPage({
                               ? 'bg-lapis'
                               : type === 'praise'
                                 ? 'bg-live'
-                                : 'bg-flamingo',
+                                : type === 'question'
+                                  ? 'bg-purple'
+                                  : 'bg-teal',
                         )}
                         style={{ width: `${Math.max(pct, 4)}%` }}
                       />

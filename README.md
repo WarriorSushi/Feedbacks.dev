@@ -66,7 +66,7 @@ Discover what other products are building. Browse public boards, filter by categ
 Your AI agents can file bugs and query feedback programmatically. Built-in MCP server for Claude plus a REST API for paid-plan automation flows.
 
 ```bash
-# MCP Server (for Claude Code, Cursor, etc.)
+# MCP Server (for Claude Code, ChatGPT, Antigravity, Cursor, etc.)
 npm exec --yes --package=https://app.feedbacks.dev/mcp/feedbacks-mcp-server-1.0.0.tgz -- feedbacks-mcp --api-key fb_live_...
 
 # REST API

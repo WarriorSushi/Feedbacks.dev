@@ -17,7 +17,7 @@ interface ProviderState {
   webhookUrl: string
 }
 
-export function ClosedLoopSecretsCard({ projectId }: { projectId: string }) {
+export function ClosedLoopSecretsCard({ projectId, bare = false }: { projectId: string; bare?: boolean }) {
   const [status, setStatus] = React.useState<Record<Provider, ProviderState> | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [busy, setBusy] = React.useState<Provider | null>(null)
@@ -107,83 +107,68 @@ export function ClosedLoopSecretsCard({ projectId }: { projectId: string }) {
     }
   }
 
-  const providers: Array<{ id: Provider; title: string; steps: string }> = [
+  const providers: Array<{ id: Provider; title: string; summary: string; steps: string }> = [
     {
       id: 'github',
       title: 'GitHub Issues Auto-Ship',
+      summary: 'Automatically mark linked signals Shipped and draft a changelog note when a GitHub issue closes.',
       steps: 'In your GitHub repo -> Settings -> Webhooks -> Add webhook -> Payload URL below, Content type application/json, subscribe to "Issues", and paste the secret.',
     },
     {
       id: 'linear',
       title: 'Linear Auto-Ship',
+      summary: 'Automatically mark linked signals Shipped and draft a changelog note when a Linear issue closes.',
       steps: 'In your Linear workspace -> Settings -> API -> Webhooks -> New webhook -> URL below, enable "Issues", and paste the Linear signing secret here.',
     },
   ]
 
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <GitMerge className="h-4 w-4 text-lapis" />
-              Two-Way Closed-Loop Auto-Ship (Bring Your Own GitHub / Linear)
-            </CardTitle>
-            <CardDescription className="mt-1">
-              Connect your own GitHub repo or Linear team with a per-project signing secret. Closing a linked issue automatically marks the signal Shipped, drafts a Changelog note, and notifies requesters.
-            </CardDescription>
-          </div>
-          <Badge variant="outline">AES-256-GCM encrypted</Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {loading && !status ? (
-          <div className="flex items-center gap-2 py-4 text-xs text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading project webhook endpoints...
-          </div>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {providers.map(({ id, title, steps }) => {
-              const info = status?.[id]
-              return (
-                <div
-                  key={id}
-                  className="flex flex-col justify-between gap-3 border border-border bg-surface-raised/40 p-4 transition-colors hover:border-foreground/30"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-foreground">{title}</p>
-                      <Badge variant={info?.configured ? 'default' : 'secondary'}>
-                        {info?.configured ? 'Configured' : 'Not configured'}
-                      </Badge>
-                    </div>
-                    <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">{steps}</p>
-                  </div>
+  const gridBody = loading && !status ? (
+    <div className="flex items-center gap-2 py-4 text-xs text-muted-foreground">
+      <Loader2 className="h-4 w-4 animate-spin" /> Loading project webhook endpoints...
+    </div>
+  ) : (
+    <div className="grid gap-4 md:grid-cols-2">
+      {providers.map(({ id, title, summary }) => {
+        const info = status?.[id]
+        const accent = id === 'github' ? 'border-l-foreground/50' : 'border-l-lapis'
+        return (
+          <div
+            key={id}
+            className={`flex flex-col justify-between gap-3 border border-border border-l-[3px] ${accent} bg-card p-5 transition-colors hover:border-foreground/35`}
+          >
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-foreground">{title}</p>
+                <Badge variant={info?.configured ? 'default' : 'secondary'}>
+                  {info?.configured ? 'Configured' : 'Not configured'}
+                </Badge>
+              </div>
+              <p className="text-xs leading-5 text-muted-foreground">{summary}</p>
+            </div>
 
-                  <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-3">
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      {info?.configured ? info.hint || 'Encrypted secret active' : 'HMAC-SHA256 verified'}
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setActiveProvider(id)}
-                      className="gap-1.5"
-                    >
-                      <Settings2 className="h-3.5 w-3.5" />
-                      {info?.configured ? 'Configure' : 'Set up'}
-                      <ChevronRight className="h-3.5 w-3.5 opacity-70" />
-                    </Button>
-                  </div>
-                </div>
-              )
-            })}
+            <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+              <span className="font-mono text-[11px] text-muted-foreground">
+                {info?.configured ? info.hint || 'Encrypted secret active' : 'HMAC-SHA256 verified'}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setActiveProvider(id)}
+                className="gap-1.5"
+              >
+                <Settings2 className="h-3.5 w-3.5" />
+                {info?.configured ? 'Configure' : 'Set up'}
+                <ChevronRight className="h-3.5 w-3.5 opacity-70" />
+              </Button>
+            </div>
           </div>
-        )}
-      </CardContent>
+        )
+      })}
+    </div>
+  )
 
-      {(() => {
+  const drawer = (() => {
         const current = activeProvider ? providers.find((p) => p.id === activeProvider) || null : null
         const info = current ? status?.[current.id] : null
         const isBusy = current ? busy === current.id : false
@@ -311,7 +296,41 @@ export function ClosedLoopSecretsCard({ projectId }: { projectId: string }) {
             )}
           </RightDrawer>
         )
-      })()}
+      })()
+
+  if (bare) {
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="max-w-2xl text-xs leading-5 text-muted-foreground">
+            Closing a linked GitHub or Linear issue automatically marks the signal Shipped, drafts a Changelog note, and notifies requesters.
+          </p>
+          <Badge variant="outline" className="font-mono text-[10px]">AES-256-GCM encrypted</Badge>
+        </div>
+        {gridBody}
+        {drawer}
+      </div>
+    )
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <GitMerge className="h-4 w-4 text-lapis" />
+              Two-Way Closed-Loop Auto-Ship
+            </CardTitle>
+            <CardDescription className="mt-1">
+              Closing a linked issue automatically marks the signal Shipped, drafts a Changelog note, and notifies requesters.
+            </CardDescription>
+          </div>
+          <Badge variant="outline">AES-256-GCM encrypted</Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">{gridBody}</CardContent>
+      {drawer}
     </Card>
   )
 }

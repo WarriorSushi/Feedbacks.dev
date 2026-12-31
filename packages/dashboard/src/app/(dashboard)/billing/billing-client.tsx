@@ -154,6 +154,14 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
   const billingEnabled = billingMode !== 'disabled'
   const testPayments = billingMode === 'test'
 
+  const statusBadgeLabel = cancellationScheduled
+    ? 'Cancels soon'
+    : complimentaryProActive && !paidProActive
+      ? 'Referral Pro'
+      : summary.account.billing_status
+        ? summary.account.billing_status.charAt(0).toUpperCase() + summary.account.billing_status.slice(1).replace(/_/g, ' ')
+        : 'Free'
+
   return (
     <div className="overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
       <section>
@@ -162,8 +170,8 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
             <Badge variant={effectivePro ? 'default' : 'secondary'}>
               {summary.entitlements.label}
             </Badge>
-            <Badge variant="outline">{cancellationScheduled ? 'cancels soon' : complimentaryProActive && !paidProActive ? 'referral reward' : summary.account.billing_status}</Badge>
-            {testPayments && <Badge variant="outline">Test payments</Badge>}
+            <Badge variant="outline">{statusBadgeLabel}</Badge>
+            {testPayments && <Badge variant="outline" className="font-mono text-[10px]">Sandbox</Badge>}
             {!billingEnabled && <Badge variant="outline">Checkout unavailable</Badge>}
           </div>
           <h2 className="mt-3 text-xl font-semibold tracking-tight">{effectivePro ? 'Your feedback operation is fully unlocked' : hasProIntent ? 'Finish upgrading to Pro' : 'Turn feedback into a shipping system'}</h2>
@@ -177,8 +185,8 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
             </div>
           )}
           {testPayments && (
-            <p className="mt-3 max-w-2xl rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-foreground">
-              <strong>Test mode is active.</strong> No real money will be charged. A completed Dodo test checkout activates Pro only after its verified test webhook is received.
+            <p className="mt-2.5 text-xs text-muted-foreground">
+              Sandbox billing is enabled. No real charges are made in this environment.
             </p>
           )}
           {!billingEnabled && !effectivePro && (
@@ -229,9 +237,21 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
                     },
                   ]),
             ].map((item) => (
-              <div key={item.label} className="grid gap-1 px-4 py-3 sm:grid-cols-[180px_minmax(0,1fr)_220px] sm:items-center">
+              <div key={item.label} className="grid gap-1.5 px-4 py-3 sm:grid-cols-[180px_minmax(0,1fr)_220px] sm:items-center">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{item.label}</p>
-                <p className="text-lg font-semibold tabular-nums">{item.value}</p>
+                <div className="space-y-1.5">
+                  <p className="text-lg font-semibold tabular-nums">{item.value}</p>
+                  {item.label === 'Projects' && summary.entitlements.projectLimit ? (
+                    <div className="h-1.5 max-w-[180px] overflow-hidden bg-surface-inset">
+                      <div className="h-full bg-lapis" style={{ width: `${Math.min(100, (summary.usage.projectCount / summary.entitlements.projectLimit) * 100)}%` }} />
+                    </div>
+                  ) : null}
+                  {item.label === 'Feedback this month' && summary.entitlements.feedbackMonthlyLimit ? (
+                    <div className="h-1.5 max-w-[180px] overflow-hidden bg-surface-inset">
+                      <div className="h-full bg-teal" style={{ width: `${Math.min(100, (summary.usage.feedbackThisMonth / summary.entitlements.feedbackMonthlyLimit) * 100)}%` }} />
+                    </div>
+                  ) : null}
+                </div>
                 <p className="text-xs text-muted-foreground sm:text-right">{item.hint}</p>
               </div>
             ))}

@@ -4,6 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { ArrowRight, BookOpen, Check, Code2, FolderOpen, Globe, Inbox, MessageSquare, Webhook } from 'lucide-react'
 import { GUIDED_TUTORIAL_PROGRESS_KEY, GUIDED_TUTORIALS, resolveTutorialHref, type GuidedTutorialId } from '@/lib/guided-tutorials'
+import { PageHeader } from '@/components/ui/workspace-shell'
 import { cn } from '@/lib/utils'
 
 interface ProgressEntry {
@@ -56,13 +57,11 @@ export function TutorialCenter({
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <div className="workspace-panel max-w-2xl rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">Tutorials</p>
-        <h1 className="mt-2 text-2xl font-bold">Learn one job at a time</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          Each lesson opens the real product, dims the screen, and points to the exact control being explained.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Tutorials"
+        title="Learn one job at a time"
+        description="Each lesson opens the real product, dims the screen, and points to the exact control being explained."
+      />
 
       <div className="workspace-panel flex flex-col gap-3 rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between">
         <div>

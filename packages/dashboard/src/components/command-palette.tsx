@@ -382,10 +382,10 @@ export function CommandPalette({
       aria-label="Command palette"
     >
       <div
-        className="w-full max-w-xl overflow-hidden border border-border bg-popover text-popover-foreground shadow-[var(--shadow-float)]"
+        className="flex max-h-[min(80vh,520px)] w-full max-w-xl flex-col overflow-hidden border border-border bg-popover text-popover-foreground shadow-[var(--shadow-float)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 border-b border-border px-3.5 py-3">
+        <div className="flex shrink-0 items-center gap-2.5 border-b border-border px-3.5 py-3">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
           <input
             ref={inputRef}
@@ -417,7 +417,7 @@ export function CommandPalette({
           </button>
         </div>
 
-        <div className="max-h-96 overflow-y-auto p-1.5">
+        <div className="min-h-0 flex-1 overflow-y-auto p-1.5 pb-2.5">
           {grouped.length === 0 ? (
             <p className="px-3 py-8 text-center font-mono text-xs text-muted-foreground">
               No matching actions or settings. Try &quot;key&quot;, &quot;domain&quot;, &quot;captcha&quot;, or &quot;slack&quot;.
@@ -465,7 +465,7 @@ export function CommandPalette({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border bg-surface-raised px-3.5 py-2 font-mono text-[11px] text-muted-foreground">
+        <div className="flex shrink-0 items-center justify-between border-t border-border bg-surface-raised px-3.5 py-2 font-mono text-[11px] text-muted-foreground">
           <span>↑↓ navigate · ↵ run · esc close</span>
           <span className="font-semibold text-foreground">⌘K</span>
         </div>

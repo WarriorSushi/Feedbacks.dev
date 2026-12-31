@@ -6,7 +6,9 @@ import {
   FORM_TEMPLATES,
   WIDGET_BUTTON_ICON_OPTIONS,
   WIDGET_HEADER_ART_OPTIONS,
+  WIDGET_STYLE_PRESETS,
 } from '../../../shared/src/form-templates.ts'
+import { sanitizeSavedWidgetConfig } from '../../../shared/src/widget-install.ts'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -86,7 +88,12 @@ test('widget two-tone branding, custom launcher icons, 13 header arts, and templ
 })
 
 test('Form Studio exposes clickable color picker, visual dropdowns, Use default, and encrypted CAPTCHA panel', () => {
-  const studio = read('../../src/app/(dashboard)/projects/[id]/customize-tab.tsx')
+  const studio = [
+    read('../../src/app/(dashboard)/projects/[id]/customize-tab.tsx'),
+    read('../../src/app/(dashboard)/projects/[id]/customize-tab-dropdowns.tsx'),
+    read('../../src/app/(dashboard)/projects/[id]/customize-tab-templates.tsx'),
+    read('../../src/app/(dashboard)/projects/[id]/customize-tab-preview-pane.tsx'),
+  ].join('\n')
   const route = read('../../src/app/api/projects/[id]/captcha-secret/route.ts')
   const feedback = read('../../src/app/api/feedback/route.ts')
 
@@ -162,7 +169,12 @@ test('ASCII art cards use pure box-drawing monospace font, container-query sizin
 })
 
 test('portal dropdowns, compact studio header, Lapis buttons, top-center toasts, unsaved guard, and board intro preview', () => {
-  const studio = read('../../src/app/(dashboard)/projects/[id]/customize-tab.tsx')
+  const studio = [
+    read('../../src/app/(dashboard)/projects/[id]/customize-tab.tsx'),
+    read('../../src/app/(dashboard)/projects/[id]/customize-tab-dropdowns.tsx'),
+    read('../../src/app/(dashboard)/projects/[id]/customize-tab-templates.tsx'),
+    read('../../src/app/(dashboard)/projects/[id]/customize-tab-preview-pane.tsx'),
+  ].join('\n')
   const tabs = read('../../src/app/(dashboard)/projects/[id]/project-tabs.tsx')
   const board = read('../../src/components/board-settings/BoardSettingsTabs.tsx')
   const boardIntro = read('../../src/components/board-settings/PublicBoardIntroPreview.tsx')
@@ -197,7 +209,10 @@ test('paid users do not see persistent sidebar plan card, unread badge is Flamin
   const sidebar = read('../../src/components/sidebar.tsx')
   const globals = read('../../src/app/globals.css')
   const badge = read('../../src/components/ui/badge.tsx')
-  const studio = read('../../src/app/(dashboard)/projects/[id]/customize-tab.tsx')
+  const studio = [
+    read('../../src/app/(dashboard)/projects/[id]/customize-tab.tsx'),
+    read('../../src/app/(dashboard)/projects/[id]/customize-tab-templates.tsx'),
+  ].join('\n')
   const install = read('../../src/app/(dashboard)/projects/[id]/install-tab.tsx')
   const home = read('../../src/app/(dashboard)/projects/[id]/project-home.tsx')
 
@@ -207,7 +222,7 @@ test('paid users do not see persistent sidebar plan card, unread badge is Flamin
   assert.match(sidebar, /border-l-2 border-lapis bg-lapis-soft\/75 font-medium text-lapis/)
 
   assert.match(globals, /--primary:\s*0\.545 0\.15 258;/)
-  assert.match(globals, /--primary:\s*0\.635 0\.15 258;/)
+  assert.match(globals, /--primary:\s*0\.578 0\.175 258;/)
   assert.match(globals, /--primary-foreground:\s*0\.986 0\.005 98;/)
 
   assert.match(badge, /accent:\s*"border-transparent bg-\[#F386A1\] text-\[#141414\]/)
@@ -216,7 +231,7 @@ test('paid users do not see persistent sidebar plan card, unread badge is Flamin
   assert.match(home, /bg-lapis text-white/)
 })
 
-test('zero pure white tokens exist and dark mode uses lifted lapis-slate surface ladder', () => {
+test('zero pure white tokens exist and dark mode uses airy graphite-slate surface ladder', () => {
   const tw = read('../../../dashboard/tailwind.config.cjs')
   const globals = read('../../src/app/globals.css')
   const widgetCss = read('../../../widget/src/styles.css')
@@ -228,11 +243,161 @@ test('zero pure white tokens exist and dark mode uses lifted lapis-slate surface
   assert.doesNotMatch(globals, /:\s*1 0 0;/)
   assert.doesNotMatch(widgetCss, /#fff\b|#ffffff/i)
 
-  assert.match(globals, /--surface-canvas:\s*0\.245 0\.015 258;/)
-  assert.match(globals, /--surface-sidebar:\s*0\.262 0\.015 258;/)
-  assert.match(globals, /--card:\s*0\.292 0\.016 258;/)
-  assert.match(globals, /--surface-raised:\s*0\.318 0\.016 258;/)
-  assert.match(globals, /--popover:\s*0\.332 0\.017 258;/)
-  assert.match(globals, /--border:\s*0\.405 0\.016 258;/)
-  assert.match(globals, /--muted-foreground:\s*0\.795 0\.012 256;/)
+  assert.match(globals, /--surface-canvas:\s*0\.272 0\.010 254;/)
+  assert.match(globals, /--surface-sidebar:\s*0\.252 0\.010 254;/)
+  assert.match(globals, /--card:\s*0\.318 0\.010 254;/)
+  assert.match(globals, /--surface-raised:\s*0\.348 0\.011 254;/)
+  assert.match(globals, /--popover:\s*0\.376 0\.011 254;/)
+  assert.match(globals, /--border:\s*0\.365 0\.009 254;/)
+  assert.match(globals, /--muted-foreground:\s*0\.795 0\.009 254;/)
+})
+
+test('recommended bug-flight-recorder template uses #346BCB rounded pill chat rocket defaults and AI client ordering is consistent', () => {
+  const bugTemplate = FORM_TEMPLATES.find((t) => t.id === 'bug-flight-recorder')
+  assert.ok(bugTemplate, 'bug-flight-recorder template must exist')
+  assert.equal(bugTemplate.config.primaryColor, '#346BCB')
+  assert.equal(bugTemplate.config.stylePreset, 'rounded')
+  assert.equal(bugTemplate.config.buttonStyle, 'pill')
+  assert.equal(bugTemplate.config.buttonIcon, 'chat')
+  assert.equal(bugTemplate.config.headerArt, 'rocket')
+
+  assert.equal(WIDGET_STYLE_PRESETS[0].id, 'rounded')
+  assert.equal(DEFAULT_FORM_TEMPLATE.config.primaryColor, '#346BCB')
+  assert.equal(DEFAULT_FORM_TEMPLATE.config.stylePreset, 'rounded')
+  assert.equal(DEFAULT_FORM_TEMPLATE.config.buttonStyle, 'pill')
+  assert.equal(DEFAULT_FORM_TEMPLATE.config.buttonIcon, 'chat')
+  assert.equal(DEFAULT_FORM_TEMPLATE.config.headerArt, 'rocket')
+
+  for (const mode of ['modal', 'popover', 'drawer', 'sidebar-tab', 'inline', 'trigger'] as const) {
+    assert.equal(sanitizeSavedWidgetConfig({ embedMode: mode }).embedMode, mode)
+  }
+
+  const announcement = read('../../src/components/console-announcement-bar.tsx')
+  assert.match(announcement, /bg-flamingo\/30/)
+
+  const apiDocs = [
+    read('../../src/app/(dashboard)/projects/[id]/api-docs.tsx'),
+    read('../../src/app/(dashboard)/projects/[id]/api-docs-snippets.ts'),
+  ].join('\n')
+  const claudeIdx = apiDocs.indexOf("label: 'Claude Code'")
+  const chatgptIdx = apiDocs.indexOf("label: 'ChatGPT'")
+  const antigravityIdx = apiDocs.indexOf("label: 'Antigravity'")
+  const cursorIdx = apiDocs.indexOf("label: 'Cursor'")
+  assert.ok(claudeIdx > -1 && claudeIdx < chatgptIdx && chatgptIdx < antigravityIdx && antigravityIdx < cursorIdx)
+
+  const landingFeatures = read('../../src/components/landing-features-install.tsx')
+  const lClaude = landingFeatures.indexOf("['claude', 'Claude Code']")
+  const lChatgpt = landingFeatures.indexOf("['chatgpt', 'ChatGPT']")
+  const lAntigravity = landingFeatures.indexOf("['antigravity', 'Antigravity']")
+  const lCursor = landingFeatures.indexOf("['cursor', 'Cursor']")
+  assert.ok(lClaude > -1 && lClaude < lChatgpt && lChatgpt < lAntigravity && lAntigravity < lCursor)
+
+  const shell = read('../../src/components/console-workspace-shell.tsx')
+  assert.match(shell, /function shouldAutoOpenCopilot[\s\S]*?return false/)
+
+  const installTab = read('../../src/app/(dashboard)/projects/[id]/install-tab.tsx')
+  const webhooksTab = read('../../src/app/(dashboard)/projects/[id]/integrations-tab.tsx')
+  const customizeTab = read('../../src/app/(dashboard)/projects/[id]/customize-tab.tsx')
+  const customizePlacement = read('../../src/app/(dashboard)/projects/[id]/customize-tab-placement.tsx')
+  assert.match(customizeTab, /useState<DesignerTab>\('placement'\)/)
+  assert.match(customizePlacement, /sidebar-tab/)
+  assert.match(customizePlacement, /popover/)
+  assert.match(customizePlacement, /drawer/)
+  assert.match(installTab, /aria-label="Install sections"/)
+  assert.match(webhooksTab, /aria-label="Webhook sections"/)
+  assert.match(apiDocs, /aria-label="API and AI sections"/)
+  assert.match(customizeTab, /border-l-lapis/)
+  assert.match(customizeTab, /border-l-live/)
+  assert.match(customizeTab, /border-l-teal/)
+  assert.match(customizeTab, /border-l-purple/)
+})
+
+test('principal 10-domain audit fixes enforce WCAG AA buttons, RLS project health, cache dedup, and calm state bars', () => {
+  const button = read('../../src/components/ui/button.tsx')
+  const projectsPage = read('../../src/app/(dashboard)/projects/page.tsx')
+  const supabaseServer = read('../../src/lib/supabase-server.ts')
+  const sidebar = read('../../src/components/sidebar.tsx')
+  const boardTabs = read('../../src/components/board-settings/BoardSettingsTabs.tsx')
+  const embed = read('../../src/components/feedbacks-widget-script.tsx')
+  const toaster = read('../../src/components/toaster.tsx')
+
+  assert.match(button, /dark:bg-\[#3B76E1\]/)
+  assert.match(button, /disabled:opacity-40/)
+  assert.doesNotMatch(projectsPage, /get_owner_project_health/)
+  assert.match(projectsPage, /project_embed_installations/)
+  assert.match(supabaseServer, /export const getOwnedProjects = cache\(/)
+  assert.match(sidebar, /feedbacks:project-selected/)
+  assert.match(sidebar, /\}, \[currentUnreadProjectId\]\)/)
+  assert.match(boardTabs, /role="tablist"/)
+  assert.match(boardTabs, /\(isDirty \|\| saveError\)/)
+  assert.match(embed, /data-feedbacks-manual-trigger/)
+  assert.match(toaster, /mt-9/)
+})
+
+test('round 2 visual, mobile, CSP, billing waterfall, and widget serialization fixes hold', () => {
+  const sidebar = read('../../src/components/sidebar.tsx')
+  const shell = read('../../src/components/ui/workspace-shell.tsx')
+  const globals = read('../../src/app/globals.css')
+  const preview = read('../../src/app/(dashboard)/projects/[id]/widget-form-preview.tsx')
+  const billing = read('../../src/lib/billing.ts')
+  const flight = read('../../../widget/src/flight-recorder.ts')
+  const nextConfig = read('../../../dashboard/next.config.js')
+  const middleware = read('../../src/middleware.ts')
+  const palette = read('../../src/components/command-palette.tsx')
+  const rail = read('../../src/components/console-context-rail.tsx')
+
+  assert.match(sidebar, /ThemeToggle className="hidden h-8 sm:inline-flex"/)
+  assert.match(shell, /hidden text-muted-foreground sm:inline/)
+  assert.match(globals, /\.no-scrollbar\s*\{/)
+  assert.match(preview, /grid grid-cols-2 gap-1\.5/)
+  assert.match(billing, /Promise\.all\(\[\s*getOrCreateBillingAccount\(userId, email\)/)
+  assert.match(flight, /function safeSerializeArg\(/)
+  assert.match(nextConfig, /optimizePackageImports:\s*\['lucide-react',\s*'motion'\]/)
+  assert.match(middleware, /const dogfoodOrigin =/)
+  assert.match(palette, /min-h-0 flex-1 overflow-y-auto/)
+  assert.doesNotMatch(rail, /· \{context\.eyebrow\}/)
+})
+
+test('round 3 prunes 9 unused deps, replaces native selects with CustomSelect, and modularizes 4 monoliths', () => {
+  const pkg = JSON.parse(read('../../../dashboard/package.json')) as { dependencies?: Record<string, string> }
+  const deps = Object.keys(pkg.dependencies || {})
+  for (const removed of [
+    'date-fns',
+    'geist',
+    '@radix-ui/react-avatar',
+    '@radix-ui/react-popover',
+    '@radix-ui/react-select',
+    '@radix-ui/react-switch',
+    '@radix-ui/react-tabs',
+    '@radix-ui/react-toast',
+    '@radix-ui/react-tooltip',
+  ]) {
+    assert.equal(deps.includes(removed), false, `Expected ${removed} to be removed from package.json`)
+  }
+
+  const inboxClient = read('../../src/app/(dashboard)/feedback/feedback-inbox-client.tsx')
+  const inboxScope = read('../../src/app/(dashboard)/feedback/feedback-project-scope.tsx')
+  const feedbackActions = read('../../src/app/(dashboard)/feedback/[id]/feedback-actions.tsx')
+  const customSelect = read('../../src/components/ui/custom-select.tsx')
+  assert.match(customSelect, /role="combobox"/)
+  assert.match(customSelect, /role="listbox"/)
+  assert.match(inboxClient, /<CustomSelect/)
+  assert.match(inboxScope, /<CustomSelect/)
+  assert.match(feedbackActions, /<CustomSelect/)
+
+  for (const rel of [
+    '../../src/lib/remote-mcp-helpers.ts',
+    '../../src/lib/remote-mcp-feedback-handlers.ts',
+    '../../src/lib/remote-mcp-signals-handlers.ts',
+    '../../src/lib/remote-mcp-resources.ts',
+    '../../src/app/(dashboard)/projects/[id]/api-docs-snippets.ts',
+    '../../src/app/(dashboard)/projects/[id]/api-docs-create-key-drawer.tsx',
+    '../../src/app/(dashboard)/projects/[id]/api-docs-playground-drawer.tsx',
+    '../../src/app/(dashboard)/projects/[id]/customize-tab-dropdowns.tsx',
+    '../../src/app/(dashboard)/projects/[id]/customize-tab-templates.tsx',
+    '../../src/app/(dashboard)/projects/[id]/customize-tab-preview-pane.tsx',
+    '../../src/components/product-updates/ProductUpdatesPreviewAside.tsx',
+  ]) {
+    assert.equal(existsSync(new URL(rel, import.meta.url)), true, `Expected extracted module ${rel}`)
+  }
 })

@@ -32,17 +32,18 @@ function buildContentSecurityPolicy(nonce: string): string {
     process.env.NEXT_PUBLIC_REDDIT_PIXEL_ID ? 'https://alb.reddit.com https://events.reddit.com' : '',
   ].filter(Boolean).join(' ')
 
+  const dogfoodOrigin = appOrigin !== 'https://app.feedbacks.dev' ? 'https://app.feedbacks.dev' : ''
   const directives = [
     "default-src 'self'",
     "base-uri 'self'",
     "object-src 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${turnstileOrigin} ${hcaptchaOrigin} ${hcaptchaScriptOrigin} ${trackingScriptSources}${developmentScriptSource}`.trim(),
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${dogfoodOrigin} ${turnstileOrigin} ${hcaptchaOrigin} ${hcaptchaScriptOrigin} ${trackingScriptSources}${developmentScriptSource}`.trim(),
     `style-src 'self' 'unsafe-inline' ${hcaptchaOrigin}`.trim(),
     `img-src 'self' data: blob: ${supabaseOrigin} ${trackingConnectSources}`.trim(),
     "font-src 'self' data:",
-    `connect-src 'self' ${appOrigin} ${supabaseOrigin} ${supabaseWsOrigin} ${dodoOrigin} ${turnstileOrigin} ${hcaptchaOrigin} ${trackingConnectSources}`.trim(),
+    `connect-src 'self' ${appOrigin} ${dogfoodOrigin} ${supabaseOrigin} ${supabaseWsOrigin} ${dodoOrigin} ${turnstileOrigin} ${hcaptchaOrigin} ${trackingConnectSources}`.trim(),
     "worker-src 'self' blob:",
     `frame-src 'self' ${turnstileOrigin} ${hcaptchaOrigin}`.trim(),
   ]

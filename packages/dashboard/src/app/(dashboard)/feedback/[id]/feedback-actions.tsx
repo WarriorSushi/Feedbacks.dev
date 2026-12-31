@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { Button } from '@/components/ui/button'
+import { CustomSelect } from '@/components/ui/custom-select'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
@@ -381,39 +382,35 @@ export function FeedbackActions({
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <Label htmlFor="status-select" className="mb-2 block text-xs font-medium text-muted-foreground">
-            Status <span className="font-normal">(keys 1–5)</span>
+            Status <span className="font-normal">(keys 1-5)</span>
           </Label>
-          <select
+          <CustomSelect
             id="status-select"
-            aria-label="Change feedback status"
-            className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+            ariaLabel="Change feedback status"
             value={status}
             disabled={saveState === 'saving'}
-            onChange={(e) => void handleStatusChange(e.target.value as FeedbackStatus)}
-          >
-            {statuses.map((s) => (
-              <option key={s} value={s}>
-                {s.replace('_', ' ')}
-              </option>
-            ))}
-          </select>
+            onChange={(nextStatus) => void handleStatusChange(nextStatus as FeedbackStatus)}
+            options={statuses.map((s) => {
+              const raw = s.replace('_', ' ')
+              return { value: s, label: raw.charAt(0).toUpperCase() + raw.slice(1) }
+            })}
+          />
         </div>
         <div>
           <Label htmlFor="priority-select" className="mb-2 block text-xs font-medium text-muted-foreground">
             Priority
           </Label>
-          <select
+          <CustomSelect
             id="priority-select"
-            aria-label="Change feedback priority"
-            className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+            ariaLabel="Change feedback priority"
             value={priority}
             disabled={saveState === 'saving'}
-            onChange={(e) => void handlePriorityChange(e.target.value as FeedbackPriority)}
-          >
-            {(['low', 'medium', 'high', 'critical'] as FeedbackPriority[]).map((value) => (
-              <option key={value} value={value}>{value}</option>
-            ))}
-          </select>
+            onChange={(nextPriority) => void handlePriorityChange(nextPriority as FeedbackPriority)}
+            options={(['low', 'medium', 'high', 'critical'] as FeedbackPriority[]).map((value) => ({
+              value,
+              label: value.charAt(0).toUpperCase() + value.slice(1),
+            }))}
+          />
         </div>
       </div>
 

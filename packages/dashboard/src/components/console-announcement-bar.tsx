@@ -50,9 +50,13 @@ export function ConsoleAnnouncementBar({ projectId }: { projectId?: string }) {
       className="relative flex w-full flex-none items-center justify-center border-b border-border bg-flamingo/30 px-10 py-2 text-center text-xs text-foreground dark:bg-rose/25"
     >
       <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 leading-4">
-        <span className="font-medium">Remote MCP (28 tools), Form Studio &amp; Mobile iOS/Android SDKs are live.</span>
-        <span className="hidden text-foreground/75 sm:inline">
-          Test live tool calls in the Playground or connect Claude Code, Cursor &amp; Codex.
+        <span className="inline-flex items-center gap-1.5 font-medium">
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-live" />
+          <span className="border border-lapis/35 bg-lapis-soft px-1.5 py-px font-mono text-[9.5px] font-semibold uppercase tracking-wide text-lapis">New</span>
+          Remote MCP (28 tools), Form Studio &amp; Mobile iOS/Android SDKs are live.
+        </span>
+        <span className="hidden text-muted-foreground sm:inline">
+          Test live tool calls in the Playground or connect Claude Code, ChatGPT, Antigravity &amp; more.
         </span>
         <Link
           href={mcpHref}
