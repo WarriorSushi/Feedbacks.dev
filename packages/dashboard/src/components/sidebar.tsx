@@ -595,7 +595,7 @@ export function Sidebar({
 
       {/* Minimal hairline Project Switcher */}
       {visibleProjects.length > 0 && !collapsed && (
-        <div data-tour="project-switcher" className="shrink-0 px-2.5 pb-2" ref={dropdownRef}>
+        <div data-tour="project-switcher" className="shrink-0 border-b border-border/60 px-2.5 pb-2.5" ref={dropdownRef}>
           <button
             onClick={() => setProjectOpen(!projectOpen)}
             aria-expanded={projectOpen}
@@ -686,7 +686,7 @@ export function Sidebar({
       )}
 
       {visibleProjects.length === 0 && !collapsed && (
-        <div className="shrink-0 space-y-1.5 px-2.5 pb-2">
+        <div className="shrink-0 space-y-1.5 border-b border-border/60 px-2.5 pb-2.5">
           <Link
             href="/projects/new"
             onClick={() => beginNavigation('/projects/new')}
@@ -708,34 +708,57 @@ export function Sidebar({
       )}
 
       {/* Primary TypeSafe Console Navigation */}
-      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-2">
-        <div className="space-y-4">
+      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-2.5">
+        <div>
           {primaryNavGroups.map((group, groupIndex) => {
             const groupLabel = group.label
             const groupCollapsed = Boolean(groupLabel && collapsedNavGroups.has(groupLabel))
             const groupCanCollapse = Boolean(groupLabel && group.items.length > 1)
 
             return (
-              <div key={groupLabel || 'home'} className="space-y-0.5">
+              <div key={groupLabel || 'home'}>
+                {groupIndex > 0 ? (
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      collapsed
+                        ? 'mx-auto my-2.5 h-px w-5 bg-border/80'
+                        : 'mx-2 my-3 h-px bg-border/70',
+                    )}
+                  />
+                ) : null}
                 {!collapsed && group.label && (
-                  <div className="flex h-6 items-center justify-between px-2.5">
-                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/75">
-                      {group.label}
-                    </p>
-                    {groupCanCollapse ? (
-                      <button
-                        type="button"
-                        onClick={() => toggleNavGroup(group.label!)}
-                        className="flex h-6 w-6 items-center justify-center text-muted-foreground/65 transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring/40"
-                        aria-expanded={!groupCollapsed}
-                        aria-label={`${groupCollapsed ? 'Expand' : 'Collapse'} ${group.label}`}
-                      >
-                        <ChevronDown className={cn('h-3 w-3 transition-transform duration-150', groupCollapsed && '-rotate-90')} />
-                      </button>
-                    ) : null}
-                  </div>
+                  groupCanCollapse ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleNavGroup(group.label!)}
+                      className="mb-1 flex h-7 w-full items-center justify-between rounded-md px-2.5 text-left transition-colors hover:bg-foreground/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring/40"
+                      aria-expanded={!groupCollapsed}
+                      aria-label={`${groupCollapsed ? 'Expand' : 'Collapse'} ${group.label}`}
+                    >
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted-foreground/80">
+                        {group.label}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        {groupCollapsed ? (
+                          <span className="font-mono text-[10px] tabular-nums text-muted-foreground/60">
+                            {group.items.length}
+                          </span>
+                        ) : null}
+                        <ChevronDown className={cn('h-3 w-3 text-muted-foreground/65 transition-transform duration-150', groupCollapsed && '-rotate-90')} />
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="mb-1 flex h-7 items-center px-2.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted-foreground/80">
+                        {group.label}
+                      </p>
+                    </div>
+                  )
                 )}
-                {collapsed || !groupCollapsed ? group.items.map((item) => {
+                {collapsed || !groupCollapsed ? (
+                  <div className="space-y-0.5">
+                    {group.items.map((item) => {
                   const projectTab = item.projectTab
                   const itemUnreadCount = item.tourId === 'nav-feedback' ? unreadCount : 0
                   const scopedHref = projectTab && currentProject
@@ -789,7 +812,6 @@ export function Sidebar({
                         isActive
                           ? 'border-l-2 border-lapis bg-lapis-soft/75 font-medium text-lapis'
                           : 'border-l-2 border-transparent text-foreground/75 hover:bg-card/80 hover:text-foreground dark:hover:bg-surface-raised/70',
-                        collapsed && groupIndex > 0 && group.items[0] === item && 'mt-2',
                       )}
                     >
                       {pendingHref === scopedHref ? (
@@ -943,7 +965,9 @@ export function Sidebar({
                     )
                   }
                   return rowContent
-                }) : null}
+                    })}
+                  </div>
+                ) : null}
               </div>
             )
           })}
