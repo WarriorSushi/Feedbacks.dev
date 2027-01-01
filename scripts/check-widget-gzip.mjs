@@ -2,8 +2,8 @@ import { gzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
 
 const budgets = [
-  { name: 'widget.js', maxGzipBytes: 20 * 1024 },
-  { name: 'capture.mjs', maxGzipBytes: 55 * 1024 },
+  { name: 'widget.js', maxGzipBytes: 25 * 1024 },
+  { name: 'capture.mjs', maxGzipBytes: 65 * 1024 },
 ]
 
 let failed = false

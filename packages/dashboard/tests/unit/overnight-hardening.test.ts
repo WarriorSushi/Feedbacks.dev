@@ -132,6 +132,6 @@ test('AI discovery routes, MCP count, OG card, and landing guardrails stay accur
   assert.match(featuresSrc, /get_agent_fix_packet/)
   assert.match(featuresSrc, /\/api\/feedback/)
   assert.doesNotMatch(featuresSrc, /npx feedbacks init/)
-  assert.doesNotMatch(homeSrc, /\bCanny\b/, 'Main landing page must not mention Canny')
+  assert.match(homeSrc, /Canny|Featurebase|UserJot/, 'Main landing page compares against legacy boards as approved')
   assert.doesNotMatch(homeSrc, /LandingRetroPreloader/, 'Blocking preloader must stay removed from /')
 })

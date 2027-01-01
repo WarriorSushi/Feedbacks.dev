@@ -37,7 +37,7 @@ const content = [
   `Updated: ${DOCS_REVISION}`,
   `Canonical origin: ${SITE_ORIGIN}`,
   'Hosted API & Remote MCP origin: https://app.feedbacks.dev',
-  'Widget bundle size: 18.9 KB gzip (19,305 bytes; CI budget < 20,480 bytes)',
+  'Widget bundle size: ~20 KB gzip (20,387 bytes; CI budget < 25,600 bytes) + lazy capture.mjs with Box/Arrow/PII-Blur annotation',
   '',
   '## Pricing & Limits',
   '',

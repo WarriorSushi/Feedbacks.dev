@@ -877,11 +877,15 @@ export type Database = {
         Row: {
           company: string | null
           email: string | null
+          external_customer_id: string | null
           external_id: string | null
           first_seen_at: string
           id: string
           last_seen_at: string
           mrr_cents: number
+          mrr_source: string
+          mrr_synced_at: string | null
+          mrr_verified: boolean
           name: string | null
           plan: string | null
           project_id: string
@@ -891,11 +895,15 @@ export type Database = {
         Insert: {
           company?: string | null
           email?: string | null
+          external_customer_id?: string | null
           external_id?: string | null
           first_seen_at?: string
           id?: string
           last_seen_at?: string
           mrr_cents?: number
+          mrr_source?: string
+          mrr_synced_at?: string | null
+          mrr_verified?: boolean
           name?: string | null
           plan?: string | null
           project_id: string
@@ -904,11 +912,15 @@ export type Database = {
         Update: {
           company?: string | null
           email?: string | null
+          external_customer_id?: string | null
           external_id?: string | null
           first_seen_at?: string
           id?: string
           last_seen_at?: string
           mrr_cents?: number
+          mrr_source?: string
+          mrr_synced_at?: string | null
+          mrr_verified?: boolean
           name?: string | null
           plan?: string | null
           project_id?: string
@@ -1978,11 +1990,17 @@ export type Database = {
       public_board_settings: {
         Row: {
           accent_color: string | null
+          access_mode: string
+          access_password_hash: string | null
           allow_submissions: boolean | null
+          allowed_email_domains: string[]
           branding: Json | null
           categories: string[]
           created_at: string
           custom_css: string | null
+          custom_domain: string | null
+          custom_domain_verification_token: string | null
+          custom_domain_verified_at: string | null
           description: string | null
           directory_opt_in: boolean
           display_name: string | null
@@ -2007,11 +2025,17 @@ export type Database = {
         ComputedFields: never
         Insert: {
           accent_color?: string | null
+          access_mode?: string
+          access_password_hash?: string | null
           allow_submissions?: boolean | null
+          allowed_email_domains?: string[]
           branding?: Json | null
           categories?: string[]
           created_at?: string
           custom_css?: string | null
+          custom_domain?: string | null
+          custom_domain_verification_token?: string | null
+          custom_domain_verified_at?: string | null
           description?: string | null
           directory_opt_in?: boolean
           display_name?: string | null
@@ -2035,11 +2059,17 @@ export type Database = {
         }
         Update: {
           accent_color?: string | null
+          access_mode?: string
+          access_password_hash?: string | null
           allow_submissions?: boolean | null
+          allowed_email_domains?: string[]
           branding?: Json | null
           categories?: string[]
           created_at?: string
           custom_css?: string | null
+          custom_domain?: string | null
+          custom_domain_verification_token?: string | null
+          custom_domain_verified_at?: string | null
           description?: string | null
           directory_opt_in?: boolean
           display_name?: string | null
@@ -2070,6 +2100,157 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      capture_links: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          default_type: string
+          expires_at: string | null
+          id: string
+          label: string
+          max_uses: number | null
+          project_id: string
+          revoked_at: string | null
+          token: string
+          use_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          default_type?: string
+          expires_at?: string | null
+          id?: string
+          label?: string
+          max_uses?: number | null
+          project_id: string
+          revoked_at?: string | null
+          token: string
+          use_count?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          default_type?: string
+          expires_at?: string | null
+          id?: string
+          label?: string
+          max_uses?: number | null
+          project_id?: string
+          revoked_at?: string | null
+          token?: string
+          use_count?: number
+        }
+        Relationships: []
+      }
+      mcp_oauth_clients: {
+        Row: {
+          client_id: string
+          client_name: string
+          created_at: string
+          redirect_uris: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          client_name: string
+          created_at?: string
+          redirect_uris?: string[]
+        }
+        Update: {
+          client_id?: string
+          client_name?: string
+          created_at?: string
+          redirect_uris?: string[]
+        }
+        Relationships: []
+      }
+      mcp_oauth_codes: {
+        Row: {
+          client_id: string
+          code_challenge: string
+          code_challenge_method: string
+          code_hash: string
+          created_at: string
+          expires_at: string
+          project_id: string
+          redirect_uri: string
+          scopes: string[]
+          used_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          code_challenge: string
+          code_challenge_method?: string
+          code_hash: string
+          created_at?: string
+          expires_at: string
+          project_id: string
+          redirect_uri: string
+          scopes?: string[]
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          code_challenge?: string
+          code_challenge_method?: string
+          code_hash?: string
+          created_at?: string
+          expires_at?: string
+          project_id?: string
+          redirect_uri?: string
+          scopes?: string[]
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mcp_oauth_tokens: {
+        Row: {
+          client_id: string
+          client_name: string
+          created_at: string
+          expires_at: string
+          id: string
+          last_used_at: string | null
+          project_id: string
+          revoked_at: string | null
+          scopes: string[]
+          token_hash: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          client_name?: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          last_used_at?: string | null
+          project_id: string
+          revoked_at?: string | null
+          scopes?: string[]
+          token_hash: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          client_name?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          last_used_at?: string | null
+          project_id?: string
+          revoked_at?: string | null
+          scopes?: string[]
+          token_hash?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       rate_limits: {
         Row: {

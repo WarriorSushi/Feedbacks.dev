@@ -51,6 +51,9 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
   const searchParams = useSearchParams()
   const router = useRouter()
   const hasProIntent = searchParams.get('intent') === 'pro'
+  const [billingPeriod, setBillingPeriod] = React.useState<'monthly' | 'yearly'>(() =>
+    searchParams.get('period') === 'yearly' ? 'yearly' : 'monthly',
+  )
 
   const refreshSummary = React.useCallback(async () => {
     setSyncing(true)
@@ -122,7 +125,7 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
       const response = await fetch('/api/billing/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ billingPeriod: 'monthly' }),
+        body: JSON.stringify({ billingPeriod }),
       })
 
       const payload = await response.json()
@@ -319,6 +322,31 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
             ))}
           </div>
 
+          <div className="flex flex-wrap items-center gap-3">
+            {!paidProActive && !cancellationScheduled && (
+              <div role="tablist" aria-label="Billing interval" className="segmented-track">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={billingPeriod === 'monthly'}
+                  onClick={() => setBillingPeriod('monthly')}
+                  className="segmented-item h-8 px-3 text-xs"
+                >
+                  Monthly ($19/mo)
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={billingPeriod === 'yearly'}
+                  onClick={() => setBillingPeriod('yearly')}
+                  className="segmented-item h-8 px-3 text-xs"
+                >
+                  Annual ($15/mo · Save 21%)
+                </button>
+              </div>
+            )}
+          </div>
+
           <div className="flex flex-wrap gap-2">
             {paidProActive || cancellationScheduled ? (
               <Button onClick={openPortal} disabled={portalLoading || !summary.billingEnabled}>
@@ -328,12 +356,17 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
             ) : complimentaryProActive ? (
               <Button variant="outline" onClick={startCheckout} disabled={checkoutLoading || !billingEnabled}>
                 {checkoutLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {testPayments ? 'Subscribe early (sandbox)' : 'Subscribe to Pro, $19/month'}
+                {testPayments
+                  ? `Subscribe early (${billingPeriod === 'yearly' ? '$180/yr' : '$19/mo'} sandbox)`
+                  : billingPeriod === 'yearly' ? 'Subscribe to Pro, $15/mo ($180/yr)' : 'Subscribe to Pro, $19/month'}
               </Button>
             ) : (
               <Button onClick={startCheckout} disabled={checkoutLoading || !billingEnabled}>
                 {checkoutLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {testPayments ? 'Run test checkout, $19/month' : 'Upgrade to Pro, $19/month'} <ArrowUpRight className="ml-2 h-4 w-4" />
+                {testPayments
+                  ? `Run test checkout, ${billingPeriod === 'yearly' ? '$180/yr' : '$19/month'}`
+                  : billingPeriod === 'yearly' ? 'Upgrade to Pro, $15/mo ($180/yr)' : 'Upgrade to Pro, $19/month'}{' '}
+                <ArrowUpRight className="ml-2 h-4 w-4" />
               </Button>
             )}
             <Button variant="outline" onClick={() => void refreshSummary()} disabled={syncing}>

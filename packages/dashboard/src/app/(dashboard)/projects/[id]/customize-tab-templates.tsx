@@ -25,15 +25,21 @@ export function CustomizeTemplatesTab({
   setTemplateCategory,
   onApplyTemplate,
 }: CustomizeTemplatesTabProps) {
+  const [showAll, setShowAll] = React.useState(false)
   const isDefaultSelected = !config.templateId || config.templateId === DEFAULT_FORM_TEMPLATE.id
+  const quickPresetIds = ['minimal-dev', 'bug-reporter', 'feature-roadmap']
+  const quickPresets = FORM_TEMPLATES.filter((t) =>
+    quickPresetIds.some((id) => t.id.includes(id) || t.name.toLowerCase().includes(id.replace('-', ' '))),
+  )
+  const topThree = quickPresets.length >= 3 ? quickPresets.slice(0, 3) : FORM_TEMPLATES.slice(0, 3)
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-foreground">Curated form templates</p>
+          <p className="text-sm font-semibold text-foreground">Quick presets</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Instant local preview (zero server calls). Click Save &amp; publish when ready.
+            Instant local preview. Start with one focused developer preset, or expand below to browse all {FORM_TEMPLATES.length} templates.
           </p>
         </div>
         <Button
@@ -48,6 +54,40 @@ export function CustomizeTemplatesTab({
         </Button>
       </div>
 
+      {/* 3 Curated Quick Presets */}
+      <div className="grid gap-2.5 sm:grid-cols-3">
+        {topThree.map((preset) => {
+          const isSelected = config.templateId === preset.id
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => onApplyTemplate(preset)}
+              aria-pressed={isSelected}
+              className={`border p-3 text-left transition-colors ${
+                isSelected ? 'border-lapis bg-lapis-soft/60 ring-1 ring-lapis/25' : 'border-border bg-card hover:border-foreground/40'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-xs font-semibold text-foreground">{preset.name}</span>
+                <span className="h-2.5 w-2.5 shrink-0 border border-foreground/20" style={{ backgroundColor: preset.config.primaryColor }} />
+              </div>
+              <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-muted-foreground">{preset.tagline}</p>
+            </button>
+          )
+        })}
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setShowAll((prev) => !prev)}
+        className="w-full border border-dashed border-border bg-surface-raised/30 px-3 py-2 text-center font-mono text-[11px] font-medium text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+      >
+        {showAll ? 'Hide full template library ▲' : `Browse all ${FORM_TEMPLATES.length} templates & advanced styles ▼`}
+      </button>
+
+      {showAll && (
+      <div className="space-y-4">
       {/* Highlighted Default Template Card */}
       <button
         type="button"
@@ -166,6 +206,8 @@ export function CustomizeTemplatesTab({
           )
         })}
       </div>
+      </div>
+      )}
     </div>
   )
 }

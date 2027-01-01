@@ -102,7 +102,7 @@ export function SignalsClient({
   const [copiedId, setCopiedId] = React.useState<string | null>(null)
   const [shippingId, setShippingId] = React.useState<string | null>(null)
   const [linkingId, setLinkingId] = React.useState<string | null>(null)
-  const [issueProvider, setIssueProvider] = React.useState<'github' | 'linear'>('github')
+  const [issueProvider, setIssueProvider] = React.useState<'github' | 'linear' | 'jira'>('github')
   const [issueIdInput, setIssueIdInput] = React.useState('')
   const [issueUrlInput, setIssueUrlInput] = React.useState('')
   const [savingLink, setSavingLink] = React.useState(false)
@@ -290,7 +290,7 @@ export function SignalsClient({
       await loadSignals()
       toast({
         title: 'Two-way issue linked',
-        description: `Closing this ${issueProvider === 'github' ? 'GitHub' : 'Linear'} issue will automatically mark this signal shipped and draft a release note.`,
+        description: `Closing this ${issueProvider === 'github' ? 'GitHub' : issueProvider === 'linear' ? 'Linear' : 'Jira'} issue will automatically mark this signal shipped and draft a release note.`,
       })
     } catch (err) {
       toast({
@@ -772,7 +772,39 @@ export function SignalsClient({
               </div>
             </div>
 
-            {/* Two-Way GitHub / Linear Issue Sync */}
+            {/* 1-Click Agent Prompt Presets (Claude Code / Cursor / Antigravity) */}
+            <div className="flex flex-wrap gap-2 border border-border bg-card p-3">
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 gap-1.5 text-xs"
+                onClick={async () => {
+                  const spec = inspectedSignal.fix_spec_markdown || buildAgentFixPacket({ projectName, signal: inspectedSignal, items: inspectedSignal.linked_items }).markdownSpec
+                  const prompt = `Use feedbacks-dev MCP tool get_agent_fix_packet (signal_id: "${inspectedSignal.id}") or follow the inline telemetry packet below to investigate and fix "${inspectedSignal.title}" (${formatMrr(inspectedSignal.total_mrr_cents)}/mo MRR impact).\n\nWhen the fix is ready, tell me so we can mark it Shipped and draft a What's New release note.\n\n${spec}`
+                  await navigator.clipboard.writeText(prompt)
+                  toast({ title: 'Claude Code prompt copied', description: 'Paste straight into Claude Code terminal.' })
+                }}
+              >
+                <Terminal className="h-3.5 w-3.5" />
+                Copy Claude Code Prompt
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5 text-xs"
+                onClick={async () => {
+                  const spec = inspectedSignal.fix_spec_markdown || buildAgentFixPacket({ projectName, signal: inspectedSignal, items: inspectedSignal.linked_items }).markdownSpec
+                  await navigator.clipboard.writeText(spec)
+                  toast({ title: 'Cursor / Antigravity prompt copied', description: 'Paste into Composer or Agent chat.' })
+                }}
+              >
+                <Bot className="h-3.5 w-3.5" />
+                Copy Cursor / Antigravity
+              </Button>
+            </div>
+
+            {/* Two-Way GitHub / Linear / Jira Issue Sync */}
             <div className="space-y-3 border border-border bg-surface-raised/50 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -819,7 +851,7 @@ export function SignalsClient({
               {linkingId === inspectedSignal.id && (
                 <div className="space-y-2.5 border-t border-border pt-3">
                   <div className="grid grid-cols-[120px_minmax(0,1fr)] gap-2">
-                    <CustomSelect<'github' | 'linear'>
+                    <CustomSelect<'github' | 'linear' | 'jira'>
                       ariaLabel="Issue tracker provider"
                       mono
                       value={issueProvider}
@@ -827,6 +859,7 @@ export function SignalsClient({
                       options={[
                         { value: 'github', label: 'GitHub' },
                         { value: 'linear', label: 'Linear' },
+                        { value: 'jira', label: 'Jira Cloud' },
                       ]}
                     />
                     <div>
@@ -836,7 +869,7 @@ export function SignalsClient({
                         type="text"
                         value={issueIdInput}
                         onChange={(e) => setIssueIdInput(e.target.value)}
-                        placeholder={issueProvider === 'github' ? 'org/repo#184' : 'ENG-42'}
+                        placeholder={issueProvider === 'github' ? 'org/repo#184' : issueProvider === 'linear' ? 'ENG-42' : 'PROJ-108'}
                         className="h-9 font-mono text-xs"
                       />
                     </div>

@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import { cookies } from 'next/headers'
 import { createAdminSupabase, getRequestUser } from '@/lib/supabase-server'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
@@ -10,6 +11,12 @@ import {
   parseBoardBranding,
 } from '@/lib/public-board'
 import { PublicBoard } from './public-board'
+import { BoardAccessGate } from '@/components/boards/BoardAccessGate'
+import {
+  boardSsoCookieName,
+  boardUnlockCookieName,
+  verifyBoardCookiePayload,
+} from '@/lib/jwt-sso'
 import { sanitizeCustomBoardCss } from '@/lib/board-custom-css'
 import { SITE_ORIGIN } from '@/lib/site'
 import { getUserEntitlementsOnly } from '@/lib/billing'
@@ -170,6 +177,32 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
 
   const comments = (notesRes.data || []) as { id: string; feedback_id: string; content: string; created_at: string }[]
   const canModerate = Boolean(user && ownerUserId && user.id === ownerUserId)
+
+  // Private / Internal board access gate (gracefully skips if migration 070 access_mode isn't applied)
+  if (!canModerate) {
+    const { data: gateRow } = await admin
+      .from('public_board_settings')
+      .select('access_mode')
+      .eq('id', board.id)
+      .maybeSingle()
+    const accessMode = (gateRow as { access_mode?: string } | null)?.access_mode || 'public'
+    if (accessMode === 'password' || accessMode === 'domain_allowlist' || accessMode === 'jwt_only') {
+      const cookieStore = await cookies()
+      const ssoValid = verifyBoardCookiePayload(cookieStore.get(boardSsoCookieName(board.slug))?.value)
+      const unlockValid = accessMode !== 'jwt_only'
+        ? verifyBoardCookiePayload(cookieStore.get(boardUnlockCookieName(board.slug))?.value)
+        : null
+      if (!ssoValid && !unlockValid) {
+        return (
+          <BoardAccessGate
+            slug={board.slug}
+            boardTitle={board.display_name || board.title || board.slug}
+            mode={accessMode}
+          />
+        )
+      }
+    }
+  }
   const initialFollowed = Boolean(followRes.data)
   const initialWatchedIds = ((watchesRes.data || []) as { feedback_id: string }[]).map((watch) => watch.feedback_id)
   const recommendations = recommendBoards(directoryEntries, board.slug, branding.categories || [], 3)

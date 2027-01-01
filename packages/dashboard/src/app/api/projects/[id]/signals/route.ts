@@ -12,7 +12,7 @@ import type { Feedback, FeedbackPriority } from '@/lib/types'
 
 const VALID_SIGNAL_STATUSES = new Set(['open', 'planned', 'in_progress', 'shipped', 'closed'])
 const VALID_PRIORITIES = new Set<FeedbackPriority>(['low', 'medium', 'high', 'critical'])
-const VALID_ISSUE_PROVIDERS = new Set(['github', 'linear'])
+const VALID_ISSUE_PROVIDERS = new Set(['github', 'linear', 'jira'])
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 function sanitizeHttpUrl(value: unknown): string | null | undefined {
@@ -236,7 +236,7 @@ type PatchSignalBody = {
   title?: string
   status?: 'open' | 'planned' | 'in_progress' | 'shipped' | 'closed'
   priority?: FeedbackPriority
-  external_issue_provider?: 'github' | 'linear' | null
+  external_issue_provider?: 'github' | 'linear' | 'jira' | null
   external_issue_id?: string | null
   external_issue_url?: string | null
   draft_release_note?: boolean

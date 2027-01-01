@@ -75,7 +75,10 @@ type ScreenshotErrorCode =
   | 'IMAGE_TOO_LARGE'
   | 'IMAGE_DIMENSIONS_TOO_LARGE'
   | 'IMAGE_DECODE_FAILED';
-type CaptureRendererModule = { captureVisibleViewport(root: Element): Promise<HTMLCanvasElement> };
+type CaptureRendererModule = {
+  captureVisibleViewport(root: Element): Promise<HTMLCanvasElement>;
+  annotateScreenshotCanvas?(canvas: HTMLCanvasElement): Promise<HTMLCanvasElement | null>;
+};
 type ScreenshotCaptureDiagnostic = { code: ScreenshotErrorCode; message: string; renderer: 'snapdom' };
 
 class ScreenshotError extends Error {
@@ -664,9 +667,14 @@ class FeedbacksWidget {
       captureBtn.textContent = 'Capturing...';
       setShotBadge('Capturing...', 'muted');
       try {
-        this.screenshotData = await this._fb_cs();
-        this.screenshotDiagnostic = null;
-        setShotBadge('Screenshot ready', 'success');
+        const shot = await this._fb_cs();
+        if (shot) {
+          this.screenshotData = shot;
+          this.screenshotDiagnostic = null;
+          setShotBadge('Screenshot ready', 'success');
+        } else {
+          setShotBadge('', 'muted');
+        }
       } catch (e) {
         const d = this._fb_rsf(e), c = d.code, m = d.message;
         setShotBadge(`${c === 'RENDERER_LOAD_FAILED' ? 'Blocked by CSP' : /security|taint|cross-origin/i.test(m) ? 'Cross-origin blocked' : c === 'CAPTURE_TIMEOUT' ? 'Timed out' : 'Unavailable'}. Choose image.`, 'error', `${c}: ${m}`);
@@ -819,7 +827,11 @@ class FeedbacksWidget {
   private async _fb_cs(): Promise<string> {
     try {
       const renderer = await this._fb_wst(this._fb_lcr(), 'RENDERER_LOAD_FAILED');
-      const canvas = await this._fb_wst(renderer.captureVisibleViewport(doc.documentElement), 'CAPTURE_TIMEOUT');
+      const rawCanvas = await this._fb_wst(renderer.captureVisibleViewport(doc.documentElement), 'CAPTURE_TIMEOUT');
+      const canvas = typeof renderer.annotateScreenshotCanvas === 'function'
+        ? await renderer.annotateScreenshotCanvas(rawCanvas)
+        : rawCanvas;
+      if (!canvas) return '';
       const encoded = this._fb_eis(canvas, canvas.width, canvas.height);
       if (!encoded) throw new ScreenshotError('ENCODE_FAILED', 'Over 2.8 MB');
       return encoded;

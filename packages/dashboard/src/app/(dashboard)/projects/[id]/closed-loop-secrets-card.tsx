@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { RightDrawer } from '@/components/ui/right-drawer'
 import { toast } from '@/hooks/use-toast'
 
-type Provider = 'github' | 'linear'
+type Provider = 'github' | 'linear' | 'jira'
 
 interface ProviderState {
   configured: boolean
@@ -21,7 +21,7 @@ export function ClosedLoopSecretsCard({ projectId, bare = false }: { projectId: 
   const [status, setStatus] = React.useState<Record<Provider, ProviderState> | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [busy, setBusy] = React.useState<Provider | null>(null)
-  const [secretInput, setSecretInput] = React.useState<Record<Provider, string>>({ github: '', linear: '' })
+  const [secretInput, setSecretInput] = React.useState<Record<Provider, string>>({ github: '', linear: '', jira: '' })
   const [revealedSecret, setRevealedSecret] = React.useState<{ provider: Provider; value: string } | null>(null)
   const [copiedUrl, setCopiedUrl] = React.useState<string | null>(null)
   const [activeProvider, setActiveProvider] = React.useState<Provider | null>(null)
@@ -74,7 +74,7 @@ export function ClosedLoopSecretsCard({ projectId, bare = false }: { projectId: 
       setSecretInput((prev) => ({ ...prev, [provider]: '' }))
       await load()
       toast({
-        title: `${provider === 'github' ? 'GitHub' : 'Linear'} closed-loop secret saved`,
+        title: `${provider === 'github' ? 'GitHub' : provider === 'linear' ? 'Linear' : 'Jira'} closed-loop secret saved`,
         description: data.generatedSecret
           ? 'Copy the generated signing secret below and paste it into your repo or Linear webhook settings.'
           : 'Your custom webhook signing secret is now stored encrypted at rest.',
@@ -101,7 +101,7 @@ export function ClosedLoopSecretsCard({ projectId, bare = false }: { projectId: 
       if (!res.ok) throw new Error('Failed to remove secret')
       if (revealedSecret?.provider === provider) setRevealedSecret(null)
       await load()
-      toast({ title: `${provider === 'github' ? 'GitHub' : 'Linear'} closed-loop webhook disabled` })
+      toast({ title: `${provider === 'github' ? 'GitHub' : provider === 'linear' ? 'Linear' : 'Jira'} closed-loop webhook disabled` })
     } catch (err) {
       toast({
         title: 'Could not remove secret',
@@ -136,6 +136,12 @@ export function ClosedLoopSecretsCard({ projectId, bare = false }: { projectId: 
       summary: 'Automatically mark linked signals Shipped and draft a changelog note when a Linear issue closes.',
       steps: 'In your Linear workspace -> Settings -> API -> Webhooks -> New webhook -> URL below, enable "Issues", and paste the Linear signing secret here.',
     },
+    {
+      id: 'jira',
+      title: 'Jira Cloud Auto-Ship',
+      summary: 'Automatically mark linked signals Shipped and draft a changelog note when a Jira issue moves to Done.',
+      steps: 'In Jira Cloud -> Settings -> System -> WebHooks (or Automation) -> Send POST to URL below on issue updated with header x-feedbacks-webhook-secret.',
+    },
   ]
 
   const gridBody = loading && !status ? (
@@ -143,10 +149,10 @@ export function ClosedLoopSecretsCard({ projectId, bare = false }: { projectId: 
       <Loader2 className="h-4 w-4 animate-spin" /> Loading project webhook endpoints...
     </div>
   ) : (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-4 md:grid-cols-3">
       {providers.map(({ id, title, summary }) => {
         const info = status?.[id]
-        const accent = id === 'github' ? 'border-l-foreground/50' : 'border-l-lapis'
+        const accent = id === 'github' ? 'border-l-foreground/50' : id === 'linear' ? 'border-l-lapis' : 'border-l-sky-600'
         return (
           <div
             key={id}

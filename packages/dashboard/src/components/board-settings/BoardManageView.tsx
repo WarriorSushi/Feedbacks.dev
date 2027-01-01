@@ -24,6 +24,7 @@ import { CustomSelect } from '@/components/ui/custom-select'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/hooks/use-toast'
+import { ImportFeedbackDrawer } from '@/components/import-feedback-drawer'
 import { cn, formatRelativeTime } from '@/lib/utils'
 
 interface BoardPostReply {
@@ -122,6 +123,7 @@ export function BoardManageView({
     shippedCount: 0,
   })
   const [loading, setLoading] = React.useState(true)
+  const [importOpen, setImportOpen] = React.useState(false)
   const [loadError, setLoadError] = React.useState('')
   const [filter, setFilter] = React.useState<FilterValue>('all')
   const [sort, setSort] = React.useState<SortValue>('votes')
@@ -317,6 +319,12 @@ export function BoardManageView({
           </Button>
         </div>
       ) : null}
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button type="button" size="sm" variant="outline" onClick={() => setImportOpen(true)} className="h-8 text-xs">
+          Import from Canny / GitHub
+        </Button>
+      </div>
 
       {/* 4-Column Summary KPI Strip */}
       <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-card)] lg:grid-cols-4">
@@ -682,6 +690,12 @@ export function BoardManageView({
           </div>
         </section>
       ) : null}
+      <ImportFeedbackDrawer
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        projectId={projectId}
+        onImported={() => void loadPosts()}
+      />
     </div>
   )
 }

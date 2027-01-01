@@ -20,6 +20,7 @@ import { Badge } from '@/components/ui/badge'
 import { PageHeader, SectionPanel } from '@/components/ui/workspace-shell'
 import { InfoTip } from '@/components/ui/info-tip'
 import { SendTestFeedbackButton } from '@/components/send-test-feedback-button'
+import { CaptureLinksCard } from '@/components/capture-links-card'
 import { ArrowRight, Bot, CheckCircle2, Code2, KeyRound, Loader2, RefreshCw, ShieldCheck, Smartphone, Sparkles, X, XCircle } from 'lucide-react'
 import { CopyButton } from '@/components/copy-button'
 import { buildMobileStackGuides, type MobileStackId } from '@/lib/mobile-snippets'
@@ -845,6 +846,9 @@ window.Feedbacks?.clearIdentity();`,
         />
       </SectionPanel>
       )}
+        <div className="mt-5">
+          <CaptureLinksCard projectId={project.id} />
+        </div>
         </div>
       </div>
     </div>

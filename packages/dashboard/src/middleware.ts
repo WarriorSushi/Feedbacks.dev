@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { getAppOrigin, getCanonicalHostRedirect, isProtectedAppPath } from '@/lib/domain-routing'
+import { getAppOrigin, getCanonicalHostRedirect, isCustomDomainHost, isProtectedAppPath } from '@/lib/domain-routing'
 import { getLegacyProjectTabRedirect } from '@/lib/project-routes'
 import { isTrustedMutationOrigin, shouldEnforceCsrf } from '@/lib/csrf'
 import { sanitizeRedirectPath } from '@/lib/redirects'
@@ -95,6 +95,23 @@ export async function middleware(request: NextRequest) {
     const apiResponse = NextResponse.next({ request: { headers: requestHeaders } })
     apiResponse.headers.set('x-request-id', requestId)
     return apiResponse
+  }
+
+  // Rewrite verified custom-domain hostnames (e.g. feedback.acme.com) to the Node.js board resolver.
+  const requestHost = (request.headers.get('host') || request.nextUrl.hostname || '').toLowerCase()
+  if (
+    isCustomDomainHost(requestHost)
+    && !request.nextUrl.pathname.startsWith('/p-domain/')
+    && !request.nextUrl.pathname.startsWith('/p/')
+    && !request.nextUrl.pathname.startsWith('/report/')
+    && !request.nextUrl.pathname.startsWith('/.well-known/')
+  ) {
+    const rewriteUrl = request.nextUrl.clone()
+    rewriteUrl.pathname = `/p-domain/${encodeURIComponent(requestHost.replace(/:\d+$/, ''))}`
+    if (request.nextUrl.pathname === '/changelog' || request.nextUrl.pathname === '/updates') {
+      rewriteUrl.searchParams.set('tab', 'changelog')
+    }
+    return NextResponse.rewrite(rewriteUrl)
   }
 
   const earlyCanonicalRedirect = getCanonicalHostRedirect(request.nextUrl)

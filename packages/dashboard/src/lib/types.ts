@@ -159,7 +159,7 @@ export interface FeedbackSignal {
   total_mrr_cents: number
   impact_score: number
   keywords: string[]
-  external_issue_provider: 'github' | 'linear' | null
+  external_issue_provider: 'github' | 'linear' | 'jira' | null
   external_issue_id: string | null
   external_issue_url: string | null
   shipped_at: string | null

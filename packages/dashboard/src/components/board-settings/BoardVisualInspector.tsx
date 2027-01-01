@@ -34,6 +34,7 @@ import { toast } from '@/hooks/use-toast'
 import { BoardAdvancedSection } from './BoardAdvancedSection'
 import { BoardLogoCropModal } from './BoardLogoCropModal'
 import { BoardVisibilitySection } from './BoardVisibilitySection'
+import { BoardProAccessCard } from './BoardProAccessCard'
 import {
   BOARD_COVER_PRESETS,
   DEFAULT_BOARD_COVER_PRESET,
@@ -1301,6 +1302,7 @@ export function BoardVisualInspector({
               onSettingsChange={onSettingsChange}
               onBrandingChange={onBrandingChange}
             />
+            <BoardProAccessCard projectId={projectId} />
             <BoardAdvancedSection
               settings={settings}
               onSettingsChange={onSettingsChange}

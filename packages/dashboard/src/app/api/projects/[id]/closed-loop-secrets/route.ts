@@ -13,7 +13,7 @@ import { publicEnv } from '@/lib/public-env'
 type RouteParams = { params: Promise<{ id: string }> }
 
 function isValidProvider(value: unknown): value is ClosedLoopProvider {
-  return value === 'github' || value === 'linear'
+  return value === 'github' || value === 'linear' || value === 'jira'
 }
 
 export async function GET(_request: NextRequest, { params }: RouteParams) {
@@ -32,6 +32,10 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
       linear: {
         ...statuses.linear,
         webhookUrl: `${origin}/api/webhooks/linear/${id}`,
+      },
+      jira: {
+        ...statuses.jira,
+        webhookUrl: `${origin}/api/webhooks/jira/${id}`,
       },
     })
   } catch {
@@ -54,7 +58,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     const { provider, secret, generate } = bodyResult.data
     if (!isValidProvider(provider)) {
-      return NextResponse.json({ error: 'Provider must be github or linear' }, { status: 400 })
+      return NextResponse.json({ error: 'Provider must be github, linear, or jira' }, { status: 400 })
     }
 
     const rawSecret = generate
@@ -93,7 +97,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     if (!bodyResult.ok) return bodyResult.response
     const { provider } = bodyResult.data
     if (!isValidProvider(provider)) {
-      return NextResponse.json({ error: 'Provider must be github or linear' }, { status: 400 })
+      return NextResponse.json({ error: 'Provider must be github, linear, or jira' }, { status: 400 })
     }
 
     await deleteClosedLoopWebhookSecret(result.admin, id, provider)

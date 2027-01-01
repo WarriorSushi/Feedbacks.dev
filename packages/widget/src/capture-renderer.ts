@@ -1,4 +1,5 @@
 import { snapdom } from '@zumer/snapdom';
+export { annotateScreenshotCanvas } from './capture-annotator';
 
 const WIDGET_CAPTURE_EXCLUDE = '[data-feedbacks-capture-exclude="true"]';
 

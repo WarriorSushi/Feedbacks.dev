@@ -30,6 +30,8 @@ const MARKETING_SURFACE_PREFIXES = [
   '/',
   '/boards',
   '/canny-alternative',
+  '/featurebase-alternative',
+  '/userjot-alternative',
   '/docs',
   '/early-access',
   '/feedback-widget',
@@ -94,6 +96,16 @@ export function isMarketingSurfacePath(pathname: string) {
     if (prefix === '/') return pathname === '/'
     return matchesPrefix(pathname, prefix)
   })
+}
+
+export function isCustomDomainHost(hostname: string) {
+  const currentHost = hostname.toLowerCase().replace(/:\d+$/, '')
+  if (!currentHost || currentHost === 'localhost' || currentHost === '127.0.0.1' || currentHost === '[::1]') {
+    return false
+  }
+  const appHost = hostFromOrigin(getAppOrigin())
+  const marketingHost = hostFromOrigin(getMarketingOrigin())
+  return !isKnownProductionHost(currentHost, appHost, marketingHost)
 }
 
 export function getCanonicalHostRedirect(url: URL, authenticated?: boolean) {

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
 import { PLAN_MATRIX } from '@feedbacks/shared'
-import { Button } from '@/components/ui/button'
 import { MarketingAcquisitionShell, MarketingFinalCta } from '@/components/marketing-acquisition-shell'
+import { LandingCannyCalculator } from '@/components/landing-canny-calculator'
+import { PricingCardsToggle } from '@/components/pricing-cards-toggle'
 import { publicEnv } from '@/lib/public-env'
 import { SITE_ORIGIN } from '@/lib/site'
 
@@ -15,9 +15,9 @@ const proAuthHref = `${authHref}?redirect=${encodeURIComponent('/billing?intent=
 const canonicalPath = '/pricing'
 
 export const metadata: Metadata = {
-  title: 'Pricing: $0 Free Forever, $19/mo Flat Pro',
+  title: 'Pricing: $0 Free Forever, $19/mo Flat Pro ($15/mo Annual)',
   description:
-    'Simple flat pricing with unlimited tracked voters on every plan. Free includes 2 projects, 500 feedbacks/mo, and 36 MCP tools; Pro is $19/mo flat with unlimited projects, 365-day analytics, and subscriber changelog emails.',
+    'Simple flat pricing with unlimited tracked voters on every plan. Free includes 2 projects, 500 feedbacks/mo, and 36 MCP tools; Pro is $19/mo flat ($15/mo billed annually) with custom domains, JWT SSO, private boards, Stripe auto-MRR, and unlimited scale.',
   alternates: { canonical: canonicalPath },
   openGraph: {
     type: 'website',
@@ -25,49 +25,49 @@ export const metadata: Metadata = {
     siteName: 'feedbacks.dev',
     title: 'feedbacks.dev Pricing: $0 Free Forever, $19/mo Flat Pro',
     description:
-      'Unlimited tracked voters on every plan. Start free with 2 projects, 500 feedbacks/mo, AI Signals, and 36 Remote MCP tools. Upgrade to Pro for $19/mo flat.',
+      'Unlimited tracked voters on every plan. Upgrade to Pro ($19/mo flat or $15/mo annual) for custom domains, JWT SSO, private boards, and Stripe auto-MRR.',
     images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'feedbacks.dev pricing' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'feedbacks.dev Pricing: $0 Free Forever, $19/mo Flat Pro',
-    description:
-      'Unlimited tracked voters on every plan. $0 Free forever or $19/mo Pro flat.',
+    description: 'Unlimited tracked voters on every plan. $0 Free forever or $19/mo Pro flat ($15/mo annual).',
     images: ['/opengraph-image'],
   },
 }
 
 const COMPARISON_ROWS: Array<{ feature: string; free: string; pro: string }> = [
-  { feature: 'Monthly price', free: `$${freePlan.monthlyPrice} forever`, pro: `$${proPlan.monthlyPrice}/mo flat` },
+  { feature: 'Monthly price', free: `$${freePlan.monthlyPrice} forever`, pro: `$${proPlan.monthlyPrice}/mo flat ($${proPlan.yearlyMonthlyPrice}/mo annual)` },
   { feature: 'Projects', free: String(freePlan.projectLimit), pro: 'Unlimited' },
   { feature: 'Monthly feedbacks', free: String(freePlan.feedbackMonthlyLimit), pro: 'Unlimited' },
   { feature: 'Tracked voters / commenters', free: 'Unlimited', pro: 'Unlimited' },
-  { feature: 'Feedbacks history retention', free: 'Full history', pro: 'Full history' },
-  { feature: '<20 KB Flight-Recorder widget + 12 templates', free: 'Included', pro: 'Included' },
-  { feature: '36-tool Hosted Remote MCP & REST API v1', free: 'Included', pro: 'Included' },
+  { feature: 'Flight-Recorder widget + annotated screenshots', free: 'Included (~20 KB gzip)', pro: 'Included (~20 KB gzip)' },
+  { feature: '36 Hosted Remote MCP tools (OAuth 2.1 + scoped keys)', free: `${freePlan.mcpKeyLimit} scoped key + OAuth`, pro: 'Unlimited scoped keys + OAuth' },
+  { feature: 'Zero-install bug capture links', free: `${freePlan.captureLinkLimit} active links`, pro: 'Unlimited links' },
+  { feature: '1-click Switcher Importer (Canny / CSV / GitHub)', free: 'Included', pro: 'Included' },
+  { feature: 'Custom domain (feedback.yourdomain.com)', free: 'Not included', pro: 'Included (CNAME + TXT)' },
+  { feature: 'Seamless JWT End-User SSO & verified MRR', free: 'Not included', pro: 'Included (HS256)' },
+  { feature: 'Private / internal boards (password / domain / JWT)', free: 'Not included', pro: 'Included' },
+  { feature: 'Automatic Stripe / Dodo MRR enrichment', free: 'Not included', pro: 'Included (server-side)' },
+  { feature: 'Branding removal (hide Powered by badge)', free: 'Badge shown', pro: 'Included' },
   { feature: 'Product Analytics & MRR insights', free: '7-day overview', pro: '365-day MRR, URL heatmaps & CTR' },
   { feature: 'Changelog subscriber email broadcasts', free: 'In-app & public board', pro: 'Unlimited subscriber emails' },
-  { feature: 'AI Signals & 1-click Agent Fix Packets', free: 'Included', pro: 'Included' },
-  { feature: 'Public voting boards & duplicate deflection', free: 'Included', pro: 'Included' },
-  { feature: 'Outbound webhook endpoints', free: String(freePlan.webhookEndpointLimit), pro: 'Unlimited' },
-  { feature: 'Webhook delivery history logs', free: String(freePlan.webhookDeliveryLogLimit), pro: 'Unlimited' },
-  { feature: 'Active What\'s New updates', free: `${freePlan.productUpdateActiveLimit} (7-day analytics)`, pro: 'Unlimited (90-day analytics + scheduling)' },
-  { feature: 'Email alerts, digests & voter notifications', free: 'Not included', pro: 'Included' },
-  { feature: 'Custom branding (remove attribution badge)', free: 'feedbacks.dev badge shown', pro: 'Included (badge removed)' },
+  { feature: 'Outbound webhooks & GitHub/Linear/Jira auto-ship', free: `${freePlan.webhookEndpointLimit} webhook (${freePlan.webhookDeliveryLogLimit} logs)`, pro: 'Unlimited webhooks & logs' },
+  { feature: 'Slack /feedbacks capture & email alerts', free: 'Slack capture included', pro: 'Slack + instant email alerts & digests' },
 ]
 
 const PRICING_FAQ = [
   [
     'Do you charge per tracked user or per seat?',
-    'No. Both Free ($0/mo) and Pro ($19/mo flat) include unlimited tracked voters, unlimited commenters, and no annual lock-in.',
+    'No. Both Free ($0/mo) and Pro ($19/mo flat or $15/mo annual) include unlimited tracked voters and unlimited commenters.',
   ],
   [
-    'Are the 36 Remote MCP tools included on the Free plan?',
-    'Yes. Both Free and Pro include the full Streamable HTTP Remote MCP server at https://app.feedbacks.dev/api/mcp with scoped fb_live_ keys, AI Signals, and Agent Fix Packets.',
+    'Are all 36 Remote MCP tools and OAuth 2.1 included on Free?',
+    'Yes. Free includes OAuth 2.1 one-command connect plus 1 scoped fb_live_ key per project; Pro unlocks unlimited scoped keys for bots, CI, and teams.',
   ],
   [
     'What happens if I cancel Pro?',
-    'Paid access continues through the end of your current billing period. At expiry, your workspace returns to Free limits without deleting any projects or feedbacks; projects above the Free allowance are safely frozen until you upgrade again.',
+    'Paid access continues through the end of your current billing period. At expiry, your workspace returns to Free limits safely without deleting any projects or feedbacks; excess projects freeze until you upgrade again.',
   ],
   [
     'Is there a machine-readable pricing spec for AI agents?',
@@ -86,7 +86,8 @@ const jsonLd = {
       url: `${SITE_ORIGIN}${canonicalPath}`,
       offers: [
         { '@type': 'Offer', name: 'Free', price: freePlan.monthlyPrice, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
-        { '@type': 'Offer', name: 'Pro', price: proPlan.monthlyPrice, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
+        { '@type': 'Offer', name: 'Pro Monthly', price: proPlan.monthlyPrice, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
+        { '@type': 'Offer', name: 'Pro Annual', price: proPlan.yearlyMonthlyPrice, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
       ],
     },
     {
@@ -96,13 +97,6 @@ const jsonLd = {
         name,
         acceptedAnswer: { '@type': 'Answer', text },
       })),
-    },
-    {
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_ORIGIN },
-        { '@type': 'ListItem', position: 2, name: 'Pricing', item: `${SITE_ORIGIN}${canonicalPath}` },
-      ],
     },
   ],
 }
@@ -115,86 +109,69 @@ export default function PricingPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
 
-      <section className="landing-section landing-section-warm border-b py-16 sm:py-24">
+      <section className="landing-section landing-section-warm border-b py-14 sm:py-20">
         <div className="mx-auto max-w-5xl px-5 sm:px-6">
           <p className="text-sm font-semibold text-primary">Flat, transparent pricing</p>
-          <h1 className="mt-4 max-w-3xl text-[2.5rem] font-semibold leading-[1.02] tracking-[-0.05em] sm:text-[4rem]">
+          <h1 className="mt-3 max-w-3xl text-[2.4rem] font-semibold leading-[1.02] tracking-[-0.05em] sm:text-[3.75rem]">
             $0 Free forever. ${proPlan.monthlyPrice}/mo Pro flat.
           </h1>
-          <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-            Every plan includes unlimited tracked voters, the &lt;20 KB gzip Flight-Recorder widget, 12 Form Studio templates, AI Signals, Agent Fix Packets, and all 36 Hosted Remote MCP tools.
+          <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
+            Unlimited tracked voters on every plan. Pay $19/mo month-to-month or $15/mo billed annually ($180/yr).
           </p>
 
-          <div className="mt-10 grid gap-6 md:grid-cols-2">
-            <article className="flex flex-col border-[1.5px] border-border bg-card p-6 shadow-[var(--shadow-card)] sm:p-8">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Free forever</p>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="font-display text-5xl font-bold tracking-[-0.04em] tabular-nums">${freePlan.monthlyPrice}</span>
-                <span className="font-mono text-xs text-muted-foreground">/ month</span>
-              </div>
-              <p className="mt-2 text-sm text-muted-foreground">No credit card required. Full core feedbacks loop for early products.</p>
-              <ul className="my-6 space-y-2.5 text-sm text-foreground/85">
-                {[
-                  `${freePlan.projectLimit} projects and ${freePlan.feedbackMonthlyLimit} feedbacks / month`,
-                  'Full feedbacks history & unlimited tracked voters',
-                  '36-tool Remote MCP server & REST API v1',
-                  `${freePlan.webhookEndpointLimit} active webhook endpoint (${freePlan.webhookDeliveryLogLimit} logs)`,
-                  `${freePlan.productUpdateActiveLimit} active What's New updates`,
-                ].map((item) => (
-                  <li key={item} className="flex items-start gap-2">
-                    <span aria-hidden="true" className="font-mono font-bold text-emerald-700 dark:text-live">+</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-              <Button asChild variant="outline" className="mt-auto w-full">
-                <Link href={authHref}>Start Free <ArrowRight className="ml-2 h-4 w-4" /></Link>
-              </Button>
-            </article>
+          <PricingCardsToggle authHref={authHref} proAuthHrefBase={proAuthHref} />
 
-            <article className="flex flex-col border-2 border-foreground bg-card p-6 shadow-[var(--shadow-float)] sm:p-8">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#9E2449] dark:text-[#F79BB2]">Pro flat</p>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="font-display text-5xl font-bold tracking-[-0.04em] tabular-nums">${proPlan.monthlyPrice}</span>
-                <span className="font-mono text-xs text-muted-foreground">/ month flat</span>
+          {/* Zero-Risk Guarantee Strip */}
+          <div className="mt-8 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              'No credit card for Free',
+              'Cancel in 1 click anytime',
+              'Zero data deletion on downgrade',
+              'Agent spec at /pricing.md',
+            ].map((item) => (
+              <div key={item} className="border border-border bg-card px-3.5 py-2.5 text-center font-mono text-[11px] font-medium text-foreground">
+                <span className="mr-1.5 font-bold text-emerald-700 dark:text-live">✓</span>
+                {item}
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">Predictable month-to-month billing. Never metered by voter count.</p>
-              <ul className="my-6 space-y-2.5 text-sm text-foreground/85">
-                {[
-                  'Unlimited projects, feedbacks & tracked voters',
-                  '365-day Analytics (MRR, URL heatmaps & CTR)',
-                  'Changelog subscriber email broadcasts',
-                  'Unlimited webhooks & delivery history logs',
-                  'Instant email alerts, daily digests & voter notifications',
-                  'Custom branding with no attribution badge',
-                  "Unlimited What's New updates + scheduling & 90-day analytics",
-                ].map((item) => (
-                  <li key={item} className="flex items-start gap-2">
-                    <span aria-hidden="true" className="font-mono font-bold text-emerald-700 dark:text-live">+</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-              <Button asChild className="mt-auto w-full">
-                <Link href={proAuthHref}>Upgrade to Pro (${proPlan.monthlyPrice}/mo) <ArrowRight className="ml-2 h-4 w-4" /></Link>
-              </Button>
-            </article>
+            ))}
           </div>
         </div>
       </section>
 
-      <section className="landing-section landing-section-mint border-b py-16 sm:py-20">
+      {/* Embedded Upgraded 2-Slider Calculator */}
+      <LandingCannyCalculator authHref={authHref} />
+
+      {/* When to Stay Free vs Upgrade Guide */}
+      <section className="border-b bg-background py-14 sm:py-16">
+        <div className="mx-auto max-w-5xl px-5 sm:px-6">
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className="border border-border bg-card p-6">
+              <p className="font-mono text-[11px] font-bold uppercase text-muted-foreground">When to stay Free ($0)</p>
+              <h2 className="mt-1.5 text-xl font-semibold text-foreground">Indie MVPs, launches &amp; side projects</h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Stay on Free as long as you need up to 2 projects, 500 feedbacks/month, 3 capture links, and 1 scoped MCP key (plus unlimited OAuth coding-agent connections).
+              </p>
+            </div>
+            <div className="border-2 border-foreground bg-card p-6">
+              <p className="font-mono text-[11px] font-bold uppercase text-[#9E2449] dark:text-[#F79BB2]">When to upgrade to Pro ($19/mo)</p>
+              <h2 className="mt-1.5 text-xl font-semibold text-foreground">Production SaaS &amp; B2B teams</h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Upgrade when you want <code className="font-mono text-xs">feedback.yourdomain.com</code>, seamless JWT board SSO, private/internal boards, Stripe/Dodo auto-MRR, zero badge branding, email alerts, and unlimited scale.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="landing-section landing-section-mint border-b py-14 sm:py-20">
         <div className="mx-auto max-w-5xl px-5 sm:px-6">
           <h2 className="text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">Full plan comparison</h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            Generated directly from our canonical plan matrix. Also available as plain Markdown at{' '}
+            Generated from our canonical plan matrix. Also available as plain Markdown at{' '}
             <Link href="/pricing.md" className="font-mono underline hover:text-foreground">/pricing.md</Link>.
           </p>
-          <p className="mt-6 font-mono text-[11px] text-muted-foreground sm:hidden">
-            Scroll horizontally to compare all features &rarr;
-          </p>
-          <div className="mt-2 overflow-x-auto border border-border bg-card sm:mt-6">
-            <table className="w-full min-w-[540px] border-collapse text-left text-sm">
+          <div className="mt-6 overflow-x-auto border border-border bg-card">
+            <table className="w-full min-w-[560px] border-collapse text-left text-sm">
               <thead className="bg-surface-raised font-mono text-xs uppercase tracking-[0.06em]">
                 <tr>
                   <th className="border-b border-border px-4 py-3 font-semibold">Feature</th>
@@ -213,16 +190,16 @@ export default function PricingPage() {
               </tbody>
             </table>
           </div>
-          <div className="mt-6 flex flex-wrap gap-4 text-sm font-medium">
-            <Link href="/early-access" className="underline hover:text-primary">Early Adopter Programme (up to 12 months Pro)</Link>
-            <Link href="/docs/operate/limits" className="underline hover:text-primary">Product limits &amp; quotas</Link>
-            <Link href="/feedback-widget" className="underline hover:text-primary">Explore the &lt;20 KB widget</Link>
+          <div className="mt-6 flex flex-wrap gap-5 text-sm font-medium">
             <Link href="/canny-alternative" className="underline hover:text-primary">Compare vs Canny</Link>
+            <Link href="/featurebase-alternative" className="underline hover:text-primary">Compare vs Featurebase</Link>
+            <Link href="/userjot-alternative" className="underline hover:text-primary">Compare vs UserJot</Link>
+            <Link href="/docs/operate/limits" className="underline hover:text-primary">Product limits &amp; quotas</Link>
           </div>
         </div>
       </section>
 
-      <section className="landing-section border-b bg-background py-16 sm:py-20">
+      <section className="landing-section border-b bg-background py-14 sm:py-20">
         <div className="mx-auto max-w-4xl px-5 sm:px-6">
           <h2 className="text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">Pricing FAQ</h2>
           <div className="mt-8 divide-y border-y">
@@ -241,7 +218,7 @@ export default function PricingPage() {
 
       <MarketingFinalCta
         title="Start free without a credit card."
-        body="Create a project in 30 seconds, paste the <20 KB gzip widget once, and upgrade to $19/mo flat Pro only when you need unlimited scale."
+        body="Create a project in 30 seconds, paste the lightweight widget once, and upgrade to $19/mo flat Pro ($15/mo annual) only when you need custom domains, SSO, or unlimited scale."
         secondaryHref="/docs/quickstart"
         secondaryLabel="Read quickstart"
       />

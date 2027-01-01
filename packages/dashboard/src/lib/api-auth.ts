@@ -2,6 +2,7 @@ import { after } from 'next/server'
 import { NextResponse } from 'next/server'
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase-server'
 import { hashProjectApiKey, isPrivateProjectApiKey } from '@/lib/project-api-keys'
+import { hashOAuthSecret, isMcpOAuthToken } from '@/lib/mcp-oauth'
 import type { Project } from '@/lib/types'
 import type { ProjectApiScope } from '@feedbacks/shared'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -36,7 +37,50 @@ export async function authenticateApiKey(
   requiredScope: ProjectApiScope | 'any',
 ): Promise<AuthenticatedApiKeyContext | null> {
   const apiKey = extractPrivateApiKeyFromRequest(request)
-  if (!apiKey || !isPrivateProjectApiKey(apiKey) || apiKey.length > 200) return null
+  if (!apiKey || apiKey.length > 200) return null
+
+  // Support Remote MCP OAuth 2.1 bearer tokens (fb_mcp_...)
+  if (isMcpOAuthToken(apiKey)) {
+    const admin = await createAdminSupabase()
+    const tokenHash = hashOAuthSecret(apiKey)
+    const { data: oauthRow, error } = await admin
+      .from('mcp_oauth_tokens')
+      .select('id, project_id, client_name, scopes, expires_at, revoked_at')
+      .eq('token_hash', tokenHash)
+      .maybeSingle()
+
+    if (error || !oauthRow || oauthRow.revoked_at || Date.parse(oauthRow.expires_at) <= Date.now()) {
+      return null
+    }
+    const scopes = (oauthRow.scopes || []) as ProjectApiScope[]
+    if (requiredScope !== 'any' && !scopes.includes(requiredScope)) return null
+
+    const { data: project } = await admin
+      .from('projects')
+      .select(SAFE_PROJECT_COLUMNS)
+      .eq('id', oauthRow.project_id)
+      .maybeSingle()
+    if (!project || project.plan_frozen_at) return null
+
+    const usedAt = new Date().toISOString()
+    try {
+      after(async () => {
+        await admin.from('mcp_oauth_tokens').update({ last_used_at: usedAt }).eq('id', oauthRow.id)
+      })
+    } catch {
+      void admin.from('mcp_oauth_tokens').update({ last_used_at: usedAt }).eq('id', oauthRow.id)
+    }
+
+    return {
+      project: project as Project,
+      apiKeyId: null,
+      keyName: `OAuth: ${oauthRow.client_name}`,
+      scopes,
+      rateLimitPerMin: 120,
+    }
+  }
+
+  if (!isPrivateProjectApiKey(apiKey)) return null
 
   const admin = await createAdminSupabase()
   const keyHash = await hashProjectApiKey(apiKey)

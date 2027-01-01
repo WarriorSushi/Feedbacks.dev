@@ -85,7 +85,7 @@ test('authenticated test-feedback endpoint enforces auth, project ownership, fro
   assert.match(route, /insertFeedbackWithAtomicQuota/)
   assert.match(route, /recordActivationMilestone/)
   assert.match(route, /buildAgentFixPacket/)
-  assert.match(route, /customer_mrr_cents: 14900/)
+  assert.match(route, /customer_mrr_cents: 240000/)
   assert.match(button, /\/test-feedback/)
   assert.match(button, /feedbacks:unread-count-changed/)
 })

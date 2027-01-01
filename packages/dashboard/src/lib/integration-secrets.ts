@@ -232,6 +232,14 @@ export async function saveIntegrationSecret(
 const CLOSED_LOOP_ENDPOINT_IDS = {
   github: 'closed_loop_github',
   linear: 'closed_loop_linear',
+  jira: 'closed_loop_jira',
+} as const
+
+const EXTRA_SECRET_ENDPOINT_IDS = {
+  jwt_sso: 'project_jwt_sso_secret',
+  slack_signing: 'project_slack_signing_secret',
+  stripe_mrr: 'project_stripe_mrr_key',
+  dodo_mrr: 'project_dodo_mrr_key',
 } as const
 
 const CAPTCHA_ENDPOINT_IDS = {
@@ -241,6 +249,7 @@ const CAPTCHA_ENDPOINT_IDS = {
 
 export type ClosedLoopProvider = keyof typeof CLOSED_LOOP_ENDPOINT_IDS
 export type ProjectCaptchaProvider = keyof typeof CAPTCHA_ENDPOINT_IDS
+export type ProjectExtraSecretKind = keyof typeof EXTRA_SECRET_ENDPOINT_IDS
 
 export async function removeStaleIntegrationSecrets(
   admin: SupabaseClient<Database>,
@@ -251,8 +260,13 @@ export async function removeStaleIntegrationSecrets(
     ...activeEndpointIds,
     CLOSED_LOOP_ENDPOINT_IDS.github,
     CLOSED_LOOP_ENDPOINT_IDS.linear,
+    CLOSED_LOOP_ENDPOINT_IDS.jira,
     CAPTCHA_ENDPOINT_IDS.turnstile,
     CAPTCHA_ENDPOINT_IDS.hcaptcha,
+    EXTRA_SECRET_ENDPOINT_IDS.jwt_sso,
+    EXTRA_SECRET_ENDPOINT_IDS.slack_signing,
+    EXTRA_SECRET_ENDPOINT_IDS.stripe_mrr,
+    EXTRA_SECRET_ENDPOINT_IDS.dodo_mrr,
   ])
   const { data: existingRows, error: listError } = await admin
     .from('project_integration_secrets')
@@ -331,7 +345,11 @@ export async function getClosedLoopSecretStatuses(
     .from('project_integration_secrets')
     .select('endpoint_id, destination_hint')
     .eq('project_id', projectId)
-    .in('endpoint_id', [CLOSED_LOOP_ENDPOINT_IDS.github, CLOSED_LOOP_ENDPOINT_IDS.linear])
+    .in('endpoint_id', [
+      CLOSED_LOOP_ENDPOINT_IDS.github,
+      CLOSED_LOOP_ENDPOINT_IDS.linear,
+      CLOSED_LOOP_ENDPOINT_IDS.jira,
+    ])
 
   const map = new Map((data || []).map((row) => [row.endpoint_id, row.destination_hint]))
   return {
@@ -343,7 +361,90 @@ export async function getClosedLoopSecretStatuses(
       configured: map.has(CLOSED_LOOP_ENDPOINT_IDS.linear),
       hint: map.get(CLOSED_LOOP_ENDPOINT_IDS.linear) || null,
     },
+    jira: {
+      configured: map.has(CLOSED_LOOP_ENDPOINT_IDS.jira),
+      hint: map.get(CLOSED_LOOP_ENDPOINT_IDS.jira) || null,
+    },
   }
+}
+
+export async function saveProjectExtraSecret(
+  admin: SupabaseClient<Database>,
+  projectId: string,
+  secretKind: ProjectExtraSecretKind,
+  value: string,
+): Promise<{ lastFour: string }> {
+  const clean = value.trim()
+  if (clean.length < 12 || clean.length > 512) {
+    throw new Error('Secret must be 12 to 512 characters.')
+  }
+  const encrypted = encryptSecret({ signingSecret: clean })
+  const lastFour = clean.slice(-4)
+  const { error } = await admin
+    .from('project_integration_secrets')
+    .upsert({
+      project_id: projectId,
+      endpoint_id: EXTRA_SECRET_ENDPOINT_IDS[secretKind],
+      kind: 'generic',
+      ...encrypted,
+      destination_hint: `${secretKind} ••••${lastFour}`,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'project_id,endpoint_id' })
+
+  if (error) throw new Error(error.message)
+  return { lastFour }
+}
+
+export async function loadProjectExtraSecret(
+  admin: SupabaseClient<Database>,
+  projectId: string,
+  secretKind: ProjectExtraSecretKind,
+): Promise<string | null> {
+  const { data, error } = await admin
+    .from('project_integration_secrets')
+    .select('endpoint_id, kind, ciphertext, initialization_vector, auth_tag, key_version, destination_hint')
+    .eq('project_id', projectId)
+    .eq('endpoint_id', EXTRA_SECRET_ENDPOINT_IDS[secretKind])
+    .maybeSingle()
+
+  if (error || !data) return null
+  try {
+    const decrypted = decryptSecret(data as StoredIntegrationSecret)
+    return decrypted.signingSecret || decrypted.token || null
+  } catch {
+    return null
+  }
+}
+
+export async function getProjectExtraSecretStatus(
+  admin: SupabaseClient<Database>,
+  projectId: string,
+  secretKind: ProjectExtraSecretKind,
+): Promise<{ configured: boolean; hint: string | null; lastFour: string | null }> {
+  const { data } = await admin
+    .from('project_integration_secrets')
+    .select('endpoint_id, destination_hint')
+    .eq('project_id', projectId)
+    .eq('endpoint_id', EXTRA_SECRET_ENDPOINT_IDS[secretKind])
+    .maybeSingle()
+
+  const hint = data?.destination_hint || null
+  const lastFour = hint?.match(/••••(.{1,4})$/)?.[1] || null
+  return { configured: Boolean(data), hint, lastFour }
+}
+
+export async function deleteProjectExtraSecret(
+  admin: SupabaseClient<Database>,
+  projectId: string,
+  secretKind: ProjectExtraSecretKind,
+): Promise<void> {
+  const { error } = await admin
+    .from('project_integration_secrets')
+    .delete()
+    .eq('project_id', projectId)
+    .eq('endpoint_id', EXTRA_SECRET_ENDPOINT_IDS[secretKind])
+
+  if (error) throw new Error(error.message)
 }
 
 export async function deleteClosedLoopWebhookSecret(

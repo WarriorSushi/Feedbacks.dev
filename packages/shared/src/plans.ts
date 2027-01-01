@@ -20,6 +20,8 @@ export interface EntitlementSet {
   planTier: PlanTier
   label: string
   monthlyPrice: number
+  yearlyMonthlyPrice: number
+  yearlyPrice: number
   projectLimit: number | null
   feedbackMonthlyLimit: number | null
   historyDays: number | null
@@ -29,8 +31,14 @@ export interface EntitlementSet {
   webhookEndpointLimit: number | null
   webhookDeliveryLogLimit: number | null
   mcp: boolean
+  mcpKeyLimit: number | null
+  captureLinkLimit: number | null
   emailAlerts: boolean
   customBranding: boolean
+  customDomain: boolean
+  jwtSso: boolean
+  privateBoards: boolean
+  mrrEnrichment: boolean
   productUpdates: boolean
   productUpdateActiveLimit: number | null
   productUpdateScheduling: boolean
@@ -51,6 +59,8 @@ export const PLAN_MATRIX: Record<PlanTier, EntitlementSet> = {
     planTier: 'free',
     label: 'Free',
     monthlyPrice: 0,
+    yearlyMonthlyPrice: 0,
+    yearlyPrice: 0,
     projectLimit: 2,
     feedbackMonthlyLimit: 500,
     historyDays: null,
@@ -60,8 +70,14 @@ export const PLAN_MATRIX: Record<PlanTier, EntitlementSet> = {
     webhookEndpointLimit: 1,
     webhookDeliveryLogLimit: 10,
     mcp: true,
+    mcpKeyLimit: 1,
+    captureLinkLimit: 3,
     emailAlerts: false,
     customBranding: false,
+    customDomain: false,
+    jwtSso: false,
+    privateBoards: false,
+    mrrEnrichment: false,
     productUpdates: true,
     productUpdateActiveLimit: 3,
     productUpdateScheduling: false,
@@ -73,6 +89,8 @@ export const PLAN_MATRIX: Record<PlanTier, EntitlementSet> = {
     planTier: 'pro',
     label: 'Pro',
     monthlyPrice: 19,
+    yearlyMonthlyPrice: 15,
+    yearlyPrice: 180,
     projectLimit: null,
     feedbackMonthlyLimit: null,
     historyDays: null,
@@ -82,8 +100,14 @@ export const PLAN_MATRIX: Record<PlanTier, EntitlementSet> = {
     webhookEndpointLimit: null,
     webhookDeliveryLogLimit: null,
     mcp: true,
+    mcpKeyLimit: null,
+    captureLinkLimit: null,
     emailAlerts: true,
     customBranding: true,
+    customDomain: true,
+    jwtSso: true,
+    privateBoards: true,
+    mrrEnrichment: true,
     productUpdates: true,
     productUpdateActiveLimit: null,
     productUpdateScheduling: true,
@@ -99,7 +123,19 @@ export function getEntitlementsForPlan(planTier: PlanTier): EntitlementSet {
 
 export function isFeatureEnabled(
   entitlements: EntitlementSet,
-  feature: 'apiAccess' | 'publicBoards' | 'webhooks' | 'mcp' | 'emailAlerts' | 'customBranding' | 'productUpdates' | 'proAnalytics',
+  feature:
+    | 'apiAccess'
+    | 'publicBoards'
+    | 'webhooks'
+    | 'mcp'
+    | 'emailAlerts'
+    | 'customBranding'
+    | 'customDomain'
+    | 'jwtSso'
+    | 'privateBoards'
+    | 'mrrEnrichment'
+    | 'productUpdates'
+    | 'proAnalytics',
 ): boolean {
   return entitlements[feature]
 }

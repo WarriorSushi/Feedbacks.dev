@@ -44,31 +44,31 @@ export async function POST(
     consoleErrors: [
       {
         level: 'error',
-        message: 'TypeError: Cannot read properties of undefined (reading "priceCents") at confirmUpgrade',
-        source: '/assets/checkout.js:142',
+        message: 'TypeError: rows.map is not a function at exportCsvReport',
+        source: '/assets/billing-export.js:142',
         timestamp: now,
       },
     ],
     failedRequests: [
       {
         method: 'POST',
-        path: '/api/checkout',
-        status: 500,
-        durationMs: 842,
+        path: '/api/export',
+        status: 504,
+        durationMs: 30012,
         timestamp: now,
       },
     ],
     breadcrumbs: [
-      { type: 'navigation', label: '/pricing', timestamp: now },
-      { type: 'click', label: 'button: Upgrade to Pro', timestamp: now },
-      { type: 'click', label: 'button: Confirm checkout', timestamp: now },
+      { type: 'navigation', label: '/billing/reports', timestamp: now },
+      { type: 'click', label: 'button: Export CSV', timestamp: now },
+      { type: 'click', label: 'button: Retry export', timestamp: now },
     ],
     viewport: { width: 1440, height: 900 },
   }
 
   const message =
-    'Sample test bug: Checkout upgrade button throws an error when confirming the Pro plan. ' +
-    'This test item includes Flight-Recorder console errors, a failed HTTP 500 trace, and sample MRR so you can preview Inbox -> Signal -> Fix Spec -> Changelog right away.'
+    'Sample telemetry report: Large CSV export timed out with HTTP 504 after 30s. ' +
+    'Includes Flight-Recorder console error, failed network trace, breadcrumbs, and Acme Corp ($2,400/mo MRR) so you can preview Inbox -> Top Issues -> Agent Fix Packet -> What\'s New immediately.'
 
   const feedbackRow = {
     id: feedbackId,
@@ -89,9 +89,9 @@ export async function POST(
       source: 'widget',
       submission_context: 'dashboard_live_test',
       telemetry,
-      customer_plan: 'pro',
-      customer_company: 'Acme Demo',
-      customer_mrr_usd: 149,
+      customer_plan: 'enterprise',
+      customer_company: 'Acme Corp',
+      customer_mrr_usd: 2400,
       custom_fields: {
         environment: 'Production preview',
         reproducible: true,
@@ -144,13 +144,33 @@ export async function POST(
   })
 
   try {
+    const { data: signalRow } = await admin
+      .from('feedback_signals')
+      .insert({
+        project_id: project.id,
+        title: 'Large CSV export timed out (HTTP 504)',
+        summary: 'Sample telemetry signal from Acme Corp ($2,400/mo MRR) with console error and failed POST /api/export trace.',
+        category: 'bug',
+        status: 'open',
+        priority: 'critical',
+        feedback_count: 1,
+        vote_count: 1,
+        total_mrr_cents: 240000,
+        impact_score: 94.5,
+        keywords: ['csv', 'export', '504', 'timeout'],
+        updated_at: now,
+      })
+      .select('id')
+      .single()
+
     await admin
       .from('feedback')
       .update({
         telemetry,
-        customer_mrr_cents: 14900,
-        customer_plan: 'pro',
-        customer_company: 'Acme Demo',
+        customer_mrr_cents: 240000,
+        customer_plan: 'enterprise',
+        customer_company: 'Acme Corp',
+        ...(signalRow?.id ? { signal_id: signalRow.id } : {}),
       })
       .eq('id', feedbackId)
   } catch {
@@ -163,9 +183,9 @@ export async function POST(
       {
         ...(feedbackRow as unknown as Feedback),
         telemetry,
-        customer_mrr_cents: 14900,
-        customer_plan: 'pro',
-        customer_company: 'Acme Demo',
+        customer_mrr_cents: 240000,
+        customer_plan: 'enterprise',
+        customer_company: 'Acme Corp',
       },
     ],
   })

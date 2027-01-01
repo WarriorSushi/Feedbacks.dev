@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
+import { getUserEntitlementsOnly } from '@/lib/billing'
 import {
   generateProjectApiKey,
   getProjectApiKeyLastFour,
@@ -180,10 +181,17 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       .eq('project_id', project.id)
       .is('revoked_at', null)
 
-    if ((activeCount || 0) >= MAX_ACTIVE_KEYS_PER_PROJECT) {
+    const { entitlements } = await getUserEntitlementsOnly(user.id)
+    const maxKeys = entitlements.mcpKeyLimit ?? MAX_ACTIVE_KEYS_PER_PROJECT
+    if ((activeCount || 0) >= maxKeys) {
       return NextResponse.json(
-        { error: `Maximum ${MAX_ACTIVE_KEYS_PER_PROJECT} active keys per project reached. Revoke unused keys first.` },
-        { status: 400 },
+        {
+          code: entitlements.mcpKeyLimit ? 'feature_not_in_plan' : 'key_limit_reached',
+          error: entitlements.mcpKeyLimit
+            ? `Free plan includes ${entitlements.mcpKeyLimit} active scoped MCP key per project. Upgrade to Pro for unlimited scoped keys, or revoke the existing key first.`
+            : `Maximum ${MAX_ACTIVE_KEYS_PER_PROJECT} active keys per project reached. Revoke unused keys first.`,
+        },
+        { status: entitlements.mcpKeyLimit ? 403 : 400 },
       )
     }
 

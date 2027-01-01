@@ -122,8 +122,8 @@ export async function executeSignalsMcpTool(
         }
         if (rawArgs.external_issue_provider !== undefined) {
           const prov = rawArgs.external_issue_provider === null ? null : String(rawArgs.external_issue_provider)
-          if (prov !== null && prov !== 'github' && prov !== 'linear') {
-            throw new Error('external_issue_provider must be "github" or "linear"')
+          if (prov !== null && prov !== 'github' && prov !== 'linear' && prov !== 'jira') {
+            throw new Error('external_issue_provider must be "github", "linear", or "jira"')
           }
           updates.external_issue_provider = prov
         }

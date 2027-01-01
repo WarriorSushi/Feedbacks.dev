@@ -10,8 +10,12 @@ import type { ParsedClosedIssue } from './closed-loop-webhooks'
 export {
   verifyLinearWebhookSignature,
   verifyGitHubWebhookSignature,
+  verifyJiraWebhookSecret,
+  verifySlackSignature,
   parseLinearClosedIssue,
   parseGitHubClosedIssue,
+  parseJiraClosedIssue,
+  parseSlackSlashCommand,
   type ParsedClosedIssue,
 } from './closed-loop-webhooks'
 

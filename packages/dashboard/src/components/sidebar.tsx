@@ -147,7 +147,7 @@ const primaryNavGroups: NavGroup[] = [
           { id: 'api-playground', label: 'Live Playground', query: 'playground=1', matchQuery: ['playground', '1'] },
         ],
       },
-      { href: '/integrations', label: 'Webhooks', icon: Webhook, tourId: 'nav-integrations', projectTab: 'integrations' },
+      { href: '/integrations', label: 'Webhooks & Sync', icon: Webhook, tourId: 'nav-integrations', projectTab: 'integrations' },
     ],
   },
 ]
@@ -162,12 +162,12 @@ const projectSettingsNavItem: NavItem = {
 
 const accountMenuItems: NavItem[] = [
   { href: '/billing', label: 'Billing', icon: CreditCard, tourId: 'nav-billing' },
+  { href: '/invites', label: 'Pro for free', icon: Gift, tourId: 'nav-invites' },
   { href: '/settings', label: 'Settings', icon: Settings, tourId: 'nav-settings-menu' },
 ]
 
 const bottomNavItems: NavItem[] = [
   { href: 'https://www.feedbacks.dev/docs', label: 'Docs', icon: Library, tourId: 'nav-docs', external: true },
-  { href: '/invites', label: 'Pro for free', icon: Gift, tourId: 'nav-invites' },
 ]
 
 interface SidebarProps {

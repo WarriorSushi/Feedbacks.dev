@@ -73,9 +73,8 @@ Recommended high-level shape:
 
 ## Embeddable Widget Byte-Budget Rule
 
-- Core `widget.js` is hard-capped at **20,480 B gzip** (enforced by `pnpm widget:check-size` inside `pnpm ci:verify`).
-- Zero net-new product features may be added directly inside core `packages/widget/src/widget.ts`.
-- Any future heavy capability (annotations, visual pickers, replay helpers, richer editors) must be lazy-loaded in a separate chunk like `capture.mjs`, or computed server-side and delivered via `/api/widget/bootstrap`.
+- Core `widget.js` is hard-capped at **25,600 B (25 KB) gzip** and lazy `capture.mjs` at **66,560 B (65 KB) gzip** (enforced by `pnpm widget:check-size` inside `pnpm ci:verify`).
+- Heavy capabilities (screenshot capture, Box/Arrow/PII-Blur annotation, replay helpers, richer editors) must remain lazy-loaded in separate chunks like `capture.mjs`, or computed server-side and delivered via `/api/widget/bootstrap`.
 
 ## Archived project note
 

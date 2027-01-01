@@ -289,7 +289,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         priority: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] },
         title: { type: 'string' },
         summary: { type: 'string' },
-        external_issue_provider: { type: 'string', enum: ['github', 'linear'] },
+        external_issue_provider: { type: 'string', enum: ['github', 'linear', 'jira'] },
         external_issue_id: { type: 'string', description: 'e.g. ENG-42 or org/repo#184' },
         external_issue_url: { type: 'string', description: 'Valid http(s) URL to the external issue' },
       },

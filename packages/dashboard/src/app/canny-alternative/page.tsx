@@ -61,14 +61,14 @@ const advantages = [
   {
     Icon: Gauge,
     title: 'The widget stays deliberately small',
-    body: 'The production embed is 18.9 KB gzip (19,305 bytes), under a strict CI-enforced 20 KB budget, loads asynchronously, and lazy-loads screenshot capture on demand.',
-    proof: '18.9 KB gzip (<20 KB CI budget)',
+    body: 'The production embed is ~20 KB gzip (20,387 bytes), under a strict CI-enforced 25 KB budget, loads asynchronously, and lazy-loads screenshot capture + Box/Arrow/PII-Blur annotation on demand.',
+    proof: '~20 KB gzip (<25 KB CI budget)',
   },
   {
     Icon: Code2,
     title: 'Developer & AI workflows start on Free',
-    body: 'REST API v1, all 36 Streamable HTTP Remote MCP tools with scoped fb_live_ keys, AI Signals, 1-click Agent Fix Packets, 1 webhook endpoint, public boards, and What\'s New Product Updates are included on Free.',
-    proof: '36 MCP tools + AI Signals + Fix Packets on Free',
+    body: 'REST API v1, all 36 Streamable HTTP Remote MCP tools (OAuth 2.1 + 1 scoped key on Free, unlimited on Pro), AI Signals, 1-click Agent Fix Packets, 1-click Canny Importer, public boards, and What\'s New Product Updates are included on Free.',
+    proof: '36 MCP tools + OAuth 2.1 + Canny Importer on Free',
   },
 ] as const
 
@@ -85,7 +85,7 @@ const comparisonRows = [
   },
   {
     label: 'In-product telemetry',
-    feedbacks: 'Flight-Recorder widget (18.9 KB gzip): console errors, failed HTTP traces, breadcrumbs, screenshot, and customer MRR',
+    feedbacks: 'Flight-Recorder widget (~20 KB gzip): console errors, failed HTTP traces, breadcrumbs, annotated/blurred screenshots, and verified JWT/Stripe MRR',
     canny: 'An embedded feedback board for users to post, vote, and comment',
   },
   {
@@ -153,7 +153,7 @@ export default function CannyAlternativePage() {
             {[
               ['$19', 'monthly Pro'],
               ['No', 'tracked-user pricing'],
-              ['<20KB', 'widget gzip'],
+              ['<25KB', 'widget gzip cap'],
               ['Free', 'API, webhooks + MCP'],
             ].map(([value, label], index) => (
               <div key={label} className={`px-4 py-5 text-center ${index % 2 === 1 ? 'border-l' : ''} ${index > 1 ? 'border-t sm:border-t-0' : ''} ${index > 0 ? 'sm:border-l' : ''}`}>

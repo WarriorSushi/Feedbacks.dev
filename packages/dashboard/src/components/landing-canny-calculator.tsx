@@ -3,8 +3,10 @@
 import * as React from 'react'
 import Link from 'next/link'
 
-function estimateLegacyBoardMonthly(trackedUsers: number): number {
+function estimateCannyMonthly(trackedUsers: number): number {
   if (trackedUsers <= 100) return 99
+  if (trackedUsers <= 200) return 161
+  if (trackedUsers <= 300) return 224
   if (trackedUsers <= 500) return 399
   if (trackedUsers <= 1000) return 599
   if (trackedUsers <= 2500) return 899
@@ -13,58 +15,14 @@ function estimateLegacyBoardMonthly(trackedUsers: number): number {
 
 export function LandingCannyCalculator({ authHref }: { authHref: string }) {
   const [trackedUsers, setTrackedUsers] = React.useState(500)
-  const priceRef = React.useRef<HTMLSpanElement>(null)
-  const proBarRef = React.useRef<HTMLDivElement>(null)
-  const burstTimerRef = React.useRef<number>(0)
-  const settleTimerRef = React.useRef<number>(0)
-  const jitterDirRef = React.useRef<number>(1)
+  const [seats, setSeats] = React.useState(3)
 
-  const legacyMonthly = estimateLegacyBoardMonthly(trackedUsers)
+  const cannyPlusMarker = estimateCannyMonthly(trackedUsers) + 199
+  const featurebasePro = seats * 75
+  const userJotPro = 119
   const feedbacksMonthly = 19
-  const annualSavings = (legacyMonthly - feedbacksMonthly) * 12
-  const legacyWidthPct = Math.round((legacyMonthly / 1299) * 100)
-
-  React.useEffect(() => {
-    return () => {
-      if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current)
-      if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current)
-    }
-  }, [])
-
-  const onSlide = (val: number) => {
-    setTrackedUsers(val)
-
-    const price = priceRef.current
-    if (price) {
-      price.classList.remove('lp-is-bursting')
-      void price.offsetWidth
-      price.classList.add('lp-is-bursting')
-      if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current)
-      burstTimerRef.current = window.setTimeout(() => {
-        price.classList.remove('lp-is-bursting')
-      }, 340)
-    }
-
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const proBar = proBarRef.current
-    if (proBar && !reducedMotion) {
-      jitterDirRef.current *= -1
-      const shiftPx = jitterDirRef.current * 1.5
-      const wPct = 6 + (jitterDirRef.current > 0 ? 0.35 : -0.25)
-      proBar.classList.remove('is-jitter-burst')
-      proBar.style.animation = 'none'
-      proBar.style.width = `${wPct.toFixed(2)}%`
-      proBar.style.transform = `translateX(${shiftPx.toFixed(1)}px) scaleX(1)`
-      if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current)
-      settleTimerRef.current = window.setTimeout(() => {
-        proBar.style.width = '6%'
-        proBar.style.transform = ''
-        proBar.style.animation = ''
-        proBar.classList.add('is-jitter-burst')
-        window.setTimeout(() => proBar.classList.remove('is-jitter-burst'), 340)
-      }, 120)
-    }
-  }
+  const annualSavings = (cannyPlusMarker - feedbacksMonthly) * 12
+  const maxRef = Math.max(cannyPlusMarker, featurebasePro, 1498)
 
   return (
     <section
@@ -75,113 +33,145 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
 
       <div className="mx-auto max-w-[1080px] px-4 py-14 sm:px-8 sm:py-20">
         <h2 className="font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-[#1A1A1A]">
-          Flat rate forever. Watch the gap grow.
+          Real 2026 stack pricing. Flat forever.
         </h2>
-        <p className="mt-3 max-w-[650px] text-[15px] leading-relaxed text-[#1A1A1A]/85">
-          Legacy voting boards meter every customer who posts, votes, or comments.{' '}
-          <strong className="font-bold text-[#1A1A1A]">feedbacks.dev</strong> is flat-rate forever with unlimited voters.
+        <p className="mt-3 max-w-[680px] text-[15px] leading-relaxed text-[#1A1A1A]/85">
+          Teams usually buy a metered voting board <em>plus</em> a separate bug-capture tool with console logs.{' '}
+          <strong className="font-bold text-[#1A1A1A]">feedbacks.dev</strong> unites both at{' '}
+          <strong className="font-bold text-[#1A1A1A]">$19/mo flat</strong> ($15/mo annual).
         </p>
 
-        <div className="mt-7 grid gap-5 lg:grid-cols-[1.25fr_0.95fr]">
-          {/* Left Card: Slider & Curved Animated Bars */}
-          <div className="flex flex-col justify-between border-[1.5px] border-[#1A1A1A] bg-card p-6 text-card-foreground shadow-[0_14px_36px_-14px_rgba(26,26,26,0.18)] sm:p-8 dark:border-border">
-            <div>
-              <div className="flex flex-wrap items-end justify-between gap-3.5">
+        <div className="mt-7 grid gap-5 lg:grid-cols-[1.15fr_1fr]">
+          {/* Left: 2-Slider Real-Stack Calculator */}
+          <div className="flex flex-col justify-between border-[1.5px] border-[#1A1A1A] bg-card p-6 text-card-foreground shadow-[0_14px_36px_-14px_rgba(26,26,26,0.18)] sm:p-7 dark:border-border">
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <div className="font-mono text-[11px] font-bold uppercase text-muted-foreground">
-                    Active tracked users
+                  <div className="font-mono text-[10.5px] font-bold uppercase text-muted-foreground">
+                    Tracked voters · Team seats
                   </div>
-                  <div className="mt-0.5 text-[36px] font-bold tabular-nums tracking-[-0.03em] sm:text-[38px]">
-                    {trackedUsers.toLocaleString('en-US')} users
+                  <div className="mt-0.5 text-[28px] font-bold tabular-nums tracking-[-0.03em] sm:text-[32px]">
+                    {trackedUsers.toLocaleString('en-US')} voters · {seats} {seats === 1 ? 'seat' : 'seats'}
                   </div>
                 </div>
-                <span className="border-[1.5px] border-[#046C3A] bg-[#03A658]/15 px-3 py-1.5 font-mono text-xs font-bold text-[#046C3A] dark:border-emerald-400/50 dark:text-emerald-300">
+                <span className="border-[1.5px] border-[#046C3A] bg-[#03A658]/15 px-3 py-1 font-mono text-xs font-bold text-[#046C3A] dark:border-emerald-400/50 dark:text-emerald-300">
                   SAVE ${annualSavings.toLocaleString('en-US')}/YR
                 </span>
               </div>
 
-              <input
-                type="range"
-                min={50}
-                max={3000}
-                step={50}
-                value={trackedUsers}
-                onChange={(e) => onSlide(Number(e.target.value))}
-                aria-label="Active tracked users"
-                className="mt-6 h-6 w-full cursor-pointer accent-lapis"
-              />
-              <div className="mt-2 flex justify-between font-mono text-[11px] text-muted-foreground" aria-hidden="true">
-                <span>50</span>
-                <span>500</span>
-                <span>1,000</span>
-                <span>2,000</span>
-                <span>3,000+</span>
-              </div>
-
-              <div className="mt-6">
-                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-[clamp(16px,1.85vw,20px)] font-bold tracking-[-0.02em]">
-                  <span className="text-muted-foreground">Legacy feedbacks boards</span>
-                  <span className="tabular-nums text-[#C92A2A] line-through dark:text-rose-400">${legacyMonthly}/mo</span>
-                </div>
-                <div className="lp-bar-track">
-                  <div
-                    className="lp-bar-fill"
-                    style={{
-                      width: `${legacyWidthPct}%`,
-                      background: 'linear-gradient(90deg, #E74836, #F3A65E)',
-                    }}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block space-y-1.5">
+                  <span className="flex justify-between font-mono text-[11px] font-bold text-muted-foreground">
+                    <span>Tracked Voters</span>
+                    <span className="text-foreground">{trackedUsers.toLocaleString('en-US')}</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={50}
+                    max={3000}
+                    step={50}
+                    value={trackedUsers}
+                    onChange={(e) => setTrackedUsers(Number(e.target.value))}
+                    aria-label="Active tracked voters"
+                    className="h-6 w-full cursor-pointer accent-lapis"
                   />
-                </div>
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="flex justify-between font-mono text-[11px] font-bold text-muted-foreground">
+                    <span>Team Seats</span>
+                    <span className="text-foreground">{seats}</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={10}
+                    step={1}
+                    value={seats}
+                    onChange={(e) => setSeats(Number(e.target.value))}
+                    aria-label="Team seats"
+                    className="h-6 w-full cursor-pointer accent-lapis"
+                  />
+                </label>
               </div>
 
-              <div className="mt-6">
-                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-[clamp(16px,1.85vw,20px)] font-bold tracking-[-0.02em]">
-                  <span>
-                    <span className="font-extrabold text-[#B82552] dark:text-flamingo">feedbacks</span>.dev Pro
-                  </span>
-                  <span ref={priceRef} className="lp-pro-pulse-price tabular-nums">
-                    ${feedbacksMonthly}/mo flat
-                  </span>
-                </div>
-                <div className="lp-bar-track">
-                  <div ref={proBarRef} className="lp-bar-fill lp-pro-pulse-bar" style={{ width: '6%' }} />
-                </div>
+              <div className="space-y-3.5 pt-2">
+                {[
+                  {
+                    label: 'Canny Pro + Marker.io Team',
+                    price: `$${cannyPlusMarker}/mo`,
+                    pct: Math.min(100, Math.round((cannyPlusMarker / maxRef) * 100)),
+                    color: 'linear-gradient(90deg, #DC2626, #F59E0B)',
+                    strike: true,
+                  },
+                  {
+                    label: `Featurebase Pro (${seats} seats + AI fees)`,
+                    price: `$${featurebasePro}/mo+`,
+                    pct: Math.min(100, Math.round((featurebasePro / maxRef) * 100)),
+                    color: '#EA580C',
+                    strike: true,
+                  },
+                  {
+                    label: 'UserJot Pro (no bug telemetry)',
+                    price: `$${userJotPro}/mo`,
+                    pct: Math.min(100, Math.round((userJotPro / maxRef) * 100)),
+                    color: '#71717A',
+                    strike: true,
+                  },
+                  {
+                    label: 'feedbacks.dev Pro (all-in-one)',
+                    price: `$${feedbacksMonthly}/mo flat`,
+                    pct: 5,
+                    color: '#047843',
+                    strike: false,
+                  },
+                ].map((bar) => (
+                  <div key={bar.label}>
+                    <div className="mb-1 flex items-center justify-between gap-2 text-xs font-bold">
+                      <span className={bar.strike ? 'text-muted-foreground' : 'text-foreground'}>{bar.label}</span>
+                      <span className={`tabular-nums ${bar.strike ? 'text-[#C92A2A] line-through dark:text-rose-400' : 'text-[#047843] dark:text-emerald-400'}`}>
+                        {bar.price}
+                      </span>
+                    </div>
+                    <div className="h-3 w-full border border-border/20 bg-surface-raised">
+                      <div className="h-full transition-all duration-200" style={{ width: `${bar.pct}%`, background: bar.color }} />
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
 
-          {/* Right Card: Us vs Legacy Matrix */}
-          <div className="flex flex-col justify-between border-[1.5px] border-[#1A1A1A] bg-card p-6 text-card-foreground shadow-[0_14px_36px_-14px_rgba(26,26,26,0.18)] sm:p-8 dark:border-border">
+          {/* Right: 3-Column Matrix (Us vs Legacy Boards vs Bug Reporters) */}
+          <div className="flex flex-col justify-between border-[1.5px] border-[#1A1A1A] bg-card p-6 text-card-foreground shadow-[0_14px_36px_-14px_rgba(26,26,26,0.18)] sm:p-7 dark:border-border">
             <div>
-              <div className="grid grid-cols-[1fr_44px_74px] items-center gap-2 border-b-[1.5px] border-border pb-2.5 font-mono text-[10.5px] font-bold uppercase">
+              <div className="grid grid-cols-[1fr_42px_68px_68px] items-center gap-1.5 border-b-[1.5px] border-border pb-2.5 font-mono text-[10px] font-bold uppercase">
                 <span>Capability</span>
-                <span className="text-center">Us</span>
-                <span className="text-center text-muted-foreground">Legacy</span>
+                <span className="text-center text-[#9E2449] dark:text-[#F79BB2]">Us</span>
+                <span className="text-center text-muted-foreground">Boards</span>
+                <span className="text-center text-muted-foreground">Bug Tools</span>
               </div>
-              <div className="divide-y divide-border/60 text-[12.5px]">
+              <div className="divide-y divide-border/60 text-[12px]">
                 {[
-                  ['Unlimited tracked voters', true, '–'],
-                  ['Hosted Remote MCP + Scoped Keys', true, 'Enterprise'],
-                  ['Widget Flight Recorder', true, '–'],
-                  ['MRR-weighted Signal Clustering', true, '$399+/mo'],
-                  ['1-click Agent Fix Specs', true, '–'],
-                  ['Public Board + Changelog', true, '✓'],
-                ].map(([cap, us, legacy]) => (
-                  <div key={String(cap)} className="grid grid-cols-[1fr_44px_74px] items-center gap-2 py-2.5">
-                    <span>{cap}</span>
-                    <span className="text-center font-extrabold text-[#047843] dark:text-emerald-400">{us ? '✓' : '–'}</span>
-                    <span
-                      className={`text-center ${
-                        String(legacy).length > 2
-                          ? 'font-mono text-[10px] text-muted-foreground'
-                          : 'text-muted-foreground'
-                      }`}
-                    >
-                      {legacy}
-                    </span>
+                  ['Flight-Recorder logs & 504s', '✓', '–', '✓'],
+                  ['Annotated screenshot + PII blur', '✓', '–', '✓'],
+                  ['Public board + voting + changelog', '✓', '✓', '–'],
+                  ['MRR-weighted AI Signals', '✓', '$399+', '–'],
+                  ['36-tool MCP + Fix Packets', '✓', 'Partial', 'Partial'],
+                  ['Custom domain + JWT SSO', '$19', '$32–99', '–'],
+                  ['Unlimited voters & seats', '✓', 'Varies', 'Per seat'],
+                ].map(([cap, us, boards, bugs]) => (
+                  <div key={cap} className="grid grid-cols-[1fr_42px_68px_68px] items-center gap-1.5 py-2.5">
+                    <span className="font-medium">{cap}</span>
+                    <span className="text-center font-extrabold text-[#047843] dark:text-emerald-400">{us}</span>
+                    <span className="text-center font-mono text-[10.5px] text-muted-foreground">{boards}</span>
+                    <span className="text-center font-mono text-[10.5px] text-muted-foreground">{bugs}</span>
                   </div>
                 ))}
               </div>
+              <p className="mt-3 border border-border/60 bg-surface-raised/60 px-3 py-2 text-[11.5px] text-muted-foreground">
+                Moving from Canny, Featurebase, or GitHub Issues? <strong className="text-foreground">Import posts, votes, and statuses in 1 click.</strong>
+              </p>
             </div>
 
             <Link href={authHref} className="lp-btn-3d lp-btn-primary mt-5 w-full">

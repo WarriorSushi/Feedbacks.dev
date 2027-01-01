@@ -233,7 +233,23 @@ export async function POST(request: NextRequest) {
   try {
     const auth = await authenticateApiKey(request, 'any')
     if (!auth) {
-      return rpcError(null, -32001, 'Unauthorized. Provide a valid project API key via Authorization: Bearer fb_live_... or X-API-Key header.', 401)
+      const resourceMetadata = `${publicEnv.NEXT_PUBLIC_APP_ORIGIN}/.well-known/oauth-protected-resource`
+      return NextResponse.json(
+        {
+          jsonrpc: '2.0',
+          id: null,
+          error: {
+            code: -32001,
+            message: 'Unauthorized. Complete OAuth sign-in or provide Authorization: Bearer fb_live_... header.',
+          },
+        },
+        {
+          status: 401,
+          headers: mcpHeaders({
+            'WWW-Authenticate': `Bearer resource_metadata="${resourceMetadata}"`,
+          }),
+        },
+      )
     }
 
     const feature = await assertFeatureAccess(auth.project.owner_user_id, 'mcp')

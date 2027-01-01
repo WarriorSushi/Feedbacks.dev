@@ -41,10 +41,114 @@ export function verifyGitHubWebhookSignature(
 }
 
 export interface ParsedClosedIssue {
-  provider: 'linear' | 'github'
+  provider: 'linear' | 'github' | 'jira'
   issueId: string
   issueUrl: string
   title: string
+}
+
+/**
+ * Constant-time verification for Jira Cloud webhook / automation secret.
+ * Supports either `x-hub-signature` (`sha256=<hex>`) HMAC-SHA256 or shared `x-feedbacks-webhook-secret`.
+ */
+export function verifyJiraWebhookSecret(
+  rawBody: string,
+  headers: { signature?: string | null; sharedSecret?: string | null },
+  secret: string | undefined,
+): boolean {
+  if (!secret) return false
+  if (headers.signature?.trim().startsWith('sha256=')) {
+    return verifyGitHubWebhookSignature(rawBody, headers.signature, secret)
+  }
+  const provided = headers.sharedSecret?.trim()
+  if (!provided) return false
+  const a = Buffer.from(provided, 'utf8')
+  const b = Buffer.from(secret, 'utf8')
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+export function parseJiraClosedIssue(payload: unknown): ParsedClosedIssue | null {
+  if (!payload || typeof payload !== 'object') return null
+  const p = payload as {
+    webhookEvent?: string
+    issue?: {
+      key?: string
+      self?: string
+      fields?: {
+        summary?: string
+        status?: { name?: string; statusCategory?: { key?: string } }
+      }
+    }
+    changelog?: {
+      items?: Array<{ field?: string; toString?: string }>
+    }
+  }
+  if (!p.issue?.key) return null
+  const categoryKey = p.issue.fields?.status?.statusCategory?.key?.toLowerCase()
+  const statusName = p.issue.fields?.status?.name?.toLowerCase() || ''
+  const transitionedDone = (p.changelog?.items || []).some(
+    (item) =>
+      item.field?.toLowerCase() === 'status' &&
+      /done|closed|resolved|shipped/i.test(item.toString || ''),
+  )
+  const isDone = categoryKey === 'done' || /done|closed|resolved|shipped/.test(statusName) || transitionedDone
+  if (!isDone) return null
+
+  const issueId = p.issue.key.trim()
+  const baseBrowse = p.issue.self
+    ? (() => {
+        try {
+          return `${new URL(p.issue.self).origin}/browse/${encodeURIComponent(issueId)}`
+        } catch {
+          return ''
+        }
+      })()
+    : ''
+
+  return {
+    provider: 'jira',
+    issueId,
+    issueUrl: baseBrowse,
+    title: String(p.issue.fields?.summary || issueId).trim().slice(0, 140),
+  }
+}
+
+/**
+ * Constant-time HMAC-SHA256 verification for Slack Events / Slash Commands (`v0:<ts>:<body>`).
+ * Rejects stale timestamps older than 5 minutes to prevent replay attacks.
+ */
+export function verifySlackSignature(
+  rawBody: string,
+  timestampHeader: string | null | undefined,
+  signatureHeader: string | null | undefined,
+  signingSecret: string | undefined,
+  nowSec: number = Math.floor(Date.now() / 1000),
+): boolean {
+  if (!signingSecret || !timestampHeader || !signatureHeader) return false
+  const ts = Number(timestampHeader)
+  if (!Number.isFinite(ts) || Math.abs(nowSec - ts) > 300) return false
+  const base = `v0:${timestampHeader}:${rawBody}`
+  const expected = `v0=${createHmac('sha256', signingSecret).update(base, 'utf8').digest('hex')}`
+  const a = Buffer.from(signatureHeader.trim(), 'utf8')
+  const b = Buffer.from(expected, 'utf8')
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+export function parseSlackSlashCommand(rawBody: string): {
+  text: string
+  userName: string
+  channelName: string
+  command: string
+} | null {
+  const params = new URLSearchParams(rawBody)
+  const text = (params.get('text') || '').trim()
+  if (!text) return null
+  return {
+    text: text.slice(0, 1800),
+    userName: (params.get('user_name') || 'slack-user').slice(0, 80),
+    channelName: (params.get('channel_name') || 'slack').slice(0, 80),
+    command: (params.get('command') || '/feedbacks').slice(0, 40),
+  }
 }
 
 export function parseLinearClosedIssue(payload: unknown): ParsedClosedIssue | null {

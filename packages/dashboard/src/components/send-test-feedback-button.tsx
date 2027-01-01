@@ -46,8 +46,8 @@ export function SendTestFeedbackButton({
       window.dispatchEvent(new CustomEvent('feedbacks:unread-count-changed'))
       onCreated?.(payload)
       toast({
-        title: 'Live test feedback sent',
-        description: 'Sample bug with Flight-Recorder errors and $149/mo MRR is now in your inbox.',
+        title: 'Test telemetry report sent',
+        description: 'Sample HTTP 504 bug with Acme Corp ($2,400/mo MRR) and a linked Signal is ready in Inbox & Top Issues.',
       })
     } catch (error) {
       toast({
@@ -88,7 +88,7 @@ export function SendTestFeedbackButton({
               Sample test bug landed in your inbox
             </p>
             <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
-              Includes Flight-Recorder console error, failed HTTP 500 trace, and $149/mo sample MRR.
+              Includes Flight-Recorder console error, failed HTTP 504 trace, Acme Corp ($2,400/mo MRR), and a linked Top Issue Signal.
             </p>
           </div>
         </div>
@@ -140,7 +140,7 @@ export function SendTestFeedbackButton({
         ) : (
           <Zap className="h-3.5 w-3.5" />
         )}
-        {sending ? 'Sending test...' : 'Send live test feedback'}
+        {sending ? 'Sending test...' : 'Send Test Telemetry Report'}
       </Button>
       {result && variant === 'compact' ? (
         <Link

@@ -32,7 +32,7 @@ Most feedback tools are either too heavy for small teams or too simple to be use
 ## Features
 
 ### Drop-In Widget
-Install with one snippet. Collect feedback with page and browser context plus an optional user-triggered screenshot. Under 20KB gzipped. Works with any framework.
+Install with one snippet. Collect feedbacks with console errors, failed API traces, page context, and optional annotated screenshots with PII blur. ~20 KB gzipped (CI-enforced under 25 KB). Works with any framework.
 
 ```html
 <div data-feedbacks-host="your-project-key"></div>

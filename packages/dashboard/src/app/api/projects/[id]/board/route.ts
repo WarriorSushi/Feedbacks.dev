@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getUserEntitlementsOnly } from '@/lib/billing'
+import { hashBoardPassword } from '@/lib/jwt-sso'
 import { sanitizeCustomBoardCss } from '@/lib/board-custom-css'
 import { readJsonBody } from '@/lib/api-request'
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase-server'
@@ -319,9 +320,39 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       profile,
       announcements,
     )
+    const rawAccessMode = typeof body.access_mode === 'string' ? body.access_mode : undefined
+    const validAccessModes = new Set(['public', 'unlisted', 'password', 'domain_allowlist', 'jwt_only'])
+    const accessMode = rawAccessMode && validAccessModes.has(rawAccessMode) ? rawAccessMode : undefined
+    const restrictedModes = new Set(['password', 'domain_allowlist', 'jwt_only'])
+    if (accessMode && restrictedModes.has(accessMode)) {
+      const { entitlements } = await getUserEntitlementsOnly(user.id)
+      if (!entitlements.privateBoards) {
+        return NextResponse.json(
+          {
+            code: 'feature_not_in_plan',
+            error: 'Private boards (password, email domain allowlist, and JWT SSO only) require Pro.',
+          },
+          { status: 403 },
+        )
+      }
+    }
+    const rawAllowedDomains = Array.isArray(body.allowed_email_domains)
+      ? body.allowed_email_domains
+          .filter((d): d is string => typeof d === 'string')
+          .map((d) => d.trim().toLowerCase().replace(/^@/, ''))
+          .filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d))
+          .slice(0, 20)
+      : undefined
+    const rawAccessPassword = typeof body.access_password === 'string' && body.access_password.trim().length > 0
+      ? body.access_password.trim()
+      : null
+
     const typedPayload = {
       ...payload,
       ...boardBrandingToColumns(profile),
+      ...(accessMode ? { access_mode: accessMode } : {}),
+      ...(rawAllowedDomains ? { allowed_email_domains: rawAllowedDomains } : {}),
+      ...(rawAccessPassword ? { access_password_hash: hashBoardPassword(rawAccessPassword) } : {}),
     }
 
     let boardId = existing.data?.id as string | undefined

@@ -48,6 +48,7 @@ import {
 } from 'lucide-react'
 import { IntegrationDeliveryHistory, IntegrationEndpointRulesEditor } from './integration-operations-ui'
 import { ClosedLoopSecretsCard } from './closed-loop-secrets-card'
+import { MrrAndSlackCards } from '@/components/integrations/mrr-and-slack-cards'
 
 interface IntegrationsTabProps {
   project: Project
@@ -707,7 +708,10 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
       )}
 
       {!featureLocked && activeView === 'autoship' && (
-        <ClosedLoopSecretsCard projectId={project.id} bare />
+        <div className="space-y-6">
+          <ClosedLoopSecretsCard projectId={project.id} bare />
+          <MrrAndSlackCards projectId={project.id} />
+        </div>
       )}
 
       {/* Channel Configuration Slide-Over Drawer */}

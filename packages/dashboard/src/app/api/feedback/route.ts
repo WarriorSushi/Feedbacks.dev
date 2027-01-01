@@ -26,6 +26,9 @@ import {
   sanitizeCustomerIdentify,
   sanitizeTelemetryPayload,
 } from '@/lib/signals-engine'
+import { loadProjectExtraSecret } from '@/lib/integration-secrets'
+import { verifyHs256Jwt } from '@/lib/jwt-sso'
+import { enrichFeedbackMrrFromProviders } from '@/lib/mrr-enrichment'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -205,7 +208,17 @@ export async function POST(request: NextRequest) {
     }
 
     const telemetry = sanitizeTelemetryPayload(rawTelemetry)
-    const customer = sanitizeCustomerIdentify(rawCustomer)
+    let customer = sanitizeCustomerIdentify(rawCustomer)
+    const customerToken = (() => {
+      if (rawCustomer && typeof rawCustomer === 'object' && !Array.isArray(rawCustomer)) {
+        const t = (rawCustomer as Record<string, unknown>).token
+        if (typeof t === 'string' && t.trim()) return t.trim()
+      }
+      if (typeof fields.customerToken === 'string' && fields.customerToken.trim()) {
+        return fields.customerToken.trim()
+      }
+      return null
+    })()
     const customFields: Record<string, string | boolean> | null = (() => {
       if (!rawCustomFields || typeof rawCustomFields !== 'object' || Array.isArray(rawCustomFields)) return null
       const out: Record<string, string | boolean> = {}
@@ -536,6 +549,27 @@ export async function POST(request: NextRequest) {
 
     // Insert feedback
     const now = new Date().toISOString()
+    // Optional signed JWT identity verification (tamper-proof MRR/email on Pro)
+    if (customerToken) {
+      const ssoSecret = await loadProjectExtraSecret(admin, project.id, 'jwt_sso')
+      if (ssoSecret) {
+        const verified = verifyHs256Jwt(customerToken, ssoSecret)
+        if (!verified.ok) {
+          return jsonError('Invalid signed customer identity token.', 401)
+        }
+        const verifiedId = verified.identity
+        customer = {
+          externalId: verifiedId.externalId || null,
+          email: verifiedId.email || null,
+          name: verifiedId.name || null,
+          company: verifiedId.company || null,
+          plan: verifiedId.plan || null,
+          mrrCents: verifiedId.mrrCents,
+          traits: customer?.traits || {},
+        }
+      }
+    }
+
     const feedbackRow = {
       id: feedbackId,
       project_id: project.id,
@@ -761,6 +795,7 @@ export async function POST(request: NextRequest) {
 
     // Best-effort auto-link new submissions into an active persisted signal cluster so Signals stays fresh without manual re-synthesis.
     after(async () => {
+      let linkedSignalId: string | null = null
       try {
         const { data: activeSignals } = await admin
           .from('feedback_signals')
@@ -770,69 +805,89 @@ export async function POST(request: NextRequest) {
           .order('impact_score', { ascending: false })
           .limit(60)
 
-        if (!activeSignals || activeSignals.length === 0) return
-
-        const incomingType = (feedbackRow.type || '').toLowerCase()
-        const compatibleSignals = (activeSignals as Array<{
-          id: string
-          title: string
-          summary?: string | null
-          category?: string | null
-          keywords?: string[] | null
-          feedback_count: number | null
-          vote_count: number | null
-          total_mrr_cents: number | null
-          priority: FeedbackPriority | null
-        }>).filter((sig) => {
-          const sigCat = (sig.category || '').toLowerCase()
-          if (!sigCat || !incomingType) return true
-          if (incomingType === 'praise') return sigCat === 'praise'
-          if (sigCat === 'praise') return false
-          return sigCat === incomingType || (incomingType === 'bug' && sigCat === 'bug')
-        })
-
-        if (compatibleSignals.length === 0) return
-
-        const match = findBestMatchingSignal(
-          feedbackRow.message,
-          compatibleSignals,
-          0.34,
-        )
-        if (!match) return
-
-        const { data: linkedRow } = await admin
-          .from('feedback')
-          .update({ signal_id: match.signal.id, updated_at: new Date().toISOString() })
-          .eq('id', feedbackId)
-          .eq('project_id', project.id)
-          .is('signal_id', null)
-          .select('id')
-          .maybeSingle()
-
-        if (!linkedRow) return
-
-        const nextFeedbackCount = (match.signal.feedback_count || 0) + 1
-        const nextTotalMrrCents = (match.signal.total_mrr_cents || 0) + (customer?.mrrCents || 0)
-        const nextImpact = computeImpactScore({
-          feedbackCount: nextFeedbackCount,
-          voteCount: match.signal.vote_count || 0,
-          totalMrrCents: nextTotalMrrCents,
-          priority: match.signal.priority || 'medium',
-          lastActivityIso: feedbackRow.created_at,
-        })
-
-        await admin
-          .from('feedback_signals')
-          .update({
-            feedback_count: nextFeedbackCount,
-            total_mrr_cents: nextTotalMrrCents,
-            impact_score: nextImpact,
-            updated_at: new Date().toISOString(),
+        if (activeSignals && activeSignals.length > 0) {
+          const incomingType = (feedbackRow.type || '').toLowerCase()
+          const compatibleSignals = (activeSignals as Array<{
+            id: string
+            title: string
+            summary?: string | null
+            category?: string | null
+            keywords?: string[] | null
+            feedback_count: number | null
+            vote_count: number | null
+            total_mrr_cents: number | null
+            priority: FeedbackPriority | null
+          }>).filter((sig) => {
+            const sigCat = (sig.category || '').toLowerCase()
+            if (!sigCat || !incomingType) return true
+            if (incomingType === 'praise') return sigCat === 'praise'
+            if (sigCat === 'praise') return false
+            return sigCat === incomingType || (incomingType === 'bug' && sigCat === 'bug')
           })
-          .eq('id', match.signal.id)
-          .eq('project_id', project.id)
+
+          if (compatibleSignals.length > 0) {
+            const match = findBestMatchingSignal(
+              feedbackRow.message,
+              compatibleSignals,
+              0.34,
+            )
+            if (match) {
+              const { data: linkedRow } = await admin
+                .from('feedback')
+                .update({ signal_id: match.signal.id, updated_at: new Date().toISOString() })
+                .eq('id', feedbackId)
+                .eq('project_id', project.id)
+                .is('signal_id', null)
+                .select('id')
+                .maybeSingle()
+
+              if (linkedRow) {
+                linkedSignalId = match.signal.id
+                const nextFeedbackCount = (match.signal.feedback_count || 0) + 1
+                const nextTotalMrrCents = (match.signal.total_mrr_cents || 0) + (customer?.mrrCents || 0)
+                const nextImpact = computeImpactScore({
+                  feedbackCount: nextFeedbackCount,
+                  voteCount: match.signal.vote_count || 0,
+                  totalMrrCents: nextTotalMrrCents,
+                  priority: match.signal.priority || 'medium',
+                  lastActivityIso: feedbackRow.created_at,
+                })
+
+                await admin
+                  .from('feedback_signals')
+                  .update({
+                    feedback_count: nextFeedbackCount,
+                    total_mrr_cents: nextTotalMrrCents,
+                    impact_score: nextImpact,
+                    updated_at: new Date().toISOString(),
+                  })
+                  .eq('id', match.signal.id)
+                  .eq('project_id', project.id)
+              }
+            }
+          }
+        }
       } catch {
         // Best-effort auto-linking must never disrupt feedback ingestion
+      }
+
+      // Automatic server-side Stripe / Dodo MRR enrichment (Pro-only, skips if JWT already verified MRR)
+      if (feedbackRow.email && !(customerToken && customer?.mrrCents)) {
+        try {
+          const { getUserEntitlementsOnly } = await import('@/lib/billing')
+          const { entitlements } = await getUserEntitlementsOnly(project.owner_user_id)
+          if (entitlements.mrrEnrichment) {
+            await enrichFeedbackMrrFromProviders({
+              admin,
+              projectId: project.id,
+              feedbackId,
+              signalId: linkedSignalId,
+              email: feedbackRow.email,
+            })
+          }
+        } catch {
+          // Non-blocking MRR lookup
+        }
       }
     })
 

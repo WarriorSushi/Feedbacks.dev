@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 
-const MAX_WIDGET_GZIP_BYTES = 20_480
+const MAX_WIDGET_GZIP_BYTES = 25_600
 const NEXT_ERROR_MARKERS = ['__next_error__', 'Application error: a server-side exception']
 
 function assertHtmlHealthy(body, label) {

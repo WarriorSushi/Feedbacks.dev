@@ -13,6 +13,7 @@ import {
   statusConfig as globalStatusConfig,
 } from '@/lib/utils'
 import { toast } from '@/hooks/use-toast'
+import { ImportFeedbackDrawer } from '@/components/import-feedback-drawer'
 import type { Feedback, FeedbackStatus, FeedbackType } from '@/lib/types'
 import { FeedbackProjectScope } from './feedback-project-scope'
 import { SavedInboxViews } from './saved-inbox-views'
@@ -171,6 +172,7 @@ export function FeedbackInboxClient({
   const [showMoreFilters, setShowMoreFilters] = React.useState(
     Boolean(type || tag || agent || publicOnly || priority || (status && status !== 'new' && status !== 'planned')),
   )
+  const [importOpen, setImportOpen] = React.useState(false)
 
   const totalPages = Math.ceil(total / FEEDBACK_INBOX_PAGE_SIZE)
 
@@ -863,6 +865,11 @@ export function FeedbackInboxClient({
           </div>
 
           <button type="button" onClick={() => setShowMoreFilters((value) => !value)} aria-expanded={showMoreFilters} className={cn('flex min-h-9 flex-shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors md:min-h-8', showMoreFilters ? 'border-lapis/55 bg-lapis-soft/75 text-lapis' : 'border-input bg-card text-foreground shadow-[0_1px_2px_rgba(23,25,35,0.04)] hover:border-lapis/45 hover:bg-surface-raised')}><SlidersHorizontal className="h-3.5 w-3.5"/> More filters</button>
+          {projectId && projectId !== 'all' && (
+            <button type="button" onClick={() => setImportOpen(true)} className="flex min-h-9 flex-shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-lapis/45 hover:bg-surface-raised md:min-h-8">
+              Import
+            </button>
+          )}
 
           {hasFilters && (
             <button
@@ -1202,6 +1209,14 @@ export function FeedbackInboxClient({
           )}
         </div>
       </div>, document.body)}
+      {projectId && projectId !== 'all' && (
+        <ImportFeedbackDrawer
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          projectId={projectId}
+          onImported={() => window.location.reload()}
+        />
+      )}
     </div>
   )
 }

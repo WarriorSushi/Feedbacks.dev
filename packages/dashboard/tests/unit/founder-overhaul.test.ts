@@ -35,7 +35,7 @@ test('simple 3rd-grade sidebar nav, icon-only ThemeToggle in footer, and system 
   const layout = read('../../src/app/layout.tsx')
 
   assert.match(layout, /defaultTheme="system"/)
-  for (const label of ['Feedbacks', 'Your App', 'Connect', 'Top Issues', 'Feedbacks Form', 'Board Designer', 'Updates', 'Install', 'API & AI', 'Webhooks']) {
+  for (const label of ['Feedbacks', 'Your App', 'Connect', 'Top Issues', 'Feedbacks Form', 'Board Designer', 'Updates', 'Install', 'API & AI', 'Webhooks & Sync']) {
     assert.match(sidebar, new RegExp(`label: '${label}'`))
   }
   assert.match(sidebar, /data-tour="theme-switcher"/)
@@ -293,7 +293,7 @@ test('recommended bug-flight-recorder template uses #346BCB rounded pill chat ro
   assert.ok(claudeIdx > -1 && claudeIdx < chatgptIdx && chatgptIdx < antigravityIdx && antigravityIdx < cursorIdx)
 
   const landingFeatures = read('../../src/components/landing-features-install.tsx')
-  const lClaude = landingFeatures.indexOf("['claude', 'Claude Code']")
+  const lClaude = landingFeatures.indexOf("['claude', 'Claude Code")
   const lChatgpt = landingFeatures.indexOf("['chatgpt', 'ChatGPT']")
   const lAntigravity = landingFeatures.indexOf("['antigravity', 'Antigravity']")
   const lCursor = landingFeatures.indexOf("['cursor', 'Cursor']")

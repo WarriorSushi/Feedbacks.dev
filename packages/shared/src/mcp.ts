@@ -124,5 +124,6 @@ export interface FeedbacksIdentifyPayload {
   company?: string
   plan?: string
   mrr?: number // monthly recurring revenue in USD (dollars)
+  token?: string // optional server-signed HS256 JWT for verified MRR & SSO
   traits?: Record<string, string | number | boolean>
 }

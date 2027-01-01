@@ -353,7 +353,17 @@ export async function assertCanReceiveFeedback(userId: string, email?: string | 
 
 export async function assertFeatureAccess(
   userId: string,
-  feature: 'apiAccess' | 'publicBoards' | 'webhooks' | 'mcp' | 'emailAlerts' | 'customBranding',
+  feature:
+    | 'apiAccess'
+    | 'publicBoards'
+    | 'webhooks'
+    | 'mcp'
+    | 'emailAlerts'
+    | 'customBranding'
+    | 'customDomain'
+    | 'jwtSso'
+    | 'privateBoards'
+    | 'mrrEnrichment',
   email?: string | null,
 ) {
   const summary = await getBillingSummaryForUser(userId, email)

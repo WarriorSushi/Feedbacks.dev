@@ -358,8 +358,28 @@ export function ApiDocs({
           <CopyButton value={remoteMcpUrl} variant="ghost" size="sm" className="h-7 px-2" />
         </div>
         <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground">
-          {MCP_TOOLS.length} tools · Streamable HTTP
+          {MCP_TOOLS.length} tools · OAuth 2.1 + Streamable HTTP
         </span>
+      </div>
+
+      {/* One-Command OAuth 2.1 Connect Callout */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-flamingo/10 px-4 py-3">
+        <div className="min-w-0 space-y-1">
+          <p className="text-xs font-semibold text-foreground">
+            One-command OAuth connect (no API key copy needed)
+          </p>
+          <code className="block truncate font-mono text-[11px] text-muted-foreground">
+            claude mcp add --transport http feedbacks {remoteMcpUrl}
+          </code>
+        </div>
+        <CopyButton
+          value={`claude mcp add --transport http feedbacks ${remoteMcpUrl}`}
+          label="Copy command"
+          copiedLabel="Copied"
+          variant="outline"
+          size="sm"
+          className="h-8 shrink-0 text-xs"
+        />
       </div>
 
       {/* Focused 4-Tab Workspace Switcher */}
