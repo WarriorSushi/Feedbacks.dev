@@ -111,7 +111,7 @@ export function SetupActivationRail({
             </p>
             <div className="hidden h-1.5 w-20 overflow-hidden bg-muted sm:block">
               <div
-                className="h-full bg-live transition-all duration-300"
+                className="h-full bg-live transition-[width] duration-300"
                 style={{ width: `${Math.round((requiredDoneCount / requiredTotal) * 100)}%` }}
               />
             </div>
@@ -170,7 +170,7 @@ export function SetupActivationRail({
                       step.done
                         ? 'border-live bg-live text-white'
                         : isNext
-                          ? 'border-lapis bg-lapis text-white'
+                          ? 'border-primary bg-primary text-primary-foreground'
                           : 'border-border bg-background text-muted-foreground',
                     )}
                   >

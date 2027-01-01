@@ -123,8 +123,9 @@ export function BoardReportModal({ slug, target, captchaConfig = null, onClose }
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:text-foreground"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
@@ -133,7 +134,7 @@ export function BoardReportModal({ slug, target, captchaConfig = null, onClose }
 
         {success ? (
           <div className="p-5">
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
               Thanks. The report has been recorded for review.
             </div>
           </div>

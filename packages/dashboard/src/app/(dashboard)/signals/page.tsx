@@ -1,7 +1,8 @@
 import { cookies } from 'next/headers'
 import Link from 'next/link'
-import { getOwnedProjects, getRequestUser } from '@/lib/supabase-server'
+import { createAdminSupabase, getOwnedProjects, getRequestUser } from '@/lib/supabase-server'
 import { CURRENT_PROJECT_COOKIE, getSelectedProject } from '@/lib/project-selection'
+import { loadProjectSignalsData, type ProjectSignalsResponse } from '@/lib/signals-loader'
 import { SignalsClient } from './signals-client'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/workspace-shell'
@@ -45,5 +46,19 @@ export default async function SignalsPage({
     )
   }
 
-  return <SignalsClient projectId={selected.id} projectName={selected.name} />
+  let initialData: ProjectSignalsResponse | null = null
+  try {
+    const admin = await createAdminSupabase()
+    initialData = await loadProjectSignalsData(admin, { id: selected.id, name: selected.name })
+  } catch {
+    initialData = null
+  }
+
+  return (
+    <SignalsClient
+      projectId={selected.id}
+      projectName={selected.name}
+      initialData={initialData}
+    />
+  )
 }

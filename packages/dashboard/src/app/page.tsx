@@ -33,13 +33,13 @@ export const metadata: Metadata = {
     type: 'website',
     url: SITE_ORIGIN,
     siteName: 'feedbacks.dev',
-    title: 'feedbacks.dev | Agent-native feedbacks engine & Remote MCP',
+    title: 'feedbacks.dev | Agent-native feedback engine & Remote MCP',
     description:
-      'Capture bugs with console & network telemetry in a <20KB widget, rank signals by customer MRR, connect chatbots & coding agents over Remote MCP, and pay $19/mo flat with unlimited tracked users.',
+      'Capture bugs with console & network telemetry in a <20 KB widget, rank signals by customer MRR, connect chatbots & coding agents over Remote MCP, and pay $19/mo flat with unlimited tracked users.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'feedbacks.dev | Agent-native feedbacks engine & Remote MCP',
+    title: 'feedbacks.dev | Agent-native feedback engine & Remote MCP',
     description:
       'Flight-recorder widget + MRR-ranked signals + Hosted Remote MCP for Claude Code, ChatGPT, Antigravity, Cursor & support bots. Flat $19/mo.',
   },
@@ -52,7 +52,7 @@ const FAQ_ITEMS = [
   ],
   [
     'Will the Flight-Recorder widget slow down my app or leak secrets?',
-    'No. The widget stays under a CI-enforced 20 KB gzip budget (18.9 KB / 19,305 bytes), loads asynchronously, strips query strings, JWTs, and JSON tokens from captured errors/requests, and never exposes private keys in browser code.',
+    'No. The widget stays under a CI-enforced 20 KB gzip budget, loads asynchronously, strips query strings, JWTs, and JSON tokens from captured errors/requests, and never exposes private keys in browser code.',
   ],
   [
     'Why is pricing flat instead of per tracked user?',
@@ -96,14 +96,14 @@ const landingGraphJsonLd = {
       url: SITE_ORIGIN,
       publisher: { '@id': `${SITE_ORIGIN}/#organization` },
       description:
-        'Agent-native feedbacks widget (<20 KB gzip) with Flight-Recorder telemetry, 8 surface styles, 12 Form Studio templates, MRR-weighted AI Signals, Notion-style public voting boards, changelogs, and a 36-tool Hosted Remote MCP server.',
+        'Agent-native feedback widget (<20 KB gzip) with Flight-Recorder telemetry, 8 surface styles, 12 Form Studio templates, MRR-weighted AI Signals, Notion-style public voting boards, changelogs, and a 36-tool Hosted Remote MCP server.',
       offers: [
         { '@type': 'Offer', name: 'Free', price: freePlan.monthlyPrice, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
         { '@type': 'Offer', name: 'Pro', price: proPlan.monthlyPrice, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
       ],
       featureList: [
-        '18.9 KB gzip Flight-Recorder feedbacks widget (<20 KB CI budget)',
-        '12 Form Studio templates, 4 style presets, 7 button styles, and up to 3 custom fields',
+        '<20 KB gzip Flight-Recorder feedback widget (CI-enforced byte budget)',
+        '12 Form Studio templates, 8 style presets, 7 button styles, and up to 3 custom fields',
         '36-tool Hosted Remote Streamable HTTP MCP server with scoped fb_live_ keys',
         'MRR-weighted AI signal clustering & live duplicate deflection',
         '1-click Agent Fix Packets for Claude Code, ChatGPT, Antigravity, Cursor & Codex',
@@ -124,7 +124,18 @@ const landingGraphJsonLd = {
   ],
 }
 
-export default function LandingPage() {
+export default async function LandingPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ utm_source?: string; utm_medium?: string; utm_campaign?: string }>
+}) {
+  const params = await searchParams
+  const initialUtm = {
+    source: typeof params?.utm_source === 'string' ? params.utm_source : undefined,
+    medium: typeof params?.utm_medium === 'string' ? params.utm_medium : undefined,
+    campaign: typeof params?.utm_campaign === 'string' ? params.utm_campaign : undefined,
+  }
+
   return (
     <div className="min-h-screen overflow-x-clip bg-background text-foreground">
       <a
@@ -186,7 +197,7 @@ export default function LandingPage() {
       </LandingScrollHeader>
 
       <main id="main-content">
-        <LandingPoweredByBanner authHref={authHref} />
+        <LandingPoweredByBanner authHref={authHref} initialUtm={initialUtm} />
 
         {/* Textured 2-Column A3 Hero + Off-White Outcome Ticker + Flamingo Velocity-Clamped Scroll Flowchart */}
         <LandingYcHero authHref={authHref} />
@@ -220,10 +231,10 @@ export default function LandingPage() {
                 <ul className="my-6 grid gap-2.5 text-[13.5px] text-muted-foreground">
                   {[
                     `${freePlan.projectLimit} projects`,
-                    `${freePlan.feedbackMonthlyLimit} feedbacks / month`,
-                    'Full feedbacks history',
+                    `${freePlan.feedbackMonthlyLimit} feedback items / month`,
+                    'Full feedback history',
                     'Unlimited tracked voters',
-                    '18.9 KB gzip Flight-Recorder widget + 12 templates',
+                    '<20 KB gzip Flight-Recorder widget + 12 templates',
                     '36-tool Hosted Remote MCP + scoped keys',
                     'AI Signals, Agent Fix Packets & public board',
                     `${freePlan.webhookEndpointLimit} webhook endpoint (${freePlan.webhookDeliveryLogLimit} logs)`,
@@ -251,7 +262,9 @@ export default function LandingPage() {
                 </p>
                 <ul className="my-6 grid gap-2.5 text-[13.5px] text-muted-foreground">
                   {[
-                    'Unlimited projects, feedbacks & tracked voters',
+                    'Unlimited projects, feedback & tracked voters',
+                    '365-day Analytics (MRR, URL heatmaps & CTR)',
+                    'Changelog subscriber email broadcasts',
                     'Unlimited webhooks & delivery logs',
                     'Instant email alerts, daily digests & voter notifications',
                     'Custom branding & zero attribution badge',

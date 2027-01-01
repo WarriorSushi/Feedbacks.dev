@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
       const shouldSetPending =
         !hasPaidThroughAccess
         && !hasComplimentaryPro
-        && ['inactive', 'expired', 'none', 'pending'].includes(summary.account.billing_status)
+        && ['free', 'inactive', 'expired', 'none', 'pending'].includes(summary.account.billing_status)
 
       const accountUpdate: Record<string, unknown> = {
         dodo_customer_id: session.customer.customer_id,
@@ -106,7 +106,8 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ url: checkoutUrl })
-  } catch {
+  } catch (error) {
+    console.error('[billing/checkout] failed:', error instanceof Error ? error.message.slice(0, 180) : 'unknown_error')
     return NextResponse.json(
       { code: 'checkout_unavailable', error: 'Checkout could not be started right now.' },
       { status: 500 },

@@ -17,7 +17,7 @@ export default async function OnboardingPage() {
   ])
 
   if (!user) {
-    redirect('/auth?next=/onboarding')
+    redirect('/auth?redirect=/onboarding')
   }
 
   const [projects, billingSummary, { data: userSettings }] = await Promise.all([

@@ -20,8 +20,8 @@ export function MarketingAcquisitionShell({ children }: { children: ReactNode })
       </a>
       <header className="landing-header sticky top-0 z-50 border-b">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 sm:px-6">
-          <Link href="/" className="shrink-0 font-semibold transition-opacity hover:opacity-80">
-            <BrandWordmark className="text-lg" textClassName="hidden sm:inline" priority />
+          <Link href="/" aria-label="feedbacks.dev home" className="shrink-0 font-semibold transition-opacity hover:opacity-80">
+            <BrandWordmark className="text-base sm:text-lg" textClassName="inline" priority />
           </Link>
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Acquisition pages">
             <Button asChild variant="ghost" size="sm"><Link href="/feedback-widget">Feedback widget</Link></Button>

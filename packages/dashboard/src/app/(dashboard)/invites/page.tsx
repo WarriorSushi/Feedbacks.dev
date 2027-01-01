@@ -37,7 +37,7 @@ export default async function InvitesPage() {
             <p className="text-xs font-medium text-muted-foreground">Progress</p>
             <p className="mt-1 text-3xl font-semibold tracking-tight">{count}<span className="text-base text-muted-foreground"> / 5</span></p>
             <div className="mt-3 grid grid-cols-5 gap-1.5" aria-label={`${count} of 5 successful invitations`}>
-              {Array.from({ length: 5 }, (_, index) => <span key={index} className={`flex h-8 items-center justify-center border font-mono text-xs font-bold ${index < count ? 'border-lapis bg-lapis text-white' : 'border-border bg-surface-soft text-muted-foreground/60'}`}>{index < count ? <Check className="h-4 w-4" /> : index + 1}</span>)}
+              {Array.from({ length: 5 }, (_, index) => <span key={index} className={`flex h-8 items-center justify-center border font-mono text-xs font-bold ${index < count ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-surface-soft text-muted-foreground/60'}`}>{index < count ? <Check className="h-4 w-4" /> : index + 1}</span>)}
             </div>
             {program.pending_referrals > 0 && <p className="mt-3 text-xs text-muted-foreground">{program.pending_referrals} {program.pending_referrals === 1 ? 'invite is' : 'invites are'} completing the safety check.</p>}
             {program.review_referrals > 0 && <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{program.review_referrals} {program.review_referrals === 1 ? 'invite needs' : 'invites need'} a manual safety review.</p>}

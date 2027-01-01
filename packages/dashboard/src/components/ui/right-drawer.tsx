@@ -53,6 +53,8 @@ export function RightDrawer({
   const descId = React.useId()
   const panelRef = React.useRef<HTMLDivElement | null>(null)
   const previousFocusRef = React.useRef<HTMLElement | null>(null)
+  const onCloseRef = React.useRef(onClose)
+  onCloseRef.current = onClose
 
   React.useEffect(() => {
     setMounted(true)
@@ -88,7 +90,7 @@ export function RightDrawer({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        onClose()
+        onCloseRef.current()
         return
       }
       if (event.key === 'Tab') {
@@ -128,7 +130,7 @@ export function RightDrawer({
       }
       previousFocusRef.current?.focus?.()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open || !mounted) return null
 
@@ -184,7 +186,7 @@ export function RightDrawer({
               type="button"
               onClick={onClose}
               aria-label={`Close ${title}`}
-              className="flex h-8 w-8 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-surface-soft hover:text-foreground"
+              className="flex h-10 w-10 cursor-pointer items-center justify-center border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-surface-soft hover:text-foreground sm:h-8 sm:w-8"
             >
               <X className="h-4 w-4" />
             </button>

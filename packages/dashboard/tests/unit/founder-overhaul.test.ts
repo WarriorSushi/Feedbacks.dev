@@ -233,9 +233,9 @@ test('paid users do not see persistent sidebar plan card, unread badge is Flamin
   assert.match(globals, /--primary-foreground:\s*0\.986 0\.005 98;/)
 
   assert.match(badge, /accent:\s*"border-transparent bg-\[#F386A1\] text-\[#141414\]/)
-  assert.match(studio, /border-lapis bg-lapis text-white/)
-  assert.match(install, /border border-lapis bg-lapis text-white/)
-  assert.match(home, /bg-lapis text-white/)
+  assert.match(studio, /border-primary bg-primary text-primary-foreground/)
+  assert.match(install, /border border-primary bg-primary text-primary-foreground/)
+  assert.match(home, /bg-primary text-primary-foreground/)
 })
 
 test('zero pure white tokens exist and dark mode uses airy graphite-slate surface ladder', () => {

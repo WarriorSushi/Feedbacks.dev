@@ -1,21 +1,47 @@
 'use client'
 
+import * as React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { ExternalLink, ImageIcon, Maximize2, X } from 'lucide-react'
 
 export function FeedbackScreenshot({ src }: { src: string }) {
+  const [failed, setFailed] = React.useState(false)
+
+  React.useEffect(() => {
+    setFailed(false)
+  }, [src])
+
+  if (failed) {
+    return (
+      <div className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed border-border bg-muted/20 px-4 text-center text-xs text-muted-foreground">
+        <ImageIcon className="h-5 w-5 opacity-60" />
+        <p>Screenshot preview could not be loaded.</p>
+        <a
+          href={src}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 font-medium text-lapis hover:underline"
+        >
+          Open original <ExternalLink className="h-3 w-3" />
+        </a>
+      </div>
+    )
+  }
+
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
         <button
           type="button"
-          className="group relative flex h-52 w-full items-center justify-center overflow-hidden rounded-md border bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="group relative flex h-52 w-full cursor-pointer items-center justify-center overflow-hidden rounded-md border bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           aria-label="View feedback screenshot"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={src}
             alt="Feedback screenshot preview"
+            decoding="async"
+            onError={() => setFailed(true)}
             className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-[1.01]"
           />
           <span className="absolute bottom-3 right-3 inline-flex items-center gap-2 rounded-md bg-background/95 px-3 py-2 text-xs font-medium shadow-sm ring-1 ring-border backdrop-blur-sm">

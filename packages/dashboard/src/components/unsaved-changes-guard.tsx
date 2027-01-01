@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Loader2, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ModalPortal } from '@/components/ui/modal-portal'
+import { useDialogFocusTrap } from '@/hooks/use-dialog-focus-trap'
 
 interface UnsavedChangesGuardProps {
   isDirty: boolean
@@ -87,24 +88,16 @@ export function UnsavedChangesGuard({
   }, [isDirty])
 
   const keepEditingRef = React.useRef<HTMLButtonElement | null>(null)
-  const previousFocusRef = React.useRef<HTMLElement | null>(null)
+  const dialogRef = React.useRef<HTMLDivElement | null>(null)
+  const disabled = busy || saving
 
-  React.useEffect(() => {
-    if (!pendingHref) return
-    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const frame = window.requestAnimationFrame(() => {
-      keepEditingRef.current?.focus()
-    })
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy && !saving) setPendingHref(null)
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.cancelAnimationFrame(frame)
-      document.removeEventListener('keydown', onKeyDown)
-      previousFocusRef.current?.focus?.()
-    }
-  }, [busy, pendingHref, saving])
+  useDialogFocusTrap({
+    open: Boolean(pendingHref),
+    containerRef: dialogRef,
+    onClose: disabled ? undefined : () => setPendingHref(null),
+    initialFocusRef: keepEditingRef,
+    closeOnEscape: !disabled,
+  })
 
   if (!pendingHref) return null
 
@@ -131,8 +124,6 @@ export function UnsavedChangesGuard({
     }
   }
 
-  const disabled = busy || saving
-
   return (
     <ModalPortal>
     <div
@@ -144,7 +135,11 @@ export function UnsavedChangesGuard({
         if (event.target === event.currentTarget && !disabled) setPendingHref(null)
       }}
     >
-      <div className="w-full max-w-md border border-border bg-card p-5 shadow-[var(--shadow-float)]">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="w-full max-w-md border border-border bg-card p-5 shadow-[var(--shadow-float)] focus:outline-none"
+      >
         <div className="flex items-start gap-3">
           <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">
             <AlertTriangle className="h-4 w-4" />

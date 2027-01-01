@@ -257,7 +257,6 @@
   position: absolute;
   inset: 0;
   border-radius: 9999px;
-  background-color: currentColor;
   background: #03AA5C;
   pointer-events: none;
   animation: live-signal-radar 2.8s cubic-bezier(0, 0, 0.2, 1) infinite;
@@ -284,6 +283,10 @@
   background-size: 100% 1.5px, 1.5px 100%, 100% 1.5px, 1.5px 100%;
   background-position: 0 0, 100% 0, 0 100%, 0 0;
   background-repeat: no-repeat;
+}
+
+.agent-dock-trigger:hover,
+.agent-dock-trigger:focus-visible {
   animation: agent-dock-march 1.6s linear infinite;
 }
 
@@ -300,6 +303,11 @@
 
 @keyframes hook-exit {
   to { opacity: 0; }
+}
+
+@keyframes pulse-subtle {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
 }
 
 @keyframes skeleton-wave {
@@ -1576,7 +1584,7 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
 
 .landing-demo-progress {
   position: absolute;
-  inset-x: 0;
+  inset-inline: 0;
   bottom: 0;
   height: 2px;
   background: #F386A1;

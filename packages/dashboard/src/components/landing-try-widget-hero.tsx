@@ -108,6 +108,7 @@ function HeroAnnotations({
 
   React.useLayoutEffect(() => {
     let frame = 0
+    let measureRaf = 0
     let observer: ResizeObserver | null = null
 
     const connect = () => {
@@ -119,20 +120,32 @@ function HeroAnnotations({
       }
 
       const measure = () => {
-      const stageBox = stage.getBoundingClientRect()
-      const buttonBox = button.getBoundingClientRect()
-      setGeometry({
-        width: stageBox.width,
-        height: stageBox.height,
-        buttonLeft: buttonBox.left - stageBox.left,
-        buttonRight: buttonBox.right - stageBox.left,
-        buttonTop: buttonBox.top - stageBox.top,
-        buttonBottom: buttonBox.bottom - stageBox.top,
-      })
+        const stageBox = stage.getBoundingClientRect()
+        const buttonBox = button.getBoundingClientRect()
+        const next = {
+          width: stageBox.width,
+          height: stageBox.height,
+          buttonLeft: buttonBox.left - stageBox.left,
+          buttonRight: buttonBox.right - stageBox.left,
+          buttonTop: buttonBox.top - stageBox.top,
+          buttonBottom: buttonBox.bottom - stageBox.top,
+        }
+        setGeometry((prev) =>
+          prev
+          && Math.abs(prev.width - next.width) < 0.5
+          && Math.abs(prev.height - next.height) < 0.5
+          && Math.abs(prev.buttonLeft - next.buttonLeft) < 0.5
+          && Math.abs(prev.buttonTop - next.buttonTop) < 0.5
+            ? prev
+            : next,
+        )
       }
 
       measure()
-      observer = new ResizeObserver(measure)
+      observer = new ResizeObserver(() => {
+        if (measureRaf) window.cancelAnimationFrame(measureRaf)
+        measureRaf = window.requestAnimationFrame(measure)
+      })
       observer.observe(stage)
       observer.observe(button)
     }
@@ -140,6 +153,7 @@ function HeroAnnotations({
     connect()
     return () => {
       window.cancelAnimationFrame(frame)
+      if (measureRaf) window.cancelAnimationFrame(measureRaf)
       observer?.disconnect()
     }
   }, [buttonRef, stageRef])

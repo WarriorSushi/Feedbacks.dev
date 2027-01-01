@@ -4,6 +4,7 @@ import * as React from 'react'
 import { Loader2, RotateCcw, ZoomIn } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ModalPortal } from '@/components/ui/modal-portal'
+import { useDialogFocusTrap } from '@/hooks/use-dialog-focus-trap'
 
 const VIEWPORT_SIZE = 224
 const OUTPUT_SIZE = 256
@@ -33,6 +34,15 @@ export function BoardLogoCropModal({
   const [dragging, setDragging] = React.useState(false)
   const dragOriginRef = React.useRef<{ startClientX: number; startClientY: number; startX: number; startY: number } | null>(null)
   const imgRef = React.useRef<HTMLImageElement | null>(null)
+  const dialogRef = React.useRef<HTMLDivElement | null>(null)
+
+  useDialogFocusTrap({
+    open: Boolean(file && objectUrl),
+    containerRef: dialogRef,
+    onClose: busy ? undefined : onCancel,
+    lockBodyScroll: true,
+    closeOnEscape: !busy,
+  })
 
   React.useEffect(() => {
     if (!file) {
@@ -50,20 +60,6 @@ export function BoardLogoCropModal({
       URL.revokeObjectURL(url)
     }
   }, [file])
-
-  React.useEffect(() => {
-    if (!file) return
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) onCancel()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.body.style.overflow = prevOverflow
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [file, busy, onCancel])
 
   if (!file || !objectUrl) return null
 
@@ -139,7 +135,9 @@ export function BoardLogoCropModal({
         }}
       >
         <div
-          className="max-h-[calc(100dvh-2rem)] w-full max-w-[340px] overflow-y-auto border border-border bg-card p-4 shadow-[var(--shadow-float)]"
+          ref={dialogRef}
+          tabIndex={-1}
+          className="max-h-[calc(100dvh-2rem)] w-full max-w-[340px] overflow-y-auto border border-border bg-card p-4 shadow-[var(--shadow-float)] focus:outline-none"
           onClick={(e) => e.stopPropagation()}
         >
         <div className="flex items-start justify-between gap-2 border-b border-border pb-2.5">

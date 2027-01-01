@@ -46,14 +46,19 @@ export function CopyButton({
 
   const visibleLabel = copied ? copiedLabel : label
 
+  const { variant, ...buttonProps } = props
+  const checkColorClass =
+    !variant || variant === 'default' ? 'text-primary-foreground' : 'text-emerald-700 dark:text-live'
+
   return (
     <Button
       type="button"
+      variant={variant}
       onClick={() => void handleCopy()}
       disabled={disabled || !value}
       aria-label={iconOnly ? visibleLabel : undefined}
       className={cn('transition-colors', className)}
-      {...props}
+      {...buttonProps}
     >
       <span
         aria-hidden="true"
@@ -67,7 +72,8 @@ export function CopyButton({
         />
         <Check
           className={cn(
-            'h-4 w-4 text-live transition-[transform,opacity] duration-150 ease-out',
+            'h-4 w-4 transition-[transform,opacity] duration-150 ease-out',
+            checkColorClass,
             copied ? 'scale-100 opacity-100' : 'scale-50 opacity-0',
           )}
         />

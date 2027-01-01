@@ -196,7 +196,7 @@ export function ProductUpdatesOverview({
                   </Badge>
                   <Pencil className="h-3 w-3 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-lapis" />
                 </span>
-                <span className="mt-1 block font-mono text-[11px] text-muted-foreground">
+                <span suppressHydrationWarning className="mt-1 block font-mono text-[11px] tabular-nums text-muted-foreground">
                   {update.published_at
                     ? new Date(update.published_at).toLocaleDateString()
                     : "Not published"}{" "}

@@ -575,7 +575,7 @@ export function Sidebar({
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground md:hidden"
+          className="h-11 w-11 shrink-0 text-muted-foreground hover:text-foreground md:hidden"
           onClick={() => setMobileOpen(false)}
           aria-label="Close navigation menu"
         >
@@ -685,7 +685,7 @@ export function Sidebar({
       )}
 
       {visibleProjects.length === 0 && !collapsed && (
-        <div className="shrink-0 px-2.5 pb-2">
+        <div className="shrink-0 space-y-1.5 px-2.5 pb-2">
           <Link
             href="/projects/new"
             onClick={() => beginNavigation('/projects/new')}
@@ -700,6 +700,9 @@ export function Sidebar({
             )}
             Create first project
           </Link>
+          <p className="px-0.5 text-[11px] leading-snug text-muted-foreground">
+            Create a project to unlock Inbox, Signals, Form Studio, and Install.
+          </p>
         </div>
       )}
 
@@ -1043,13 +1046,13 @@ export function Sidebar({
 
         {!collapsed && !hasPaidPlan && (
           <Link
-            href="/billing"
-            onClick={() => beginNavigation('/billing')}
-            className="group block border border-border bg-card px-3 py-2.5 transition-all hover:border-lapis/60 hover:bg-surface-raised active:scale-[0.99]"
+            href="/billing?intent=pro"
+            onClick={() => beginNavigation('/billing?intent=pro')}
+            className="group block border border-border bg-card px-3 py-2.5 transition-[background-color,border-color,color,box-shadow,transform] hover:border-lapis/60 hover:bg-surface-raised active:scale-[0.99]"
           >
             <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
               <span className="font-medium">{planUsage?.planLabel || 'Free'} plan</span>
-              <span className="inline-flex items-center gap-1 border border-lapis bg-lapis px-2 py-0.5 font-mono text-[10px] font-semibold text-white transition-opacity group-hover:opacity-90">
+              <span className="inline-flex items-center gap-1 border border-primary bg-primary px-2 py-0.5 font-mono text-[10px] font-semibold text-primary-foreground transition-opacity group-hover:opacity-90">
                 Upgrade
                 <ArrowUpRight className="h-2.5 w-2.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
               </span>
@@ -1216,7 +1219,7 @@ export function Sidebar({
             ref={mobileMenuButtonRef}
             variant="ghost"
             size="icon"
-            className="h-10 w-10 shrink-0"
+            className="h-11 w-11 shrink-0"
             onClick={() => {
               setCollapsed(false)
               setMobileOpen(!mobileOpen)
@@ -1259,7 +1262,7 @@ export function Sidebar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-10 w-10"
+            className="h-11 w-11"
             onClick={() => window.dispatchEvent(new CustomEvent('feedbacks:open-command-palette'))}
             aria-label="Open command search"
             title="Search (⌘K)"

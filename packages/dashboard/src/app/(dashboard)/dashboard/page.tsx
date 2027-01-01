@@ -326,9 +326,9 @@ export default async function DashboardPage({
         <div className="grid lg:grid-cols-[minmax(0,1fr)_280px]">
           <div className="min-w-0 p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
-                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-flamingo" />
-                {showingAllProjects ? 'ALL PROJECTS' : (selectedProject?.name || 'WORKSPACE').toUpperCase()}
+              <p className="inline-flex min-w-0 max-w-full items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+                <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-flamingo" />
+                <span className="max-w-[240px] truncate">{showingAllProjects ? 'ALL PROJECTS' : (selectedProject?.name || 'WORKSPACE').toUpperCase()}</span>
               </p>
               {selectedProject && (
                 <div
@@ -340,7 +340,7 @@ export default async function DashboardPage({
                     data-testid="dashboard-current-project-scope"
                     aria-current={!showingAllProjects ? 'page' : undefined}
                     data-active={!showingAllProjects ? 'true' : undefined}
-                    className="segmented-item h-6 px-2.5"
+                    className="segmented-item h-6 max-w-[180px] truncate px-2.5"
                   >
                     {selectedProject.name}
                   </Link>
@@ -349,7 +349,7 @@ export default async function DashboardPage({
                     data-testid="dashboard-all-projects-scope"
                     aria-current={showingAllProjects ? 'page' : undefined}
                     data-active={showingAllProjects ? 'true' : undefined}
-                    className="segmented-item h-6 px-2.5"
+                    className="segmented-item h-6 max-w-[180px] truncate px-2.5"
                   >
                     All
                   </Link>
@@ -357,13 +357,13 @@ export default async function DashboardPage({
               )}
             </div>
 
-            <div className="mt-4 flex items-center gap-2">
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               <h1 className="text-title-2xl font-display text-foreground">
                 Ship from live signals
               </h1>
               <InfoTip
                 title="How Your Feedback Loop Works"
-                description="1) Your 19.4 KB widget captures user notes + console/API errors automatically. 2) Top Issues groups duplicates by customer MRR. 3) Your AI agent (Codex, Claude, Cursor) pulls the fix spec via Remote MCP and ships the patch."
+                description="1) Your <20 KB gzip widget captures user notes + console/API errors automatically. 2) Top Issues groups duplicates by customer MRR. 3) Your AI agent (Codex, Claude, Cursor) pulls the fix spec via Remote MCP and ships the patch."
                 useCase="Open Agent Dock (top right, Cmd+.) anytime for a 1-click prompt tailored to the exact screen you are on."
               />
             </div>
@@ -401,7 +401,7 @@ export default async function DashboardPage({
               <Button asChild size="default" variant="outline">
                 <Link href="/signals">View Signals</Link>
               </Button>
-              <Button asChild size="default" variant="ghost" className="text-muted-foreground hover:text-foreground">
+              <Button asChild size="default" variant="outline">
                 <Link href={projectApiHref}>Remote MCP &amp; API</Link>
               </Button>
             </div>
@@ -536,19 +536,8 @@ export default async function DashboardPage({
               <Inbox className="h-8 w-8 text-muted-foreground/35" />
               <p className="mt-3 text-sm font-medium text-foreground">No feedback yet</p>
               <p className="mt-1 max-w-[280px] text-xs leading-relaxed text-muted-foreground">
-                Your first verified widget test or MCP submission will appear here.
+                Your first verified widget test or MCP submission will appear here automatically.
               </p>
-              {primaryProject && (
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                  <SendTestFeedbackButton projectId={primaryProject.id} variant="outline" />
-                  <Button asChild variant="outline" size="sm" className="gap-1.5">
-                    <Link href={embedInstallation ? `/projects/${primaryProject.id}/verify` : projectInstallHref}>
-                      {embedInstallation ? 'Verify embed' : 'Install snippet'}
-                      <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  </Button>
-                </div>
-              )}
             </div>
           ) : (
             <div className="divide-y divide-border">
@@ -578,7 +567,7 @@ export default async function DashboardPage({
                       {fb.projects && (
                         <>
                           <span className="opacity-40">·</span>
-                          <span>{fb.projects.name}</span>
+                          <span className="max-w-[160px] truncate">{fb.projects.name}</span>
                         </>
                       )}
                       {fb.agent_name && (
@@ -591,7 +580,7 @@ export default async function DashboardPage({
                         </>
                       )}
                       <span className="opacity-40">·</span>
-                      <span className="font-mono text-[10.5px]">{formatRelativeTime(fb.created_at)}</span>
+                      <span suppressHydrationWarning className="font-mono text-[10.5px]">{formatRelativeTime(fb.created_at)}</span>
                     </div>
                   </div>
                   {fb.rating && (
@@ -649,7 +638,7 @@ export default async function DashboardPage({
                     <div className="h-1.5 w-full overflow-hidden bg-muted">
                       <div
                         className={cn(
-                          'h-full transition-all duration-300',
+                          'h-full transition-[width,background-color] duration-300',
                           type === 'bug'
                             ? 'bg-vermillion'
                             : type === 'idea'
@@ -681,7 +670,7 @@ export default async function DashboardPage({
             <div className="grid gap-3">
               <Link
                 href={projectInstallHref}
-                className="group flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-all hover:border-lapis/55 hover:bg-surface-raised/50 active:scale-[0.99]"
+                className="group flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-[background-color,border-color,color,box-shadow,transform] hover:border-lapis/55 hover:bg-surface-raised/50 active:scale-[0.99]"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
@@ -701,7 +690,7 @@ export default async function DashboardPage({
               </Link>
               <Link
                 href="/signals"
-                className="group flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-all hover:border-lapis/55 hover:bg-surface-raised/50 active:scale-[0.99]"
+                className="group flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-[background-color,border-color,color,box-shadow,transform] hover:border-lapis/55 hover:bg-surface-raised/50 active:scale-[0.99]"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">

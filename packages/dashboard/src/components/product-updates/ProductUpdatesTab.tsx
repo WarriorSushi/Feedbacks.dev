@@ -247,6 +247,23 @@ export function ProductUpdatesTab({
     if (view === "settings") setSettingsOpen(true);
   }, [view]);
 
+  const saveDraftRef = React.useRef<() => Promise<void>>(async () => {});
+  saveDraftRef.current = saveDraft;
+
+  React.useEffect(() => {
+    if (view !== "composer") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (!saving && !editorConflict) {
+          void saveDraftRef.current();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [view, saving, editorConflict]);
+
   const load = React.useCallback(async ({ foreground = false }: { foreground?: boolean } = {}) => {
     loadAbortRef.current?.abort();
     const controller = new AbortController();
@@ -1327,8 +1344,8 @@ export function ProductUpdatesTab({
               Draft from shipped
             </Button>
           ) : null}
-          {selected && hasUnsavedEditorChanges() ? (
-            <span className="inline-flex h-10 items-center border border-amber-500/40 bg-amber-500/10 px-2.5 font-mono text-[11px] font-medium text-amber-700 dark:text-amber-300">
+          {isComposerDirty ? (
+            <span className="inline-flex h-10 items-center border border-amber-500/40 bg-amber-500/10 px-2.5 font-mono text-[11px] font-medium text-amber-800 dark:text-amber-300">
               Unsaved changes
             </span>
           ) : null}
@@ -1518,6 +1535,9 @@ export function ProductUpdatesTab({
                     <img
                       src={selected.imageUrl}
                       alt={form.imageAltText || "Current release note image"}
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
                       className="h-auto w-full max-w-md rounded-md border"
                     />
                     {removeImageReview ? (

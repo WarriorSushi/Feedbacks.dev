@@ -542,7 +542,7 @@ export function ProjectVerifyClient({
         <summary className="cursor-pointer list-none px-5 py-4 font-semibold">Installation troubleshooting and safe diagnostics</summary>
         <div className="space-y-4 border-t p-5 text-sm leading-6 text-muted-foreground">
           <ul className="list-disc space-y-2 pl-5">
-            <li><strong className="text-foreground">Wrong key:</strong> copy the current `fb_pub_…` snippet from Install &amp; verify.</li>
+            <li><strong className="text-foreground">Wrong key:</strong> copy the current <code className="font-mono text-[11px]">fb_pub_…</code> snippet from Install.</li>
             <li><strong className="text-foreground">CSP or ad blocker:</strong> allow the feedbacks.dev script and API host, then test in a clean browser profile.</li>
             <li><strong className="text-foreground">Cached deployment:</strong> publish the changed app shell and hard-refresh the target page.</li>
             <li><strong className="text-foreground">SPA route transition:</strong> install the embed once in the persistent app shell, not inside a page component.</li>

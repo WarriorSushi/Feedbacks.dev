@@ -256,7 +256,7 @@ export function BoardSubmitForm({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-5 w-5 items-center justify-center border border-[#F386A1]/70 text-[#F386A1] transition-colors hover:bg-flamingo hover:text-ink"
+            className="-my-1 -mr-1 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center border border-[#F386A1]/70 text-[#F386A1] transition-colors hover:bg-flamingo hover:text-ink sm:min-h-8 sm:min-w-8"
             aria-label="Close"
           >
             <X className="h-3.5 w-3.5" />

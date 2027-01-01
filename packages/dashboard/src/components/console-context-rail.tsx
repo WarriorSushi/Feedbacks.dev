@@ -4,6 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { ModalPortal } from '@/components/ui/modal-portal'
+import { useDialogFocusTrap } from '@/hooks/use-dialog-focus-trap'
 import { FORM_TEMPLATES } from '@feedbacks/shared'
 import {
   AlertCircle,
@@ -59,6 +60,18 @@ interface ConsoleContextRailProps {
   onClose: () => void
 }
 
+function useIsBelowXl() {
+  const [below, setBelow] = React.useState(false)
+  React.useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1279px)')
+    const sync = () => setBelow(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
+  return below
+}
+
 type RailContext = {
   eyebrow: string
   title: string
@@ -93,6 +106,15 @@ export function ConsoleContextRail({
   const [triageSelection, setTriageSelection] = React.useState<ConsoleTriageSelection | null>(null)
   const [formSelection, setFormSelection] = React.useState<ConsoleFormSelection | null>(null)
   const [activeApiKey, setActiveApiKey] = React.useState<string | null>(null)
+  const mobileDrawerRef = React.useRef<HTMLElement | null>(null)
+  const isBelowXl = useIsBelowXl()
+
+  useDialogFocusTrap({
+    open: open && isBelowXl,
+    containerRef: mobileDrawerRef,
+    onClose,
+    lockBodyScroll: true,
+  })
   const [embedHealth, setEmbedHealth] = React.useState<EmbedHealth>({ state: 'loading', lastSeenAt: null })
   const [draftingChangelog, setDraftingChangelog] = React.useState(false)
   const [guidePanel, setGuidePanel] = React.useState<SidebarGuidePanelId | null>(null)
@@ -571,7 +593,7 @@ export function ConsoleContextRail({
                 </div>
                 <Link
                   href="/billing?intent=pro"
-                  className="flex h-9 w-full items-center justify-center gap-1.5 border border-lapis bg-lapis text-xs font-semibold text-white hover:opacity-90"
+                  className="flex h-9 w-full items-center justify-center gap-1.5 border border-primary bg-primary text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
                 >
                   Upgrade to Pro ($19/mo)
                   <ArrowUpRight className="h-3.5 w-3.5" />
@@ -610,7 +632,7 @@ export function ConsoleContextRail({
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             <Link
               href={`${apiHref}${apiHref.includes('?') ? '&' : '?'}newKey=1`}
-              className="inline-flex h-7 items-center gap-1 border border-lapis bg-lapis px-2.5 text-[11px] font-semibold text-[#FAF9F5] transition-opacity hover:opacity-90"
+              className="inline-flex h-7 items-center gap-1 border border-primary bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
             >
               <KeyRound className="h-3 w-3" />
               Create API key
@@ -634,7 +656,7 @@ export function ConsoleContextRail({
             <button
               type="button"
               onClick={() => void handleCopyConnect()}
-              className="inline-flex h-6 shrink-0 items-center gap-1 border border-white/15 bg-white/10 px-2 text-[11px] font-medium text-[#FAF9F5] transition-colors hover:border-lapis hover:bg-lapis"
+              className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 border border-white/15 bg-white/10 px-2 text-[11px] font-medium text-[#FAF9F5] transition-colors hover:border-primary hover:bg-primary"
             >
               {copiedConnect ? <Check className="h-3 w-3 text-live" /> : <Copy className="h-3 w-3" />}
               {copiedConnect ? 'Copied' : 'Copy setup'}
@@ -791,7 +813,7 @@ export function ConsoleContextRail({
               type="button"
               disabled={draftingChangelog}
               onClick={() => void handleDraftChangelogFromShipped()}
-              className="mt-2.5 flex h-8 w-full items-center justify-center gap-1.5 border border-lapis bg-lapis px-3 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+              className="mt-2.5 flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 border border-primary bg-primary px-3 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {draftingChangelog ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -892,7 +914,7 @@ export function ConsoleContextRail({
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="inline-flex h-6 shrink-0 items-center gap-1 border border-white/15 bg-white/10 px-2 text-[11px] font-medium text-[#FAF9F5] transition-colors hover:border-lapis hover:bg-lapis"
+              className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 border border-white/15 bg-white/10 px-2 text-[11px] font-medium text-[#FAF9F5] transition-colors hover:border-primary hover:bg-primary"
             >
               {copied ? <Check className="h-3 w-3 text-live" /> : <Copy className="h-3 w-3" />}
               {copied ? 'Copied' : context.copyLabel || 'Copy prompt'}
@@ -1012,11 +1034,13 @@ export function ConsoleContextRail({
             aria-hidden="true"
           />
           <aside
+            ref={mobileDrawerRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             data-copilot-drawer="true"
             aria-label="Agent Dock sidebar"
-            className="fixed inset-y-0 right-0 z-[95] w-[308px] max-w-[90vw] border-l border-border bg-surface-sidebar shadow-[var(--shadow-float)]"
+            className="fixed inset-y-0 right-0 z-[95] w-[308px] max-w-[90vw] border-l border-border bg-surface-sidebar shadow-[var(--shadow-float)] focus:outline-none"
           >
             {railBody}
           </aside>

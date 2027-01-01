@@ -25,6 +25,9 @@ const nextConfig = {
   output: process.env.BUILD_STANDALONE === '1' ? 'standalone' : undefined,
   reactStrictMode: true,
   poweredByHeader: false,
+  images: {
+    formats: ['image/avif', 'image/webp'],
+  },
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
   transpilePackages: ['@feedbacks/shared'],
   experimental: {

@@ -53,7 +53,7 @@ export function CustomizeTemplatesTab({
         type="button"
         onClick={() => onApplyTemplate(DEFAULT_FORM_TEMPLATE)}
         aria-pressed={isDefaultSelected}
-        className={`group flex w-full cursor-pointer flex-col justify-between border p-3.5 text-left transition-all active:scale-[0.99] sm:flex-row sm:items-center sm:gap-4 ${
+        className={`group flex w-full cursor-pointer flex-col justify-between border p-3.5 text-left transition-[background-color,border-color,color,box-shadow,transform] active:scale-[0.99] sm:flex-row sm:items-center sm:gap-4 ${
           isDefaultSelected
             ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
             : 'border-dashed border-border bg-surface-raised/40 hover:border-lapis/55 hover:bg-lapis-soft/25'
@@ -79,7 +79,7 @@ export function CustomizeTemplatesTab({
           <span
             aria-hidden="true"
             className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-              isDefaultSelected ? 'border-lapis bg-lapis text-white' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
+              isDefaultSelected ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
             }`}
           >
             {isDefaultSelected ? <Check className="h-2.5 w-2.5" /> : null}
@@ -102,7 +102,7 @@ export function CustomizeTemplatesTab({
               onClick={() => setTemplateCategory(cat)}
               className={`segmented-item h-7 px-2.5 text-[11px] ${
                 active
-                  ? 'border-lapis bg-lapis text-white hover:bg-lapis'
+                  ? 'border-primary bg-primary text-primary-foreground hover:bg-primary'
                   : ''
               }`}
             >
@@ -121,7 +121,7 @@ export function CustomizeTemplatesTab({
               type="button"
               onClick={() => onApplyTemplate(template)}
               aria-pressed={isSelected}
-              className={`group flex cursor-pointer flex-col justify-between rounded-lg border p-3.5 text-left transition-all active:scale-[0.99] ${
+              className={`group flex cursor-pointer flex-col justify-between rounded-lg border p-3.5 text-left transition-[background-color,border-color,color,box-shadow,transform] active:scale-[0.99] ${
                 isSelected
                   ? 'border-lapis bg-lapis-soft/55 shadow-[0_1px_2px_rgba(23,25,35,0.06)] ring-1 ring-lapis/30'
                   : 'border-border bg-card hover:border-lapis/50 hover:bg-surface-raised/60'
@@ -146,7 +146,7 @@ export function CustomizeTemplatesTab({
                     <span
                       aria-hidden="true"
                       className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                        isSelected ? 'border-lapis bg-lapis text-white' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
+                        isSelected ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
                       }`}
                     >
                       {isSelected ? <Check className="h-2.5 w-2.5" /> : null}

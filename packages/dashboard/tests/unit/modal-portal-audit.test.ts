@@ -34,7 +34,10 @@ test('every fixed full-screen modal and overlay renders through ModalPortal', ()
 
 test('BoardLogoCropModal locks body scroll and caps viewport height so action buttons never clip', () => {
   const src = read('../../src/components/board-settings/BoardLogoCropModal.tsx')
-  assert.match(src, /document\.body\.style\.overflow = 'hidden'/)
+  const trap = read('../../src/hooks/use-dialog-focus-trap.ts')
+  assert.match(src, /useDialogFocusTrap\(/)
+  assert.match(src, /lockBodyScroll:\s*true/)
+  assert.match(trap, /document\.body\.style\.overflow = 'hidden'/)
   assert.match(src, /max-h-\[calc\(100dvh-2rem\)\]/)
   assert.match(src, /overflow-y-auto/)
   assert.match(src, /z-\[115\]/)

@@ -289,7 +289,7 @@ export default function NewProjectPage() {
                         onClick={() => setPlatform(id)}
                         aria-pressed={selected}
                         className={cn(
-                          'group cursor-pointer border p-3.5 text-left transition-all active:scale-[0.99]',
+                          'group cursor-pointer border p-3.5 text-left transition-[background-color,border-color,color,box-shadow,transform] active:scale-[0.99]',
                           selected
                             ? 'border-lapis bg-lapis-soft/65 text-foreground ring-1 ring-lapis/25'
                             : 'border-border bg-background text-muted-foreground hover:border-lapis/55 hover:bg-lapis-soft/25 hover:text-foreground',
@@ -340,7 +340,7 @@ export default function NewProjectPage() {
                         onClick={() => setTemplateId(template.id)}
                         aria-pressed={selected}
                         className={cn(
-                          'group cursor-pointer border p-3 text-left transition-all active:scale-[0.99]',
+                          'group cursor-pointer border p-3 text-left transition-[background-color,border-color,color,box-shadow,transform] active:scale-[0.99]',
                           selected
                             ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
                             : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25',
@@ -358,7 +358,7 @@ export default function NewProjectPage() {
                             aria-hidden="true"
                             className={cn(
                               'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors',
-                              selected ? 'border-lapis bg-lapis text-white' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70',
+                              selected ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70',
                             )}
                           >
                             {selected ? <Check className="h-2.5 w-2.5" /> : null}

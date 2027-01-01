@@ -4,7 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 
 const ROTATOR_WORDS = [
-  'feedbacks',
+  'feedback',
   'bug reports',
   'feature ideas',
   'user issues',
@@ -200,12 +200,26 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             green: '#047857',
           }
 
+    let cachedHeroW = 0
+    let cachedHeroH = 0
+    let lastHeroFont = ''
+    const setHeroFont = (ctx: CanvasRenderingContext2D, font: string) => {
+      if (lastHeroFont !== font) {
+        ctx.font = font
+        lastHeroFont = font
+      }
+    }
+
     const drawHero = () => {
       const cvs = heroCanvasRef.current
       if (!cvs) return
-      const rect = cvs.getBoundingClientRect()
-      const w = Math.round(rect.width)
-      const h = Math.round(rect.height)
+      if (cachedHeroW <= 0 || cachedHeroH <= 0) {
+        const rect = cvs.getBoundingClientRect()
+        cachedHeroW = Math.round(rect.width)
+        cachedHeroH = Math.round(rect.height)
+      }
+      const w = cachedHeroW
+      const h = cachedHeroH
       if (w <= 0 || h <= 0) return
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       if (cvs.width !== Math.round(w * dpr) || cvs.height !== Math.round(h * dpr)) {
@@ -214,6 +228,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       }
       const ctx = cvs.getContext('2d')
       if (!ctx) return
+      lastHeroFont = ''
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, w, h)
 
@@ -234,9 +249,9 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
 
       ctx.textBaseline = 'middle'
       ctx.textAlign = 'left'
-      ctx.font = `700 ${w < 420 ? 9.5 : 10.5}px ${MONO_FONT}`
+      setHeroFont(ctx, `700 ${w < 420 ? 9.5 : 10.5}px ${MONO_FONT}`)
       ctx.fillStyle = pal.pink
-      ctx.fillText('TURBULENT FEEDBACKS ->', 8, 16)
+      ctx.fillText('TURBULENT FEEDBACK ->', 8, 16)
       ctx.textAlign = 'right'
       ctx.fillStyle = pal.green
       ctx.fillText(w < 440 ? 'CALM SIGNAL' : 'CALM SIGNAL (AGENT RESOLVED)', w - 8, 16)
@@ -301,13 +316,13 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
           const px = 12 + c * cellW
 
           if (c === beamCol - 1 || c === beamCol) {
-            ctx.font = `700 13px ${MONO_FONT}`
+            setHeroFont(ctx, `700 13px ${MONO_FONT}`)
             ctx.fillStyle = pal.pink
             ctx.fillText('▓', px, py)
             continue
           }
           if (c === beamLeftCol || c === beamRightCol) {
-            ctx.font = `700 12px ${MONO_FONT}`
+            setHeroFont(ctx, `700 12px ${MONO_FONT}`)
             ctx.fillStyle = pal.blue
             ctx.fillText('░', px, py)
             continue
@@ -318,7 +333,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             const inWake = laneChips[laneIdx].some(
               (chip) => px >= chip.chipX - 24 && px <= chip.chipX + chip.boxW + 34,
             )
-            ctx.font = `700 11.5px ${MONO_FONT}`
+            setHeroFont(ctx, `700 11.5px ${MONO_FONT}`)
             ctx.fillStyle = pal[CALM_LANES[laneIdx].tone]
             ctx.globalAlpha = inWake ? 0.85 : laneIdx === activeIdx ? 0.45 : 0.28
             ctx.fillText(inWake ? '═' : '─', px, py)
@@ -344,7 +359,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
           const ci = Math.min(CHARS.length - 1, Math.floor(v * CHARS.length))
           const ch = CHARS[ci]
           if (ch === ' ') continue
-          ctx.font = `700 11px ${MONO_FONT}`
+          setHeroFont(ctx, `700 11px ${MONO_FONT}`)
           ctx.fillStyle = v > 0.78 ? pal.pink : v > 0.56 ? pal.blue : v > 0.34 ? pal.ink : pal.dim
           ctx.globalAlpha = 0.42 + v * 0.58
           ctx.fillText(ch, px, py)
@@ -367,18 +382,19 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
 
       ctx.save()
       ctx.beginPath()
-      ctx.rect(beamRightPx, 24, Math.max(0, w - beamRightPx - 4), h - 46)
+      ctx.rect(beamRightPx, 24, Math.max(0, w - beamRightPx - 8), h - 46)
       ctx.clip()
       ctx.textAlign = 'left'
-      ctx.font = `700 ${callFontPx}px ${MONO_FONT}`
+      setHeroFont(ctx, `700 ${callFontPx}px ${MONO_FONT}`)
       CALM_LANES.forEach((lane, laneIdx) => {
         const cy = 34 + laneRows[laneIdx] * cellH
         const col = pal[lane.tone]
         for (const chip of laneChips[laneIdx]) {
-          const fadeIn = Math.max(0, Math.min(1, (chip.chipX - beamRightPx + 14) / 22))
-          const fadeOut = Math.max(0, Math.min(1, (w - 28 - chip.chipX) / 32))
+          const rightEdge = chip.chipX + chip.boxW
+          const fadeIn = Math.max(0, Math.min(1, (chip.chipX - beamRightPx + 14) / 24))
+          const fadeOut = Math.max(0, Math.min(1, (w - 16 - rightEdge) / 48))
           const alpha = Math.min(fadeIn, fadeOut)
-          if (alpha <= 0.01) continue
+          if (alpha <= 0.02 || rightEdge > w - 8) continue
           ctx.globalAlpha = alpha
           ctx.fillStyle = pal.bg
           ctx.fillRect(chip.chipX - 2, cy - 11, chip.boxW + 4, 22)
@@ -395,11 +411,11 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       ctx.globalAlpha = 1
 
       ctx.fillStyle = pal.dim
-      ctx.font = `700 ${w < 440 ? 9 : 10}px ${MONO_FONT}`
+      setHeroFont(ctx, `700 ${w < 440 ? 9 : 10}px ${MONO_FONT}`)
       const bottomLegend =
         w < 440
-          ? 'raw feedbacks -> agent -> 3 calm signal lines'
-          : 'raw feedbacks -> AI agent scan beam -> 3 calm signal lines'
+          ? 'raw feedback -> agent -> 3 calm signal lines'
+          : 'raw feedback -> AI agent scan beam -> 3 calm signal lines'
       ctx.fillText(bottomLegend, 8, h - 14, w - 16)
     }
 
@@ -622,6 +638,8 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
     }
 
     const onResize = () => {
+      cachedHeroW = 0
+      cachedHeroH = 0
       drawHero()
       buildHeroBridgeArrows()
       buildFlowSvg()
@@ -839,7 +857,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             <div className="min-w-0">
               <div className="mb-4 inline-flex max-w-full items-center gap-1.5 border-[1.5px] border-[#9E2449] bg-[#F386A1]/15 px-2.5 py-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.025em] text-[#9E2449] dark:border-[#F79BB2] dark:text-[#F79BB2] sm:gap-2 sm:text-[10.5px] sm:tracking-[0.05em]">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
-                <span className="sm:whitespace-nowrap">AI-first feedbacks · let your agent handle it</span>
+                <span className="sm:whitespace-nowrap">Flight-Recorder · MRR Signals · Remote MCP</span>
               </div>
 
               <h1 className="lp-hero-h1 font-display text-foreground">
@@ -850,15 +868,15 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
                       customer complaints
                     </span>
                     <span ref={rotatorWordRef} className="lp-rotator-word">
-                      feedbacks
+                      feedback
                     </span>
                   </span>
                 </span>
                 <span className="mt-[0.04em] block">into what you ship next.</span>
               </h1>
 
-              <p className="mt-4 max-w-[490px] text-[15px] leading-relaxed text-muted-foreground sm:text-[17px]">
-                An 18.9 KB gzip Flight-Recorder feedbacks widget, MRR-ranked AI Signals, public voting boards, and a 36-tool Hosted Remote MCP server for $0 Free or $19/mo flat.
+              <p className="mt-4 max-w-[500px] text-[15px] leading-relaxed text-muted-foreground sm:text-[17px]">
+                A &lt;20 KB gzip Flight-Recorder widget feeds MRR-weighted Signals straight into your coding agent via 36 Remote MCP tools. $0 Free or $19/mo flat.
               </p>
 
               <div ref={heroCtasRef} className="mt-7 flex flex-wrap items-center gap-4">
@@ -958,9 +976,9 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
           <div className="lp-flow-stage-row lp-flow-row-center">
             <div className="lp-flow-sketch-note pos-left is-visible" data-for-threshold="0" aria-hidden="true">
               <span>
-                only 18.9 KB + 2 lines
+                under 20 KB gzipped
                 <br />
-                smaller than a favicon
+                2 lines, zero bloat
               </span>
               <svg width="58" height="28" viewBox="0 0 46 22" fill="none">
                 <path d="M2 14 C14 7, 29 10, 42 12" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
@@ -970,7 +988,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
 
             <article className="lp-fnode accent-pink is-lit" data-threshold="0" data-exit="0.06">
               <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-[14.5px] font-bold tracking-[-0.02em]">User clicks widget (18.9 KB)</span>
+                <span className="text-[14.5px] font-bold tracking-[-0.02em]">User clicks widget (&lt;20 KB)</span>
                 <span className="lp-fnode-dot" />
               </div>
               <pre className="lp-fnode-ascii relative z-[1]">{`┌─ app.yoursite.com/billing ────────┐
@@ -1041,7 +1059,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
               <span>
                 unlimited voters free
                 <br />
-                (others charge $499/mo lol)
+                flat pricing, zero per-voter fees
               </span>
               <svg width="44" height="34" viewBox="0 0 34 28" fill="none">
                 <path d="M28 2 C26 12, 18 18, 8 24" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
@@ -1115,7 +1133,7 @@ sync:     two-way webhook`}</pre>
               </div>
               <pre className="lp-fnode-ascii relative z-[1]">{`#triage alert
 Acme ($2.4k/mo) hit 504
-link: /feedbacks/fb_91a`}</pre>
+link: /feedback/fb_91a`}</pre>
             </article>
           </div>
 

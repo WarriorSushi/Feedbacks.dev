@@ -161,7 +161,7 @@ export function BoardVisualCanvas({
 
   const zoneRing = (zone: VisualBoardSection) =>
     cn(
-      'group/zone relative cursor-pointer transition-all outline-none',
+      'group/zone relative cursor-pointer transition-[border-color,background-color,box-shadow] outline-none',
       activeSection === zone
         ? 'ring-2 ring-lapis ring-inset'
         : 'hover:ring-2 hover:ring-lapis/50 hover:ring-inset',
@@ -172,7 +172,7 @@ export function BoardVisualCanvas({
       className={cn(
         'pointer-events-none absolute right-2.5 top-2.5 z-20 inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] shadow-sm transition-opacity',
         activeSection === zone
-          ? 'border-lapis bg-lapis text-white opacity-100'
+          ? 'border-primary bg-primary text-primary-foreground opacity-100'
           : 'border-border bg-card/95 text-foreground opacity-0 group-hover/zone:opacity-100',
       )}
     >
@@ -259,7 +259,7 @@ export function BoardVisualCanvas({
       <div className={viewport === 'mobile' ? 'px-4 py-6 sm:px-8 sm:py-8' : 'p-0'}>
         <div
           className={cn(
-            'mx-auto overflow-hidden transition-all duration-200',
+            'mx-auto overflow-hidden transition-[max-width,border-color,box-shadow] duration-200',
             viewport === 'mobile'
               ? 'max-w-[404px] border-2 border-border shadow-[0_18px_48px_rgba(23,25,35,0.18)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.45)]'
               : 'w-full',
@@ -375,7 +375,7 @@ export function BoardVisualCanvas({
                           e.stopPropagation()
                           setRepositioning(false)
                         }}
-                        className="inline-flex h-6 items-center gap-1 bg-lapis px-2 text-[10px] font-semibold text-[#FAF9F5] transition-opacity hover:opacity-90"
+                        className="inline-flex h-6 cursor-pointer items-center gap-1 bg-primary px-2 text-[10px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
                       >
                         <Check className="h-3 w-3" />
                         Done
@@ -399,7 +399,7 @@ export function BoardVisualCanvas({
                         onSelectSection('cover')
                         setRepositioning(true)
                       }}
-                      className="pointer-events-auto inline-flex items-center gap-1.5 border border-white/25 bg-[#171B22]/82 px-3 py-1.5 font-mono text-[11px] font-semibold text-[#FAF9F5] shadow-md backdrop-blur-sm transition-all hover:bg-[#171B22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+                      className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 border border-white/25 bg-[#171B22]/82 px-3 py-1.5 font-mono text-[11px] font-semibold text-[#FAF9F5] shadow-md backdrop-blur-sm transition-[background-color,border-color,box-shadow] hover:bg-[#171B22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
                     >
                       <MoveVertical className="h-3.5 w-3.5" />
                       Reposition
@@ -620,7 +620,7 @@ export function BoardVisualCanvas({
                 className={cn(
                   'absolute -top-2.5 right-2 z-20 inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis',
                   activeSection === 'blocks'
-                    ? 'border-lapis bg-lapis text-[#FAF9F5] opacity-100'
+                    ? 'border-primary bg-primary text-primary-foreground opacity-100'
                     : 'border-border bg-card/95 text-foreground opacity-0 shadow-sm group-hover/zone:opacity-100',
                 )}
               >

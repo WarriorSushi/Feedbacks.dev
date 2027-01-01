@@ -115,10 +115,12 @@ export function PublicBoard({
 
   const toggleFollow = async () => {
     if (followLoading) return
+    const previousFollowed = followed
+    const following = !followed
     setFollowLoading(true)
     setActionError(null)
     setActionErrorId(null)
-    const following = !followed
+    setFollowed(following)
     try {
       const response = await fetch(`/api/boards/${board.slug}/follow`, {
         method: 'POST',
@@ -127,18 +129,19 @@ export function PublicBoard({
       })
 
       if (response.status === 401) {
+        setFollowed(previousFollowed)
         redirectToAuth()
         return
       }
 
       if (!response.ok) {
+        setFollowed(previousFollowed)
         const payload = await response.json().catch(() => null)
         setActionError(payload?.error || 'The board follow could not be updated. Check your connection and try again.')
         return
       }
-
-      setFollowed(following)
     } catch {
+      setFollowed(previousFollowed)
       setActionError('The board follow could not be updated. Check your connection and try again.')
     } finally {
       setFollowLoading(false)
@@ -147,11 +150,15 @@ export function PublicBoard({
 
   const toggleWatched = async (feedbackId: string) => {
     if (busyId) return
+    const previousWatched = new Set(watchedIds)
+    const next = new Set(watchedIds)
+    const watching = !next.has(feedbackId)
+    if (watching) next.add(feedbackId)
+    else next.delete(feedbackId)
     setBusyId(feedbackId)
     setActionError(null)
     setActionErrorId(null)
-    const next = new Set(watchedIds)
-    const watching = !next.has(feedbackId)
+    setWatchedIds(next)
     try {
       const response = await fetch(`/api/boards/${board.slug}/watch`, {
         method: 'POST',
@@ -160,21 +167,20 @@ export function PublicBoard({
       })
 
       if (response.status === 401) {
+        setWatchedIds(previousWatched)
         redirectToAuth()
         return
       }
 
       if (!response.ok) {
+        setWatchedIds(previousWatched)
         const payload = await response.json().catch(() => null)
         setActionError(payload?.error || 'This watch could not be updated. Check your connection and try again.')
         setActionErrorId(feedbackId)
         return
       }
-
-      if (watching) next.add(feedbackId)
-      else next.delete(feedbackId)
-      setWatchedIds(next)
     } catch {
+      setWatchedIds(previousWatched)
       setActionError('This watch could not be updated. Check your connection and try again.')
       setActionErrorId(feedbackId)
     } finally {
@@ -444,9 +450,9 @@ export function PublicBoard({
         onToggleFollow={() => void toggleFollow()}
       />
 
-      <div className="mx-auto max-w-4xl px-4 py-5 sm:px-6 sm:py-6">
+      <div className="mx-auto max-w-4xl px-4 pb-20 pt-5 sm:px-6 sm:py-6">
         {justSubmitted && (
-          <div className="mb-4 border border-live bg-live/10 px-3.5 py-2.5 font-mono text-xs font-semibold text-live">
+          <div className="mb-4 border border-live bg-live/10 px-3.5 py-2.5 font-mono text-xs font-semibold text-emerald-800 dark:text-live">
             Thanks. Your post is now on the board.
           </div>
         )}
@@ -519,6 +525,9 @@ export function PublicBoard({
                       <img
                         src={note.imageUrl}
                         alt={note.imageAlt || note.title}
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none'
+                        }}
                         className="mt-3 max-h-72 w-auto border border-border object-contain"
                       />
                     )}
@@ -535,7 +544,7 @@ export function PublicBoard({
                           href={note.ctaUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex h-8 items-center border border-lapis bg-lapis px-3 text-xs font-semibold text-[#FAF9F5] hover:opacity-95"
+                          className="inline-flex h-8 items-center border border-primary bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-95"
                         >
                           {note.ctaLabel}
                         </a>

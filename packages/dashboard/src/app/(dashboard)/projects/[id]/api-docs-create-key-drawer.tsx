@@ -145,7 +145,7 @@ export function ApiDocsCreateKeyDrawer({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onSelectPreset(preset.id)}
-                  className={`group cursor-pointer border p-3 text-left transition-all active:scale-[0.99] ${
+                  className={`group cursor-pointer border p-3 text-left transition-[background-color,border-color,color,box-shadow,transform] active:scale-[0.99] ${
                     active
                       ? 'border-lapis bg-lapis-soft/65 text-foreground ring-1 ring-lapis/25'
                       : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25'
@@ -156,7 +156,7 @@ export function ApiDocsCreateKeyDrawer({
                     <span
                       aria-hidden="true"
                       className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                        active ? 'border-lapis bg-lapis text-white' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
+                        active ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
                       }`}
                     >
                       {active ? <Check className="h-2.5 w-2.5" /> : null}

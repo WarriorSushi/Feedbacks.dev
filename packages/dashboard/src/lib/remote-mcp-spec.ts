@@ -429,7 +429,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'mark_shipped_and_notify',
     description: 'Close the feedback loop: mark a feedback_id or signal_id as shipped/closed, record resolved_at, post an official public team reply, optionally draft a release note, and trigger safe subscriber notifications. Requires signals:write scope (plus updates:write when draft_release_note is true).',
-    requiredScopes: ['signals:write', 'updates:write'],
+    requiredScopes: ['signals:write'],
     annotations: { ...EXTERNAL_SIDE_EFFECT_ANNOTATIONS, title: 'Mark Shipped & Notify' },
     inputSchema: {
       type: 'object',

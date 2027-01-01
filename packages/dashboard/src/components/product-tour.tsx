@@ -353,14 +353,25 @@ export function ProductTour({
   React.useLayoutEffect(() => {
     if (!open || !panelRef.current) return
     const panel = panelRef.current
+    let rafId = 0
     const measure = () => {
       const rect = panel.getBoundingClientRect()
-      setPanelSize({ width: rect.width, height: rect.height })
+      setPanelSize((prev) =>
+        Math.abs(prev.width - rect.width) < 0.5 && Math.abs(prev.height - rect.height) < 0.5
+          ? prev
+          : { width: rect.width, height: rect.height },
+      )
     }
     measure()
-    const observer = new ResizeObserver(measure)
+    const observer = new ResizeObserver(() => {
+      if (rafId) window.cancelAnimationFrame(rafId)
+      rafId = window.requestAnimationFrame(measure)
+    })
     observer.observe(panel)
-    return () => observer.disconnect()
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId)
+      observer.disconnect()
+    }
   }, [activeStep.body, activeStep.title, open])
 
   const savePreference = async (key: 'productTourCompletedAt' | 'productTourDismissedAt') => {

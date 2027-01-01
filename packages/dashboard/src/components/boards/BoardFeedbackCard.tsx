@@ -32,9 +32,9 @@ function UpvoteButton({
       disabled={loading}
       aria-pressed={voted}
       className={cn(
-        'flex h-12 w-12 shrink-0 cursor-pointer flex-col items-center justify-center border text-xs transition-all active:scale-[0.96]',
+        'flex h-12 w-12 shrink-0 cursor-pointer flex-col items-center justify-center border text-xs transition-[background-color,border-color,color,box-shadow,transform] active:scale-[0.96]',
         voted
-          ? 'border-lapis bg-lapis text-[#FAF9F5]'
+          ? 'border-primary bg-primary text-primary-foreground'
           : 'border-border bg-surface-raised/65 text-foreground hover:border-lapis/60 hover:bg-lapis-soft/45',
         loading && 'cursor-not-allowed opacity-60',
       )}
@@ -152,11 +152,11 @@ export function BoardFeedbackCard({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={onToggle}
-                className="font-semibold text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                className="min-h-8 cursor-pointer px-1.5 font-semibold text-muted-foreground transition-colors hover:text-foreground hover:underline sm:min-h-7"
               >
                 {isExpanded ? 'Collapse' : threadLabel}
               </button>
@@ -165,8 +165,8 @@ export function BoardFeedbackCard({
                   type="button"
                   onClick={onToggleWatch}
                   className={cn(
-                    'font-semibold transition-colors',
-                    watched ? 'text-live' : 'text-muted-foreground hover:text-foreground',
+                    'min-h-8 cursor-pointer px-1.5 font-semibold transition-colors sm:min-h-7',
+                    watched ? 'text-emerald-700 dark:text-live' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
                   {watched ? 'Watching' : 'Watch'}
@@ -176,7 +176,7 @@ export function BoardFeedbackCard({
                 type="button"
                 onClick={onOpenReport}
                 aria-label="Report post"
-                className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
+                className="inline-flex min-h-8 cursor-pointer items-center gap-1 px-1.5 text-muted-foreground transition-colors hover:text-foreground sm:min-h-7"
               >
                 <ShieldAlert className="h-3 w-3" />
                 <span className="hidden sm:inline">Report</span>
@@ -203,7 +203,7 @@ export function BoardFeedbackCard({
                         <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-lapis">
                           Official team reply
                         </p>
-                        <span className="text-[10.5px] text-muted-foreground">
+                        <span suppressHydrationWarning className="text-[10.5px] text-muted-foreground">
                           {relativeTime(comment.created_at)}
                         </span>
                       </div>
@@ -243,7 +243,7 @@ export function BoardFeedbackCard({
                     onChange={(event) => onReplyDraftChange(event.target.value)}
                     aria-label="Public reply"
                     rows={2}
-                    className="min-h-[84px] w-full border border-border bg-surface-overlay px-3 py-2 text-xs"
+                    className="min-h-[84px] w-full border border-border bg-surface-overlay px-3 py-2 text-xs dark:bg-surface-inset"
                     placeholder="Share a public update or clarify the plan."
                     aria-invalid={Boolean(actionError)}
                   />
@@ -253,7 +253,7 @@ export function BoardFeedbackCard({
                     onClick={onReplySubmit}
                     disabled={busy || replyDraft.trim().length === 0}
                     className={cn(
-                      'border border-lapis bg-lapis px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.05em] text-[#FAF9F5] transition hover:opacity-95',
+                      'cursor-pointer border border-primary bg-primary px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.05em] text-primary-foreground transition-opacity hover:opacity-95',
                       (busy || replyDraft.trim().length === 0) && 'cursor-not-allowed opacity-50',
                     )}
                   >

@@ -42,9 +42,9 @@ export function BoardFilters({
               type="button"
               onClick={() => onFilterChange(tab.value)}
               className={cn(
-                'border px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors',
+                'cursor-pointer border px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors',
                 filter === tab.value
-                  ? 'border-lapis bg-lapis text-[#FAF9F5]'
+                  ? 'border-primary bg-primary text-primary-foreground'
                   : 'border-border/60 bg-surface-raised/65 text-muted-foreground hover:border-border hover:text-foreground',
               )}
             >
@@ -62,7 +62,7 @@ export function BoardFilters({
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Search requests..."
               aria-label="Search board requests"
-              className="h-8 w-full border border-border bg-surface-overlay pl-8 pr-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="h-8 w-full border border-border bg-surface-overlay pl-8 pr-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring dark:bg-surface-inset"
             />
           </div>
           <div className="min-w-[154px]">

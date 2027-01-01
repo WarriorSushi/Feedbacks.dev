@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { Keyboard, X } from 'lucide-react'
 import { ModalPortal } from '@/components/ui/modal-portal'
+import { useDialogFocusTrap } from '@/hooks/use-dialog-focus-trap'
 import { subscribeOpenShortcutsModal } from '@/lib/console-context-bridge'
 
 const SHORTCUT_GROUPS = [
@@ -36,15 +37,19 @@ const SHORTCUT_GROUPS = [
 
 export function KeyboardShortcutsModal() {
   const [open, setOpen] = React.useState(false)
+  const dialogRef = React.useRef<HTMLDivElement | null>(null)
+  const closeModal = React.useCallback(() => setOpen(false), [])
+
+  useDialogFocusTrap({
+    open,
+    containerRef: dialogRef,
+    onClose: closeModal,
+    lockBodyScroll: true,
+  })
 
   React.useEffect(() => {
     const unsubscribe = subscribeOpenShortcutsModal(() => setOpen(true))
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && open) {
-        event.preventDefault()
-        setOpen(false)
-        return
-      }
       if (event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target as HTMLElement | null
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
@@ -76,7 +81,9 @@ export function KeyboardShortcutsModal() {
       onClick={() => setOpen(false)}
     >
       <div
-        className="w-full max-w-lg overflow-hidden border border-border bg-popover text-popover-foreground shadow-[var(--shadow-float)]"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="w-full max-w-lg overflow-hidden border border-border bg-popover text-popover-foreground shadow-[var(--shadow-float)] focus:outline-none"
         onClick={(event) => event.stopPropagation()}
       >
         <header className="flex items-center justify-between gap-3 border-b border-border bg-surface-raised/70 px-5 py-3.5">
@@ -90,7 +97,7 @@ export function KeyboardShortcutsModal() {
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Close keyboard shortcuts"
-            className="flex h-7 w-7 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-surface-soft hover:text-foreground"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-surface-soft hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>

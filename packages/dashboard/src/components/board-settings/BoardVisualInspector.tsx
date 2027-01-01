@@ -306,7 +306,7 @@ export function BoardVisualInspector({
               <InfoTip
                 label="Explain Brand and Hero block"
                 title="First impression on your public page"
-                description="Everything you edit here updates the live page on the left immediately: your brand logo, large brand name, hero headline, description, and accent buttons."
+                description="Everything you edit here updates the live page on the right immediately: your brand logo, large brand name, hero headline, description, and accent buttons."
               />
             </div>
 
@@ -634,10 +634,10 @@ export function BoardVisualInspector({
                       })
                     }
                     className={cn(
-                      'inline-flex h-9 items-center justify-center gap-1.5 border px-2.5 text-xs transition-all',
+                      'inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 border px-2.5 text-xs transition-[background-color,border-color,color,box-shadow]',
                       mode === 'none' && 'col-span-2 h-8 font-mono text-[11px]',
                       active
-                        ? 'border-lapis bg-lapis font-semibold text-primary-foreground shadow-sm ring-2 ring-lapis/30'
+                        ? 'border-primary bg-primary font-semibold text-primary-foreground shadow-sm ring-2 ring-lapis/30'
                         : 'border-foreground/25 bg-surface-overlay font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:border-lapis hover:bg-lapis-soft/45',
                     )}
                   >
@@ -689,7 +689,7 @@ export function BoardVisualInspector({
                         aria-pressed={selected}
                         onClick={() => onBrandingChange({ coverType: 'preset', coverPreset: preset.id })}
                         className={cn(
-                          'overflow-hidden border text-left transition-all',
+                          'cursor-pointer overflow-hidden border text-left transition-[border-color,background-color,box-shadow]',
                           selected
                             ? 'border-lapis ring-1 ring-lapis/40'
                             : 'border-border bg-card hover:border-lapis/55',
@@ -847,7 +847,7 @@ export function BoardVisualInspector({
                         className={cn(
                           'border py-1 font-mono text-[10.5px] transition-colors',
                           isSelectedStep
-                            ? 'border-lapis bg-lapis font-semibold text-primary-foreground'
+                            ? 'border-primary bg-primary font-semibold text-primary-foreground'
                             : 'border-foreground/20 bg-surface-overlay text-foreground hover:border-lapis/60',
                         )}
                       >

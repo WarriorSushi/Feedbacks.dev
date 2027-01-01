@@ -102,9 +102,9 @@ export function AnalyticsClient({
         window.location.assign(redirectUrl)
         return
       }
-      window.location.assign('/billing')
+      window.location.assign('/billing?intent=pro')
     } catch {
-      window.location.assign('/billing')
+      window.location.assign('/billing?intent=pro')
     } finally {
       setCheckoutLoading(false)
     }
@@ -226,7 +226,7 @@ export function AnalyticsClient({
               size="sm"
               onClick={handleUpgrade}
               disabled={checkoutLoading}
-              className="border border-lapis bg-lapis text-white hover:bg-lapis/90"
+              className="border border-primary bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {checkoutLoading ? 'Opening...' : 'Upgrade to Pro ($19/mo)'}
               <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
@@ -353,7 +353,7 @@ export function AnalyticsClient({
                   <div
                     style={{ height: `${heightPct}%` }}
                     className={cn(
-                      'w-full rounded-t-[1px] transition-all',
+                      'w-full rounded-t-[1px] transition-[height,background-color]',
                       point.count > 0
                         ? 'bg-lapis group-hover:bg-lapis/80'
                         : 'bg-border/70',
@@ -420,7 +420,7 @@ export function AnalyticsClient({
                       </span>
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-xs bg-muted">
-                      <div className={cn('h-full transition-all', barColor)} style={{ width: `${pct}%` }} />
+                      <div className={cn('h-full transition-[width,background-color]', barColor)} style={{ width: `${pct}%` }} />
                     </div>
                   </div>
                 )
@@ -589,7 +589,7 @@ export function AnalyticsClient({
                 <Button
                   onClick={handleUpgrade}
                   disabled={checkoutLoading}
-                  className="border border-lapis bg-lapis text-white hover:bg-lapis/90"
+                  className="border border-primary bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   {checkoutLoading ? 'Opening checkout...' : 'Unlock Full Analytics - $19/mo'}
                   <ArrowUpRight className="ml-1.5 h-4 w-4" />

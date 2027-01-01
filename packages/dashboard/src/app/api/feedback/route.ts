@@ -655,7 +655,12 @@ export async function POST(request: NextRequest) {
                 ? (rawCustomer as Record<string, unknown>)
                 : null
             const mrrExplicitlyProvided = Boolean(
-              rawCustomerObj && (typeof rawCustomerObj.mrr === 'number' || typeof rawCustomerObj.mrr === 'string'),
+              rawCustomerObj && (
+                typeof rawCustomerObj.mrr === 'number'
+                || typeof rawCustomerObj.mrr === 'string'
+                || typeof rawCustomerObj.mrrCents === 'number'
+                || typeof rawCustomerObj.mrr_cents === 'number'
+              ),
             )
             const hasIncomingTraits = Boolean(customer.traits && Object.keys(customer.traits).length > 0)
             const mergedTraits = hasIncomingTraits
@@ -759,7 +764,7 @@ export async function POST(request: NextRequest) {
       try {
         const { data: activeSignals } = await admin
           .from('feedback_signals')
-          .select('id, title, summary, keywords, feedback_count, vote_count, total_mrr_cents, priority')
+          .select('id, title, summary, category, keywords, feedback_count, vote_count, total_mrr_cents, priority')
           .eq('project_id', project.id)
           .in('status', ['open', 'planned', 'in_progress'])
           .order('impact_score', { ascending: false })
@@ -767,18 +772,30 @@ export async function POST(request: NextRequest) {
 
         if (!activeSignals || activeSignals.length === 0) return
 
+        const incomingType = (feedbackRow.type || '').toLowerCase()
+        const compatibleSignals = (activeSignals as Array<{
+          id: string
+          title: string
+          summary?: string | null
+          category?: string | null
+          keywords?: string[] | null
+          feedback_count: number | null
+          vote_count: number | null
+          total_mrr_cents: number | null
+          priority: FeedbackPriority | null
+        }>).filter((sig) => {
+          const sigCat = (sig.category || '').toLowerCase()
+          if (!sigCat || !incomingType) return true
+          if (incomingType === 'praise') return sigCat === 'praise'
+          if (sigCat === 'praise') return false
+          return sigCat === incomingType || (incomingType === 'bug' && sigCat === 'bug')
+        })
+
+        if (compatibleSignals.length === 0) return
+
         const match = findBestMatchingSignal(
           feedbackRow.message,
-          activeSignals as Array<{
-            id: string
-            title: string
-            summary?: string | null
-            keywords?: string[] | null
-            feedback_count: number | null
-            vote_count: number | null
-            total_mrr_cents: number | null
-            priority: FeedbackPriority | null
-          }>,
+          compatibleSignals,
           0.34,
         )
         if (!match) return

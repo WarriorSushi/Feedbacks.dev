@@ -100,7 +100,7 @@ const PAIN_OPTIONS = [
     id: 'scattered_dms',
     label: 'Feedback gets buried across DMs, Discord, email & Notion',
     impactHours: 5.5,
-    fixHeadline: 'One 19.4 KB widget + public voting board funnels every signal into one inbox.',
+    fixHeadline: 'One <20 KB gzip widget + public voting board funnels every signal into one inbox.',
   },
   {
     id: 'what_to_ship',
@@ -215,7 +215,7 @@ export function OnboardingClient({
 
     return [
       `Add the feedbacks.dev widget (${selectedStylePreset} style) to my ${primaryStack} app.`,
-      `1. Place <div data-feedbacks-host="${key}"></div> and <script src="${appOrigin}/widget/latest.js" data-project="${key}" data-style-preset="${selectedStylePreset}" defer></script> in my root layout so it loads once across every page.`,
+      `1. Place <div data-feedbacks-host="${key}"></div> and <script src="${appOrigin}/widget/latest.js" data-project="${key}" defer></script> in my root layout so it loads once across every page.`,
       `2. Verify there are zero TypeScript or CSP warnings and tell me where to click to send my first test report.`,
       osPathHint ? `3. (${chosenAi.label} · ${osPlatform.toUpperCase()}) ${osPathHint} -> Remote MCP endpoint: ${appOrigin}/api/mcp` : `3. Remote MCP endpoint (36 tools): ${appOrigin}/api/mcp`,
     ].join('\n')
@@ -276,7 +276,7 @@ export function OnboardingClient({
         </div>
         <div className="h-1 w-full bg-border/60" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
           <div
-            className="h-full bg-lapis transition-all duration-300 ease-out"
+            className="h-full bg-primary transition-[width] duration-300 ease-out"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -352,10 +352,10 @@ export function OnboardingClient({
                       type="button"
                       onClick={() => setDiscoverySource(item.id)}
                       className={cn(
-                        'flex items-start justify-between gap-3 rounded-sm border p-3.5 text-left transition-all',
+                        'flex items-start justify-between gap-3 rounded-sm border p-3.5 text-left transition-[background-color,border-color,color,box-shadow]',
                         selected
                           ? 'border-lapis bg-lapis-soft/55 ring-1 ring-lapis'
-                          : 'border-border bg-background hover:border-foreground/30 hover:bg-surface-hover/50',
+                          : 'border-border bg-background hover:border-foreground/30 hover:bg-surface-raised/60',
                       )}
                     >
                       <div>
@@ -365,7 +365,7 @@ export function OnboardingClient({
                       <span
                         className={cn(
                           'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
-                          selected ? 'border-lapis bg-lapis text-white' : 'border-muted-foreground/40',
+                          selected ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40',
                         )}
                       >
                         {selected && <Check className="h-2.5 w-2.5" />}
@@ -401,7 +401,7 @@ export function OnboardingClient({
                       type="button"
                       onClick={() => setBuilderPersona(item.id)}
                       className={cn(
-                        'flex w-full items-start justify-between gap-3 rounded-sm border p-3.5 text-left transition-all',
+                        'flex w-full items-start justify-between gap-3 rounded-sm border p-3.5 text-left transition-[background-color,border-color,color,box-shadow]',
                         selected
                           ? 'border-lapis bg-lapis-soft/55 ring-1 ring-lapis'
                           : 'border-border bg-background hover:border-foreground/30',
@@ -421,7 +421,7 @@ export function OnboardingClient({
                       <span
                         className={cn(
                           'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
-                          selected ? 'border-lapis bg-lapis text-white' : 'border-muted-foreground/40',
+                          selected ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40',
                         )}
                       >
                         {selected && <Check className="h-2.5 w-2.5" />}
@@ -444,8 +444,8 @@ export function OnboardingClient({
                       className={cn(
                         'rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors',
                         primaryStack === stack
-                          ? 'border-lapis bg-lapis text-white'
-                          : 'border-border bg-background text-foreground hover:bg-surface-hover',
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-border bg-background text-foreground hover:bg-surface-raised',
                       )}
                     >
                       {stack}
@@ -480,7 +480,7 @@ export function OnboardingClient({
                       type="button"
                       onClick={() => setPrimaryAiTool(tool.id)}
                       className={cn(
-                        'flex items-start justify-between gap-3 rounded-sm border p-3.5 text-left transition-all',
+                        'flex items-start justify-between gap-3 rounded-sm border p-3.5 text-left transition-[background-color,border-color,color,box-shadow]',
                         selected
                           ? 'border-lapis bg-lapis-soft/55 ring-1 ring-lapis'
                           : 'border-border bg-background hover:border-foreground/30',
@@ -513,7 +513,7 @@ export function OnboardingClient({
                       onClick={() => setOsPlatform(id)}
                       className={cn(
                         'rounded-sm px-2.5 py-1 text-xs font-medium transition-colors',
-                        osPlatform === id ? 'bg-lapis text-white' : 'text-muted-foreground hover:text-foreground',
+                        osPlatform === id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                       )}
                     >
                       {label}
@@ -548,7 +548,7 @@ export function OnboardingClient({
                       type="button"
                       onClick={() => setTopPainPoint(pain.id)}
                       className={cn(
-                        'flex w-full flex-col gap-1 rounded-sm border p-3.5 text-left transition-all',
+                        'flex w-full flex-col gap-1 rounded-sm border p-3.5 text-left transition-[background-color,border-color,color,box-shadow]',
                         selected
                           ? 'border-lapis bg-lapis-soft/55 ring-1 ring-lapis'
                           : 'border-border bg-background hover:border-foreground/30',
@@ -596,7 +596,7 @@ export function OnboardingClient({
                       type="button"
                       onClick={() => setSelectedStylePreset(preset.id)}
                       className={cn(
-                        'flex flex-col justify-between gap-2 rounded-sm border p-3.5 text-left transition-all',
+                        'flex flex-col justify-between gap-2 rounded-sm border p-3.5 text-left transition-[background-color,border-color,color,box-shadow]',
                         selected
                           ? 'border-lapis bg-lapis-soft/55 ring-1 ring-lapis'
                           : 'border-border bg-background hover:border-foreground/30',
@@ -672,7 +672,7 @@ export function OnboardingClient({
                 <div className="grid gap-2 text-xs text-muted-foreground">
                   <div className="flex items-start gap-2.5">
                     <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-lapis" />
-                    <span><strong className="text-foreground">1. Capture:</strong> Users send feedback through your 19.4 KB <strong className="text-foreground">{chosenPreset.label}</strong> widget with zero page slowdown.</span>
+                    <span><strong className="text-foreground">1. Capture:</strong> Users send feedback through your &lt;20 KB gzip <strong className="text-foreground">{chosenPreset.label}</strong> widget with zero page slowdown.</span>
                   </div>
                   <div className="flex items-start gap-2.5">
                     <Terminal className="mt-0.5 h-3.5 w-3.5 shrink-0 text-lapis" />
@@ -718,7 +718,7 @@ export function OnboardingClient({
                         // Ignore
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-sm bg-lapis px-2.5 py-1 text-xs font-semibold text-white transition-transform active:scale-95"
+                    className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground transition-transform active:scale-95"
                   >
                     {copiedPrompt ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                     {copiedPrompt ? 'Copied prompt' : 'Copy prompt'}
@@ -791,7 +791,7 @@ export function OnboardingClient({
 
                   <div className="mt-5 space-y-2">
                     {isAlreadyPro ? (
-                      <Button onClick={handleFinishFree} className="w-full border border-lapis bg-lapis text-white hover:bg-lapis/90">
+                      <Button onClick={handleFinishFree} className="w-full border border-primary bg-primary text-primary-foreground hover:bg-primary/90">
                         Pro is active on your workspace - Enter Console
                         <ArrowRight className="ml-2 h-4 w-4" />
                       </Button>
@@ -799,7 +799,7 @@ export function OnboardingClient({
                       <Button
                         onClick={handleUpgradePro}
                         disabled={checkoutLoading}
-                        className="w-full border border-lapis bg-lapis text-white hover:bg-lapis/90"
+                        className="w-full border border-primary bg-primary text-primary-foreground hover:bg-primary/90"
                       >
                         {checkoutLoading ? 'Opening secure checkout...' : 'Unlock Pro - $19/mo flat'}
                         <ArrowRight className="ml-2 h-4 w-4" />
@@ -892,7 +892,7 @@ export function OnboardingClient({
               <Button
                 type="button"
                 onClick={goNext}
-                className="border border-lapis bg-lapis px-6 text-white hover:bg-lapis/90"
+                className="border border-primary bg-primary px-6 text-primary-foreground hover:bg-primary/90"
               >
                 Continue
                 <ArrowRight className="ml-1.5 h-4 w-4" />

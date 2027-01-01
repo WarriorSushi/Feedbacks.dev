@@ -28,7 +28,7 @@ test('inbox bulk toolbar exposes status, read state, tags, and confirmed deletio
   assert.match(client, /readState/)
   assert.match(client, /tag: \{ action, value: nextTag \}/)
   assert.match(client, /requestBulkChange\(\s*'DELETE'/)
-  assert.match(client, /Set closed/)
+  assert.match(client, /Ship \/ close/)
   assert.match(client, /Mark \{selectedHasUnread \? 'read' : 'unread'\}/)
   assert.match(client, /Permanently delete the selected feedback/)
   assert.match(client, /requestBulkChange/)

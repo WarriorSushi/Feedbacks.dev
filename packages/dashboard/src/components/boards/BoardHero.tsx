@@ -284,19 +284,22 @@ export function BoardHero({
 
         {/* Compact single-row metadata strip */}
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/65 pt-2.5 text-xs text-muted-foreground">
-          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] tabular-nums">
             <span>
-              <strong className="font-semibold text-foreground">{feedbackCount}</strong> requests
+              <strong className="font-semibold text-foreground">{feedbackCount}</strong>{' '}
+              {feedbackCount === 1 ? 'request' : 'requests'}
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              <strong className="font-semibold text-foreground">{totalVotes}</strong> votes
+              <strong className="font-semibold text-foreground">{totalVotes}</strong>{' '}
+              {totalVotes === 1 ? 'vote' : 'votes'}
             </span>
             {changelogCount > 0 && (
               <>
                 <span aria-hidden="true">·</span>
                 <span>
-                  <strong className="font-semibold text-foreground">{changelogCount}</strong> releases
+                  <strong className="font-semibold text-foreground">{changelogCount}</strong>{' '}
+                  {changelogCount === 1 ? 'release' : 'releases'}
                 </span>
               </>
             )}
@@ -311,7 +314,7 @@ export function BoardHero({
           </div>
           {board.allow_submissions && (
             <span className="text-[11px] text-muted-foreground">
-              Public posts moderated by {brandName} ·{' '}
+              Public posts moderated by <bdi>{brandName}</bdi> ·{' '}
               <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">
                 Privacy
               </Link>

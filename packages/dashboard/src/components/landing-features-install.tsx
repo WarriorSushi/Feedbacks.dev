@@ -88,10 +88,10 @@ export function LandingFeaturesInstall({
   const [copiedId, setCopiedId] = React.useState<'widget' | 'mcp' | null>(null)
 
   const widgetSnippets: Record<StackTab, string> = {
-    nextjs: `<Script\n  src="${appOrigin}/widget/latest.js"\n  data-project="fb_pub_your_project_key"\n  strategy="afterInteractive"\n/>`,
+    nextjs: `<div data-feedbacks-host="fb_pub_your_project_key" />\n<Script\n  src="${appOrigin}/widget/latest.js"\n  data-project="fb_pub_your_project_key"\n  strategy="afterInteractive"\n/>`,
     html:
       htmlSnippet ||
-      `<script\n  src="${appOrigin}/widget/latest.js"\n  data-project="fb_pub_your_project_key"\n  defer\n></script>`,
+      `<div data-feedbacks-host="fb_pub_your_project_key"></div>\n<script\n  src="${appOrigin}/widget/latest.js"\n  data-project="fb_pub_your_project_key"\n  defer\n></script>`,
     identify: `window.Feedbacks?.identify({\n  userId: user.id,\n  email: user.email,\n  company: org.name,\n  plan: org.plan,\n  mrr: org.mrrDollars,\n});`,
     rn: `await fetch('${appOrigin}/api/feedback', {\n  method: 'POST',\n  headers: { 'Content-Type': 'application/json' },\n  body: JSON.stringify({\n    apiKey: 'fb_pub_your_project_key',\n    message,\n    type: 'bug',\n    mobile: { platform: Platform.OS },\n  }),\n});`,
     flutter: `await http.post(\n  Uri.parse('${appOrigin}/api/feedback'),\n  headers: {'Content-Type': 'application/json'},\n  body: jsonEncode({\n    'apiKey': 'fb_pub_your_project_key',\n    'message': message,\n    'type': 'bug',\n    'mobile': {'platform': 'ios'},\n  }),\n);`,
@@ -172,7 +172,7 @@ export function LandingFeaturesInstall({
                     Every report arrives ready to debug.
                   </h3>
                   <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                    Console errors, failed requests, screenshots, and customer revenue attach automatically in under 20 KB gzip (~18.9 KB) so you never chase reproduction steps.
+                    Console errors, failed requests, screenshots, and customer revenue attach automatically in under 20 KB gzip so you never chase reproduction steps.
                   </p>
                 </div>
                 <div className="flex flex-col gap-3.5">
@@ -203,7 +203,7 @@ export function LandingFeaturesInstall({
                     Fix what moves revenue first.
                   </h3>
                   <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                    Duplicate feedbacks merge into clear signals ranked by paying customer impact instead of whoever shouted loudest.
+                    Duplicate feedback merges into clear signals ranked by paying customer impact instead of whoever shouted loudest.
                   </p>
                 </div>
                 <div className="flex flex-col gap-2.5">
@@ -238,7 +238,7 @@ export function LandingFeaturesInstall({
               <div id="stage-panel-mcp" role="tabpanel" aria-labelledby="stage-tab-mcp" className="grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_1.15fr]">
                 <div>
                   <h3 className="font-display text-2xl font-bold leading-[1.1] tracking-[-0.03em] sm:text-[1.95rem]">
-                    Stream feedbacks straight into AI editors.
+                    Stream feedback straight into AI editors.
                   </h3>
                   <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
                     Connect Claude Code, ChatGPT, Antigravity, Cursor, Codex App, Claude Desktop, or support bots to one hosted endpoint with 36 scoped tools and revocable keys.
@@ -287,7 +287,7 @@ export function LandingFeaturesInstall({
             )}
 
             {stageTab === 'changelog' && (
-              <div className="grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_1.15fr]">
+              <div id="stage-panel-changelog" role="tabpanel" aria-labelledby="stage-tab-changelog" className="grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_1.15fr]">
                 <div>
                   <h3 className="font-display text-2xl font-bold leading-[1.1] tracking-[-0.03em] sm:text-[1.95rem]">
                     Tell every user when their issue ships.
@@ -408,7 +408,7 @@ export function LandingFeaturesInstall({
                 })}
               </div>
               <div className="flex flex-1 flex-col justify-between gap-4 bg-[#F6F6F1] p-4 dark:bg-surface-canvas sm:p-5">
-                <pre className="overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-foreground">
+                <pre className="overflow-x-auto whitespace-pre font-mono text-xs leading-relaxed text-foreground">
                   {widgetSnippets[stackTab]}
                 </pre>
                 <div>

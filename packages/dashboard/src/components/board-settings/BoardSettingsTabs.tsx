@@ -472,16 +472,30 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
           <Badge variant={canOpenBoard ? 'secondary' : 'outline'} className="h-5 px-1.5 font-mono text-[10px]">
             {canOpenBoard ? 'Published' : 'Draft'}
           </Badge>
+          {isDirty ? (
+            <Badge
+              variant="outline"
+              className="h-5 border-amber-500/45 bg-amber-500/12 px-1.5 font-mono text-[10px] text-amber-800 dark:text-amber-300"
+            >
+              Unsaved
+            </Badge>
+          ) : null}
           <Badge variant="outline" className="h-5 px-1.5 font-mono text-[10px]">
             {isListed ? 'Listed' : 'Unlisted'}
           </Badge>
           <span className="hidden h-3.5 w-px bg-border sm:inline-block" aria-hidden="true" />
-          <span className="hidden font-mono text-[11px] text-muted-foreground md:inline">
-            {stats.followerCount} followers · {stats.watchCount} watches
+          <span className="hidden font-mono text-[11px] tabular-nums text-muted-foreground md:inline">
+            {stats.followerCount} {stats.followerCount === 1 ? 'follower' : 'followers'} · {stats.watchCount} {stats.watchCount === 1 ? 'watch' : 'watches'}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {isDirty && canOpenBoard ? (
+            <Button size="sm" onClick={() => void handleSave()} disabled={saving} className="h-8 text-xs">
+              {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+              Save changes
+            </Button>
+          ) : null}
           <Button variant="ghost" size="sm" asChild className="h-8 text-xs">
             <a href="/boards" target="_blank" rel="noopener noreferrer">
               <PanelsTopLeft className="mr-1.5 h-3.5 w-3.5" />

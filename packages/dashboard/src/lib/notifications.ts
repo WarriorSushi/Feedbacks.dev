@@ -493,16 +493,20 @@ export async function notifyPublicBoardSubscribersOfStatusChange(input: {
   oldStatus?: string | null
   newStatus: string
   actorUserId?: string | null
+  excludeEmails?: Set<string>
 }) {
   if (!isEmailEnabled()) return { sent: 0 }
   if (input.oldStatus === input.newStatus) return { sent: 0 }
 
   try {
-    const recipients = await getPublicBoardRecipientEmails({
+    const rawRecipients = await getPublicBoardRecipientEmails({
       boardId: input.board.id,
       feedbackId: input.feedback.id,
       excludeUserId: input.actorUserId,
     })
+    const recipients = input.excludeEmails && input.excludeEmails.size > 0
+      ? rawRecipients.filter((email) => !input.excludeEmails!.has(email.trim().toLowerCase()))
+      : rawRecipients
     if (recipients.length === 0) return { sent: 0 }
 
     const { subject, text, html } = buildPublicBoardStatusEmail({
@@ -516,7 +520,7 @@ export async function notifyPublicBoardSubscribersOfStatusChange(input: {
     const results = await Promise.allSettled(
       recipients.map((to) => sendResendEmail({ to, subject, text, html })),
     )
-    return { sent: results.filter((result) => result.status === 'fulfilled').length }
+    return { sent: results.filter((result) => result.status === 'fulfilled' && result.value === true).length }
   } catch (error) {
     console.error('Failed to send public board status notifications', error)
     return { sent: 0 }

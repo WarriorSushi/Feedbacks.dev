@@ -116,6 +116,12 @@ export default async function DashboardLayout({
 
   return (
     <div className="dashboard-shell flex h-dvh flex-col overflow-hidden bg-background">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[120] focus:rounded-md focus:border focus:border-border focus:bg-card focus:px-4 focus:py-2.5 focus:font-mono focus:text-xs focus:font-semibold focus:text-foreground focus:shadow-[var(--shadow-float)]"
+      >
+        Skip to main content
+      </a>
       <ConsoleAnnouncementBar projectId={activeProjectId} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:flex-row">
         <Sidebar

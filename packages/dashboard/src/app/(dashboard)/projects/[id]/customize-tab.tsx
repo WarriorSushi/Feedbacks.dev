@@ -858,7 +858,7 @@ export function CustomizeTab({
                               onClick={() => updateConfig('primaryColor', hex)}
                               aria-label={`Set primary color ${hex}`}
                               aria-pressed={selected}
-                              className={`flex h-5 w-5 items-center justify-center border transition-transform hover:scale-110 ${
+                              className={`flex h-6 w-6 cursor-pointer items-center justify-center border transition-transform hover:scale-110 ${
                                 selected ? 'border-foreground ring-2 ring-ring/50' : 'border-foreground/20'
                               }`}
                               style={{ backgroundColor: hex }}
@@ -1107,7 +1107,7 @@ export function CustomizeTab({
                                 }))
                                 setSaveError('')
                               }}
-                              className={`group flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-3 text-left transition-all active:scale-[0.99] ${
+                              className={`group flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-3 text-left transition-[background-color,border-color,color,box-shadow,transform] active:scale-[0.99] ${
                                 active
                                   ? 'border-lapis bg-lapis-soft/55 ring-1 ring-lapis/25'
                                   : 'border-border bg-card hover:border-lapis/55 hover:bg-lapis-soft/20'
@@ -1462,7 +1462,7 @@ export function CustomizeTab({
                           id="form-title"
                           value={config.formTitle || ''}
                           onChange={(e) => updateConfig('formTitle', e.target.value)}
-                          className="bg-card"
+                          className="bg-card dark:bg-surface-inset"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -1472,7 +1472,7 @@ export function CustomizeTab({
                           value={config.formSubtitle || ''}
                           onChange={(e) => updateConfig('formSubtitle', e.target.value)}
                           placeholder="Help us improve by sharing your thoughts"
-                          className="bg-card"
+                          className="bg-card dark:bg-surface-inset"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -1482,7 +1482,7 @@ export function CustomizeTab({
                           value={config.messageLabel || ''}
                           onChange={(e) => updateConfig('messageLabel', e.target.value)}
                           placeholder="Your feedback"
-                          className="bg-card"
+                          className="bg-card dark:bg-surface-inset"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -1492,7 +1492,7 @@ export function CustomizeTab({
                           value={config.submitButtonText || ''}
                           onChange={(e) => updateConfig('submitButtonText', e.target.value)}
                           placeholder="Send Feedback"
-                          className="bg-card"
+                          className="bg-card dark:bg-surface-inset"
                         />
                       </div>
                       <div className="space-y-1.5 sm:col-span-2">
@@ -1501,7 +1501,7 @@ export function CustomizeTab({
                           id="msg-placeholder"
                           value={config.messagePlaceholder || ''}
                           onChange={(e) => updateConfig('messagePlaceholder', e.target.value)}
-                          className="bg-card"
+                          className="bg-card dark:bg-surface-inset"
                         />
                       </div>
                     </div>
@@ -1535,7 +1535,7 @@ export function CustomizeTab({
                           value={config.successTitle || ''}
                           onChange={(e) => updateConfig('successTitle', e.target.value)}
                           placeholder="Thank you!"
-                          className="bg-card"
+                          className="bg-card dark:bg-surface-inset"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -1545,7 +1545,7 @@ export function CustomizeTab({
                           value={config.successDescription || ''}
                           onChange={(e) => updateConfig('successDescription', e.target.value)}
                           placeholder="Your feedback has been sent successfully."
-                          className="bg-card"
+                          className="bg-card dark:bg-surface-inset"
                         />
                       </div>
                     </div>
@@ -1573,7 +1573,7 @@ export function CustomizeTab({
                         return (
                           <label
                             key={key}
-                            className={`flex cursor-pointer items-center justify-between gap-3 border p-3 transition-colors ${
+                            className={`flex cursor-pointer items-center justify-between gap-3 border p-3 transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 focus-within:ring-offset-background ${
                               checked
                                 ? 'border-lapis/55 bg-card'
                                 : 'border-border/70 bg-surface-inset/45 hover:border-border hover:bg-surface-soft'
@@ -1591,11 +1591,15 @@ export function CustomizeTab({
                             </span>
                             <span
                               aria-hidden="true"
-                              className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full border p-0.5 transition-colors ${
-                                checked ? 'justify-end border-lapis bg-lapis' : 'justify-start border-border bg-surface-raised'
+                              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border p-0.5 transition-colors ${
+                                checked ? 'border-primary bg-primary' : 'border-border bg-surface-raised'
                               }`}
                             >
-                              <span className="h-3.5 w-3.5 rounded-full bg-[#FAF9F5] shadow-sm" />
+                              <span
+                                className={`h-3.5 w-3.5 rounded-full bg-[#FAF9F5] shadow-sm transition-transform duration-150 ease-out ${
+                                  checked ? 'translate-x-4' : 'translate-x-0'
+                                }`}
+                              />
                             </span>
                           </label>
                         )

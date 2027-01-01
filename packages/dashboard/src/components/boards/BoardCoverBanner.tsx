@@ -238,6 +238,9 @@ export function BoardCoverBanner({
   onMoveHeadline?: (x: number, y: number) => void
 }) {
   const [imgFailed, setImgFailed] = React.useState(false)
+  React.useEffect(() => {
+    setImgFailed(false)
+  }, [branding.coverImageUrl])
   const coverType = presetOverride ? 'preset' : (branding.coverType || 'preset')
   if (coverType === 'none' && !presetOverride) return null
 
@@ -259,6 +262,9 @@ export function BoardCoverBanner({
           src={branding.coverImageUrl}
           alt=""
           onError={() => setImgFailed(true)}
+          fetchPriority={isMini ? undefined : 'high'}
+          decoding={isMini ? 'async' : 'sync'}
+          loading={isMini ? 'lazy' : 'eager'}
           style={{ objectPosition: customPosY !== null ? `50% ${customPosY}%` : '50% 50%' }}
           className="h-full w-full select-none object-cover"
           draggable={false}
@@ -403,7 +409,8 @@ export function BoardCoverBanner({
         sizes={isMini ? '220px' : '(max-width: 768px) 100vw, 1440px'}
         alt=""
         loading={isMini ? 'lazy' : 'eager'}
-        decoding="async"
+        fetchPriority={isMini ? undefined : 'high'}
+        decoding={isMini ? 'async' : 'sync'}
         style={{
           objectPosition:
             customPosY !== null

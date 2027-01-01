@@ -641,7 +641,7 @@ export function ApiDocs({
                 onClick={() => setClientOs(id)}
                 className={`px-2.5 py-1 font-mono text-[11px] font-medium transition-colors ${
                   clientOs === id
-                    ? 'bg-lapis text-white'
+                    ? 'bg-primary text-primary-foreground'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >

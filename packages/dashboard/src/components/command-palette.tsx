@@ -4,6 +4,7 @@ import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { ModalPortal } from '@/components/ui/modal-portal'
+import { useDialogFocusTrap } from '@/hooks/use-dialog-focus-trap'
 import { generateInstallSnippets } from '@feedbacks/shared'
 import {
   Bot,
@@ -71,6 +72,16 @@ export function CommandPalette({
   const [liveProjects, setLiveProjects] = React.useState(projects)
   const [activeProjectId, setActiveProjectId] = React.useState(currentProjectId)
   const inputRef = React.useRef<HTMLInputElement | null>(null)
+  const dialogRef = React.useRef<HTMLDivElement | null>(null)
+  const closePalette = React.useCallback(() => setOpen(false), [])
+
+  useDialogFocusTrap({
+    open,
+    containerRef: dialogRef,
+    onClose: closePalette,
+    initialFocusRef: inputRef,
+    lockBodyScroll: true,
+  })
 
   React.useEffect(() => {
     setLiveProjects(projects)
@@ -144,9 +155,9 @@ export function CommandPalette({
   }, [open])
 
   React.useEffect(() => {
-    if (open) {
-      setTimeout(() => inputRef.current?.focus(), 10)
-    }
+    if (!open) return
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 10)
+    return () => window.clearTimeout(timer)
   }, [open])
 
   const projectId = activeProjectId || liveProjects[0]?.id
@@ -387,7 +398,9 @@ export function CommandPalette({
       aria-label="Command palette"
     >
       <div
-        className="flex max-h-[min(80vh,520px)] w-full max-w-xl flex-col overflow-hidden border border-border bg-popover text-popover-foreground shadow-[var(--shadow-float)]"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="flex max-h-[min(80vh,520px)] w-full max-w-xl flex-col overflow-hidden border border-border bg-popover text-popover-foreground shadow-[var(--shadow-float)] focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center gap-2.5 border-b border-border px-3.5 py-3">

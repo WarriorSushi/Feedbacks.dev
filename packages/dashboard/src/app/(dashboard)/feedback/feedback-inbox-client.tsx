@@ -31,7 +31,6 @@ import {
   ChevronRight,
   Star,
   CheckCircle,
-  XCircle,
   Loader2,
   X,
   Tag,
@@ -306,7 +305,18 @@ export function FeedbackInboxClient({
 
   const handleQuickStatusChange = React.useCallback(async (fb: Feedback, nextStatus: FeedbackStatus) => {
     if (quickUpdatingId) return
+    const previousFeedbacks = feedbacks
+    const previousTotal = total
+    const removedFromView = Boolean(status && fb.status === status && nextStatus !== status)
     setQuickUpdatingId(fb.id)
+    setFeedbacks((current) =>
+      current
+        .map((item) => (item.id === fb.id ? { ...item, status: nextStatus } : item))
+        .filter((item) => !status || item.status === status),
+    )
+    if (removedFromView) {
+      setTotal((prev) => Math.max(0, prev - 1))
+    }
     try {
       const response = await fetch('/api/feedback/bulk', {
         method: 'PATCH',
@@ -317,21 +327,14 @@ export function FeedbackInboxClient({
         const payload = await response.json().catch(() => null) as { error?: string } | null
         throw new Error(payload?.error || 'Could not update status')
       }
-      const removedFromView = Boolean(status && fb.status === status && nextStatus !== status)
-      setFeedbacks((current) =>
-        current
-          .map((item) => (item.id === fb.id ? { ...item, status: nextStatus } : item))
-          .filter((item) => !status || item.status === status),
-      )
-      if (removedFromView) {
-        setTotal((prev) => Math.max(0, prev - 1))
-      }
       window.dispatchEvent(new Event('feedbacks:unread-count-changed'))
       toast({
         title: nextStatus === 'closed' ? 'Marked Shipped' : `Marked ${statusMeta[nextStatus].label}`,
         description: 'Status updated in triage inbox.',
       })
     } catch (error) {
+      setFeedbacks(previousFeedbacks)
+      setTotal(previousTotal)
       toast({
         title: 'Status was not changed',
         description: error instanceof Error ? error.message : 'Please try again.',
@@ -340,15 +343,17 @@ export function FeedbackInboxClient({
     } finally {
       setQuickUpdatingId(null)
     }
-  }, [quickUpdatingId, status])
+  }, [feedbacks, quickUpdatingId, status, total])
 
   React.useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) {
+        return
+      }
       if (
-        target?.closest(
-          'input, textarea, select, button, a, summary, [role="button"], [role="menuitem"], [contenteditable="true"]',
-        )
+        (event.key === 'Enter' || event.key === ' ')
+        && target?.closest('button, a, summary, [role="button"], [role="menuitem"]')
       ) {
         return
       }
@@ -565,12 +570,26 @@ export function FeedbackInboxClient({
   const bulkUpdateStatus = async (newStatus: FeedbackStatus) => {
     if (selected.size === 0) return
     const selectedIds = new Set(selected)
+    const previousFeedbacks = feedbacks
+    const previousTotal = total
+    setFeedbacks((current) =>
+      current
+        .map((item) => (selectedIds.has(item.id) ? { ...item, status: newStatus } : item))
+        .filter((feedback) => !status || feedback.status === status),
+    )
+    if (status && status !== newStatus) {
+      setTotal((current) => Math.max(0, current - selectedIds.size))
+    }
     const payload = await requestBulkChange(
       'PATCH',
       { ids: Array.from(selectedIds), status: newStatus },
       'Status was not changed',
     )
-    if (!payload) return
+    if (!payload) {
+      setFeedbacks(previousFeedbacks)
+      setTotal(previousTotal)
+      return
+    }
     const changedCount = payload.feedback?.length || 0
     const skippedCount = payload.skippedCount || 0
     toast({
@@ -635,12 +654,27 @@ export function FeedbackInboxClient({
   const bulkUpdateReadState = async (readState: 'read' | 'unread') => {
     if (selected.size === 0) return
     const selectedIds = new Set(selected)
+    const previousFeedbacks = feedbacks
+    const previousTotal = total
+    const nextReadAt = readState === 'read' ? new Date().toISOString() : null
+    setFeedbacks((current) =>
+      current
+        .map((item) => (selectedIds.has(item.id) ? { ...item, read_at: nextReadAt } : item))
+        .filter((feedback) => read !== 'unread' || feedback.read_at === null),
+    )
+    if (read === 'unread' && readState === 'read') {
+      setTotal((current) => Math.max(0, current - selectedIds.size))
+    }
     const payload = await requestBulkChange(
       'PATCH',
       { ids: Array.from(selectedIds), readState },
       `Could not mark ${readState}`,
     )
-    if (!payload) return
+    if (!payload) {
+      setFeedbacks(previousFeedbacks)
+      setTotal(previousTotal)
+      return
+    }
     const changedCount = payload.feedback?.length || 0
     const skippedCount = payload.skippedCount || 0
     toast({
@@ -663,16 +697,22 @@ export function FeedbackInboxClient({
   const bulkDelete = async () => {
     if (selected.size === 0) return
     const selectedIds = new Set(selected)
+    const previousFeedbacks = feedbacks
+    const previousTotal = total
+    setFeedbacks((current) => current.filter((feedback) => !selectedIds.has(feedback.id)))
+    setTotal((current) => Math.max(0, current - selectedIds.size))
     const payload = await requestBulkChange(
       'DELETE',
       { ids: Array.from(selectedIds) },
       'Feedback was not deleted',
     )
-    if (!payload) return
+    if (!payload) {
+      setFeedbacks(previousFeedbacks)
+      setTotal(previousTotal)
+      return
+    }
     const deletedCount = payload.deletedIds?.length || 0
     const skippedCount = payload.skippedCount || 0
-    setFeedbacks((current) => current.filter((feedback) => !selectedIds.has(feedback.id)))
-    setTotal((current) => Math.max(0, current - selectedIds.size))
     setSelected(new Set())
     setConfirmingDelete(false)
     window.dispatchEvent(new CustomEvent('feedbacks:unread-count-changed'))
@@ -717,14 +757,14 @@ export function FeedbackInboxClient({
               <>
                 <a
                   href={`/api/projects/${encodeURIComponent(projectId)}/feedback.csv`}
-                  className="inline-flex h-8 items-center gap-1 border border-border bg-card px-2.5 font-mono text-[11px] font-medium text-foreground transition-colors hover:bg-surface-hover"
+                  className="inline-flex h-8 items-center gap-1 border border-border bg-card px-2.5 font-mono text-[11px] font-medium text-foreground transition-colors hover:bg-surface-raised"
                   title="Download project feedback as CSV"
                 >
                   CSV
                 </a>
                 <a
                   href={`/api/projects/${encodeURIComponent(projectId)}/feedback.csv?format=json`}
-                  className="inline-flex h-8 items-center gap-1 border border-border bg-card px-2.5 font-mono text-[11px] font-medium text-foreground transition-colors hover:bg-surface-hover"
+                  className="inline-flex h-8 items-center gap-1 border border-border bg-card px-2.5 font-mono text-[11px] font-medium text-foreground transition-colors hover:bg-surface-raised"
                   title="Download project feedback as JSON"
                 >
                   JSON
@@ -876,8 +916,24 @@ export function FeedbackInboxClient({
         className="relative overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-card)]"
       >
         {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          <div role="status" aria-label="Loading feedback inbox" className="divide-y divide-border">
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <div key={idx} className="flex items-start gap-3 px-4 py-3.5">
+                <div className="skeleton mt-1 h-4 w-4 shrink-0" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <div className="skeleton h-3.5 w-16" />
+                    <div className="skeleton h-3.5 w-48 max-w-[60%]" />
+                  </div>
+                  <div className="skeleton h-3 w-3/4" />
+                  <div className="flex items-center gap-2">
+                    <div className="skeleton h-3 w-20" />
+                    <div className="skeleton h-3 w-14" />
+                  </div>
+                </div>
+                <div className="skeleton h-5 w-16 shrink-0" />
+              </div>
+            ))}
           </div>
         ) : feedbacks.length === 0 ? (
           <FeedbackInboxEmptyState
@@ -1076,12 +1132,12 @@ export function FeedbackInboxClient({
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 shrink-0 gap-1.5 rounded-full px-3 text-[11px] font-medium text-destructive hover:text-destructive"
+            className="h-8 shrink-0 gap-1.5 rounded-full px-3 text-[11px] font-medium text-emerald-700 hover:text-emerald-700 dark:text-live dark:hover:text-live"
             disabled={bulkLoading}
             onClick={() => bulkUpdateStatus('closed')}
           >
-            <XCircle className="h-3.5 w-3.5" />
-            Set closed
+            <CheckCircle className="h-3.5 w-3.5" />
+            Ship / close
           </Button>
           <Button
             variant="ghost"

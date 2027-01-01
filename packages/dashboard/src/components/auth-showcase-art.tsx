@@ -249,9 +249,13 @@ export function AuthShowcaseArt() {
       syncLoop()
     }
 
+    let resizeRaf = 0
     const observer = new ResizeObserver(() => {
-      resize()
-      syncLoop()
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf)
+      resizeRaf = window.requestAnimationFrame(() => {
+        resize()
+        syncLoop()
+      })
     })
     const io = typeof IntersectionObserver !== 'undefined'
       ? new IntersectionObserver(
@@ -273,6 +277,7 @@ export function AuthShowcaseArt() {
 
     return () => {
       stopLoop()
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf)
       observer.disconnect()
       io?.disconnect()
       motionQuery.removeEventListener('change', handleMotionChange)

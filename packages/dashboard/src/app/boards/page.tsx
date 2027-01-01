@@ -70,7 +70,7 @@ export default async function BoardsPage({
       />
       <header className="landing-header sticky top-0 z-40">
         <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <Link href="/" className="shrink-0 font-bold transition-opacity active:opacity-70">
+          <Link href="/" aria-label="feedbacks.dev home" className="shrink-0 font-bold transition-opacity active:opacity-70">
             <BrandWordmark className="text-base" priority />
           </Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary links">
@@ -86,17 +86,15 @@ export default async function BoardsPage({
           </nav>
           <nav className="flex shrink-0 items-center gap-2" aria-label="Public boards navigation">
             <ThemeToggle landing />
-            <Link href={authHref}>
-              <Button variant="ghost" size="sm" className="hidden sm:inline-flex">
-                Sign in
-              </Button>
-            </Link>
-            <Link href={authHref}>
-              <Button size="sm" className="font-mono text-xs uppercase tracking-[0.06em]">
+            <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+              <Link href={authHref}>Sign in</Link>
+            </Button>
+            <Button asChild size="sm" className="font-mono text-xs uppercase tracking-[0.06em]">
+              <Link href={authHref}>
                 Create board
                 <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </nav>
         </div>
       </header>

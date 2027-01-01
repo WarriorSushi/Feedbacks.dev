@@ -172,9 +172,9 @@ export default async function ProjectsPage() {
                   Upgrade to Pro to create more projects without deleting existing ones.
                 </p>
               </div>
-              <Link href="/billing">
-                <Button variant="outline">Open Billing</Button>
-              </Link>
+              <Button variant="outline" asChild>
+                <Link href="/billing?intent=pro">Upgrade to Pro</Link>
+              </Button>
             </CardContent>
           </Card>
         )}

@@ -16,10 +16,10 @@ feedbacks.dev uses flat pricing with unlimited tracked voters on every plan. We 
 ## Free Forever
 - Price: $${freePlan.monthlyPrice}/month (no credit card required)
 - Projects: ${freePlan.projectLimit}
-- Monthly feedbacks: ${freePlan.feedbackMonthlyLimit}
+- Monthly feedback: ${freePlan.feedbackMonthlyLimit}
 - Tracked voters / commenters: Unlimited
 - History retention: Full history
-- Widget: 18.9 KB gzip Flight-Recorder widget (<20 KB CI budget), 12 Form Studio templates, up to 3 custom fields
+- Widget: <20 KB gzip Flight-Recorder widget (CI-enforced byte budget), 12 Form Studio templates, up to 3 custom fields
 - Mobile helpers: React Native / Expo, Flutter, SwiftUI, Jetpack Compose
 - Developer & AI access: REST API v1, 36-tool Hosted Remote MCP server (up to 25 scoped keys per project), AI Signals, 1-click Agent Fix Packets
 - Public voting boards & duplicate deflection: Included
@@ -31,7 +31,7 @@ feedbacks.dev uses flat pricing with unlimited tracked voters on every plan. We 
 ## Pro Flat
 - Price: $${proPlan.monthlyPrice}/month flat (month-to-month, no annual commitment required)
 - Projects: Unlimited
-- Monthly feedbacks: Unlimited
+- Monthly feedback: Unlimited
 - Tracked voters / commenters: Unlimited
 - History retention: Full history
 - Widget & Mobile helpers: Everything in Free

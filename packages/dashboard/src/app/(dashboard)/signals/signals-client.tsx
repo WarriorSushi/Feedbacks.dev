@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { CustomSelect } from '@/components/ui/custom-select'
+import { Input } from '@/components/ui/input'
 import { AsciiEmptyArt } from '@/components/ui/ascii-art'
 import { RightDrawer } from '@/components/ui/right-drawer'
 import { PageHeader } from '@/components/ui/workspace-shell'
@@ -39,6 +40,7 @@ import {
 import { useRouter } from 'next/navigation'
 import { publishConsoleTriageSelection, setPendingChangelogDraft } from '@/lib/console-context-bridge'
 import { formatRelativeTime } from '@/lib/utils'
+import type { ProjectSignalsResponse } from '@/lib/signals-loader'
 import type { Feedback, FeedbackSignal } from '@/lib/types'
 
 type EnrichedSignal = FeedbackSignal & {
@@ -57,7 +59,7 @@ const STATUS_BADGE: Record<FeedbackSignal['status'], { label: string; className:
   open: { label: 'Open', className: 'border-border bg-surface-raised text-foreground' },
   planned: { label: 'Planned', className: 'border-border bg-flamingo/35 text-ink dark:text-foreground' },
   in_progress: { label: 'In progress', className: 'border-amber-600 bg-amber-500/15 text-amber-800 dark:text-amber-300' },
-  shipped: { label: 'Shipped', className: 'border-live bg-live/15 text-live' },
+  shipped: { label: 'Shipped', className: 'border-live bg-live/15 text-emerald-700 dark:text-live' },
   closed: { label: 'Closed', className: 'border-border/50 bg-muted text-muted-foreground' },
 }
 
@@ -74,20 +76,29 @@ function CategoryIcon({ category }: { category: FeedbackSignal['category'] }) {
   }
 }
 
-export function SignalsClient({ projectId, projectName }: { projectId: string; projectName: string }) {
+export function SignalsClient({
+  projectId,
+  projectName,
+  initialData = null,
+}: {
+  projectId: string
+  projectName: string
+  initialData?: ProjectSignalsResponse | null
+}) {
   const router = useRouter()
-  const [signals, setSignals] = React.useState<EnrichedSignal[]>([])
-  const [metrics, setMetrics] = React.useState<SignalMetrics>({
+  const [signals, setSignals] = React.useState<EnrichedSignal[]>(() => initialData?.signals || [])
+  const [metrics, setMetrics] = React.useState<SignalMetrics>(() => initialData?.metrics || {
     totalSignals: 0,
     totalMrrCents: 0,
     highPriorityBugs: 0,
     shippedCount: 0,
   })
-  const [loading, setLoading] = React.useState(true)
+  const [loading, setLoading] = React.useState(() => !initialData)
   const [synthesizing, setSynthesizing] = React.useState(false)
-  const [aiEnabled, setAiEnabled] = React.useState(false)
+  const [aiEnabled, setAiEnabled] = React.useState(() => Boolean(initialData?.ai_enabled))
   const [filterCategory, setFilterCategory] = React.useState<string>('all')
   const [selectedSignalId, setSelectedSignalId] = React.useState<string | null>(null)
+  const [activeSignalId, setActiveSignalId] = React.useState<string | null>(() => initialData?.signals?.[0]?.id || null)
   const [copiedId, setCopiedId] = React.useState<string | null>(null)
   const [shippingId, setShippingId] = React.useState<string | null>(null)
   const [linkingId, setLinkingId] = React.useState<string | null>(null)
@@ -98,6 +109,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const loadAbortRef = React.useRef<AbortController | null>(null)
   const loadSeqRef = React.useRef(0)
+  const initialProjectIdRef = React.useRef(initialData ? projectId : null)
 
   const loadSignals = React.useCallback(async () => {
     loadAbortRef.current?.abort()
@@ -132,11 +144,15 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
   }, [projectId])
 
   React.useEffect(() => {
+    if (initialProjectIdRef.current === projectId) {
+      initialProjectIdRef.current = null
+      return
+    }
     void loadSignals()
     return () => {
       loadAbortRef.current?.abort()
     }
-  }, [loadSignals])
+  }, [loadSignals, projectId])
 
   const handleSynthesize = async () => {
     setSynthesizing(true)
@@ -183,7 +199,18 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
 
   const handleShipAndCloseLoop = async (signal: EnrichedSignal) => {
     if (shippingId) return
+    const previousSignals = signals
+    const previousMetrics = metrics
     setShippingId(signal.id)
+    setSignals((curr) => curr.map((item) => (item.id === signal.id ? { ...item, status: 'shipped' } : item)))
+    setMetrics((curr) => ({
+      ...curr,
+      shippedCount: signal.status === 'shipped' ? curr.shippedCount : curr.shippedCount + 1,
+      highPriorityBugs:
+        signal.category === 'bug' && signal.status !== 'shipped' && signal.status !== 'closed'
+          ? Math.max(0, curr.highPriorityBugs - 1)
+          : curr.highPriorityBugs,
+    }))
     try {
       const res = await fetch(`/api/projects/${projectId}/signals`, {
         method: 'PATCH',
@@ -198,7 +225,6 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to ship signal')
-      await loadSignals()
       if (data.drafted_release_note_id) {
         toast({
           title: 'Loop closed - marked Shipped',
@@ -219,6 +245,8 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
         router.push(`/projects/${encodeURIComponent(projectId)}/release-notes/new`)
       }
     } catch (err) {
+      setSignals(previousSignals)
+      setMetrics(previousMetrics)
       toast({
         title: 'Could not mark shipped',
         description: err instanceof Error ? err.message : 'Try again.',
@@ -284,6 +312,62 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
     [selectedSignalId, signals],
   )
 
+  const activeSignal = React.useMemo(
+    () => inspectedSignal || filtered.find((s) => s.id === activeSignalId) || filtered[0] || null,
+    [activeSignalId, filtered, inspectedSignal],
+  )
+
+  React.useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (
+        (event.key === 'Enter' || event.key === ' ')
+        && target?.closest('button, a, summary, [role="button"], [role="menuitem"]')
+      ) {
+        return
+      }
+      if (
+        document.querySelector(
+          '[role="dialog"][aria-modal="true"]:not([data-copilot-drawer="true"]):not([data-triage-drawer="true"])',
+        )
+      ) {
+        return
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if ((event.key === 'j' || event.key === 'k') && filtered.length > 0) {
+        event.preventDefault()
+        const currIdx = filtered.findIndex((s) => s.id === (inspectedSignal?.id || activeSignalId))
+        const nextIdx = event.key === 'j'
+          ? Math.min(filtered.length - 1, currIdx < 0 ? 0 : currIdx + 1)
+          : Math.max(0, currIdx < 0 ? filtered.length - 1 : currIdx - 1)
+        const nextId = filtered[nextIdx].id
+        setActiveSignalId(nextId)
+        if (inspectedSignal) setSelectedSignalId(nextId)
+        requestAnimationFrame(() => {
+          document.querySelector(`[data-signal-row-id="${nextId}"]`)?.scrollIntoView({ block: 'nearest' })
+        })
+        return
+      }
+      if (event.key === 'Enter' && activeSignal && !inspectedSignal) {
+        event.preventDefault()
+        setSelectedSignalId(activeSignal.id)
+        return
+      }
+      if (event.key === 'c' && activeSignal) {
+        event.preventDefault()
+        void handleCopyFixSpec(activeSignal)
+        return
+      }
+      if (event.key === 's' && activeSignal && activeSignal.status !== 'shipped') {
+        event.preventDefault()
+        void handleShipAndCloseLoop(activeSignal)
+      }
+    }
+    window.addEventListener('keydown', handleShortcut)
+    return () => window.removeEventListener('keydown', handleShortcut)
+  })
+
   const activeSignalForRail = React.useMemo(
     () => inspectedSignal || filtered[0] || null,
     [filtered, inspectedSignal],
@@ -341,7 +425,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
         description="Automatically clustered bugs and requests ranked by customer MRR, vote momentum, and urgency - ready to hand straight to your coding agent."
         meta={
           <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-            <span>Pass Feedbacks.identify(&#123; mrrCents &#125;) to rank clusters by revenue impact</span>
+            <span>Pass Feedbacks.identify(&#123; mrr &#125;) to rank clusters by revenue impact</span>
             <InfoTip
               label="Explain Product Signals"
               title="Revenue-weighted bug & feature clusters"
@@ -375,10 +459,10 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
         </div>
         <div className="border-b-[1.2px] border-r-[1.2px] border-border p-4">
           <p className="flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            <DollarSign className="h-3.5 w-3.5 text-live" />
+            <DollarSign className="h-3.5 w-3.5 text-emerald-700 dark:text-live" />
             MRR represented
           </p>
-          <p className="mt-1.5 font-display text-3xl font-bold tracking-[-0.03em] tabular-nums text-live">
+          <p className="mt-1.5 font-display text-3xl font-bold tracking-[-0.03em] tabular-nums text-emerald-700 dark:text-live">
             {formatMrr(metrics.totalMrrCents)}
             <span className="ml-1 font-mono text-xs font-normal text-muted-foreground">/mo</span>
           </p>
@@ -407,9 +491,9 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
               key={cat}
               type="button"
               onClick={() => setFilterCategory(cat)}
-              className={`border-r border-border px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] last:border-r-0 transition-colors ${
+              className={`cursor-pointer border-r border-border px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] last:border-r-0 transition-colors ${
                 filterCategory === cat
-                  ? 'bg-lapis text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:bg-surface-raised hover:text-foreground'
               }`}
             >
@@ -433,8 +517,28 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
           </CardContent>
         </Card>
       ) : loading ? (
-        <div className="border border-border bg-card px-6 py-12 text-center font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">
-          Analyzing project signals…
+        <div role="status" aria-label="Loading signals" className="divide-y divide-border border border-border bg-card">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div key={idx} className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex items-center gap-2">
+                  <div className="skeleton h-4 w-4 rounded-sm" />
+                  <div className="skeleton h-4 w-56 max-w-[65%]" />
+                  <div className="skeleton h-4 w-14" />
+                </div>
+                <div className="skeleton h-3 w-3/4" />
+                <div className="flex items-center gap-3">
+                  <div className="skeleton h-3 w-16" />
+                  <div className="skeleton h-3 w-14" />
+                  <div className="skeleton h-3 w-20" />
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <div className="skeleton h-8 w-24" />
+                <div className="skeleton h-8 w-20" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : filtered.length === 0 && signals.length > 0 ? (
         <Card>
@@ -480,13 +584,14 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
         </Card>
       ) : (
         <div className="overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
-          <div className="flex items-center justify-between border-b border-border bg-surface-raised/70 px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
-            <span>MRR-ranked signals · {projectName}</span>
-            <span className="text-foreground">{`${filtered.length} ${filtered.length === 1 ? 'cluster' : 'clusters'}`}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-raised/70 px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+            <span className="min-w-0 truncate">MRR-ranked signals · {projectName}</span>
+            <span className="shrink-0 tabular-nums text-foreground">{`${filtered.length} ${filtered.length === 1 ? 'cluster' : 'clusters'}`}</span>
           </div>
           <div className="divide-y divide-border bg-card">
           {filtered.map((signal) => {
             const isInspected = selectedSignalId === signal.id
+            const isActive = activeSignalId === signal.id
             const statusMeta = STATUS_BADGE[signal.status] || STATUS_BADGE.open
             const errorCount = signal.linked_items.reduce(
               (sum, f) => sum + (f.telemetry?.consoleErrors?.length || 0) + (f.telemetry?.failedRequests?.length || 0),
@@ -496,8 +601,12 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
             return (
               <div
                 key={signal.id}
-                onClick={() => setSelectedSignalId(signal.id)}
-                className={`group cursor-pointer border-l-[3px] transition-colors active:bg-lapis-soft/60 ${isInspected ? 'border-l-lapis bg-lapis-soft/45' : 'border-l-transparent hover:border-l-lapis/40 hover:bg-lapis-soft/20'}`}
+                data-signal-row-id={signal.id}
+                onClick={() => {
+                  setActiveSignalId(signal.id)
+                  setSelectedSignalId(signal.id)
+                }}
+                className={`group cursor-pointer border-l-[3px] transition-colors active:bg-lapis-soft/60 ${isInspected ? 'border-l-lapis bg-lapis-soft/45' : isActive ? 'border-l-lapis/60 bg-surface-raised/50' : 'border-l-transparent hover:border-l-lapis/40 hover:bg-lapis-soft/20'}`}
               >
                 <div className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
                   <div className="flex min-w-0 items-start gap-3">
@@ -532,18 +641,18 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                       {signal.summary && (
                         <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">{signal.summary}</p>
                       )}
-                      <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[11px] text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[11px] tabular-nums text-muted-foreground">
                         <span className="font-semibold text-foreground">
                           {`Impact ${Math.round(signal.impact_score)}`}
                         </span>
                         <span>{`${signal.feedback_count} report${signal.feedback_count === 1 ? '' : 's'}`}</span>
                         <span>{`${signal.vote_count} vote${signal.vote_count === 1 ? '' : 's'}`}</span>
                         {signal.total_mrr_cents > 0 && (
-                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                          <span className="font-semibold text-emerald-700 dark:text-live">
                             {formatMrr(signal.total_mrr_cents)}/mo MRR
                           </span>
                         )}
-                        <span>{`Updated ${formatRelativeTime(signal.updated_at)}`}</span>
+                        <span suppressHydrationWarning>{`Updated ${formatRelativeTime(signal.updated_at)}`}</span>
                       </div>
                     </div>
                   </div>
@@ -645,19 +754,19 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
             <div className="grid grid-cols-3 divide-x border border-border bg-surface-raised/60">
               <div className="px-3.5 py-2.5">
                 <p className="font-mono text-[10px] uppercase text-muted-foreground">MRR Impact</p>
-                <p className="mt-0.5 font-display text-lg font-semibold text-live">
+                <p className="mt-0.5 font-display text-lg font-semibold tabular-nums text-emerald-700 dark:text-live">
                   {formatMrr(inspectedSignal.total_mrr_cents)}/mo
                 </p>
               </div>
               <div className="px-3.5 py-2.5">
                 <p className="font-mono text-[10px] uppercase text-muted-foreground">Reports</p>
-                <p className="mt-0.5 font-display text-lg font-semibold text-foreground">
+                <p className="mt-0.5 font-display text-lg font-semibold tabular-nums text-foreground">
                   {inspectedSignal.feedback_count}
                 </p>
               </div>
               <div className="px-3.5 py-2.5">
                 <p className="font-mono text-[10px] uppercase text-muted-foreground">Votes</p>
-                <p className="mt-0.5 font-display text-lg font-semibold text-foreground">
+                <p className="mt-0.5 font-display text-lg font-semibold tabular-nums text-foreground">
                   {inspectedSignal.vote_count}
                 </p>
               </div>
@@ -720,21 +829,29 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                         { value: 'linear', label: 'Linear' },
                       ]}
                     />
-                    <input
-                      type="text"
-                      value={issueIdInput}
-                      onChange={(e) => setIssueIdInput(e.target.value)}
-                      placeholder={issueProvider === 'github' ? 'org/repo#184' : 'ENG-42'}
-                      className="h-9 border border-border bg-background px-2.5 font-mono text-xs"
+                    <div>
+                      <label htmlFor="signal-issue-id" className="sr-only">External issue ID</label>
+                      <Input
+                        id="signal-issue-id"
+                        type="text"
+                        value={issueIdInput}
+                        onChange={(e) => setIssueIdInput(e.target.value)}
+                        placeholder={issueProvider === 'github' ? 'org/repo#184' : 'ENG-42'}
+                        className="h-9 font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="signal-issue-url" className="sr-only">External issue URL</label>
+                    <Input
+                      id="signal-issue-url"
+                      type="url"
+                      value={issueUrlInput}
+                      onChange={(e) => setIssueUrlInput(e.target.value)}
+                      placeholder="https://github.com/..."
+                      className="h-9 w-full font-mono text-xs"
                     />
                   </div>
-                  <input
-                    type="url"
-                    value={issueUrlInput}
-                    onChange={(e) => setIssueUrlInput(e.target.value)}
-                    placeholder="https://github.com/..."
-                    className="h-9 w-full border border-border bg-background px-2.5 font-mono text-xs"
-                  />
                   <div className="flex justify-end">
                     <Button
                       type="button"
@@ -769,7 +886,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                           {item.customer_company && <span className="font-medium text-foreground">{item.customer_company}</span>}
                           {item.customer_plan && <Badge variant="outline" className="text-[10px]">{item.customer_plan}</Badge>}
                           {(item.customer_mrr_cents || 0) > 0 && (
-                            <span className="font-medium text-live">
+                            <span className="font-medium text-emerald-700 dark:text-live">
                               {formatMrr(item.customer_mrr_cents)}/mo
                             </span>
                           )}
@@ -780,7 +897,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                             </Badge>
                           )}
                           {item.email && <span>{item.email}</span>}
-                          <span>{formatRelativeTime(item.created_at)}</span>
+                          <span suppressHydrationWarning>{formatRelativeTime(item.created_at)}</span>
                         </div>
                       </div>
                       <Button asChild variant="ghost" size="sm" className="h-7 shrink-0 gap-1 text-xs">

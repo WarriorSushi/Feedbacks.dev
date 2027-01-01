@@ -80,6 +80,12 @@ async function PublicBoardShell({
 
     return (
       <div className="flex h-dvh flex-col bg-background md:flex-row">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[120] focus:rounded-md focus:border focus:border-border focus:bg-card focus:px-4 focus:py-2.5 focus:font-mono focus:text-xs focus:font-semibold focus:text-foreground focus:shadow-[var(--shadow-float)]"
+        >
+          Skip to main content
+        </a>
         <Sidebar
           user={{
             email: user.email,
@@ -104,7 +110,7 @@ async function PublicBoardShell({
               : null
           }
         />
-        <main className="min-h-0 flex-1 overflow-y-auto bg-surface-canvas pb-[env(safe-area-inset-bottom,0px)]">
+        <main id="main-content" className="min-h-0 flex-1 overflow-y-auto bg-surface-canvas pb-[env(safe-area-inset-bottom,0px)]">
           {children}
         </main>
       </div>
@@ -113,7 +119,13 @@ async function PublicBoardShell({
 
   return (
     <div className="min-h-screen bg-surface-canvas text-foreground">
-      <main>{children}</main>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[120] focus:rounded-md focus:border focus:border-border focus:bg-card focus:px-4 focus:py-2.5 focus:font-mono focus:text-xs focus:font-semibold focus:text-foreground focus:shadow-[var(--shadow-float)]"
+      >
+        Skip to main content
+      </a>
+      <main id="main-content">{children}</main>
     </div>
   )
 }

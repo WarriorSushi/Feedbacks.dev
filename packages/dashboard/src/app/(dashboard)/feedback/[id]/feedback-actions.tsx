@@ -254,6 +254,8 @@ export function FeedbackActions({
   const updateTags = async (nextTags: string[], title: string) => {
     if (mutationInFlightRef.current) return
     mutationInFlightRef.current = true
+    const previousTags = tags
+    setTags(nextTags)
     setTagSaving(true)
     markSaving()
     let updateError: unknown = null
@@ -264,6 +266,7 @@ export function FeedbackActions({
     }
     setTagSaving(false)
     if (updateError) {
+      setTags(previousTags)
       const conflictError = updateError as Error & { code?: string; currentVersion?: string }
       const conflict = conflictError.code === 'EDIT_CONFLICT'
       if (conflict && conflictError.currentVersion) {
@@ -277,10 +280,9 @@ export function FeedbackActions({
       mutationInFlightRef.current = false
       return
     }
-    setTags(nextTags)
     announceFeedbackUpdate({
       tags: nextTags,
-      activity: liveActivity('tags_changed', tags, nextTags),
+      activity: liveActivity('tags_changed', previousTags, nextTags),
     })
     markSaved()
     toast({ title })
@@ -365,7 +367,7 @@ export function FeedbackActions({
       {status === 'closed' ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border border-live/35 bg-live/10 px-3 py-2.5 text-xs">
           <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-            <Megaphone className="h-3.5 w-3.5 text-live" />
+            <Megaphone className="h-3.5 w-3.5 text-emerald-700 dark:text-live" />
             Marked Shipped. Tell users what changed?
           </span>
           <Link
@@ -432,7 +434,7 @@ export function FeedbackActions({
                 <button
                   type="button"
                   onClick={() => void updateTags(tags.filter((currentTag) => currentTag !== tag), 'Tag removed')}
-                  className="rounded-full text-muted-foreground transition-colors hover:text-foreground"
+                  className="-mr-1 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                   aria-label={`Remove tag ${tag}`}
                   disabled={tagSaving || saveState === 'saving'}
                 >

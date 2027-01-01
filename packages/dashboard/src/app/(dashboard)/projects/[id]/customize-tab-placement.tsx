@@ -354,7 +354,7 @@ export function CustomizePlacementSection({
                   onSelectMode(mode)
                   setBubbleOpen(true)
                 }}
-                className={`group flex cursor-pointer flex-col overflow-hidden rounded-lg border p-2.5 text-left transition-all active:scale-[0.99] ${
+                className={`group flex cursor-pointer flex-col overflow-hidden rounded-lg border p-2.5 text-left transition-[background-color,border-color,color,box-shadow,transform] active:scale-[0.99] ${
                   active
                     ? 'border-lapis bg-lapis-soft/55 shadow-[0_1px_2px_rgba(23,25,35,0.06)] ring-1 ring-lapis/30'
                     : 'border-border bg-card hover:border-lapis/50 hover:bg-surface-raised/60'

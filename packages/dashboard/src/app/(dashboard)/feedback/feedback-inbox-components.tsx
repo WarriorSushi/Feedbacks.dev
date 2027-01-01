@@ -275,7 +275,7 @@ export function FeedbackInboxRow({
             {fb.projects && (
               <>
                 <span className="text-muted-foreground/40">/</span>
-                <span className="text-muted-foreground">{fb.projects.name}</span>
+                <span className="max-w-[160px] truncate text-muted-foreground">{fb.projects.name}</span>
               </>
             )}
             {fb.tags && fb.tags.length > 0 && (

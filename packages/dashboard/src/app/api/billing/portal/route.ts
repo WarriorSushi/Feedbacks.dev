@@ -39,7 +39,19 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ url: portalUrl })
-  } catch {
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'unknown_error'
+    console.error('[billing/portal] failed:', message.slice(0, 180))
+    const isMissingCustomer = /404|not\s+found|customer/i.test(message)
+    if (isMissingCustomer) {
+      return NextResponse.json(
+        {
+          code: 'portal_customer_missing',
+          error: 'Your billing profile could not be found in the active payment environment. Start a fresh Pro checkout or contact support.',
+        },
+        { status: 404 },
+      )
+    }
     return NextResponse.json(
       { code: 'portal_unavailable', error: 'The billing portal could not be opened right now.' },
       { status: 500 },

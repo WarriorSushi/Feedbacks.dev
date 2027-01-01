@@ -349,6 +349,8 @@ export function sanitizeCustomerIdentify(raw: unknown): {
   let mrrCents = 0
   if (typeof input.mrr === 'number' && Number.isFinite(input.mrr) && input.mrr >= 0) {
     mrrCents = Math.min(100_000_000, Math.round(input.mrr * 100))
+  } else if (typeof input.mrrCents === 'number' && Number.isFinite(input.mrrCents) && input.mrrCents >= 0) {
+    mrrCents = Math.min(100_000_000, Math.round(input.mrrCents))
   } else if (typeof input.mrr_cents === 'number' && Number.isFinite(input.mrr_cents) && input.mrr_cents >= 0) {
     mrrCents = Math.min(100_000_000, Math.round(input.mrr_cents))
   }
@@ -430,6 +432,8 @@ export function buildAgentFixPacket(input: {
   signal?: FeedbackSignal | null
   items: Feedback[]
 }): {
+  signal_id: string | null
+  feedback_ids: string[]
   title: string
   priority: FeedbackPriority
   category: FeedbackType
@@ -437,10 +441,13 @@ export function buildAgentFixPacket(input: {
   reportCount: number
   voteCount: number
   affectedUrls: string[]
+  hasScreenshot: boolean
+  tags: string[]
+  browsers: string[]
   mobileContexts: FeedbackMobileContext[]
   customFieldResponses: Array<{ feedbackId: string; fields: Record<string, string | boolean> }>
-  consoleErrors: Array<{ level: string; message: string; source?: string; timestamp: string }>
-  failedRequests: Array<{ method: string; path: string; status: number; timestamp: string }>
+  consoleErrors: Array<{ level: string; message: string; source?: string; timestamp: string; count: number }>
+  failedRequests: Array<{ method: string; path: string; status: number; durationMs?: number; timestamp: string; count: number }>
   breadcrumbs: Array<{ type: string; label: string; timestamp: string }>
   customerQuotes: Array<{ id: string; message: string; plan?: string | null; company?: string | null; mrrUsd: number; createdAt: string }>
   markdownSpec: string
@@ -456,6 +463,8 @@ export function buildAgentFixPacket(input: {
       : 'Product Issue')
   const priority = (input.signal?.priority || primary?.priority || 'medium') as FeedbackPriority
   const category = (input.signal?.category || primary?.type || 'bug') as FeedbackType
+  const persistedSignalId = input.signal?.id && !input.signal.id.startsWith('live-') ? input.signal.id : null
+  const feedbackIds = input.items.map((item) => item.id)
 
   const readItemMrrCents = (item: Feedback): number => {
     if (typeof item.customer_mrr_cents === 'number' && item.customer_mrr_cents > 0) return item.customer_mrr_cents
@@ -479,6 +488,60 @@ export function buildAgentFixPacket(input: {
   const affectedUrls = Array.from(
     new Set(input.items.map((item) => item.url).filter((u): u is string => Boolean(u))),
   ).slice(0, 10)
+  const hasScreenshot = input.items.some((item) => Boolean(item.screenshot_url || (item as { screenshot_path?: string | null }).screenshot_path))
+  const tags = Array.from(
+    new Set(input.items.flatMap((item) => (Array.isArray(item.tags) ? item.tags : []))),
+  ).slice(0, 12)
+  const browsers = Array.from(
+    new Set(
+      input.items
+        .map((item) => (typeof item.user_agent === 'string' && item.user_agent.trim() ? item.user_agent.trim().slice(0, 140) : null))
+        .filter((ua): ua is string => Boolean(ua)),
+    ),
+  ).slice(0, 4)
+
+  const viewports = Array.from(
+    new Set(
+      input.items
+        .map((item) => {
+          const vp = readItemTelemetry(item)?.viewport
+          return vp ? `${vp.width}x${vp.height}` : null
+        })
+        .filter((v): v is string => Boolean(v)),
+    ),
+  ).slice(0, 4)
+
+  const appVersions = Array.from(
+    new Set(
+      input.items
+        .map((item) => readItemTelemetry(item)?.appVersion)
+        .filter((v): v is string => Boolean(v)),
+    ),
+  ).slice(0, 4)
+
+  const structuredMeta = input.items
+    .map((item) => item.structured_data)
+    .filter((s): s is NonNullable<Feedback['structured_data']> => Boolean(s))
+  const components = Array.from(new Set(structuredMeta.map((s) => s.component).filter((v): v is string => Boolean(v)))).slice(0, 6)
+  const errorCodes = Array.from(new Set(structuredMeta.map((s) => s.error_code).filter((v): v is string => Boolean(v)))).slice(0, 6)
+  const environments = Array.from(
+    new Set(
+      structuredMeta
+        .map((s) => {
+          const envVal = s.environment as unknown
+          if (typeof envVal === 'string' && envVal.trim()) return envVal.trim()
+          if (envVal && typeof envVal === 'object' && !Array.isArray(envVal)) {
+            const entries = Object.entries(envVal as Record<string, unknown>)
+              .filter(([, v]) => typeof v === 'string' && v.trim())
+              .slice(0, 4)
+              .map(([k, v]) => `${k}=${String(v).trim()}`)
+            return entries.length > 0 ? entries.join(', ') : null
+          }
+          return null
+        })
+        .filter((v): v is string => Boolean(v)),
+    ),
+  ).slice(0, 4)
 
   const mobileSeen = new Set<string>()
   const mobileContexts: FeedbackMobileContext[] = []
@@ -501,12 +564,30 @@ export function buildAgentFixPacket(input: {
     if (customFieldResponses.length >= 8) break
   }
 
-  const consoleErrors = input.items
-    .flatMap((item) => readItemTelemetry(item)?.consoleErrors || [])
+  const consoleErrorMap = new Map<string, { level: string; message: string; source?: string; timestamp: string; count: number }>()
+  for (const err of input.items.flatMap((item) => readItemTelemetry(item)?.consoleErrors || [])) {
+    const key = `${err.level}|${err.message.trim().toLowerCase().slice(0, 160)}`
+    const existing = consoleErrorMap.get(key)
+    if (existing) existing.count += 1
+    else consoleErrorMap.set(key, { ...err, count: 1 })
+  }
+  const consoleErrors = Array.from(consoleErrorMap.values())
+    .sort((a, b) => b.count - a.count)
     .slice(0, 15)
 
-  const failedRequests = input.items
-    .flatMap((item) => readItemTelemetry(item)?.failedRequests || [])
+  const failedReqMap = new Map<string, { method: string; path: string; status: number; durationMs?: number; timestamp: string; count: number }>()
+  for (const req of input.items.flatMap((item) => readItemTelemetry(item)?.failedRequests || [])) {
+    const key = `${req.method.toUpperCase()}|${req.path}|${req.status}`
+    const existing = failedReqMap.get(key)
+    if (existing) {
+      existing.count += 1
+      if (existing.durationMs === undefined && req.durationMs !== undefined) existing.durationMs = req.durationMs
+    } else {
+      failedReqMap.set(key, { ...req, count: 1 })
+    }
+  }
+  const failedRequests = Array.from(failedReqMap.values())
+    .sort((a, b) => b.count - a.count)
     .slice(0, 15)
 
   const breadcrumbs = input.items
@@ -527,22 +608,37 @@ export function buildAgentFixPacket(input: {
     message: item.message,
     plan: item.customer_plan || null,
     company: item.customer_company || null,
-    mrrUsd: Math.round((item.customer_mrr_cents || 0) / 100),
+    mrrUsd: Math.round(readItemMrrCents(item) / 100),
     createdAt: item.created_at,
   }))
+
+  const closeLoopArg = persistedSignalId
+    ? `signal_id: "${persistedSignalId}"`
+    : feedbackIds[0]
+      ? `feedback_id: "${feedbackIds[0]}"`
+      : 'signal_id: "..."'
 
   const lines: string[] = [
     `# Agent Fix Spec: ${title}`,
     '',
     `- **Project:** ${input.projectName}`,
+    ...(persistedSignalId ? [`- **Signal ID:** \`${persistedSignalId}\``] : []),
     `- **Type:** ${category} | **Priority:** ${priority}`,
     `- **Signal Weight:** ${reportCount} report(s) · ${voteCount} vote(s) · $${totalMrrUsd.toLocaleString('en-US')}/mo MRR impacted`,
+    ...(tags.length > 0 ? [`- **Tags:** ${tags.join(', ')}`] : []),
+    ...(hasScreenshot ? ['- **Screenshot:** Attached in dashboard inbox item'] : []),
+    ...(components.length > 0 ? [`- **Component:** ${components.join(', ')}`] : []),
+    ...(errorCodes.length > 0 ? [`- **Error Code:** ${errorCodes.join(', ')}`] : []),
+    ...(environments.length > 0 ? [`- **Environment:** ${environments.join(', ')}`] : []),
+    ...(appVersions.length > 0 ? [`- **App Version:** ${appVersions.join(', ')}`] : []),
+    ...(viewports.length > 0 ? [`- **Viewport:** ${viewports.join(', ')}`] : []),
+    ...(browsers.length > 0 ? [`- **User Agent:** ${browsers[0]}`] : []),
     ...(input.signal?.external_issue_url ? [`- **Linked Issue:** ${input.signal.external_issue_url}`] : []),
     '',
     '## User Reports & Context',
     ...customerQuotes.map((q) => {
       const badge = [q.company, q.plan, q.mrrUsd > 0 ? `$${q.mrrUsd}/mo` : null].filter(Boolean).join(' · ')
-      return `- [${q.id.slice(0, 8)}]${badge ? ` (${badge})` : ''}: "${q.message}"`
+      return `- [${q.id}]${badge ? ` (${badge})` : ''}: "${q.message}"`
     }),
   ]
 
@@ -584,7 +680,7 @@ export function buildAgentFixPacket(input: {
     lines.push(
       '',
       '## Captured Console & Runtime Errors',
-      ...consoleErrors.map((err) => `- \`[${err.level}]\` ${err.message}${err.source ? ` (${err.source})` : ''}`),
+      ...consoleErrors.map((err) => `- \`[${err.level}]\`${err.count > 1 ? ` (x${err.count})` : ''} ${err.message}${err.source ? ` (${err.source})` : ''}`),
     )
   }
 
@@ -592,7 +688,7 @@ export function buildAgentFixPacket(input: {
     lines.push(
       '',
       '## Captured Failed Network Requests',
-      ...failedRequests.map((req) => `- \`${req.method} ${req.path}\` → HTTP ${req.status}`),
+      ...failedRequests.map((req) => `- \`${req.method} ${req.path}\` -> HTTP ${req.status}${req.durationMs !== undefined ? ` (${req.durationMs}ms)` : ''}${req.count > 1 ? ` (x${req.count})` : ''}`),
     )
   }
 
@@ -615,10 +711,12 @@ export function buildAgentFixPacket(input: {
     '## Engineering Checklist',
     '- [ ] Reproduce root cause using the affected routes, console errors, and failed API calls above.',
     '- [ ] Implement fix with regression test coverage.',
-    '- [ ] After merging, call `mark_shipped_and_notify` (or `draft_release_note` / `publish_release_note`) via feedbacks.dev MCP to close the loop with affected users.',
+    `- [ ] After merging, call \`mark_shipped_and_notify({ ${closeLoopArg}, release_summary: "..." })\` via feedbacks.dev MCP to close the loop with affected users.`,
   )
 
   return {
+    signal_id: persistedSignalId,
+    feedback_ids: feedbackIds,
     title,
     priority,
     category,
@@ -626,6 +724,9 @@ export function buildAgentFixPacket(input: {
     reportCount,
     voteCount,
     affectedUrls,
+    hasScreenshot,
+    tags,
+    browsers,
     mobileContexts,
     customFieldResponses,
     consoleErrors,

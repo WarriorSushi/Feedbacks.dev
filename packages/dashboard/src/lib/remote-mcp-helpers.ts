@@ -15,7 +15,7 @@ export const SAFE_MCP_FEEDBACK_COLUMNS =
   'id, project_id, message, email, url, user_agent, type, rating, priority, status, tags, screenshot_url, attachments, metadata, is_archived, is_public, vote_count, agent_name, agent_session_id, structured_data, telemetry, customer_mrr_cents, customer_plan, customer_company, signal_id, resolved_at, read_at, created_at, updated_at'
 
 export const FEEDBACK_FIX_PACKET_COLUMNS =
-  'id, project_id, message, url, type, priority, status, metadata, vote_count, structured_data, telemetry, customer_mrr_cents, customer_plan, customer_company, signal_id, created_at'
+  'id, project_id, message, url, user_agent, type, rating, priority, status, tags, screenshot_url, metadata, vote_count, structured_data, telemetry, customer_mrr_cents, customer_plan, customer_company, signal_id, created_at'
 
 export const FEEDBACK_SIGNAL_COLUMNS =
   'id, project_id, title, summary, category, status, priority, feedback_count, vote_count, total_mrr_cents, impact_score, keywords, external_issue_provider, external_issue_id, external_issue_url, shipped_at, created_at, updated_at'

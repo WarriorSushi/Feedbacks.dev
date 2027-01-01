@@ -104,7 +104,7 @@ export function CustomizePreviewPane({
         </div>
       </div>
 
-      <CardContent className="space-y-4 p-4">
+      <CardContent className="max-h-[calc(100dvh-10rem)] space-y-4 overflow-y-auto p-4">
         <WidgetFormPreview
           config={config}
           showPoweredBy={!canRemoveBranding}
@@ -126,11 +126,9 @@ export function CustomizePreviewPane({
             </p>
           </div>
           {!canRemoveBranding && (
-            <Link href="/billing" className="shrink-0">
-              <Button variant="outline" size="sm" className="h-7 text-xs">
-                Upgrade
-              </Button>
-            </Link>
+            <Button variant="outline" size="sm" asChild className="h-7 shrink-0 text-xs">
+              <Link href="/billing?intent=pro">Upgrade</Link>
+            </Button>
           )}
         </div>
       </CardContent>

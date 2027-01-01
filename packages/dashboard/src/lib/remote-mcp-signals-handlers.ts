@@ -5,6 +5,7 @@ import {
   extractKeywords,
   formatMrr,
   buildAgentFixPacket,
+  sanitizeTelemetryPayload,
 } from '@/lib/signals-engine'
 import { publicEnv } from '@/lib/public-env'
 import type { Feedback, FeedbackPriority, FeedbackSignal, FeedbackStatus, FeedbackType } from '@/lib/types'
@@ -215,7 +216,7 @@ export async function executeSignalsMcpTool(
           }
         }
 
-        if (items.length === 0) throw new Error('No matching feedback or signal found to generate a fix packet')
+        if (items.length === 0 && !signal) throw new Error('No matching feedback or signal found to generate a fix packet')
 
         result = buildAgentFixPacket({
           projectName: ctx.project.name,
@@ -537,7 +538,7 @@ export async function executeSignalsMcpTool(
 
         let bugQuery = admin
           .from('feedback')
-          .select('id, message, priority, status, url, customer_mrr_cents, vote_count, telemetry, structured_data, created_at')
+          .select('id, signal_id, message, priority, status, url, customer_mrr_cents, vote_count, telemetry, metadata, structured_data, created_at')
           .eq('project_id', projectId)
           .eq('is_archived', false)
           .eq('type', 'bug')
@@ -550,8 +551,18 @@ export async function executeSignalsMcpTool(
 
         const bugs = ((bugRows || []) as unknown as Feedback[])
           .map((f) => {
-            const consoleErrors = f.telemetry?.consoleErrors?.length || 0
-            const failedRequests = f.telemetry?.failedRequests?.length || 0
+            const metaTelemetry = f.metadata && typeof f.metadata === 'object'
+              ? (f.metadata as Record<string, unknown>).telemetry
+              : undefined
+            const tel = f.telemetry || sanitizeTelemetryPayload(metaTelemetry)
+            const consoleErrors = tel?.consoleErrors?.length || 0
+            const failedRequests = tel?.failedRequests?.length || 0
+            const topConsoleError = tel?.consoleErrors?.[0]
+              ? `[${tel.consoleErrors[0].level}] ${tel.consoleErrors[0].message.slice(0, 140)}`
+              : null
+            const topFailedRequest = tel?.failedRequests?.[0]
+              ? `${tel.failedRequests[0].method} ${tel.failedRequests[0].path} -> ${tel.failedRequests[0].status}`
+              : null
             const hasTelemetry = consoleErrors > 0 || failedRequests > 0 || Boolean(f.structured_data?.stack_trace)
             const actionabilityScore =
               (priorityWeight[f.priority || 'medium'] || 1) * 20 +
@@ -560,6 +571,7 @@ export async function executeSignalsMcpTool(
               (f.vote_count || 0) * 3
             return {
               id: f.id,
+              signal_id: f.signal_id || null,
               message: f.message,
               priority: f.priority,
               status: f.status,
@@ -570,6 +582,8 @@ export async function executeSignalsMcpTool(
               has_telemetry: hasTelemetry,
               console_error_count: consoleErrors,
               failed_request_count: failedRequests,
+              top_console_error: topConsoleError,
+              top_failed_request: topFailedRequest,
               actionability_score: Number(actionabilityScore.toFixed(2)),
               created_at: f.created_at,
             }

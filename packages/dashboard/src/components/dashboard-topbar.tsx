@@ -130,7 +130,7 @@ export function DashboardTopbar({
             aria-label={contextRailOpen ? 'Hide Agent Dock' : 'Show Agent Dock'}
             title={contextRailOpen ? 'Hide Agent Dock: Connect AI Agents & MCP (⌘.)' : 'Open Agent Dock: Connect AI Agents & MCP (⌘.)'}
             className={cn(
-              'agent-dock-trigger inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors',
+              'agent-dock-trigger inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md pl-2.5 pr-2 text-xs font-semibold transition-colors',
               contextRailOpen
                 ? 'bg-lapis-soft text-lapis'
                 : 'bg-card text-foreground hover:bg-lapis-soft/80 hover:text-lapis',
@@ -138,8 +138,8 @@ export function DashboardTopbar({
           >
             <span aria-hidden="true" className="live-signal-dot h-1.5 w-1.5 shrink-0 rounded-full bg-live" />
             <span aria-hidden="true" className="font-mono text-[11px] leading-none text-lapis">[◈]</span>
-            <span>Agent Dock</span>
-            <kbd className="hidden rounded-[4px] border border-border/70 bg-surface-raised px-1 py-0.5 font-mono text-[9.5px] text-muted-foreground lg:inline">
+            <span className="whitespace-nowrap">Agent Dock</span>
+            <kbd className="hidden shrink-0 rounded-[4px] border border-border/70 bg-surface-raised px-1.5 py-0.5 font-mono text-[9.5px] leading-none text-muted-foreground lg:inline">
               ⌘.
             </kbd>
           </button>

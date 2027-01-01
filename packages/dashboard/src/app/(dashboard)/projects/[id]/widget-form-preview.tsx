@@ -107,6 +107,11 @@ const PREVIEW_CATEGORIES = [
 ] as const
 
 function PreviewHeaderArt({ config, isDark }: { config: SavedWidgetConfig; isDark: boolean }) {
+  const [customFailed, setCustomFailed] = React.useState(false)
+  React.useEffect(() => {
+    setCustomFailed(false)
+  }, [config.headerArtUrl])
+
   const art = config.headerArt
   if (!art || art === 'none') return null
 
@@ -116,11 +121,18 @@ function PreviewHeaderArt({ config, isDark }: { config: SavedWidgetConfig; isDar
   )
 
   if (art === 'custom') {
-    if (!config.headerArtUrl?.trim()) return null
+    if (!config.headerArtUrl?.trim() || customFailed) return null
     return (
       <div className={boxClass}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={config.headerArtUrl} alt="" className="h-7 w-7 object-contain" />
+        <img
+          src={config.headerArtUrl}
+          alt=""
+          width={28}
+          height={28}
+          onError={() => setCustomFailed(true)}
+          className="h-7 w-7 object-contain"
+        />
       </div>
     )
   }

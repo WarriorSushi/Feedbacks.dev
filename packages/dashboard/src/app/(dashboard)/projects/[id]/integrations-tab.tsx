@@ -573,7 +573,7 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
         <div
           role="tablist"
           aria-label="Webhook sections"
-          className="segmented-track no-scrollbar max-w-full overflow-x-auto"
+          className="segmented-track max-w-full flex-wrap sm:flex-nowrap"
         >
           {([
             { id: 'channels', label: 'Outbound Channels', icon: Webhook, badge: activeEndpointCount > 0 ? String(activeEndpointCount) : undefined },
@@ -623,12 +623,12 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-3">
-            <Link href="/billing">
-              <Button>Open Billing</Button>
-            </Link>
-            <Link href={`/projects/${encodeURIComponent(project.id)}/install`}>
-              <Button variant="outline">Back to setup</Button>
-            </Link>
+            <Button asChild>
+              <Link href="/billing?intent=pro">Upgrade to Pro</Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link href={`/projects/${encodeURIComponent(project.id)}/install`}>Back to setup</Link>
+            </Button>
           </CardContent>
         </Card>
       )}
@@ -999,7 +999,7 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
                   onClick={() => setLogFilter(key)}
                   className={`border px-2.5 py-1 font-mono text-[11px] transition-colors ${
                     logFilter === key
-                      ? 'border-lapis bg-lapis text-white'
+                      ? 'border-primary bg-primary text-primary-foreground'
                       : 'border-border bg-card text-muted-foreground hover:text-foreground'
                   }`}
                 >

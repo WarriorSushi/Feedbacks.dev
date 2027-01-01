@@ -106,7 +106,7 @@ export function InfoTip({
           setOpen((prev) => !prev)
         }}
         className={cn(
-          'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground/75 transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground/75 transition-colors hover:bg-surface-raised hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           open && 'bg-lapis-soft text-lapis',
           className,
         )}

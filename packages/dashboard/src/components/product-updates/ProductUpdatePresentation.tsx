@@ -87,7 +87,7 @@ export function ProductUpdateMetric({
       <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">
         {label}
       </dt>
-      <dd className="mt-1 text-base font-semibold">{value}</dd>
+      <dd className="mt-1 text-base font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -127,6 +127,9 @@ export function ProductUpdatePreview({
           data-testid="release-note-preview-image"
           src={form.imageUrl}
           alt={form.imageAltText || ""}
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
           className="mt-4 h-auto w-full rounded-md"
         />
       )}

@@ -446,7 +446,7 @@ export function FeedbacksWidgetScript() {
                 aria-pressed={activePlatform !== 'mobile'}
                 className={`border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors ${
                   activePlatform !== 'mobile'
-                    ? 'border-lapis bg-lapis text-white'
+                    ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border bg-card text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -458,7 +458,7 @@ export function FeedbacksWidgetScript() {
                 aria-pressed={activePlatform === 'mobile'}
                 className={`border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors ${
                   activePlatform === 'mobile'
-                    ? 'border-lapis bg-lapis text-white'
+                    ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border bg-card text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -524,7 +524,7 @@ export function FeedbacksWidgetScript() {
                   onClick={() => setActiveMobileStack(guide.id)}
                   className={`inline-flex min-h-8 items-center gap-1.5 px-3 text-xs font-medium transition-colors ${
                     activeMobileStack === guide.id
-                      ? 'border border-lapis bg-lapis text-white'
+                      ? 'border border-primary bg-primary text-primary-foreground'
                       : 'border border-transparent text-muted-foreground hover:bg-lapis-soft hover:text-foreground'
                   }`}
                 >
@@ -607,7 +607,7 @@ export function FeedbacksWidgetScript() {
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <SendTestFeedbackButton projectId={project.id} variant="outline" />
+            <SendTestFeedbackButton projectId={project.id} variant="compact" />
             <Button asChild size="sm" className="h-9 shrink-0 gap-2">
               <Link href={`/projects/${project.id}/verify`}>
                 {hasCopiedSnippet ? 'Test in your product' : 'Continue to product test'}

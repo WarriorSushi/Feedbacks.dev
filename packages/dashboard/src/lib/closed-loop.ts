@@ -134,6 +134,12 @@ export async function closeFeedbackLoop(input: {
   }
 
   const closedFeedbackIds = targetItems.map((item) => item.id)
+  if (!input.signal?.title && (!isPersistedSignal || signalTitle === 'Product update') && targetItems[0]?.message) {
+    const firstLine = targetItems[0].message.split('\n')[0].replace(/\s+/g, ' ').trim()
+    if (firstLine) {
+      signalTitle = firstLine.length <= 72 ? firstLine : `${firstLine.slice(0, 69).replace(/\s+\S*$/, '')}...`
+    }
+  }
   if (closedFeedbackIds.length > 0) {
     await input.admin
       .from('feedback')
@@ -229,6 +235,7 @@ export async function closeFeedbackLoop(input: {
         oldStatus: primaryPublicItem.status,
         newStatus: 'shipped',
         actorUserId: input.actorUserId || input.project.owner_user_id,
+        excludeEmails: new Set(requesterEmails),
       })
       boardNotificationsSent += boardRes.sent
     }

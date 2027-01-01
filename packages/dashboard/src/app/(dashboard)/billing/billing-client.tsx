@@ -62,22 +62,59 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
       const next = await response.json()
       setSummary(next)
       router.refresh()
+      return next
     } catch (error) {
       toast({
         title: 'Failed to refresh billing',
         description: error instanceof Error ? error.message : 'Please try again.',
         variant: 'destructive',
       })
+      return null
     } finally {
       setSyncing(false)
     }
   }, [router])
 
+  const checkoutReturned = searchParams.get('checkout') === 'return'
+  const portalReturned = searchParams.get('portal') === 'return'
+  const [returnPollState, setReturnPollState] = React.useState<'idle' | 'confirming' | 'confirmed' | 'pending' | 'portal_updated'>('idle')
+
   React.useEffect(() => {
-    if (searchParams.get('checkout') === 'return' || searchParams.get('portal') === 'return') {
+    if (portalReturned) {
+      setReturnPollState('portal_updated')
       void refreshSummary()
+      return
     }
-  }, [refreshSummary, searchParams])
+    if (!checkoutReturned) return
+
+    let cancelled = false
+    const delays = [0, 2000, 3000, 4000, 5000]
+    setReturnPollState('confirming')
+
+    const run = async () => {
+      for (const delay of delays) {
+        if (cancelled) return
+        if (delay > 0) {
+          await new Promise((resolve) => window.setTimeout(resolve, delay))
+        }
+        if (cancelled) return
+        const next = await refreshSummary()
+        if (cancelled) return
+        if (next?.entitlements?.planTier === 'pro') {
+          setReturnPollState('confirmed')
+          return
+        }
+      }
+      if (!cancelled) {
+        setReturnPollState('pending')
+      }
+    }
+
+    void run()
+    return () => {
+      cancelled = true
+    }
+  }, [checkoutReturned, portalReturned, refreshSummary])
 
   const startCheckout = async () => {
     setCheckoutLoading(true)
@@ -159,7 +196,7 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
   const statusBadgeLabel = cancellationScheduled
     ? 'Cancels soon'
     : complimentaryProActive && !paidProActive
-      ? 'Referral Pro'
+      ? 'Complimentary Pro'
       : summary.account.billing_status
         ? summary.account.billing_status.charAt(0).toUpperCase() + summary.account.billing_status.slice(1).replace(/_/g, ' ')
         : 'Free'
@@ -194,6 +231,21 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
               <p><strong>Your data is safe.</strong> Your Pro access remains active through {formatPeriodEnd(cancellationAccessEnd)}. After that, Free limits return and extra projects are frozen, never deleted.</p>
             </div>
           )}
+          {returnPollState !== 'idle' && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mt-4 flex flex-wrap items-center justify-between gap-2 border border-border bg-surface-soft px-3.5 py-2.5 text-xs text-foreground"
+            >
+              <span className="inline-flex items-center gap-2">
+                {returnPollState === 'confirming' && <Loader2 className="h-3.5 w-3.5 animate-spin text-lapis" />}
+                {returnPollState === 'confirming' && 'Confirming your Pro activation with our payment provider...'}
+                {returnPollState === 'confirmed' && 'Pro is active. Every limit has been lifted immediately.'}
+                {returnPollState === 'pending' && 'Payment is still confirming. Click Refresh status in a moment if Pro has not appeared yet.'}
+                {returnPollState === 'portal_updated' && 'Returned from billing portal. Your subscription status has been refreshed.'}
+              </span>
+            </div>
+          )}
           {testPayments && (
             <p className="mt-2.5 text-xs text-muted-foreground">
               Sandbox billing is enabled. No real charges are made in this environment.
@@ -201,7 +253,7 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
           )}
           {!billingEnabled && !effectivePro && (
             <p className="mt-3 max-w-2xl rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-foreground">
-              Pro checkout is unavailable because the Dodo API key, monthly product, or webhook secret is not fully configured.
+              Self-serve Pro checkout is temporarily unavailable. Your Free workspace remains active: try again shortly or contact support.
             </p>
           )}
         </header>
@@ -236,7 +288,7 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
                     {
                       label: 'Complimentary access until',
                       value: formatPeriodEnd(summary.account.complimentary_pro_until),
-                      hint: 'One-time five-invite reward',
+                      hint: 'Early Adopter or referral reward access',
                     },
                   ]
                   : [
@@ -274,7 +326,10 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
                 {cancellationScheduled ? 'Keep Pro active' : 'Manage billing'}
               </Button>
             ) : complimentaryProActive ? (
-              <Button disabled>Referral Pro active</Button>
+              <Button variant="outline" onClick={startCheckout} disabled={checkoutLoading || !billingEnabled}>
+                {checkoutLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {testPayments ? 'Subscribe early (sandbox)' : 'Subscribe to Pro, $19/month'}
+              </Button>
             ) : (
               <Button onClick={startCheckout} disabled={checkoutLoading || !billingEnabled}>
                 {checkoutLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -288,7 +343,7 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
             <Button variant="ghost" asChild className="gap-1.5 text-muted-foreground hover:text-foreground">
               <Link href="/analytics">
                 <BarChart3 className="h-4 w-4 text-lapis" />
-                Preview Pro Analytics
+                {effectivePro ? 'Open Analytics' : 'Preview Pro Analytics'}
               </Link>
             </Button>
             {!effectivePro && (

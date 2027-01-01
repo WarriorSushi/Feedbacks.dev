@@ -120,7 +120,7 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
 
               <div className="mt-6">
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-[clamp(16px,1.85vw,20px)] font-bold tracking-[-0.02em]">
-                  <span className="text-muted-foreground">Legacy feedbacks boards</span>
+                  <span className="text-muted-foreground">Legacy feedback boards</span>
                   <span className="tabular-nums text-[#C92A2A] line-through dark:text-rose-400">${legacyMonthly}/mo</span>
                 </div>
                 <div className="lp-bar-track">

@@ -363,7 +363,7 @@ function ChoiceButton({
           aria-hidden="true"
           className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
             active
-              ? "border-lapis bg-lapis text-white"
+              ? "border-primary bg-primary text-primary-foreground"
               : "border-muted-foreground/45 bg-background group-hover:border-lapis/70"
           }`}
         >
