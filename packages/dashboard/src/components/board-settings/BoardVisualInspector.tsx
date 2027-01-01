@@ -235,47 +235,44 @@ export function BoardVisualInspector({
   const nextTab = currentStepIndex < INSPECTOR_TABS.length - 1 ? INSPECTOR_TABS[currentStepIndex + 1] : null
 
   return (
-    <aside className="flex flex-col overflow-hidden border border-border bg-card shadow-[0_20px_56px_rgba(0,0,0,0.48)] lg:sticky lg:top-16 lg:max-h-[calc(100vh-5.5rem)]">
+    <aside className="flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-card)] lg:sticky lg:top-16 lg:max-h-[calc(100vh-5.5rem)]">
       {/* Inspector Section Tabs */}
-      <div
-        role="tablist"
-        aria-label="Public board settings sections"
-        className="grid grid-cols-4 border-b border-border bg-surface-raised/80"
-      >
-        {INSPECTOR_TABS.map((tab) => {
-          const TabIcon = tab.icon
-          const selected = activeSection === tab.id
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => onSelectSection(tab.id)}
-              className={cn(
-                'flex flex-col items-center justify-center gap-1 border-b-2 px-2 py-2.5 text-[11px] font-medium transition-colors',
-                selected
-                  ? 'border-lapis bg-card text-foreground'
-                  : 'border-transparent text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <span className="inline-flex items-center gap-1">
-                <TabIcon className={cn('h-3.5 w-3.5', selected ? 'text-lapis' : 'text-muted-foreground')} />
-                {tab.badge ? (
-                  <Badge variant="secondary" className="h-4 px-1 text-[9.5px]">
-                    {tab.badge}
-                  </Badge>
-                ) : null}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className={cn('font-mono text-[9.5px]', selected ? 'text-lapis' : 'text-muted-foreground/70')}>
-                  {tab.step}.
+      <div className="border-b border-border bg-surface-raised/85 p-2">
+        <div
+          role="tablist"
+          aria-label="Public board settings sections"
+          className="segmented-track grid w-full grid-cols-4"
+        >
+          {INSPECTOR_TABS.map((tab) => {
+            const TabIcon = tab.icon
+            const selected = activeSection === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => onSelectSection(tab.id)}
+                className="segmented-item flex-col gap-0.5 px-1.5 py-2 text-[11px]"
+              >
+                <span className="inline-flex items-center gap-1">
+                  <TabIcon className={cn('h-3.5 w-3.5', selected ? 'text-lapis' : 'text-muted-foreground')} />
+                  {tab.badge ? (
+                    <Badge variant="secondary" className="h-4 px-1 text-[9.5px]">
+                      {tab.badge}
+                    </Badge>
+                  ) : null}
                 </span>
-                <span>{tab.label}</span>
-              </span>
-            </button>
-          )
-        })}
+                <span className="inline-flex items-center gap-0.5">
+                  <span className={cn('font-mono text-[9.5px]', selected ? 'text-lapis' : 'text-muted-foreground/65')}>
+                    {tab.step}.
+                  </span>
+                  <span>{tab.label}</span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {/* Scrollable Inspector Body */}

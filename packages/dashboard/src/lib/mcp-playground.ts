@@ -116,8 +116,8 @@ export function buildPlaygroundDefaultArgs(
     list_form_templates: {},
     configure_feedback_form: {
       template_id: 'bug-flight-recorder',
-      style_preset: 'sharp',
-      button_style: 'sharp',
+      style_preset: 'rounded',
+      button_style: 'pill',
       header_art: 'bug-radar',
     },
   }

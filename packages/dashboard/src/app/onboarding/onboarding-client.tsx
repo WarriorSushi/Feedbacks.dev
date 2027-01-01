@@ -149,7 +149,7 @@ export function OnboardingClient({
   const [osPlatform, setOsPlatform] = useState<'mac' | 'windows' | 'linux'>('mac')
   const [topPainPoint, setTopPainPoint] = useState(savedOnboarding.topPainPoint || 'vague_bugs')
   const [selectedStylePreset, setSelectedStylePreset] = useState<WidgetStylePreset>(
-    (savedOnboarding.selectedStylePreset as WidgetStylePreset) || 'ultra-minimal',
+    (savedOnboarding.selectedStylePreset as WidgetStylePreset) || 'rounded',
   )
   const [saving, setSaving] = useState(false)
   const [checkoutLoading, setCheckoutLoading] = useState(false)

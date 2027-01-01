@@ -36,8 +36,8 @@ export function CustomizePreviewPane({
 }: CustomizePreviewPaneProps) {
   return (
     <Card data-tour="widget-preview" className="xl:sticky xl:top-14">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-raised/60 px-4 py-2.5">
-        <div className="flex items-center gap-1" role="group" aria-label="Preview state">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-raised/85 px-3.5 py-2.5">
+        <div className="segmented-track" role="group" aria-label="Preview state">
           {([
             ['form', 'Form'],
             ['launcher', 'Launcher'],
@@ -48,39 +48,63 @@ export function CustomizePreviewPane({
               type="button"
               aria-pressed={previewViewState === state}
               onClick={() => setPreviewViewState(state)}
-              className={`px-2 py-1 font-mono text-[10.5px] font-medium transition-colors ${
-                previewViewState === state
-                  ? 'border border-border bg-card text-foreground'
-                  : 'border border-transparent text-muted-foreground hover:text-foreground'
-              }`}
+              className="segmented-item h-7 px-2.5 text-[11px]"
             >
               {label}
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setPreviewBackdrop((b) => (b === 'light' ? 'dark' : 'light'))}
-            title={`Switch preview backdrop to ${previewBackdrop === 'light' ? 'dark' : 'light'} site`}
-            aria-label="Toggle host site backdrop theme"
-            className="inline-flex h-7 w-7 items-center justify-center border border-border bg-card text-muted-foreground hover:text-foreground"
-          >
-            {previewBackdrop === 'light' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setPreviewViewport((v) => (v === 'desktop' ? 'mobile' : 'desktop'))}
-            title={`Switch preview to ${previewViewport === 'desktop' ? 'mobile' : 'desktop'} width`}
-            aria-label="Toggle desktop or mobile preview width"
-            className="inline-flex h-7 w-7 items-center justify-center border border-border bg-card text-muted-foreground hover:text-foreground"
-          >
-            {previewViewport === 'desktop' ? <Smartphone className="h-3.5 w-3.5" /> : <Monitor className="h-3.5 w-3.5" />}
-          </button>
+
+        <div className="flex items-center gap-1.5">
+          <div className="segmented-track" role="group" aria-label="Host site backdrop theme">
+            <button
+              type="button"
+              aria-pressed={previewBackdrop === 'light'}
+              onClick={() => setPreviewBackdrop('light')}
+              title="Light host site backdrop"
+              aria-label="Light host site backdrop"
+              className="segmented-item h-7 w-7"
+            >
+              <Sun className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-pressed={previewBackdrop === 'dark'}
+              onClick={() => setPreviewBackdrop('dark')}
+              title="Dark host site backdrop"
+              aria-label="Dark host site backdrop"
+              className="segmented-item h-7 w-7"
+            >
+              <Moon className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="segmented-track" role="group" aria-label="Preview viewport width">
+            <button
+              type="button"
+              aria-pressed={previewViewport === 'desktop'}
+              onClick={() => setPreviewViewport('desktop')}
+              title="Desktop preview width"
+              aria-label="Desktop preview width"
+              className="segmented-item h-7 w-7"
+            >
+              <Monitor className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-pressed={previewViewport === 'mobile'}
+              onClick={() => setPreviewViewport('mobile')}
+              title="Mobile preview width"
+              aria-label="Mobile preview width"
+              className="segmented-item h-7 w-7"
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 
-      <CardContent className="space-y-4 p-4 sm:p-5">
+      <CardContent className="space-y-4 p-4">
         <WidgetFormPreview
           config={config}
           showPoweredBy={!canRemoveBranding}
@@ -90,7 +114,7 @@ export function CustomizePreviewPane({
           viewport={previewViewport}
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border border-border bg-surface-raised/50 px-3 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/80 bg-surface-soft/80 px-3 py-2.5 text-xs">
           <div className="min-w-0">
             <p className="font-medium text-foreground">
               {canRemoveBranding ? 'Custom branding enabled (Pro)' : 'Powered by feedbacks.dev badge active'}

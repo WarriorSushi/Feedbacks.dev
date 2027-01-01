@@ -45,7 +45,7 @@ CardContent.displayName = "CardContent"
 
 const CardFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("flex items-center border-t border-border bg-surface-soft/50 px-5 py-3.5", className)} {...props} />
+    <div ref={ref} className={cn("flex items-center border-t border-border bg-surface-soft/75 px-5 py-3.5", className)} {...props} />
   )
 )
 CardFooter.displayName = "CardFooter"

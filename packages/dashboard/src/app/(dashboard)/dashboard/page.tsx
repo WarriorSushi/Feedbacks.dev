@@ -322,27 +322,25 @@ export default async function DashboardPage({
   return (
     <div className="space-y-6">
       {/* Section 1: Spacious Executive Hero + 4-Cell KPI Bar */}
-      <section className="overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
+      <section className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-card)]">
         <div className="grid lg:grid-cols-[minmax(0,1fr)_280px]">
           <div className="min-w-0 p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
-                <span aria-hidden="true" className="h-1.5 w-1.5 bg-flamingo" />
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-flamingo" />
                 {showingAllProjects ? 'ALL PROJECTS' : (selectedProject?.name || 'WORKSPACE').toUpperCase()}
               </p>
               {selectedProject && (
                 <div
-                  className="dashboard-scope-toggle inline-flex items-center border border-border bg-surface-soft p-0.5 text-[11px]"
+                  className="dashboard-scope-toggle segmented-track text-[11px]"
                   aria-label="Dashboard project scope"
                 >
                   <Link
                     href="/dashboard"
                     data-testid="dashboard-current-project-scope"
                     aria-current={!showingAllProjects ? 'page' : undefined}
-                    className={cn(
-                      'px-2.5 py-0.5 font-medium transition-colors',
-                      !showingAllProjects ? 'bg-card text-lapis shadow-sm' : 'text-muted-foreground hover:text-foreground',
-                    )}
+                    data-active={!showingAllProjects ? 'true' : undefined}
+                    className="segmented-item h-6 px-2.5"
                   >
                     {selectedProject.name}
                   </Link>
@@ -350,10 +348,8 @@ export default async function DashboardPage({
                     href="/dashboard?scope=all"
                     data-testid="dashboard-all-projects-scope"
                     aria-current={showingAllProjects ? 'page' : undefined}
-                    className={cn(
-                      'px-2.5 py-0.5 font-medium transition-colors',
-                      showingAllProjects ? 'bg-card text-lapis shadow-sm' : 'text-muted-foreground hover:text-foreground',
-                    )}
+                    data-active={showingAllProjects ? 'true' : undefined}
+                    className="segmented-item h-6 px-2.5"
                   >
                     All
                   </Link>
@@ -523,8 +519,8 @@ export default async function DashboardPage({
       {/* Section 2: Balanced 2-Column Content (Recent Feedback + Signal Mix & Workflow Cards) */}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(250px,1fr)]">
         {/* Recent Feedback */}
-        <section className="min-w-0 border border-border bg-card shadow-[var(--shadow-card)]">
-          <header className="flex items-center justify-between border-b border-border px-5 py-3.5">
+        <section className="min-w-0 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-card)]">
+          <header className="flex items-center justify-between border-b border-border bg-surface-raised/85 px-5 py-3.5">
             <h2 className="text-sm font-medium text-foreground">Recent feedback</h2>
             <Link
               href={feedbackHref}
@@ -623,7 +619,7 @@ export default async function DashboardPage({
         {/* Companion Column: Signal Mix + Focused Product Surface Cards */}
         <aside className="min-w-0 space-y-6">
           {/* Signal Mix */}
-          <section className="border border-border bg-card p-5 shadow-[var(--shadow-card)]">
+          <section className="rounded-lg border border-border bg-card p-5 shadow-[var(--shadow-card)]">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-medium text-foreground">Signal mix</h2>
@@ -685,14 +681,14 @@ export default async function DashboardPage({
             <div className="grid gap-3">
               <Link
                 href={projectInstallHref}
-                className="group flex cursor-pointer items-center justify-between gap-4 border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-all hover:border-lapis/60 hover:bg-lapis-soft/20 active:scale-[0.99]"
+                className="group flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-all hover:border-lapis/55 hover:bg-surface-raised/50 active:scale-[0.99]"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-medium text-foreground group-hover:text-lapis">
                       Flight-Recorder Widget
                     </h3>
-                    <span className="border border-teal/40 bg-teal/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-foreground">
+                    <span className="rounded-[4px] bg-surface-inset px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
                       SDK
                     </span>
                     <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/50 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-lapis" />
@@ -705,14 +701,14 @@ export default async function DashboardPage({
               </Link>
               <Link
                 href="/signals"
-                className="group flex cursor-pointer items-center justify-between gap-4 border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-all hover:border-lapis/60 hover:bg-lapis-soft/20 active:scale-[0.99]"
+                className="group flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-all hover:border-lapis/55 hover:bg-surface-raised/50 active:scale-[0.99]"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-medium text-foreground group-hover:text-lapis">
                       AI Signals &amp; Closed Loop
                     </h3>
-                    <span className="border border-rose/40 bg-flamingo/25 px-1.5 py-0.5 font-mono text-[10px] font-bold text-foreground">
+                    <span className="rounded-[4px] bg-surface-inset px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
                       MRR
                     </span>
                     <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/50 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-lapis" />

@@ -459,7 +459,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
       />
 
       {/* Compact 1-Row Floating Visual Page Builder Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border border-border bg-card px-4 py-2.5 shadow-[var(--shadow-card)]">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-[var(--shadow-card)]">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h1 className="text-lg font-semibold tracking-tight text-foreground">Public Board Studio</h1>
           <InfoTip

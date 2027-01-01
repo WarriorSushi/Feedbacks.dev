@@ -7,11 +7,11 @@
     /* Bright Editorial Paper Ivory Theme (Crisp near-white paper, zero pure white, zero harsh #000000) */
     --background: 0.992 0.003 98;           /* #FCFCFA luminous crisp warm paper */
     --foreground: 0.185 0.012 258;          /* #171923 deep lapis-tinted ink */
-    --surface-canvas: 0.974 0.004 96;       /* #F7F6F2 bright airy warm ivory canvas */
-    --surface-sidebar: 0.958 0.005 96;      /* #F2F1EC calm subtle stone sidebar plane */
-    --surface-raised: 0.980 0.004 96;       /* #F9F8F4 clean card header & toolbar tint */
-    --surface-soft: 0.966 0.005 96;         /* #F4F3EE soft embedded section */
-    --surface-inset: 0.948 0.006 95;        /* #EEEDE7 gently recessed well / input track */
+    --surface-canvas: 0.955 0.005 95;       /* grounded warm stone-ivory canvas so cards lift cleanly */
+    --surface-sidebar: 0.938 0.006 94;      /* distinct app chrome frame */
+    --surface-raised: 0.968 0.005 95;       /* clean card header & toolbar tint */
+    --surface-soft: 0.948 0.006 95;         /* soft embedded section */
+    --surface-inset: 0.922 0.007 94;        /* recessed well / segmented track */
     --surface-overlay: 0.994 0.002 98;      /* #FDFDFB floating overlay off-white */
     --surface-selected: 0.938 0.026 256;    /* #E5ECFA soft lapis active wash */
     --surface-code: 0.205 0.014 258;        /* #161922 rich dark code terminal */
@@ -22,20 +22,25 @@
     --popover-foreground: 0.185 0.012 258;
     --primary: 0.545 0.15 258;              /* #346BCB TypeSafe Lapis Blue */
     --primary-foreground: 0.986 0.005 98;   /* #FAF9F5 */
-    --secondary: 0.964 0.005 96;            /* #F3F2ED */
+    --secondary: 0.956 0.005 95;            /* #F0EFE9 */
     --secondary-foreground: 0.21 0.012 258;
-    --muted: 0.962 0.005 96;                /* #F2F1EC */
-    --muted-foreground: 0.465 0.014 256;    /* #585D6E high-contrast muted ink */
+    --muted: 0.946 0.006 95;                /* #EEEDE7 */
+    --muted-foreground: 0.455 0.014 256;    /* high-contrast muted ink */
     --accent: 0.938 0.026 256;
     --accent-foreground: 0.185 0.012 258;
     --destructive: 0.577 0.215 27;
     --destructive-foreground: 0.986 0.005 98;
-    --border: 0.908 0.005 95;               /* #E2E1D9 quiet crisp hairline divider */
-    --input: 0.865 0.006 95;                /* #D5D4CB subtle crisp input border */
+    --border: 0.872 0.007 95;               /* crisp readable structural hairline */
+    --input: 0.812 0.008 95;                /* clearly editable input border */
     --ring: 0.545 0.15 258;
     --lapis: 0.545 0.15 258;
     --lapis-soft: 0.938 0.026 256;
-    --radius: 1px;
+    --radius: 8px;
+    --radius-xs: 4px;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 10px;
+    --radius-xl: 12px;
 
     /* Brand & Full TypeSafe Color Palette */
     --brand: 0.722 0.132 358;
@@ -64,8 +69,8 @@
     --surface-canvas: 0.272 0.010 254;      /* #242830 calm canvas backdrop */
     --surface-sidebar: 0.252 0.010 254;     /* #1F232B clear step below canvas */
     --surface-raised: 0.348 0.011 254;      /* #383E4A card header & toolbar */
-    --surface-soft: 0.298 0.010 254;        /* #2B303A soft inset group & input fill */
-    --surface-inset: 0.238 0.010 254;       /* #1C2027 gently recessed well */
+    --surface-soft: 0.288 0.010 254;        /* distinct nested group inside card */
+    --surface-inset: 0.220 0.010 254;       /* clearly recessed well */
     --surface-overlay: 0.376 0.011 254;     /* #404754 floating modal / drawer */
     --surface-selected: 0.375 0.048 256;    /* #334568 soft luminous lapis active wash */
     --surface-code: 0.232 0.010 254;        /* #1B1E25 readable graphite terminal */
@@ -85,11 +90,11 @@
     --destructive: 0.67 0.195 25;
     --destructive-foreground: 0.986 0.005 98;
     --border: 0.365 0.009 254;              /* #3C424E whisper-quiet hairline divider */
-    --input: 0.402 0.009 254;               /* #464D5A gently clearer input frame */
+    --input: 0.442 0.010 254;               /* clear editable input frame */
     --ring: 0.765 0.115 255;                /* luminous focus ring */
     --lapis: 0.765 0.115 255;
     --lapis-soft: 0.375 0.048 256;
-    --radius: 1px;
+    --radius: 8px;
 
     --brand: 0.722 0.132 358;
     --brand-subtle: 0.35 0.055 358;
@@ -155,17 +160,17 @@
   --duration-fast: 120ms;
   --duration-base: 200ms;
   --duration-slow: 420ms;
-  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --shadow-card: 0 2px 6px rgba(15, 23, 42, 0.05), var(--surface-highlight);
+  --surface-highlight: inset 0 1px 0 rgba(250, 249, 245, 0.9);
+  --shadow-card: 0 1px 2px rgba(23, 25, 35, 0.06), 0 4px 12px -4px rgba(23, 25, 35, 0.07), var(--surface-highlight);
   --shadow-os: 4px 4px 0 #1E1E1E;
-  --shadow-float: 0 10px 28px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-float: 0 12px 32px -4px rgba(23, 25, 35, 0.16), 0 4px 10px -2px rgba(23, 25, 35, 0.08), var(--surface-highlight);
 }
 
 .dark {
-  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.22), var(--surface-highlight);
+  --surface-highlight: inset 0 1px 0 rgba(250, 249, 245, 0.08);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28), 0 6px 16px -6px rgba(0, 0, 0, 0.32), var(--surface-highlight);
   --shadow-os: 4px 4px 0 rgba(149, 185, 248, 0.28);
-  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --shadow-float: 0 16px 40px -6px rgba(0, 0, 0, 0.52), 0 4px 12px -2px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(250, 249, 245, 0.12);
 }
 
 /* ─── TypeSafe Console Editorial Scale ────────────────────────────────────── */
@@ -391,7 +396,7 @@
 
 .v3-os-window {
   border: 1.2px solid #1E1E1E;
-  border-radius: var(--radius);
+  border-radius: 2px;
   background-color: #FAF9F5;
   color: #1E1E1E;
   box-shadow: 4px 4px 0 #1E1E1E;
@@ -406,7 +411,7 @@
 
 .v3-os-window-light {
   border: 1.2px solid #1E1E1E;
-  border-radius: var(--radius);
+  border-radius: 2px;
   background-color: #FAF9F5;
   color: #1E1E1E;
   box-shadow: 4px 4px 0 #1E1E1E;
@@ -517,28 +522,32 @@
 
 .workspace-panel {
   border-width: 1px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
   transition: border-color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard);
 }
 
 .workspace-panel:focus-within {
-  border-color: oklch(var(--foreground) / 0.28);
+  border-color: oklch(var(--foreground) / 0.24);
 }
 
-:where(.dashboard-shell, .marketing-shell, .docs-shell, .board-directory-shell, .early-adopter-shell, .auth-shell, .public-board-shell)
-  :where(.rounded, .rounded-sm, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-none):not(.widget-theme-preview):not(.widget-theme-preview *) {
-  border-radius: var(--radius);
+/* Soft, neutral product defaults inside the dashboard shell without overriding explicit utilities */
+:where(.dashboard-shell)
+  :where(.workspace-panel, .bg-card[class~="border"]):not(.rounded-none):not(.widget-theme-preview):not(.widget-theme-preview *) {
+  border-radius: var(--radius-lg);
 }
 
-:where(.dashboard-shell, .marketing-shell, .docs-shell, .board-directory-shell, .early-adopter-shell, .auth-shell, .public-board-shell)
-  :where(button, input, textarea, select, [role="combobox"], [role="tab"], [role="menuitem"], [role="option"], [class~="border"], [class~="shadow-[var(--shadow-card)]"]):not(header):not(aside):not(main):not(footer):not(nav):not(.rounded-full):not(.widget-theme-preview):not(.widget-theme-preview *) {
-  border-radius: var(--radius);
+:where(.dashboard-shell)
+  :where(button, input, textarea, [role="combobox"], [role="tab"], [role="menuitem"], [role="option"]):not(header):not(aside):not(main):not(footer):not(nav):not(.rounded-full):not(.rounded-none):not(.widget-theme-preview):not(.widget-theme-preview *) {
+  border-radius: var(--radius-sm);
 }
 
-body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-theme-preview),
-body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-theme-preview) :where(button, [role="option"], [role="menuitem"]):not(.rounded-full) {
-  border-radius: var(--radius);
+body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-theme-preview) {
+  border-radius: var(--radius-lg);
+}
+
+body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-theme-preview) :where(button, [role="option"], [role="menuitem"]):not(.rounded-full):not(.rounded-none) {
+  border-radius: var(--radius-sm);
 }
 
 :where(.dashboard-shell, .marketing-shell, .docs-shell, .board-directory-shell, .early-adopter-shell, .auth-shell, .public-board-shell)
@@ -549,6 +558,104 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
 :where(.dashboard-shell, .marketing-shell, .docs-shell, .board-directory-shell, .early-adopter-shell, .auth-shell, .public-board-shell)
   :where(.bg-surface-raised[class~="border"], .bg-popover[class~="border"]):not(.widget-theme-preview):not(.widget-theme-preview *) {
   box-shadow: var(--surface-highlight);
+}
+
+@layer components {
+  .segmented-track {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid oklch(var(--border));
+    border-radius: var(--radius-md);
+    background-color: oklch(var(--surface-inset));
+    box-shadow: inset 0 1px 2px rgba(23, 25, 35, 0.08), inset 0 -1px 0 rgba(250, 249, 245, 0.65);
+  }
+
+  .dark .segmented-track {
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.38), inset 0 -1px 0 rgba(250, 249, 245, 0.05);
+  }
+
+  .segmented-item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    color: oklch(var(--muted-foreground));
+    font-weight: 500;
+    transition: background-color 140ms var(--ease-standard), color 140ms var(--ease-standard), border-color 140ms var(--ease-standard), box-shadow 140ms var(--ease-standard);
+  }
+
+  .segmented-item:hover:not([aria-selected="true"]):not([aria-pressed="true"]):not([aria-checked="true"]):not([data-active="true"]) {
+    color: oklch(var(--foreground));
+    background-color: oklch(var(--card) / 0.62);
+  }
+
+  .segmented-item[aria-selected="true"],
+  .segmented-item[aria-pressed="true"],
+  .segmented-item[aria-checked="true"],
+  .segmented-item[data-active="true"] {
+    color: oklch(var(--foreground));
+    font-weight: 600;
+    background-color: oklch(var(--card));
+    border-color: oklch(var(--border));
+    box-shadow: 0 1px 2px rgba(23, 25, 35, 0.09), inset 0 1px 0 rgba(250, 249, 245, 0.95);
+  }
+
+  .dark .segmented-item[aria-selected="true"],
+  .dark .segmented-item[aria-pressed="true"],
+  .dark .segmented-item[aria-checked="true"],
+  .dark .segmented-item[data-active="true"] {
+    background-color: oklch(var(--surface-raised));
+    border-color: oklch(var(--input));
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(250, 249, 245, 0.1);
+  }
+
+  .segmented-item-accent[aria-pressed="true"],
+  .segmented-item-accent[aria-selected="true"] {
+    background-color: oklch(var(--primary));
+    color: oklch(var(--primary-foreground));
+    border-color: transparent;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.22);
+  }
+}
+
+@keyframes placement-pulse-ring {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes placement-cursor-tap {
+  0% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  40% {
+    transform: scale(0.86);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.2);
+    opacity: 0;
+  }
+}
+
+.placement-pulse-ring {
+  animation: placement-pulse-ring 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.placement-cursor-tap {
+  animation: placement-cursor-tap 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .workspace-empty-state::before {
@@ -1537,7 +1644,9 @@ select.appearance-none {
   .lp-term-cursor,
   .lp-fnode.is-just-hit,
   .lp-flow-hit-ring,
-  .live-signal-dot::after {
+  .live-signal-dot::after,
+  .placement-pulse-ring,
+  .placement-cursor-tap {
     animation: none !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;

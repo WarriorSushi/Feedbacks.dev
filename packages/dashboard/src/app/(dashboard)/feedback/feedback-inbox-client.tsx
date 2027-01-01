@@ -750,7 +750,7 @@ export function FeedbackInboxClient({
       />
 
       {/* ─── Filters ─────────────────────────────────────── */}
-      <div className="flex flex-col gap-3 border border-border bg-card p-4 shadow-[var(--shadow-card)]">
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-[var(--shadow-card)]">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <form data-tour="inbox-search" onSubmit={handleSearch} className="w-full sm:max-w-md">
             <div className="relative">
@@ -793,34 +793,36 @@ export function FeedbackInboxClient({
           />
         </div>
 
-        <div data-tour="inbox-filters" className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <FeedbackFilterPill
-            active={!status && read === 'all'}
-            onClick={() => updateParams({ status: '', read: '' })}
-          >
-            All
-          </FeedbackFilterPill>
-          <FeedbackFilterPill
-            active={read === 'unread'}
-            onClick={() => updateParams({ read: read === 'unread' ? '' : 'unread' })}
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-            Unread
-          </FeedbackFilterPill>
-          {(['new', 'planned'] as FeedbackStatus[]).map((s) => (
+        <div data-tour="inbox-filters" className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="segmented-track flex-wrap" role="group" aria-label="Filter by status">
             <FeedbackFilterPill
-              key={s}
-              active={status === s}
-              onClick={() => updateParams({ status: status === s ? '' : s })}
+              active={!status && read === 'all'}
+              onClick={() => updateParams({ status: '', read: '' })}
             >
-              <span
-                className={cn('h-1.5 w-1.5 rounded-full', statusMeta[s].dot)}
-              />
-              {statusMeta[s].label}
+              All
             </FeedbackFilterPill>
-          ))}
+            <FeedbackFilterPill
+              active={read === 'unread'}
+              onClick={() => updateParams({ read: read === 'unread' ? '' : 'unread' })}
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+              Unread
+            </FeedbackFilterPill>
+            {(['new', 'planned'] as FeedbackStatus[]).map((s) => (
+              <FeedbackFilterPill
+                key={s}
+                active={status === s}
+                onClick={() => updateParams({ status: status === s ? '' : s })}
+              >
+                <span
+                  className={cn('h-1.5 w-1.5 rounded-full', statusMeta[s].dot)}
+                />
+                {statusMeta[s].label}
+              </FeedbackFilterPill>
+            ))}
+          </div>
 
-          <button type="button" onClick={() => setShowMoreFilters((value) => !value)} aria-expanded={showMoreFilters} className={cn('flex min-h-11 flex-shrink-0 items-center gap-1.5 border px-3 font-mono text-[11px] font-semibold uppercase md:min-h-8', showMoreFilters ? 'border-lapis bg-lapis-soft text-lapis' : 'border-border bg-surface-soft text-muted-foreground hover:border-foreground/30 hover:text-foreground')}><SlidersHorizontal className="h-3.5 w-3.5"/> More filters</button>
+          <button type="button" onClick={() => setShowMoreFilters((value) => !value)} aria-expanded={showMoreFilters} className={cn('flex min-h-9 flex-shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors md:min-h-8', showMoreFilters ? 'border-lapis/55 bg-lapis-soft/75 text-lapis' : 'border-input bg-card text-foreground shadow-[0_1px_2px_rgba(23,25,35,0.04)] hover:border-lapis/45 hover:bg-surface-raised')}><SlidersHorizontal className="h-3.5 w-3.5"/> More filters</button>
 
           {hasFilters && (
             <button
@@ -851,7 +853,7 @@ export function FeedbackInboxClient({
         />
 
         {showMoreFilters && (
-          <div className="space-y-3 rounded-md border bg-surface-raised p-4">
+          <div className="space-y-3 rounded-lg bg-surface-soft p-4">
             <div className="flex flex-wrap gap-1.5">
               {(['reviewed', 'in_progress', 'closed'] as FeedbackStatus[]).map((s) => <FeedbackFilterPill key={s} active={status === s} onClick={() => updateParams({ status: status === s ? '' : s })}><span className={cn('h-1.5 w-1.5 rounded-full', statusMeta[s].dot)}/>{statusMeta[s].label}</FeedbackFilterPill>)}
               {types.map((t) => <FeedbackFilterPill key={t} active={type === t} onClick={() => updateParams({ type: type === t ? '' : t })}><FeedbackTypeIcon type={t} className="h-3.5 w-3.5"/><span className="capitalize">{t}</span></FeedbackFilterPill>)}
@@ -871,7 +873,7 @@ export function FeedbackInboxClient({
       <section
         data-tour="inbox-list"
         aria-busy={loading || refreshing}
-        className="relative overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]"
+        className="relative overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-card)]"
       >
         {loading ? (
           <div className="flex items-center justify-center py-20">

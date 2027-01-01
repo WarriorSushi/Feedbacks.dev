@@ -180,10 +180,10 @@ export function CustomSelect<T extends string = string>({
         }}
         onKeyDown={handleKeyDown}
         className={cn(
-          'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-background text-left text-foreground transition-colors hover:border-lapis/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+          'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-input bg-surface-overlay text-left text-foreground shadow-[inset_0_1px_2px_rgba(23,25,35,0.04)] transition-colors hover:border-foreground/40 focus-visible:border-lapis focus-visible:outline focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-surface-inset',
           size === 'sm' ? 'h-8 px-2.5 text-xs' : size === 'lg' ? 'h-10 px-3 text-sm' : 'h-9 px-3 text-sm',
           mono && 'font-mono text-xs',
-          open && 'border-lapis ring-1 ring-lapis/25',
+          open && 'border-lapis ring-2 ring-ring/25',
           triggerClassName,
         )}
       >
@@ -208,7 +208,7 @@ export function CustomSelect<T extends string = string>({
               role="listbox"
               aria-label={ariaLabel}
               style={menuStyle}
-              className="max-h-[280px] overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-[var(--shadow-float)]"
+              className="max-h-[280px] overflow-y-auto rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-float)]"
             >
               {options.map((option, index) => {
                 const selected = option.value === value

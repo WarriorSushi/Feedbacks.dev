@@ -151,13 +151,13 @@ export function RightDrawer({
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         className={cn(
-          'animate-drawer-in relative z-10 flex h-dvh max-w-[96vw] flex-col border-l border-border bg-card text-card-foreground shadow-[var(--shadow-float)] focus:outline-none',
+          'animate-drawer-in relative z-10 flex h-dvh max-w-[96vw] flex-col rounded-none border-l border-border bg-card text-card-foreground shadow-[var(--shadow-float)] focus:outline-none',
           WIDTH_CLASSES[size],
           className,
         )}
       >
         {/* Pinned Header */}
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border bg-surface-raised/70 px-5 py-4">
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border bg-surface-raised/85 px-5 py-4">
           <div className="min-w-0 flex-1">
             {eyebrow ? (
               <p className="mb-1 inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">

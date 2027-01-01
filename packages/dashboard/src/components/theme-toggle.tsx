@@ -107,7 +107,7 @@ export function ThemeToggle({ collapsed = false, className, landing = false, sho
         role="radiogroup"
         aria-label="Theme"
         className={cn(
-          'inline-flex shrink-0 items-center border border-border bg-background',
+          'segmented-track shrink-0',
           className,
         )}
       >
@@ -123,10 +123,7 @@ export function ThemeToggle({ collapsed = false, className, landing = false, sho
               aria-label={`${option.label} mode`}
               title={option.label}
               onClick={(e) => void changeTheme(option.value, e.currentTarget)}
-              className={cn(
-                'flex h-7 w-7 items-center justify-center text-muted-foreground transition-colors',
-                selected ? 'bg-primary text-primary-foreground' : 'hover:bg-lapis-soft hover:text-foreground',
-              )}
+              className="segmented-item h-7 w-7"
             >
               <Icon className="h-3.5 w-3.5" />
             </button>
@@ -159,7 +156,7 @@ export function ThemeToggle({ collapsed = false, className, landing = false, sho
       role="radiogroup"
       aria-label="Appearance"
       className={cn(
-        'inline-grid grid-cols-3 border border-border bg-background',
+        'segmented-track grid w-full grid-cols-3',
         className,
       )}
     >
@@ -175,12 +172,7 @@ export function ThemeToggle({ collapsed = false, className, landing = false, sho
             aria-label={option.label}
             title={option.label}
             onClick={(e) => void changeTheme(option.value, e.currentTarget)}
-            className={cn(
-              'flex h-8 items-center justify-center gap-1.5 border-r border-border px-2.5 text-xs transition-colors last:border-r-0',
-              selected
-                ? 'bg-lapis-soft font-semibold text-lapis'
-                : 'text-muted-foreground hover:bg-surface-raised hover:text-foreground',
-            )}
+            className="segmented-item h-7 px-2 text-xs"
           >
             <Icon className="h-3.5 w-3.5 shrink-0" />
             {showLabels ? <span>{option.label}</span> : null}

@@ -186,19 +186,19 @@ export function BoardVisualCanvas({
       className={cn(
         'overflow-hidden',
         viewport === 'desktop'
-          ? 'border border-border bg-card shadow-[0_20px_56px_rgba(0,0,0,0.48)]'
+          ? 'rounded-lg border border-border bg-card shadow-[var(--shadow-float)]'
           : 'border border-white/10 bg-transparent',
       )}
     >
       {/* Live Canvas Chrome Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-raised/85 px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="inline-flex items-center gap-1" aria-hidden="true">
             <span className="h-2.5 w-2.5 rounded-full bg-border" />
             <span className="h-2.5 w-2.5 rounded-full bg-border" />
             <span className="h-2.5 w-2.5 rounded-full bg-border" />
           </span>
-          <span className="truncate border border-border bg-card px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+          <span className="truncate rounded-md border border-border bg-card px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground">
             {boardUrl.replace(/^https?:\/\//, '')}
           </span>
           <span className="hidden font-mono text-[10px] uppercase tracking-[0.06em] text-lapis md:inline">
@@ -207,16 +207,13 @@ export function BoardVisualCanvas({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <div className="inline-flex border border-border bg-card p-0.5" role="group" aria-label="Preview viewport">
+          <div className="segmented-track" role="group" aria-label="Preview viewport">
             <button
               type="button"
               aria-pressed={viewport === 'desktop'}
               onClick={() => setViewport('desktop')}
               title="Desktop preview"
-              className={cn(
-                'inline-flex h-6 items-center gap-1 px-2 font-mono text-[10px] font-medium transition-colors',
-                viewport === 'desktop' ? 'bg-lapis text-[#FAF9F5]' : 'text-muted-foreground hover:text-foreground',
-              )}
+              className="segmented-item h-6 px-2 text-[10.5px]"
             >
               <Monitor className="h-3 w-3" />
               <span className="hidden sm:inline">Desktop</span>
@@ -226,26 +223,21 @@ export function BoardVisualCanvas({
               aria-pressed={viewport === 'mobile'}
               onClick={() => setViewport('mobile')}
               title="Mobile preview (390px)"
-              className={cn(
-                'inline-flex h-6 items-center gap-1 px-2 font-mono text-[10px] font-medium transition-colors',
-                viewport === 'mobile' ? 'bg-lapis text-[#FAF9F5]' : 'text-muted-foreground hover:text-foreground',
-              )}
+              className="segmented-item h-6 px-2 text-[10.5px]"
             >
               <Smartphone className="h-3 w-3" />
               <span className="hidden sm:inline">Mobile</span>
             </button>
           </div>
 
-          <div className="inline-flex border border-border bg-card p-0.5" role="group" aria-label="Preview theme">
+          <div className="segmented-track" role="group" aria-label="Preview theme">
             <button
               type="button"
               aria-pressed={themeMode === 'light'}
               onClick={() => setThemeMode('light')}
               title="Light mode preview"
-              className={cn(
-                'inline-flex h-6 w-6 items-center justify-center transition-colors',
-                themeMode === 'light' ? 'bg-lapis text-[#FAF9F5]' : 'text-muted-foreground hover:text-foreground',
-              )}
+              aria-label="Light mode preview"
+              className="segmented-item h-6 w-6"
             >
               <Sun className="h-3 w-3" />
             </button>
@@ -254,10 +246,8 @@ export function BoardVisualCanvas({
               aria-pressed={themeMode === 'dark'}
               onClick={() => setThemeMode('dark')}
               title="Dark mode preview"
-              className={cn(
-                'inline-flex h-6 w-6 items-center justify-center transition-colors',
-                themeMode === 'dark' ? 'bg-lapis text-[#FAF9F5]' : 'text-muted-foreground hover:text-foreground',
-              )}
+              aria-label="Dark mode preview"
+              className="segmented-item h-6 w-6"
             >
               <Moon className="h-3 w-3" />
             </button>

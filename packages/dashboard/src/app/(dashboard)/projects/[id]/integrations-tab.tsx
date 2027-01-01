@@ -537,7 +537,7 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
         <div
           role="tablist"
           aria-label="Webhook sections"
-          className="no-scrollbar flex items-center gap-1 overflow-x-auto border-b border-border"
+          className="segmented-track no-scrollbar max-w-full overflow-x-auto"
         >
           {([
             { id: 'channels', label: 'Outbound Channels', icon: Webhook, badge: activeEndpointCount > 0 ? String(activeEndpointCount) : undefined },
@@ -553,19 +553,17 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setActiveView(tab.id)}
-                className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-xs font-medium transition-colors ${
-                  selected
-                    ? 'border-lapis text-foreground'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
+                className="segmented-item h-8 shrink-0 px-3 text-xs"
               >
                 <TabIcon className={`h-3.5 w-3.5 ${selected ? 'text-lapis' : 'text-muted-foreground'}`} />
                 <span>{tab.label}</span>
                 {tab.badge ? (
-                  <span className={`px-1.5 py-0.5 font-mono text-[10px] ${
+                  <span className={`rounded-[4px] px-1.5 py-px font-mono text-[10px] ${
                     tab.id === 'logs' && failedDeliveryCount > 0
                       ? 'bg-destructive/15 text-destructive'
-                      : 'border border-border bg-surface-raised text-muted-foreground'
+                      : selected
+                        ? 'bg-surface-inset text-foreground'
+                        : 'bg-card/80 text-muted-foreground'
                   }`}>
                     {tab.badge}
                   </span>

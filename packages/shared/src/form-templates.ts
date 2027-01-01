@@ -100,13 +100,13 @@ export const WIDGET_STYLE_PRESETS: ReadonlyArray<{
   badge?: string
 }> = [
   { id: 'rounded', label: 'Classic Rounded', description: 'Balanced modern SaaS card with soft corners.', badge: 'Default' },
-  { id: 'ultra-minimal', label: 'Ultra Minimal', description: 'Hairline whisper-quiet card with zero clutter and razor focus.', badge: 'New' },
-  { id: 'sharp', label: 'TypeSafe Sharp', description: 'Crisp 0px architectural corners and strong ink framing.' },
   { id: 'minimal', label: 'Soft Minimal', description: 'Airy flat form that blends into clean editorial layouts.' },
-  { id: 'dark', label: 'High-Contrast Dark', description: 'Deep graphite-slate surface with warm alabaster text.' },
-  { id: 'terminal', label: 'Terminal Mono', description: 'Monospace developer CLI aesthetic with technical precision.', badge: 'Dev' },
+  { id: 'ultra-minimal', label: 'Ultra Minimal', description: 'Hairline whisper-quiet card with zero clutter and focused copy.', badge: 'Clean' },
   { id: 'glass', label: 'Frosted Glass', description: 'Translucent backdrop-blur surface floating above your app.', badge: 'New' },
+  { id: 'dark', label: 'High-Contrast Dark', description: 'Deep graphite-slate surface with warm alabaster text.' },
   { id: 'editorial', label: 'Warm Editorial', description: 'Warm ivory paper and whisper ink borders inspired by feedbacks.dev.', badge: 'Signature' },
+  { id: 'terminal', label: 'Terminal Mono', description: 'Monospace developer CLI aesthetic with technical precision.', badge: 'Dev' },
+  { id: 'sharp', label: 'TypeSafe Sharp', description: 'Crisp 0px architectural corners and strong ink framing.' },
 ]
 
 export const WIDGET_FONT_STYLES: ReadonlyArray<{
@@ -136,12 +136,12 @@ export const WIDGET_BUTTON_STYLES: ReadonlyArray<{
   description: string
 }> = [
   { id: 'pill', label: 'Floating Pill', description: 'Classic rounded pill with icon and text.' },
-  { id: 'rounded', label: 'Modern Square', description: 'Clean 10px radius button for modern SaaS apps.' },
-  { id: 'sharp', label: 'Architectural Sharp', description: '0px corners with bold ink frame and offset shadow.' },
+  { id: 'rounded', label: 'Modern Rounded', description: 'Soft 10px radius button for modern SaaS apps.' },
   { id: 'outline', label: 'Crisp Outline', description: 'Clean light button with colored border and label.' },
   { id: 'soft', label: 'Soft Tinted', description: 'Subtle tinted surface with high-legibility accent text.' },
   { id: 'edge-tab', label: 'Docked Edge Tab', description: 'Vertical feedback tab docked cleanly to the screen edge.' },
   { id: 'icon', label: 'Compact Icon', description: 'Minimal floating circular icon button with tooltip.' },
+  { id: 'sharp', label: 'Architectural Sharp', description: '0px corners with bold ink frame and offset shadow.' },
 ]
 
 export const WIDGET_BUTTON_ICON_OPTIONS: ReadonlyArray<{
@@ -351,7 +351,7 @@ export const FORM_TEMPLATES: readonly FormTemplateDefinition[] = [
     badge: 'Activation',
     config: {
       templateId: 'onboarding-friction',
-      stylePreset: 'sharp',
+      stylePreset: 'rounded',
       buttonStyle: 'outline',
       headerArt: 'terminal',
       primaryColor: '#8B6ECD',
@@ -498,7 +498,7 @@ export const FORM_TEMPLATES: readonly FormTemplateDefinition[] = [
     config: {
       templateId: 'beta-tester',
       stylePreset: 'dark',
-      buttonStyle: 'sharp',
+      buttonStyle: 'rounded',
       headerArt: 'terminal',
       primaryColor: '#F386A1',
       buttonText: 'Beta feedback',
@@ -573,7 +573,7 @@ export const FORM_TEMPLATES: readonly FormTemplateDefinition[] = [
     badge: 'Launch',
     config: {
       templateId: 'changelog-reaction',
-      stylePreset: 'sharp',
+      stylePreset: 'rounded',
       buttonStyle: 'soft',
       headerArt: 'roadmap',
       primaryColor: '#09AEA1',

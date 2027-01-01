@@ -193,7 +193,7 @@ export function LandingStudioSandbox({ authHref }: { authHref: string }) {
   const [mode, setMode] = React.useState<SandboxMode>('widget')
 
   // Widget Studio state
-  const [presetId, setPresetId] = React.useState<WidgetStylePreset>('ultra-minimal')
+  const [presetId, setPresetId] = React.useState<WidgetStylePreset>('rounded')
   const [hostDark, setHostDark] = React.useState(false)
   const [category, setCategory] = React.useState<'bug' | 'idea' | 'praise'>('bug')
   const [draftMsg, setDraftMsg] = React.useState('Export CSV times out after 30s on 90-day range.')

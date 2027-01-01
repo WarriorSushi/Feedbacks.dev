@@ -193,18 +193,24 @@ function PreviewForm({
       : null
   const resolvedSurfaceHex = customBg || defaultSurfaceHex
   const isDark = !isLightHex(resolvedSurfaceHex)
+  const resolvedRgb = parseRgb(resolvedSurfaceHex)
+  const cardBgCss = isGlass
+    ? `rgba(${resolvedRgb.join(',')},${isDark ? '0.84' : '0.86'})`
+    : resolvedSurfaceHex
   const defaultRadiusNum =
-    preset === 'sharp' || preset === 'dark' || isTerminal
+    preset === 'sharp' || isTerminal
       ? 0
-      : isEditorial
-        ? 1
-        : isUltraMinimal
-          ? 2
-          : preset === 'minimal'
-            ? 6
-            : isGlass
-              ? 16
-              : 12
+      : preset === 'dark'
+        ? 10
+        : isEditorial
+          ? 1
+          : isUltraMinimal
+            ? 2
+            : preset === 'minimal'
+              ? 6
+              : isGlass
+                ? 16
+                : 12
   const radiusNum =
     typeof config.borderRadiusPx === 'number'
       ? Math.max(0, Math.min(28, Math.round(config.borderRadiusPx)))
@@ -214,15 +220,17 @@ function PreviewForm({
   const fieldRadius = `${Math.max(0, Math.round(radiusNum * 0.65))}px`
   const cardBorderColor = isTerminal && !customBg
     ? 'rgba(56,189,248,0.32)'
-    : isDark
-      ? 'rgba(250,249,245,0.18)'
-      : preset === 'sharp'
-        ? '#1E1E1E'
-        : isEditorial
-          ? '#D6D3C7'
-          : isUltraMinimal
-            ? '#E6E5DF'
-            : '#E5E7EB'
+    : preset === 'sharp' && isDark
+      ? 'rgba(250,249,245,0.34)'
+      : isDark
+        ? 'rgba(250,249,245,0.18)'
+        : preset === 'sharp'
+          ? '#1E1E1E'
+          : isEditorial
+            ? '#D6D3C7'
+            : isUltraMinimal
+              ? '#E6E5DF'
+              : '#E5E7EB'
   const fontFamilyStyle = (() => {
     const fs = config.fontStyle || (isTerminal ? 'mono' : isEditorial ? 'serif' : 'inherit')
     if (fs === 'mono') return 'ui-monospace, SFMono-Regular, Menlo, monospace'
@@ -238,10 +246,16 @@ function PreviewForm({
       : 'p-5'
   const cardShadow =
     preset === 'sharp'
-      ? '4px 4px 0 #1E1E1E'
+      ? isDark
+        ? '4px 4px 0 rgba(149,185,248,0.28)'
+        : '4px 4px 0 #1E1E1E'
       : preset === 'minimal' || isUltraMinimal
-        ? '0 4px 16px rgba(0,0,0,0.06)'
-        : '0 14px 36px rgba(0,0,0,0.12)'
+        ? isDark
+          ? '0 8px 24px rgba(0,0,0,0.32)'
+          : '0 4px 16px rgba(0,0,0,0.06)'
+        : isDark
+          ? '0 16px 40px rgba(0,0,0,0.42)'
+          : '0 14px 36px rgba(0,0,0,0.12)'
   const submitFg = isLightHex(primary) ? '#111827' : '#FAF9F5'
   const submitBorder = getPrimaryButtonBorder(primary, isDark)
   const accentText = getAccessibleAccentText(primary, isDark)
@@ -253,11 +267,11 @@ function PreviewForm({
         className={cn(
           'border text-center transition-all',
           isDark ? 'text-[#F5F4EE]' : 'text-zinc-950',
-          isGlass && !customBg && 'backdrop-blur-md',
+          isGlass && 'backdrop-blur-md',
           compact ? 'px-5 py-8' : 'px-6 py-10',
         )}
         style={{
-          backgroundColor: isGlass && !customBg ? 'rgba(250,249,245,0.84)' : resolvedSurfaceHex,
+          backgroundColor: cardBgCss,
           borderRadius: cardRadius,
           borderColor: cardBorderColor,
           boxShadow: cardShadow,
@@ -299,11 +313,11 @@ function PreviewForm({
       className={cn(
         'border transition-all',
         isDark ? 'text-[#F5F4EE]' : 'text-zinc-950',
-        isGlass && !customBg && 'backdrop-blur-md',
+        isGlass && 'backdrop-blur-md',
         padClass,
       )}
       style={{
-        backgroundColor: isGlass && !customBg ? 'rgba(250,249,245,0.84)' : resolvedSurfaceHex,
+        backgroundColor: cardBgCss,
         borderRadius: cardRadius,
         borderColor: cardBorderColor,
         boxShadow: cardShadow,

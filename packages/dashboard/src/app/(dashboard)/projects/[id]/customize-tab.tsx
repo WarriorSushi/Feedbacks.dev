@@ -41,15 +41,18 @@ import {
   Layers,
   Loader2,
   MessageSquareText,
+  Moon,
   MousePointerClick,
   Palette,
   Pipette,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Sun,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import {
+  isLightHex,
   type PreviewBackdrop,
   type PreviewViewState,
   type PreviewViewport,
@@ -743,39 +746,37 @@ export function CustomizeTab({
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_440px]">
         {/* LEFT COLUMN: Tabbed Controls Studio */}
         <Card data-tour="widget-settings" className="min-w-0 overflow-visible">
-          {/* Studio Tab Bar - Single non-wrapping row */}
-          <div
-            role="tablist"
-            aria-label="Form designer sections"
-            className="no-scrollbar flex items-center gap-0.5 overflow-x-auto border-b border-border bg-surface-raised/65 px-2.5 pt-2"
-          >
-            {studioTabs.map((tab) => {
-              const Icon = tab.icon
-              const selected = activeTab === tab.id
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2 text-xs font-medium transition-colors ${
-                    selected
-                      ? 'border-lapis text-foreground'
-                      : 'border-transparent text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <Icon className={`h-3.5 w-3.5 ${selected ? 'text-lapis' : 'text-muted-foreground'}`} />
-                  <span className="font-mono text-[10px] opacity-65">{tab.step}.</span>
-                  <span>{tab.label}</span>
-                  {tab.badge ? (
-                    <span className="border border-border bg-background px-1 font-mono text-[10px] text-muted-foreground">
-                      {tab.badge}
-                    </span>
-                  ) : null}
-                </button>
-              )
-            })}
+          {/* Studio Tab Bar - Recessed tactile segmented track */}
+          <div className="border-b border-border bg-surface-raised/85 px-3 py-2.5">
+            <div
+              role="tablist"
+              aria-label="Form designer sections"
+              className="segmented-track no-scrollbar flex w-full overflow-x-auto"
+            >
+              {studioTabs.map((tab) => {
+                const Icon = tab.icon
+                const selected = activeTab === tab.id
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setActiveTab(tab.id)}
+                    className="segmented-item h-8 flex-auto shrink-0 gap-1 px-2 text-[11.5px]"
+                  >
+                    <Icon className={`h-3.5 w-3.5 shrink-0 ${selected ? 'text-lapis' : 'text-muted-foreground'}`} />
+                    <span className="hidden font-mono text-[10px] opacity-60 2xl:inline">{tab.step}.</span>
+                    <span>{tab.label}</span>
+                    {tab.badge ? (
+                      <span className={`hidden rounded-[4px] px-1 py-px font-mono text-[9.5px] sm:inline ${selected ? 'bg-surface-inset text-foreground' : 'bg-card/80 text-muted-foreground'}`}>
+                        {tab.badge}
+                      </span>
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
           <CardContent className="p-5 sm:p-6">
@@ -783,7 +784,7 @@ export function CustomizeTab({
             {activeTab === 'design' && (
               <div className="space-y-4">
                 {/* Active Template Quick Switcher Strip */}
-                <div className="flex flex-wrap items-center justify-between gap-2.5 border border-lapis/30 bg-lapis-soft/25 px-3.5 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-surface-soft/80 px-3.5 py-2.5">
                   <div className="flex min-w-0 items-center gap-2">
                     <Sparkles className="h-3.5 w-3.5 shrink-0 text-lapis" />
                     <p className="truncate text-xs font-medium text-foreground">
@@ -802,9 +803,9 @@ export function CustomizeTab({
                 </div>
 
                 {/* Zone 1: Brand Accent + Launcher Basics */}
-                <section data-tour="widget-appearance" className="overflow-hidden border border-border border-l-[3px] border-l-lapis bg-surface-soft/50">
-                  <header className="flex items-center gap-2.5 border-b border-border/70 bg-lapis-soft/20 px-4 py-2.5">
-                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-lapis-soft text-lapis">
+                <section data-tour="widget-appearance" className="overflow-hidden rounded-lg border border-border border-l-2 border-l-lapis bg-surface-soft/55">
+                  <header className="flex items-center gap-2.5 border-b border-border/75 bg-surface-raised/80 px-4 py-2.5">
+                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-lapis">
                       <Palette className="h-3.5 w-3.5" />
                     </span>
                     <div className="min-w-0">
@@ -907,140 +908,287 @@ export function CustomizeTab({
                   </div>
                 </section>
 
-                {/* Zone 2: Visual Surface Style (8 Presets incl. Ultra Minimal) */}
-                <section className="overflow-hidden border border-border border-l-[3px] border-l-teal bg-surface-soft/50">
-                  <header className="flex items-center justify-between gap-2.5 border-b border-border/70 bg-teal/10 px-4 py-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-teal/15 text-teal">
-                        <Layers className="h-3.5 w-3.5" />
-                      </span>
-                      <div className="min-w-0">
-                        <h2 className="text-xs font-semibold text-foreground">8 Form surface styles</h2>
-                        <p className="text-[11px] text-muted-foreground">From Classic Rounded and Ultra Minimal to Terminal Mono and Warm Editorial.</p>
-                      </div>
-                    </div>
-                    <Badge variant="outline" className="font-mono text-[9.5px] uppercase">8 styles</Badge>
-                  </header>
-                  <div className="grid gap-2.5 p-4 sm:grid-cols-2">
-                    {WIDGET_STYLE_PRESETS.map((preset) => {
-                      const active = (config.stylePreset || 'rounded') === preset.id
-                      const isDarkPreset = preset.id === 'dark' || preset.id === 'terminal'
-                      const thumbRadius =
-                        preset.id === 'glass'
-                          ? '8px'
-                          : preset.id === 'rounded'
-                            ? '6px'
-                            : preset.id === 'minimal'
-                              ? '3px'
-                              : preset.id === 'ultra-minimal' || preset.id === 'editorial'
-                                ? '1px'
-                                : '0px'
-                      const thumbBg =
-                        preset.id === 'dark'
-                          ? '#262B38'
-                          : preset.id === 'terminal'
-                            ? '#1C2026'
-                            : preset.id === 'editorial'
-                              ? '#F4F3EC'
-                              : preset.id === 'glass'
-                                ? 'rgba(250,249,245,0.78)'
-                                : '#FAF9F5'
-                      const thumbBorder =
-                        preset.id === 'sharp'
-                          ? '1.5px solid #1E1E1E'
-                          : preset.id === 'terminal'
-                            ? '1px solid rgba(56,189,248,0.45)'
-                            : preset.id === 'dark'
-                              ? '1px solid #4A5265'
-                              : preset.id === 'editorial'
-                                ? '1px solid #D6D3C7'
-                                : '1px solid #CBD5E1'
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => updateConfig('stylePreset', preset.id as WidgetStylePreset)}
-                          className={`group flex cursor-pointer items-start justify-between gap-3 border p-3 text-left transition-all active:scale-[0.99] ${
-                            active
-                              ? 'border-lapis bg-lapis-soft/55 ring-1 ring-lapis/25'
-                              : 'border-border bg-card hover:border-lapis/55 hover:bg-lapis-soft/20'
-                          }`}
-                        >
+                {/* Zone 2: Visual Surface Style + One-Click Dark / Custom Form Background */}
+                {(() => {
+                  const activePreset = config.stylePreset || 'rounded'
+                  const isNaturallyDarkPreset = activePreset === 'dark' || activePreset === 'terminal'
+                  const customSurfaceHex =
+                    config.backgroundColor && HEX_COLOR_RE.test(config.backgroundColor)
+                      ? config.backgroundColor
+                      : null
+                  const effectiveSurfaceHex =
+                    customSurfaceHex ||
+                    (activePreset === 'dark'
+                      ? '#262B38'
+                      : activePreset === 'terminal'
+                        ? '#1C2026'
+                        : activePreset === 'editorial'
+                          ? '#F4F3EC'
+                          : '#FAF9F5')
+                  const isFormDark = !isLightHex(effectiveSurfaceHex)
+                  const SURFACE_SWATCHES = [
+                    { hex: '#FAF9F5', label: 'Warm paper' },
+                    { hex: '#F2F0E6', label: 'Soft ivory' },
+                    { hex: '#1F2430', label: 'Slate dark' },
+                    { hex: '#18181B', label: 'Charcoal' },
+                    { hex: '#141926', label: 'Deep navy' },
+                    { hex: '#162220', label: 'Dark pine' },
+                  ] as const
+
+                  return (
+                    <section className="overflow-hidden rounded-lg border border-border border-l-2 border-l-teal bg-surface-soft/55">
+                      <header className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/75 bg-surface-raised/80 px-4 py-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-teal">
+                            <Layers className="h-3.5 w-3.5" />
+                          </span>
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span
-                                aria-hidden="true"
-                                className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
-                                  active ? 'border-lapis bg-lapis' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
-                                }`}
-                              >
-                                {active ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
-                              </span>
-                              <p className="text-xs font-semibold text-foreground">{preset.label}</p>
-                              {preset.id === 'ultra-minimal' && (
-                                <span className="border border-lapis/35 bg-lapis-soft px-1 font-mono text-[9px] font-semibold uppercase text-lapis">
-                                  New
-                                </span>
-                              )}
-                            </div>
-                            <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{preset.description}</p>
+                            <h2 className="text-xs font-semibold text-foreground">Form surface styles</h2>
+                            <p className="text-[11px] text-muted-foreground">Every style supports Light, one-click Dark, or a custom background color.</p>
                           </div>
-                          <span
-                            aria-hidden="true"
-                            className="mt-0.5 flex h-9 w-12 shrink-0 flex-col justify-between p-1.5"
-                            style={{
-                              borderRadius: thumbRadius,
-                              backgroundColor: thumbBg,
-                              border: thumbBorder,
-                              boxShadow:
-                                preset.id === 'minimal' || preset.id === 'ultra-minimal'
-                                  ? 'none'
-                                  : preset.id === 'sharp'
-                                    ? '2px 2px 0 #1E1E1E'
-                                    : '0 2px 5px rgba(15,23,42,0.08)',
-                            }}
+                        </div>
+                      </header>
+
+                      {/* One-Click Form Surface Polarity + Custom Color Bar */}
+                      <div className="flex flex-col gap-3 border-b border-border/75 bg-card/65 px-4 py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2.5">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-medium text-foreground">Form background</span>
+                            <div className="segmented-track" role="group" aria-label="Form background mode">
+                              <button
+                                type="button"
+                                aria-pressed={!isFormDark}
+                                onClick={() =>
+                                  updateConfig(
+                                    'backgroundColor',
+                                    isNaturallyDarkPreset ? '#FAF9F5' : undefined,
+                                  )
+                                }
+                                className="segmented-item h-7 px-2.5 text-xs"
+                              >
+                                <Sun className="h-3.5 w-3.5" />
+                                <span>Light</span>
+                              </button>
+                              <button
+                                type="button"
+                                aria-pressed={isFormDark}
+                                onClick={() =>
+                                  updateConfig(
+                                    'backgroundColor',
+                                    isNaturallyDarkPreset ? undefined : '#1F2430',
+                                  )
+                                }
+                                className="segmented-item h-7 px-2.5 text-xs"
+                              >
+                                <Moon className="h-3.5 w-3.5" />
+                                <span>Dark</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            {SURFACE_SWATCHES.map((swatch) => {
+                              const selected = effectiveSurfaceHex.toLowerCase() === swatch.hex.toLowerCase()
+                              return (
+                                <button
+                                  key={swatch.hex}
+                                  type="button"
+                                  title={`${swatch.label} (${swatch.hex})`}
+                                  aria-label={`Set form background to ${swatch.label}`}
+                                  aria-pressed={selected}
+                                  onClick={() => updateConfig('backgroundColor', swatch.hex)}
+                                  className={`h-5 w-5 cursor-pointer rounded-[5px] border transition-transform hover:scale-110 ${
+                                    selected ? 'border-lapis ring-2 ring-ring/45' : 'border-foreground/25'
+                                  }`}
+                                  style={{ backgroundColor: swatch.hex }}
+                                />
+                              )
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label
+                            htmlFor="surface-bg-picker"
+                            className="relative inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-surface-overlay px-2 text-xs font-medium text-foreground transition-colors hover:border-lapis/60 dark:bg-surface-inset"
                           >
                             <span
-                              className="h-1 w-6"
-                              style={{
-                                borderRadius: preset.id === 'rounded' ? '2px' : '0px',
-                                backgroundColor: isDarkPreset ? '#CBD5E1' : '#334155',
-                              }}
+                              aria-hidden="true"
+                              className="h-4 w-4 rounded-[3px] border border-foreground/20"
+                              style={{ backgroundColor: effectiveSurfaceHex }}
                             />
-                            {preset.id !== 'ultra-minimal' && (
+                            <Pipette className="h-3 w-3 text-muted-foreground" />
+                            <span>Pick</span>
+                            <input
+                              id="surface-bg-picker"
+                              type="color"
+                              aria-label="Pick custom form background color"
+                              value={/^#[0-9a-f]{6}$/i.test(effectiveSurfaceHex) ? effectiveSurfaceHex : '#FAF9F5'}
+                              onChange={(e) => updateConfig('backgroundColor', e.target.value)}
+                              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                            />
+                          </label>
+                          <Input
+                            id="surface-bg-hex"
+                            placeholder="Custom hex (e.g. #1F2430)"
+                            aria-label="Custom form background hex"
+                            value={config.backgroundColor || ''}
+                            onChange={(e) => updateConfig('backgroundColor', e.target.value || undefined)}
+                            className="h-8 max-w-[190px] font-mono text-xs"
+                          />
+                          {config.backgroundColor ? (
+                            <button
+                              type="button"
+                              onClick={() => updateConfig('backgroundColor', undefined)}
+                              className="cursor-pointer font-mono text-[11px] font-medium text-lapis hover:underline"
+                            >
+                              Reset
+                            </button>
+                          ) : (
+                            <span className="font-mono text-[10.5px] text-muted-foreground">
+                              Preset default ({effectiveSurfaceHex})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid gap-2.5 p-4 sm:grid-cols-2">
+                        {WIDGET_STYLE_PRESETS.map((preset) => {
+                          const active = activePreset === preset.id
+                          const isPresetDark = preset.id === 'dark' || preset.id === 'terminal'
+                          const thumbUsesCustomDark = isFormDark && !isPresetDark
+                          const thumbIsDark = isPresetDark || thumbUsesCustomDark
+                          const thumbRadius =
+                            preset.id === 'glass'
+                              ? '8px'
+                              : preset.id === 'rounded'
+                                ? '6px'
+                                : preset.id === 'minimal'
+                                  ? '3px'
+                                  : preset.id === 'ultra-minimal' || preset.id === 'editorial'
+                                    ? '1px'
+                                    : '0px'
+                          const thumbBg =
+                            preset.id === 'dark'
+                              ? '#262B38'
+                              : preset.id === 'terminal'
+                                ? '#1C2026'
+                                : customSurfaceHex && isFormDark
+                                  ? customSurfaceHex
+                                  : customSurfaceHex && !isFormDark
+                                    ? customSurfaceHex
+                                    : preset.id === 'editorial'
+                                      ? '#F4F3EC'
+                                      : preset.id === 'glass'
+                                        ? 'rgba(250,249,245,0.78)'
+                                        : '#FAF9F5'
+                          const thumbBorder =
+                            preset.id === 'sharp'
+                              ? thumbIsDark ? '1.5px solid rgba(250,249,245,0.45)' : '1.5px solid #1E1E1E'
+                              : preset.id === 'terminal'
+                                ? '1px solid rgba(56,189,248,0.45)'
+                                : thumbIsDark
+                                  ? '1px solid #4A5265'
+                                  : preset.id === 'editorial'
+                                    ? '1px solid #D6D3C7'
+                                    : '1px solid #CBD5E1'
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                setConfig((prev) => ({
+                                  ...prev,
+                                  stylePreset: preset.id as WidgetStylePreset,
+                                  ...(preset.id === 'dark' || preset.id === 'terminal'
+                                    ? { backgroundColor: undefined }
+                                    : {}),
+                                }))
+                                setSaveError('')
+                              }}
+                              className={`group flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-3 text-left transition-all active:scale-[0.99] ${
+                                active
+                                  ? 'border-lapis bg-lapis-soft/55 ring-1 ring-lapis/25'
+                                  : 'border-border bg-card hover:border-lapis/55 hover:bg-lapis-soft/20'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                                      active ? 'border-lapis bg-lapis' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
+                                    }`}
+                                  >
+                                    {active ? <span className="h-1.5 w-1.5 rounded-full bg-[#FAF9F5]" /> : null}
+                                  </span>
+                                  <p className="text-xs font-semibold text-foreground">{preset.label}</p>
+                                  {preset.id === 'ultra-minimal' && (
+                                    <span className="rounded-[4px] border border-lapis/35 bg-lapis-soft px-1 font-mono text-[9px] font-semibold uppercase text-lapis">
+                                      Clean
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{preset.description}</p>
+                              </div>
                               <span
-                                className="h-1 w-full opacity-50"
+                                aria-hidden="true"
+                                className="mt-0.5 flex h-9 w-12 shrink-0 flex-col justify-between p-1.5"
                                 style={{
-                                  borderRadius: preset.id === 'rounded' ? '2px' : '0px',
-                                  backgroundColor: isDarkPreset ? '#64748B' : '#94A3B8',
+                                  borderRadius: thumbRadius,
+                                  backgroundColor: thumbBg,
+                                  border: thumbBorder,
+                                  boxShadow:
+                                    preset.id === 'minimal' || preset.id === 'ultra-minimal'
+                                      ? 'none'
+                                      : preset.id === 'sharp'
+                                        ? thumbIsDark ? '2px 2px 0 rgba(149,185,248,0.35)' : '2px 2px 0 #1E1E1E'
+                                        : '0 2px 5px rgba(15,23,42,0.08)',
                                 }}
-                              />
-                            )}
-                            <span
-                              className="ml-auto h-1.5 w-4"
-                              style={{
-                                borderRadius: preset.id === 'rounded' ? '2px' : '0px',
-                                backgroundColor: preset.id === 'terminal' ? '#38BDF8' : '#3B76E1',
-                              }}
-                            />
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </section>
+                              >
+                                <span
+                                  className="h-1 w-6"
+                                  style={{
+                                    borderRadius: preset.id === 'rounded' ? '2px' : '0px',
+                                    backgroundColor: thumbIsDark ? '#CBD5E1' : '#334155',
+                                  }}
+                                />
+                                {preset.id !== 'ultra-minimal' && (
+                                  <span
+                                    className="h-1 w-full opacity-50"
+                                    style={{
+                                      borderRadius: preset.id === 'rounded' ? '2px' : '0px',
+                                      backgroundColor: thumbIsDark ? '#64748B' : '#94A3B8',
+                                    }}
+                                  />
+                                )}
+                                <span
+                                  className="ml-auto h-1.5 w-4"
+                                  style={{
+                                    borderRadius: preset.id === 'rounded' ? '2px' : '0px',
+                                    backgroundColor: preset.id === 'terminal' ? '#38BDF8' : '#3B76E1',
+                                  }}
+                                />
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </section>
+                  )
+                })()}
 
                 {/* Zone 2B: Heavy Geometry, Typography & Behavior Overrides */}
-                <section className="overflow-hidden border border-border border-l-[3px] border-l-live bg-surface-soft/50">
-                  <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-live/10 px-4 py-2.5">
+                <section className="overflow-hidden rounded-lg border border-border border-l-2 border-l-live bg-surface-soft/55">
+                  <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/75 bg-surface-raised/80 px-4 py-2.5">
                     <div className="flex items-center gap-2.5">
-                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-live/15 text-emerald-700 dark:text-live">
+                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-emerald-700 dark:text-live">
                         <SlidersHorizontal className="h-3.5 w-3.5" />
                       </span>
                       <div className="min-w-0">
                         <h2 className="text-xs font-semibold text-foreground">Deep surface &amp; trigger tuning</h2>
-                        <p className="text-[11px] text-muted-foreground">Custom surface hex, exact corner radius, font stack, density, width, and hotkeys.</p>
+                        <p className="text-[11px] text-muted-foreground">Exact corner radius, font stack, density, dialog width, and hotkeys.</p>
                       </div>
                     </div>
                     <CopyButton
@@ -1053,49 +1201,6 @@ export function CustomizeTab({
                     />
                   </header>
                   <div className="grid gap-3.5 p-4 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <Label htmlFor="surface-bg-hex" className="text-xs">Surface background hex</Label>
-                        {config.backgroundColor ? (
-                          <button
-                            type="button"
-                            onClick={() => updateConfig('backgroundColor', undefined)}
-                            className="font-mono text-[10.5px] text-lapis hover:underline"
-                          >
-                            Reset to preset
-                          </button>
-                        ) : null}
-                      </div>
-                      <div className="flex gap-2">
-                        <label
-                          htmlFor="surface-bg-picker"
-                          className="relative inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 border border-border bg-background px-2 text-xs"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="h-4 w-4 border border-foreground/20"
-                            style={{ backgroundColor: /^#[0-9a-f]{6}$/i.test(config.backgroundColor || '') ? config.backgroundColor : '#FAF9F5' }}
-                          />
-                          <Pipette className="h-3 w-3 text-muted-foreground" />
-                          <input
-                            id="surface-bg-picker"
-                            type="color"
-                            aria-label="Pick form surface background color"
-                            value={/^#[0-9a-f]{6}$/i.test(config.backgroundColor || '') ? config.backgroundColor : '#FAF9F5'}
-                            onChange={(e) => updateConfig('backgroundColor', e.target.value)}
-                            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                          />
-                        </label>
-                        <Input
-                          id="surface-bg-hex"
-                          placeholder="Preset default (e.g. #FAF9F5)"
-                          value={config.backgroundColor || ''}
-                          onChange={(e) => updateConfig('backgroundColor', e.target.value || undefined)}
-                          className="h-9 font-mono text-xs"
-                        />
-                      </div>
-                    </div>
-
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
                         <Label htmlFor="radius-slider" className="text-xs">
@@ -1190,10 +1295,10 @@ export function CustomizeTab({
                 </section>
 
                 {/* Zone 3: Launcher Style, Icon & Header Artwork */}
-                <section className="overflow-hidden border border-border border-l-[3px] border-l-purple bg-surface-soft/50">
-                  <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-purple/10 px-4 py-2.5">
+                <section className="overflow-hidden rounded-lg border border-border border-l-2 border-l-purple bg-surface-soft/55">
+                  <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/75 bg-surface-raised/80 px-4 py-2.5">
                     <div className="flex items-center gap-2.5">
-                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-purple/15 text-purple">
+                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-purple">
                         <Sparkles className="h-3.5 w-3.5" />
                       </span>
                       <div className="min-w-0">
@@ -1339,10 +1444,10 @@ export function CustomizeTab({
                   {/* ZONE 1: Header & Prompt Copy (Lapis Blue) */}
                   <section
                     data-tour="widget-content"
-                    className="overflow-hidden border border-border border-l-[3px] border-l-lapis bg-surface-soft/50"
+                    className="overflow-hidden rounded-lg border border-border border-l-2 border-l-lapis bg-surface-soft/55"
                   >
-                    <header className="flex items-center gap-2.5 border-b border-border/70 bg-lapis-soft/25 px-4 py-2.5">
-                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-lapis-soft text-lapis">
+                    <header className="flex items-center gap-2.5 border-b border-border/75 bg-surface-raised/80 px-4 py-2.5">
+                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-lapis">
                         <MessageSquareText className="h-3.5 w-3.5" />
                       </span>
                       <div className="min-w-0">
@@ -1403,10 +1508,10 @@ export function CustomizeTab({
                   </section>
 
                   {/* ZONE 2: Post-Submit Confirmation (Live Green) */}
-                  <section className="overflow-hidden border border-border border-l-[3px] border-l-live bg-surface-soft/50">
-                    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-live/10 px-4 py-2.5">
+                  <section className="overflow-hidden rounded-lg border border-border border-l-2 border-l-live bg-surface-soft/55">
+                    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/75 bg-surface-raised/80 px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
-                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-live/15 text-emerald-700 dark:text-live">
+                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-emerald-700 dark:text-live">
                           <Check className="h-3.5 w-3.5" />
                         </span>
                         <div className="min-w-0">
@@ -1447,10 +1552,10 @@ export function CustomizeTab({
                   </section>
 
                   {/* ZONE 3: Built-in Fields (Teal) - Interactive ON/OFF Toggle Cards */}
-                  <section className="overflow-hidden border border-border border-l-[3px] border-l-teal bg-surface-soft/50">
-                    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-teal/10 px-4 py-2.5">
+                  <section className="overflow-hidden rounded-lg border border-border border-l-2 border-l-teal bg-surface-soft/55">
+                    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/75 bg-surface-raised/80 px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
-                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-teal/15 text-teal">
+                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-teal">
                           <SlidersHorizontal className="h-3.5 w-3.5" />
                         </span>
                         <div className="min-w-0">
@@ -1458,7 +1563,7 @@ export function CustomizeTab({
                           <p className="text-[11px] text-muted-foreground">Keep required fields minimal so more users reply.</p>
                         </div>
                       </div>
-                      <span className="border border-teal/35 bg-teal/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-foreground">
+                      <span className="rounded-md bg-surface-inset px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
                         {enabledCount}/4 enabled
                       </span>
                     </header>
@@ -1501,11 +1606,11 @@ export function CustomizeTab({
                   {/* ZONE 4: Custom Fields Builder (Purple, Progressive Disclosure) */}
                   <details
                     open={(config.customFields?.length || 0) > 0}
-                    className="group overflow-hidden border border-border border-l-[3px] border-l-purple bg-surface-soft/50"
+                    className="group overflow-hidden rounded-lg border border-border border-l-2 border-l-purple bg-surface-soft/55"
                   >
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 bg-purple/10 px-4 py-2.5">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 bg-surface-raised/80 px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
-                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-purple/15 text-purple">
+                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-purple">
                           <Layers className="h-3.5 w-3.5" />
                         </span>
                         <div className="min-w-0">
@@ -1538,6 +1643,7 @@ export function CustomizeTab({
                 <CustomizePlacementSection
                   embedMode={embedMode}
                   config={config}
+                  previewBackdrop={previewBackdrop}
                   isFloatingButton={isFloatingButton}
                   isInlineForm={isInlineForm}
                   inlineHostMarkup={inlineHostMarkup}
@@ -1552,11 +1658,11 @@ export function CustomizeTab({
                 <details
                   open={Boolean(config.requireCaptcha)}
                   data-tour="widget-protection"
-                  className="group overflow-hidden border border-border border-l-[3px] border-l-amber-500 bg-surface-soft/50"
+                  className="group overflow-hidden rounded-lg border border-border bg-surface-soft/55"
                 >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-foreground">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 bg-surface-raised/80 px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-raised">
                     <span className="flex items-center gap-2.5">
-                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-amber-600 dark:text-amber-400">
                         <ShieldCheck className="h-3.5 w-3.5" />
                       </span>
                       <span className="text-xs font-semibold">

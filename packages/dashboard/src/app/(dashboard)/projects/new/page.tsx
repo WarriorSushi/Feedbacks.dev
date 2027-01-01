@@ -464,15 +464,28 @@ export default function NewProjectPage() {
                 {selectedTemplate.name}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setPreviewBackdrop((b) => (b === 'light' ? 'dark' : 'light'))}
-              aria-label="Toggle preview host backdrop"
-              title="Toggle light/dark host backdrop"
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center border border-border bg-card text-muted-foreground hover:text-foreground"
-            >
-              {previewBackdrop === 'light' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
-            </button>
+            <div className="segmented-track" role="group" aria-label="Preview host backdrop">
+              <button
+                type="button"
+                aria-pressed={previewBackdrop === 'light'}
+                onClick={() => setPreviewBackdrop('light')}
+                aria-label="Light host backdrop"
+                title="Light host backdrop"
+                className="segmented-item h-7 w-7"
+              >
+                <Sun className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-pressed={previewBackdrop === 'dark'}
+                onClick={() => setPreviewBackdrop('dark')}
+                aria-label="Dark host backdrop"
+                title="Dark host backdrop"
+                className="segmented-item h-7 w-7"
+              >
+                <Moon className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
           <CardContent className="p-4">
             <WidgetFormPreview

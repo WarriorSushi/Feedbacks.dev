@@ -600,13 +600,13 @@ export function Sidebar({
             aria-expanded={projectOpen}
             aria-label="Switch project"
             className={cn(
-              'group flex h-9 w-full items-center justify-between border border-border bg-background px-2.5 text-left text-[13px]',
-              'transition-colors duration-150 hover:border-foreground/25 hover:bg-surface-raised',
-              projectOpen && 'border-foreground/30 bg-surface-raised'
+              'group flex h-9 w-full cursor-pointer items-center justify-between rounded-md border border-border bg-card px-2.5 text-left text-[13px] shadow-[0_1px_2px_rgba(23,25,35,0.05)]',
+              'transition-colors duration-150 hover:border-input hover:bg-surface-overlay',
+              projectOpen && 'border-lapis/50 bg-surface-overlay ring-1 ring-ring/20'
             )}
           >
             <span className="flex min-w-0 items-center gap-2">
-              <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center bg-flamingo/25 text-xs leading-none">
+              <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-flamingo/25 text-xs leading-none">
                 {projectIcon(currentProject)}
               </span>
               <span className="truncate font-medium text-foreground">
@@ -779,12 +779,12 @@ export function Sidebar({
                       onMouseEnter={() => { if (!item.external) router.prefetch(scopedHref) }}
                       onFocus={() => { if (!item.external) router.prefetch(scopedHref) }}
                       className={cn(
-                        'group relative flex min-h-9 flex-1 min-w-0 items-center gap-2.5 py-1.5 text-[13.5px] md:min-h-8',
+                        'group relative flex min-h-9 flex-1 min-w-0 items-center gap-2.5 rounded-md py-1.5 text-[13.5px] md:min-h-8',
                         'transition-colors duration-150',
                         collapsed ? 'justify-center px-2' : 'px-2.5',
                         isActive
                           ? 'border-l-2 border-lapis bg-lapis-soft/75 font-medium text-lapis'
-                          : 'border-l-2 border-transparent text-foreground/75 hover:bg-lapis-soft hover:text-lapis',
+                          : 'border-l-2 border-transparent text-foreground/75 hover:bg-card/80 hover:text-foreground dark:hover:bg-surface-raised/70',
                         collapsed && groupIndex > 0 && group.items[0] === item && 'mt-2',
                       )}
                     >

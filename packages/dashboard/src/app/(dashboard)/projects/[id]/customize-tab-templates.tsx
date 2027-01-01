@@ -87,7 +87,7 @@ export function CustomizeTemplatesTab({
         </div>
       </button>
 
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter form templates">
+      <div className="segmented-track flex flex-wrap" role="tablist" aria-label="Filter form templates">
         {(['All', ...FORM_TEMPLATE_CATEGORIES] as const).map((cat) => {
           const active = templateCategory === cat
           const count = cat === 'All'
@@ -100,13 +100,13 @@ export function CustomizeTemplatesTab({
               role="tab"
               aria-selected={active}
               onClick={() => setTemplateCategory(cat)}
-              className={`border px-2.5 py-1 font-mono text-[11px] transition-colors ${
+              className={`segmented-item h-7 px-2.5 text-[11px] ${
                 active
-                  ? 'border-lapis bg-lapis text-white'
-                  : 'border-border bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground'
+                  ? 'border-lapis bg-lapis text-white hover:bg-lapis'
+                  : ''
               }`}
             >
-              {cat} ({count})
+              {cat} <span className={active ? 'opacity-80' : 'opacity-60'}>({count})</span>
             </button>
           )
         })}
@@ -121,10 +121,10 @@ export function CustomizeTemplatesTab({
               type="button"
               onClick={() => onApplyTemplate(template)}
               aria-pressed={isSelected}
-              className={`group flex cursor-pointer flex-col justify-between border p-3.5 text-left transition-all active:scale-[0.99] ${
+              className={`group flex cursor-pointer flex-col justify-between rounded-lg border p-3.5 text-left transition-all active:scale-[0.99] ${
                 isSelected
-                  ? 'border-lapis bg-lapis-soft/65 ring-1 ring-lapis/25'
-                  : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/25'
+                  ? 'border-lapis bg-lapis-soft/55 shadow-[0_1px_2px_rgba(23,25,35,0.06)] ring-1 ring-lapis/30'
+                  : 'border-border bg-card hover:border-lapis/50 hover:bg-surface-raised/60'
               }`}
             >
               <div>

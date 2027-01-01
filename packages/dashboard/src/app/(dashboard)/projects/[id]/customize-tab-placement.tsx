@@ -1,17 +1,21 @@
 'use client'
 
 import * as React from 'react'
-import { ArrowRight, MousePointerClick } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { ArrowRight, MousePointerClick, Pin, PinOff, Play, X } from 'lucide-react'
 import type { EmbedMode, SavedWidgetConfig, WidgetPosition } from '@feedbacks/shared'
 import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 import { CustomSelect } from '@/components/ui/custom-select'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { PlacementMotionPreview } from './placement-motion-preview'
+import type { PreviewBackdrop } from './widget-form-preview'
 
 interface CustomizePlacementSectionProps {
   embedMode: EmbedMode
   config: SavedWidgetConfig
+  previewBackdrop?: PreviewBackdrop
   isFloatingButton: boolean
   isInlineForm: boolean
   inlineHostMarkup: string
@@ -65,7 +69,7 @@ function MiniWebpageMockup({ mode, accent }: { mode: EmbedMode; accent: string }
   return (
     <div
       aria-hidden="true"
-      className="relative h-[88px] w-full overflow-hidden border border-border bg-[#ECECE4] dark:bg-[#222630]"
+      className="relative h-[88px] w-full overflow-hidden rounded-[6px] border border-border bg-[#ECECE4] dark:bg-[#222630]"
     >
       {/* Browser chrome bar */}
       <div className="flex h-4 items-center gap-1 border-b border-border/70 bg-[#FAF9F5] px-2 dark:bg-[#2D323E]">
@@ -184,6 +188,7 @@ function MiniWebpageMockup({ mode, accent }: { mode: EmbedMode; accent: string }
 export function CustomizePlacementSection({
   embedMode,
   config,
+  previewBackdrop = 'light',
   isFloatingButton,
   isInlineForm,
   inlineHostMarkup,
@@ -195,44 +200,170 @@ export function CustomizePlacementSection({
 }: CustomizePlacementSectionProps) {
   const accent = /^#[0-9a-f]{6}$/i.test(config.primaryColor || '') ? config.primaryColor! : '#346BCB'
 
+  const cardRefs = React.useRef<Partial<Record<EmbedMode, HTMLButtonElement | null>>>({})
+  const bubbleRef = React.useRef<HTMLDivElement | null>(null)
+  const [bubbleOpen, setBubbleOpen] = React.useState(false)
+  const [bubblePinned, setBubblePinned] = React.useState(false)
+  const [bubbleLayout, setBubbleLayout] = React.useState<{
+    style: React.CSSProperties
+    tailLeft: number
+    side: 'below' | 'above'
+  } | null>(null)
+
+  const updateBubblePosition = React.useCallback(() => {
+    const anchor = cardRefs.current[embedMode]
+    if (!anchor || typeof window === 'undefined') return
+    const rect = anchor.getBoundingClientRect()
+    if (!bubblePinned && (rect.bottom < 0 || rect.top > window.innerHeight)) {
+      setBubbleOpen(false)
+      return
+    }
+
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const bubbleWidth = Math.min(352, vw - 24)
+    const estimatedHeight = 296
+    const spaceBelow = vh - rect.bottom - 12
+    const spaceAbove = rect.top - 12
+    const side: 'below' | 'above' = spaceBelow >= estimatedHeight || spaceBelow >= spaceAbove ? 'below' : 'above'
+
+    const idealLeft = rect.left + rect.width / 2 - bubbleWidth / 2
+    const left = Math.max(12, Math.min(idealLeft, vw - bubbleWidth - 12))
+    const rawTailLeft = rect.left + rect.width / 2 - left
+    const tailLeft = Math.max(22, Math.min(rawTailLeft, bubbleWidth - 22))
+
+    setBubbleLayout({
+      side,
+      tailLeft,
+      style: {
+        position: 'fixed',
+        left,
+        width: bubbleWidth,
+        zIndex: 70,
+        ...(side === 'below'
+          ? { top: Math.min(rect.bottom + 10, vh - estimatedHeight - 12) }
+          : { bottom: Math.min(vh - rect.top + 10, vh - estimatedHeight - 12) }),
+      },
+    })
+  }, [bubblePinned, embedMode])
+
+  React.useEffect(() => {
+    if (!bubbleOpen) return
+    updateBubblePosition()
+    const raf = window.requestAnimationFrame(updateBubblePosition)
+
+    const onPointerDown = (event: MouseEvent) => {
+      if (bubblePinned) return
+      const target = event.target as Node
+      if (bubbleRef.current?.contains(target)) return
+      const insideCard = Object.values(cardRefs.current).some((el) => el?.contains(target))
+      if (insideCard) return
+      setBubbleOpen(false)
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setBubbleOpen(false)
+      }
+    }
+
+    const onViewportChange = () => updateBubblePosition()
+
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    window.addEventListener('resize', onViewportChange)
+    window.addEventListener('scroll', onViewportChange, true)
+    return () => {
+      window.cancelAnimationFrame(raf)
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('resize', onViewportChange)
+      window.removeEventListener('scroll', onViewportChange, true)
+    }
+  }, [bubbleOpen, bubblePinned, updateBubblePosition])
+
+  const activeModeTitle = PLACEMENT_OPTIONS.find((opt) => opt.mode === embedMode)?.title || 'Floating modal'
+
+  const isEdgeTab = embedMode === 'sidebar-tab'
+  const isDrawer = embedMode === 'drawer'
+  const positionValue: WidgetPosition = isEdgeTab
+    ? (config.position?.endsWith('left') ? 'bottom-left' : 'bottom-right')
+    : (config.position || 'bottom-right')
+  const positionOptions = isEdgeTab
+    ? [
+        { value: 'bottom-right', label: 'Right edge' },
+        { value: 'bottom-left', label: 'Left edge' },
+      ]
+    : isDrawer
+      ? [
+          { value: 'bottom-right', label: 'Bottom right (right drawer)' },
+          { value: 'bottom-left', label: 'Bottom left (left drawer)' },
+          { value: 'top-right', label: 'Top right (right drawer)' },
+          { value: 'top-left', label: 'Top left (left drawer)' },
+        ]
+      : [
+          { value: 'bottom-right', label: 'Bottom right' },
+          { value: 'bottom-left', label: 'Bottom left' },
+          { value: 'top-right', label: 'Top right' },
+          { value: 'top-left', label: 'Top left' },
+        ]
+
   return (
-    <section data-tour="widget-placement" className="overflow-hidden border border-border border-l-[3px] border-l-lapis bg-surface-soft/50">
-      <header className="flex flex-col items-start justify-between gap-2.5 border-b border-border/70 bg-lapis-soft/25 px-4 py-3 sm:flex-row sm:items-center">
+    <section data-tour="widget-placement" className="space-y-4">
+      <header className="flex flex-col items-start justify-between gap-2.5 sm:flex-row sm:items-center">
         <div className="flex min-w-0 items-start gap-2.5 sm:items-center">
-          <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center bg-lapis-soft text-lapis sm:mt-0">
+          <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-inset text-lapis sm:mt-0">
             <MousePointerClick className="h-3.5 w-3.5" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-xs font-semibold text-foreground">Choose how feedback appears on your site</h2>
-            <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">Pick a placement style first, then customize colors and fields. Syncs remotely.</p>
+            <h2 className="text-sm font-semibold text-foreground">Choose how feedback appears on your site</h2>
+            <p className="mt-0.5 text-xs leading-4 text-muted-foreground">Click any option to see a live animated callout right next to it.</p>
           </div>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={onContinueToDesign} className="h-8 shrink-0 gap-1.5 whitespace-nowrap text-xs sm:h-7">
-          Continue to Design
-          <ArrowRight className="h-3 w-3" />
-        </Button>
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setBubbleOpen(true)}
+            className="h-8 gap-1.5 whitespace-nowrap text-xs"
+          >
+            <Play className="h-3 w-3 text-lapis" />
+            Preview animation
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={onContinueToDesign} className="h-8 gap-1.5 whitespace-nowrap text-xs">
+            Continue to Design
+            <ArrowRight className="h-3 w-3" />
+          </Button>
+        </div>
       </header>
 
-      <div className="space-y-4 p-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
           {PLACEMENT_OPTIONS.map(({ mode, title, body, badge }) => {
             const active = embedMode === mode
             return (
               <button
                 key={mode}
+                ref={(el) => {
+                  cardRefs.current[mode] = el
+                }}
                 type="button"
                 aria-pressed={active}
-                onClick={() => onSelectMode(mode)}
-                className={`group flex cursor-pointer flex-col overflow-hidden border p-2.5 text-left transition-all active:scale-[0.99] ${
+                onClick={() => {
+                  onSelectMode(mode)
+                  setBubbleOpen(true)
+                }}
+                className={`group flex cursor-pointer flex-col overflow-hidden rounded-lg border p-2.5 text-left transition-all active:scale-[0.99] ${
                   active
-                    ? 'border-lapis bg-lapis-soft/60 ring-1 ring-lapis/25'
-                    : 'border-border bg-background hover:border-lapis/55 hover:bg-lapis-soft/20'
+                    ? 'border-lapis bg-lapis-soft/55 shadow-[0_1px_2px_rgba(23,25,35,0.06)] ring-1 ring-lapis/30'
+                    : 'border-border bg-card hover:border-lapis/50 hover:bg-surface-raised/60'
                 }`}
               >
                 <div className="relative">
                   <MiniWebpageMockup mode={mode} accent={accent} />
                   {badge ? (
-                    <span className="absolute left-1.5 top-5 border border-lapis/40 bg-[#FAF9F5]/95 px-1.5 py-px font-mono text-[9px] font-semibold uppercase tracking-wide text-lapis shadow-sm dark:bg-[#1F232B]/95">
+                    <span className="absolute left-1.5 top-5 rounded-[4px] border border-lapis/35 bg-[#FAF9F5]/95 px-1.5 py-px font-mono text-[9px] font-semibold uppercase tracking-wide text-lapis shadow-sm dark:bg-[#1F232B]/95">
                       {badge}
                     </span>
                   ) : null}
@@ -242,10 +373,10 @@ export function CustomizePlacementSection({
                   <span
                     aria-hidden="true"
                     className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                      active ? 'border-lapis bg-lapis' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70'
+                      active ? 'border-lapis bg-lapis' : 'border-muted-foreground/45 bg-card group-hover:border-lapis/70'
                     }`}
                   >
-                    {active ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
+                    {active ? <span className="h-1.5 w-1.5 rounded-full bg-[#FAF9F5]" /> : null}
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{body}</p>
@@ -255,43 +386,43 @@ export function CustomizePlacementSection({
         </div>
 
         {isFloatingButton ? (
-          <div className="grid gap-3 border border-border bg-surface-raised/50 p-4 sm:grid-cols-[1fr_200px] sm:items-center">
+          <div className="grid gap-3 rounded-lg bg-surface-soft p-4 sm:grid-cols-[1fr_230px] sm:items-center">
             <div>
               <p className="text-xs font-semibold text-foreground">No code change needed</p>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                Save this placement and every installed embed updates remotely. Pick which corner or side edge the launcher anchors to.
+                Save this placement and every installed embed updates remotely. Pick which {isEdgeTab ? 'edge' : 'corner or side edge'} the launcher anchors to.
               </p>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="placement-position-select" className="text-xs">Corner / edge position</Label>
+              <Label htmlFor="placement-position-select" className="text-xs">
+                {isEdgeTab ? 'Docked edge' : isDrawer ? 'Slide-over edge & launcher' : 'Corner position'}
+              </Label>
               <CustomSelect
                 id="placement-position-select"
                 ariaLabel="Widget corner or edge position"
-                value={config.position || 'bottom-right'}
-                onChange={(nextPosition) => onUpdateConfig('position', nextPosition as WidgetPosition)}
+                value={positionValue}
+                onChange={(nextPosition) => {
+                  onUpdateConfig('position', nextPosition as WidgetPosition)
+                  setBubbleOpen(true)
+                }}
                 triggerClassName="h-9"
-                options={[
-                  { value: 'bottom-right', label: 'Bottom right' },
-                  { value: 'bottom-left', label: 'Bottom left' },
-                  { value: 'top-right', label: 'Top right' },
-                  { value: 'top-left', label: 'Top left' },
-                ]}
+                options={positionOptions}
               />
             </div>
           </div>
         ) : isInlineForm ? (
-          <div className="border border-border bg-surface-raised/50 p-4">
+          <div className="rounded-lg bg-surface-soft p-4">
             <p className="text-xs font-semibold text-foreground">The existing host becomes the inline form</p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
               Save to switch remotely without replacing the script. Move only this host element wherever you want the inline form to appear:
             </p>
-            <div className="mt-3 flex items-center gap-2 border border-border bg-surface-code p-2 text-surface-code-foreground">
+            <div className="mt-3 flex items-center gap-2 rounded-md border border-border bg-surface-code p-2 text-surface-code-foreground">
               <code className="min-w-0 flex-1 overflow-x-auto px-1 text-xs">{inlineHostMarkup}</code>
               <CopyButton value={inlineHostMarkup} label="Copy host" copiedLabel="Copied" variant="secondary" size="sm" />
             </div>
           </div>
         ) : (
-          <div className="space-y-3 border border-border bg-surface-raised/50 p-4">
+          <div className="space-y-3 rounded-lg bg-surface-soft p-4">
             <div>
               <p className="text-xs font-semibold text-foreground">Attach to your own trigger button</p>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
@@ -309,13 +440,67 @@ export function CustomizePlacementSection({
                 className="font-mono text-xs"
               />
             </div>
-            <div className="flex items-center gap-2 border border-border bg-surface-code p-2 text-surface-code-foreground">
+            <div className="flex items-center gap-2 rounded-md border border-border bg-surface-code p-2 text-surface-code-foreground">
               <code className="min-w-0 flex-1 overflow-x-auto px-1 text-xs">{triggerMarkup}</code>
               <CopyButton value={triggerMarkup} label="Copy button" copiedLabel="Copied" variant="secondary" size="sm" />
             </div>
           </div>
         )}
       </div>
+
+      {bubbleOpen && bubbleLayout && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              ref={bubbleRef}
+              role="dialog"
+              aria-label={`Live placement preview for ${activeModeTitle}`}
+              style={bubbleLayout.style}
+              className="rounded-xl border-[1.5px] border-lapis bg-card p-3 text-card-foreground shadow-[var(--shadow-float)] transition-[top,bottom,left] duration-200"
+            >
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute h-3 w-3 rotate-45 bg-card ${
+                  bubbleLayout.side === 'below'
+                    ? '-top-[7px] border-l-[1.5px] border-t-[1.5px] border-lapis'
+                    : '-bottom-[7px] border-b-[1.5px] border-r-[1.5px] border-lapis'
+                }`}
+                style={{ left: bubbleLayout.tailLeft - 6 }}
+              />
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-lapis" />
+                  <span className="truncate text-xs font-semibold text-foreground">{activeModeTitle}</span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    aria-pressed={bubblePinned}
+                    onClick={() => setBubblePinned((p) => !p)}
+                    title={bubblePinned ? 'Unpin preview bubble' : 'Pin preview bubble open'}
+                    className={`inline-flex h-6 cursor-pointer items-center gap-1 rounded-[5px] border px-1.5 text-[10.5px] font-medium transition-colors ${
+                      bubblePinned
+                        ? 'border-lapis bg-lapis-soft text-lapis'
+                        : 'border-border bg-surface-raised text-muted-foreground hover:border-input hover:text-foreground'
+                    }`}
+                  >
+                    {bubblePinned ? <PinOff className="h-3 w-3" /> : <Pin className="h-3 w-3" />}
+                    <span>{bubblePinned ? 'Pinned' : 'Pin'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBubbleOpen(false)}
+                    aria-label="Close placement preview"
+                    className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[5px] border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-surface-raised hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+              <PlacementMotionPreview config={config} backdrop={previewBackdrop} compact />
+            </div>,
+            document.body,
+          )
+        : null}
     </section>
   )
 }

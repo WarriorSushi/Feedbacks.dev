@@ -128,9 +128,9 @@ export function AnalyticsClient({
               {data.projectName} · TELEMETRY &amp; INSIGHTS
             </span>
             {!data.isPro && (
-              <span className="inline-flex items-center gap-1 rounded-sm bg-[#F386A1]/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-foreground">
+              <span className="inline-flex items-center gap-1 rounded-md bg-surface-inset px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
                 <Crown className="h-3 w-3 text-lapis" />
-                7D FREE PREVIEW
+                7d free preview
               </span>
             )}
           </div>
@@ -161,7 +161,7 @@ export function AnalyticsClient({
           )}
 
           {/* Range Switcher */}
-          <div className="inline-flex items-center rounded-sm border border-border bg-card p-0.5">
+          <div className="segmented-track" role="group" aria-label="Analytics time range">
             {TIME_RANGES.map((r) => {
               const active = selectedDays === r.days
               const locked = r.proOnly && !data.isPro
@@ -169,16 +169,12 @@ export function AnalyticsClient({
                 <button
                   key={r.days}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => handleRangeClick(r.days, r.proOnly)}
-                  className={cn(
-                    'inline-flex items-center gap-1 rounded-sm px-2.5 py-1 font-mono text-xs font-medium transition-colors',
-                    active
-                      ? 'bg-lapis text-white'
-                      : 'text-muted-foreground hover:bg-surface-hover hover:text-foreground',
-                  )}
+                  className="segmented-item h-7 px-2.5 font-mono text-xs"
                 >
                   <span>{r.label}</span>
-                  {locked && <Lock className="h-2.5 w-2.5 opacity-75" />}
+                  {locked && <Lock className="h-2.5 w-2.5 opacity-65" />}
                 </button>
               )
             })}
@@ -188,7 +184,7 @@ export function AnalyticsClient({
           <div className="inline-flex items-center gap-1.5">
             <a
               href={`/api/projects/${encodeURIComponent(projectId)}/feedback.csv`}
-              className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-2.5 text-xs font-medium text-foreground shadow-[0_1px_2px_rgba(23,25,35,0.04)] transition-colors hover:border-lapis/50 hover:bg-lapis-soft/50"
               title="Download all feedback as Excel-ready CSV"
             >
               <FileSpreadsheet className="h-3.5 w-3.5 text-muted-foreground" />
@@ -196,7 +192,7 @@ export function AnalyticsClient({
             </a>
             <a
               href={`/api/projects/${encodeURIComponent(projectId)}/feedback.csv?format=json`}
-              className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-2.5 text-xs font-medium text-foreground shadow-[0_1px_2px_rgba(23,25,35,0.04)] transition-colors hover:border-lapis/50 hover:bg-lapis-soft/50"
               title="Download all feedback as structured JSON for AI pipelines"
             >
               <FileJson className="h-3.5 w-3.5 text-muted-foreground" />
@@ -241,7 +237,7 @@ export function AnalyticsClient({
 
       {/* Top KPI Strip (Live for both Free 7d and Pro 7d-365d) */}
       <div className={cn('grid gap-3 sm:grid-cols-2 lg:grid-cols-4', loading && 'opacity-70 transition-opacity')}>
-        <div className="rounded-sm border border-border bg-card p-4 shadow-[var(--shadow-card)]">
+        <div className="rounded-lg border border-border bg-card p-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Volume ({data.effectiveDays}d)
@@ -258,7 +254,7 @@ export function AnalyticsClient({
           </p>
         </div>
 
-        <div className="rounded-sm border border-border bg-card p-4 shadow-[var(--shadow-card)]">
+        <div className="rounded-lg border border-border bg-card p-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Resolution Velocity
@@ -276,7 +272,7 @@ export function AnalyticsClient({
           </p>
         </div>
 
-        <div className="rounded-sm border border-border bg-card p-4 shadow-[var(--shadow-card)]">
+        <div className="rounded-lg border border-border bg-card p-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Avg User Rating
@@ -295,7 +291,7 @@ export function AnalyticsClient({
           </p>
         </div>
 
-        <div className="rounded-sm border border-border bg-card p-4 shadow-[var(--shadow-card)]">
+        <div className="rounded-lg border border-border bg-card p-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Revenue &amp; Agent Pulse
@@ -432,7 +428,7 @@ export function AnalyticsClient({
             </div>
           </section>
 
-          <section className="rounded-sm border border-border bg-card p-5 shadow-[var(--shadow-card)]">
+          <section className="min-w-0 rounded-lg border border-border bg-card p-5 shadow-[var(--shadow-card)]">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">1-5 star rating breakdown</h2>
               <Star className="h-3.5 w-3.5 text-amber-500" />
@@ -457,13 +453,13 @@ export function AnalyticsClient({
 
       {/* Row 3: Deep Pro Intelligence (Live for Pro, Lucrative Value-Preview Paywall for Free!) */}
       {data.isPro ? (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-3">
           {/* Top Friction Pages */}
-          <section className="rounded-sm border border-border bg-card p-5 shadow-[var(--shadow-card)]">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Globe className="h-4 w-4 text-lapis" />
-                <h2 className="text-sm font-semibold">Top pages reporting friction</h2>
+          <section className="min-w-0 rounded-lg border border-border bg-card p-5 shadow-[var(--shadow-card)]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Globe className="h-4 w-4 shrink-0 text-lapis" />
+                <h2 className="truncate text-sm font-semibold">Top pages reporting friction</h2>
               </div>
               <InfoTip
                 title="Page Friction Heatmap"
@@ -478,8 +474,8 @@ export function AnalyticsClient({
             ) : (
               <ul className="mt-3.5 divide-y divide-border text-xs">
                 {data.topPages.map((p) => (
-                  <li key={p.url} className="flex items-center justify-between gap-2 py-2">
-                    <span className="truncate font-mono text-[11px] text-foreground" title={p.url}>
+                  <li key={p.url} className="flex min-w-0 items-center justify-between gap-2 py-2">
+                    <span className="min-w-0 truncate font-mono text-[11px] text-foreground" title={p.url}>
                       {p.url}
                     </span>
                     <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
@@ -494,13 +490,13 @@ export function AnalyticsClient({
           </section>
 
           {/* Top MRR Signals */}
-          <section className="rounded-sm border border-border bg-card p-5 shadow-[var(--shadow-card)]">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <DollarSign className="h-4 w-4 text-emerald-600" />
-                <h2 className="text-sm font-semibold">MRR-weighted signal leaders</h2>
+          <section className="min-w-0 rounded-lg border border-border bg-card p-5 shadow-[var(--shadow-card)]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <DollarSign className="h-4 w-4 shrink-0 text-emerald-600" />
+                <h2 className="truncate text-sm font-semibold">MRR-weighted signal leaders</h2>
               </div>
-              <Link href="/signals" className="text-xs font-medium text-lapis hover:underline">
+              <Link href="/signals" className="shrink-0 text-xs font-medium text-lapis hover:underline">
                 Open Signals
               </Link>
             </div>
@@ -511,8 +507,8 @@ export function AnalyticsClient({
             ) : (
               <ul className="mt-3.5 divide-y divide-border text-xs">
                 {data.topSignalsByMrr.slice(0, 5).map((sig) => (
-                  <li key={sig.id} className="flex items-center justify-between gap-2 py-2">
-                    <span className="truncate font-medium text-foreground">{sig.title}</span>
+                  <li key={sig.id} className="flex min-w-0 items-center justify-between gap-2 py-2">
+                    <span className="min-w-0 truncate font-medium text-foreground">{sig.title}</span>
                     <span className="shrink-0 font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
                       ${sig.mrrUsd}/mo · {sig.votes}v
                     </span>
@@ -523,11 +519,11 @@ export function AnalyticsClient({
           </section>
 
           {/* Changelog CTR & MCP Agent Velocity */}
-          <section className="rounded-sm border border-border bg-card p-5 shadow-[var(--shadow-card)]">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Megaphone className="h-4 w-4 text-lapis" />
-                <h2 className="text-sm font-semibold">Changelog &amp; AI Agent reach</h2>
+          <section className="min-w-0 rounded-lg border border-border bg-card p-5 shadow-[var(--shadow-card)]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Megaphone className="h-4 w-4 shrink-0 text-lapis" />
+                <h2 className="truncate text-sm font-semibold">Changelog &amp; AI Agent reach</h2>
               </div>
               <InfoTip
                 title="Release Note CTR & Agent Velocity"
@@ -536,15 +532,15 @@ export function AnalyticsClient({
             </div>
 
             <div className="mt-3.5 grid grid-cols-3 gap-2">
-              <div className="rounded-sm border border-border bg-surface-raised/60 p-2.5">
+              <div className="min-w-0 rounded-md border border-border bg-surface-soft p-2.5">
                 <p className="font-mono text-[10px] text-muted-foreground">VIEWS</p>
                 <p className="mt-0.5 font-mono text-base font-bold">{data.releaseNoteMetrics.impressions}</p>
               </div>
-              <div className="rounded-sm border border-border bg-surface-raised/60 p-2.5">
+              <div className="min-w-0 rounded-md border border-border bg-surface-soft p-2.5">
                 <p className="font-mono text-[10px] text-muted-foreground">CLICKS</p>
                 <p className="mt-0.5 font-mono text-base font-bold">{data.releaseNoteMetrics.ctaClicks}</p>
               </div>
-              <div className="rounded-sm border border-border bg-surface-raised/60 p-2.5">
+              <div className="min-w-0 rounded-md border border-border bg-surface-soft p-2.5">
                 <p className="font-mono text-[10px] text-muted-foreground">CTR</p>
                 <p className="mt-0.5 font-mono text-base font-bold text-lapis">{data.releaseNoteMetrics.ctrPct}%</p>
               </div>

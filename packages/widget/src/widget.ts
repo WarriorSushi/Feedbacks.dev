@@ -300,7 +300,8 @@ class FeedbacksWidget {
       tv['--fb-accent-text'] = accentFor(rgb, surfaceRgb);
       tv['--fb-soft-bg'] = rgbToHex(mixRgb(rgb, surfaceRgb, 0.86));
     }
-    if (p === 'sharp' || p === 'dark' || p === 'terminal') tv['--fb-radius'] = tv['--fb-radius-sm'] = '0px';
+    if (p === 'sharp' || p === 'terminal') tv['--fb-radius'] = tv['--fb-radius-sm'] = '0px';
+    else if (p === 'dark') { tv['--fb-radius'] = '10px'; tv['--fb-radius-sm'] = '6px'; }
     else if (p === 'editorial') tv['--fb-radius'] = tv['--fb-radius-sm'] = '1px';
     else if (p === 'ultra-minimal') tv['--fb-radius'] = tv['--fb-radius-sm'] = '2px';
     else if (p === 'minimal') { tv['--fb-radius'] = '6px'; tv['--fb-radius-sm'] = '4px'; }
@@ -312,18 +313,19 @@ class FeedbacksWidget {
     }
     if (!lightPrimary && darkSurface) tv['--fb-primary-border'] = 'rgba(250,249,245,0.28)';
     if (bg) {
-      tv['--fb-bg'] = bg;
+      tv['--fb-bg'] = p === 'glass' ? `rgba(${surfaceRgb.join(',')},0.84)` : bg;
       if (darkSurface) {
         Object.assign(tv, {
           '--fb-text': '#f8f8f2',
           '--fb-text-muted': 'rgba(248,248,242,0.72)',
-          '--fb-border': p === 'terminal' ? 'rgba(56,189,248,0.28)' : 'rgba(250,249,245,0.18)',
+          '--fb-border': p === 'terminal' ? 'rgba(56,189,248,0.28)' : p === 'sharp' ? 'rgba(250,249,245,0.34)' : 'rgba(250,249,245,0.18)',
           '--fb-bg-secondary': 'rgba(250,249,245,0.06)',
           '--fb-error-bg': 'rgba(239,68,68,0.14)',
           '--fb-error-border': 'rgba(239,68,68,0.45)',
           '--fb-error-text': '#fca5a5',
         });
       } else if (p === 'editorial') tv['--fb-border'] = '#d6d3c7';
+      else if (p === 'sharp') tv['--fb-border'] = '#1e1e1e';
     } else if (p === 'sharp') tv['--fb-border'] = '#1e1e1e';
     else if (p === 'ultra-minimal') tv['--fb-border'] = '#e6e5df';
     else if (p === 'glass') { tv['--fb-bg'] = 'rgba(250,249,245,0.84)'; tv['--fb-border'] = 'rgba(250,249,245,0.6)'; }

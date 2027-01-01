@@ -62,7 +62,7 @@ export function SectionPanel({
   return (
     <section data-tour={dataTour} className={cn('workspace-panel overflow-hidden rounded-lg border border-border bg-card', className)}>
       {(title || description || action) && (
-        <header className="relative flex flex-col gap-3 border-b border-border bg-surface-raised/65 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <header className="relative flex flex-col gap-3 border-b border-border bg-surface-raised/85 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             {title && <h2 className="text-sm font-medium tracking-[-0.015em] text-foreground">{title}</h2>}
             {description && <p className="mt-0.5 max-w-[68ch] text-xs leading-5 text-muted-foreground">{description}</p>}
@@ -111,7 +111,7 @@ export function CompactSteps({
           <>
             <span
               className={cn(
-                'flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-[10px] font-medium',
+                'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-medium',
                 complete && 'border-primary bg-primary text-primary-foreground',
                 current && 'border-lapis/40 bg-lapis-soft text-lapis font-semibold',
                 !complete && !current && 'border-border bg-surface-raised text-muted-foreground',

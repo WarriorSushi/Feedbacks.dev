@@ -63,7 +63,7 @@ export function DashboardTopbar({
   }
 
   return (
-    <div className="sticky top-0 z-20 hidden h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/95 px-5 backdrop-blur-sm md:flex">
+    <div className="sticky top-0 z-20 hidden h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface-sidebar/95 px-5 shadow-[0_1px_0_rgba(23,25,35,0.04)] backdrop-blur-sm md:flex">
       <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
         <Link href="/dashboard" className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground">
           Console
@@ -87,15 +87,15 @@ export function DashboardTopbar({
         ) : null}
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5">
         <button
           type="button"
           onClick={openPalette}
-          className="inline-flex h-8 items-center gap-2 border border-border bg-surface-raised px-2.5 text-xs text-muted-foreground transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-foreground"
+          className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-border bg-card/85 px-2.5 text-xs text-muted-foreground shadow-[inset_0_1px_2px_rgba(23,25,35,0.03)] transition-colors hover:border-input hover:bg-card hover:text-foreground"
         >
           <Search className="h-3.5 w-3.5" />
           <span className="hidden lg:inline">Search actions, keys, settings...</span>
-          <kbd className="border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+          <kbd className="rounded-[4px] border border-border bg-surface-raised px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
             ⌘K
           </kbd>
         </button>
@@ -105,7 +105,7 @@ export function DashboardTopbar({
           onClick={dispatchOpenShortcutsModal}
           aria-label="Keyboard shortcuts"
           title="Keyboard shortcuts (?)"
-          className="hidden h-8 items-center gap-1 border border-border bg-background px-2 font-mono text-[11px] font-medium text-muted-foreground transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-foreground lg:inline-flex"
+          className="hidden h-8 cursor-pointer items-center gap-1 rounded-md border border-transparent px-2 font-mono text-[11px] font-medium text-muted-foreground transition-colors hover:border-border hover:bg-card hover:text-foreground lg:inline-flex"
         >
           <Keyboard className="h-3.5 w-3.5" />
           <span>?</span>
@@ -115,7 +115,7 @@ export function DashboardTopbar({
           type="button"
           onClick={openFeedbackWidget}
           title="Send product feedback to feedbacks.dev"
-          className="inline-flex h-8 items-center gap-1.5 border border-[#346BCB]/40 bg-[#346BCB]/10 px-2.5 text-xs font-medium text-lapis transition-colors hover:bg-[#346BCB] hover:text-white"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-transparent px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:bg-card hover:text-foreground"
         >
           <MessageSquareText className="h-3.5 w-3.5" />
           <span className="hidden xl:inline">Feedback</span>
@@ -130,16 +130,16 @@ export function DashboardTopbar({
             aria-label={contextRailOpen ? 'Hide Agent Dock' : 'Show Agent Dock'}
             title={contextRailOpen ? 'Hide Agent Dock: Connect AI Agents & MCP (⌘.)' : 'Open Agent Dock: Connect AI Agents & MCP (⌘.)'}
             className={cn(
-              'agent-dock-trigger inline-flex h-8 items-center gap-1.5 px-2.5 text-xs font-semibold transition-colors',
+              'agent-dock-trigger inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors',
               contextRailOpen
                 ? 'bg-lapis-soft text-lapis'
-                : 'bg-background text-foreground hover:bg-lapis-soft/80 hover:text-lapis',
+                : 'bg-card text-foreground hover:bg-lapis-soft/80 hover:text-lapis',
             )}
           >
             <span aria-hidden="true" className="live-signal-dot h-1.5 w-1.5 shrink-0 rounded-full bg-live" />
             <span aria-hidden="true" className="font-mono text-[11px] leading-none text-lapis">[◈]</span>
             <span>Agent Dock</span>
-            <kbd className="hidden border border-border/70 bg-background/85 px-1 py-0.5 font-mono text-[9.5px] text-muted-foreground lg:inline">
+            <kbd className="hidden rounded-[4px] border border-border/70 bg-surface-raised px-1 py-0.5 font-mono text-[9.5px] text-muted-foreground lg:inline">
               ⌘.
             </kbd>
           </button>

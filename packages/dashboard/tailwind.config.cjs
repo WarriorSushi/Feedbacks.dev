@@ -85,11 +85,12 @@ module.exports = {
         },
       },
       borderRadius: {
-        DEFAULT: 'var(--radius)',
-        xl: 'var(--radius)',
-        lg: 'var(--radius)',
-        md: 'var(--radius)',
-        sm: 'var(--radius)',
+        DEFAULT: 'var(--radius-md)',
+        xs: 'var(--radius-xs)',
+        sm: 'var(--radius-sm)',
+        md: 'var(--radius-md)',
+        lg: 'var(--radius-lg)',
+        xl: 'var(--radius-xl)',
       },
       keyframes: {
         'accordion-down': {

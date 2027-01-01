@@ -248,7 +248,7 @@ export function VisualDropdown<T extends string>({
         aria-label={label}
         onClick={() => setOpen((prev) => !prev)}
         onKeyDown={handleTriggerKeyDown}
-        className="flex h-11 w-full cursor-pointer items-center justify-between gap-2.5 border border-border bg-background px-3 text-left transition-colors hover:border-lapis/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring/40"
+        className="flex h-11 w-full cursor-pointer items-center justify-between gap-2.5 rounded-md border border-input bg-surface-overlay px-3 text-left shadow-[inset_0_1px_2px_rgba(23,25,35,0.04)] transition-colors hover:border-foreground/40 focus-visible:border-lapis focus-visible:outline focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring/25 dark:bg-surface-inset"
       >
         <span className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-border/70 bg-surface-raised">
@@ -270,7 +270,7 @@ export function VisualDropdown<T extends string>({
             role="listbox"
             aria-label={label}
             style={menuStyle}
-            className={`overflow-y-auto border border-border bg-popover p-1.5 shadow-[var(--shadow-float)] ${
+            className={`overflow-y-auto rounded-lg border border-border bg-popover p-1.5 shadow-[var(--shadow-float)] ${
               columns === 2 ? 'grid gap-1 sm:grid-cols-2' : 'space-y-1'
             }`}
           >
