@@ -158,7 +158,7 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
                   ['Public board + voting + changelog', '✓', '✓', '–'],
                   ['MRR-weighted AI Signals', '✓', '$399+', '–'],
                   ['36-tool MCP + Fix Packets', '✓', 'Partial', 'Partial'],
-                  ['Custom domain + JWT SSO', '$19', '$32–99', '–'],
+                  ['JWT End-User SSO + Private boards', '$19', '$32–99', '–'],
                   ['Unlimited voters & seats', '✓', 'Varies', 'Per seat'],
                 ].map(([cap, us, boards, bugs]) => (
                   <div key={cap} className="grid grid-cols-[1fr_42px_68px_68px] items-center gap-1.5 py-2.5">

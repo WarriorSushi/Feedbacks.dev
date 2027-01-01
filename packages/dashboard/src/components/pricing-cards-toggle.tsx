@@ -119,7 +119,7 @@ export function PricingCardsToggle({
           <ul className="my-6 grid gap-2.5 text-[13.5px] text-muted-foreground">
             {[
               'Unlimited projects, feedbacks & tracked voters',
-              'Custom domain (feedback.yourdomain.com) + branding removal',
+              'Custom branding & zero "Powered by" badge',
               'Seamless JWT End-User SSO & verified MRR',
               'Private / internal boards (password, domain allowlist, JWT-only)',
               'Automatic Stripe & Dodo server-side MRR enrichment',

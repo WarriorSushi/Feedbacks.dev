@@ -30,7 +30,7 @@ const ROWS = [
   ['Flight-Recorder bug telemetry', 'Console errors, HTTP 504 traces, breadcrumbs & PII-blurred screenshots', 'Not included (board & chat prose only)'],
   ['MRR-weighted AI Signals', 'Stripe/Dodo auto-MRR + JWT-verified revenue ranking', 'No MRR revenue signal ranking'],
   ['Outbound webhooks', 'Included on Free (unlimited on $19 Pro)', 'Gated at $99–$119/mo Pro'],
-  ['Custom domain & Private boards', `Included on $${proPlan.monthlyPrice}/mo Pro`, 'Starter ($32–$39/mo)'],
+  ['Private / internal boards', `Included on $${proPlan.monthlyPrice}/mo Pro`, 'Starter ($32–$39/mo)'],
   ['Remote MCP for coding agents', '36 tools + OAuth 2.1 + executable Agent Fix Packets (Free & Pro)', '109 tools (no Flight-Recorder telemetry payloads)'],
   ['Zero-install Capture Links', '3 free / unlimited Pro', 'Not included'],
 ] as const

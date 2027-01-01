@@ -17,7 +17,7 @@ const canonicalPath = '/pricing'
 export const metadata: Metadata = {
   title: 'Pricing: $0 Free Forever, $19/mo Flat Pro ($15/mo Annual)',
   description:
-    'Simple flat pricing with unlimited tracked voters on every plan. Free includes 2 projects, 500 feedbacks/mo, and 36 MCP tools; Pro is $19/mo flat ($15/mo billed annually) with custom domains, JWT SSO, private boards, Stripe auto-MRR, and unlimited scale.',
+    'Simple flat pricing with unlimited tracked voters on every plan. Free includes 2 projects, 500 feedbacks/mo, and 36 MCP tools; Pro is $19/mo flat ($15/mo billed annually) with JWT SSO, private boards, branding removal, Stripe auto-MRR, and unlimited scale.',
   alternates: { canonical: canonicalPath },
   openGraph: {
     type: 'website',
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     siteName: 'feedbacks.dev',
     title: 'feedbacks.dev Pricing: $0 Free Forever, $19/mo Flat Pro',
     description:
-      'Unlimited tracked voters on every plan. Upgrade to Pro ($19/mo flat or $15/mo annual) for custom domains, JWT SSO, private boards, and Stripe auto-MRR.',
+      'Unlimited tracked voters on every plan. Upgrade to Pro ($19/mo flat or $15/mo annual) for JWT SSO, private boards, branding removal, and Stripe auto-MRR.',
     images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'feedbacks.dev pricing' }],
   },
   twitter: {
@@ -45,7 +45,6 @@ const COMPARISON_ROWS: Array<{ feature: string; free: string; pro: string }> = [
   { feature: '36 Hosted Remote MCP tools (OAuth 2.1 + scoped keys)', free: `${freePlan.mcpKeyLimit} scoped key + OAuth`, pro: 'Unlimited scoped keys + OAuth' },
   { feature: 'Zero-install bug capture links', free: `${freePlan.captureLinkLimit} active links`, pro: 'Unlimited links' },
   { feature: '1-click Switcher Importer (Canny / CSV / GitHub)', free: 'Included', pro: 'Included' },
-  { feature: 'Custom domain (feedback.yourdomain.com)', free: 'Not included', pro: 'Included (CNAME + TXT)' },
   { feature: 'Seamless JWT End-User SSO & verified MRR', free: 'Not included', pro: 'Included (HS256)' },
   { feature: 'Private / internal boards (password / domain / JWT)', free: 'Not included', pro: 'Included' },
   { feature: 'Automatic Stripe / Dodo MRR enrichment', free: 'Not included', pro: 'Included (server-side)' },
@@ -156,7 +155,7 @@ export default function PricingPage() {
               <p className="font-mono text-[11px] font-bold uppercase text-[#9E2449] dark:text-[#F79BB2]">When to upgrade to Pro ($19/mo)</p>
               <h2 className="mt-1.5 text-xl font-semibold text-foreground">Production SaaS &amp; B2B teams</h2>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                Upgrade when you want <code className="font-mono text-xs">feedback.yourdomain.com</code>, seamless JWT board SSO, private/internal boards, Stripe/Dodo auto-MRR, zero badge branding, email alerts, and unlimited scale.
+                Upgrade when you want seamless JWT board SSO, private/internal boards, Stripe/Dodo auto-MRR, zero badge branding, email alerts, and unlimited scale.
               </p>
             </div>
           </div>
@@ -218,7 +217,7 @@ export default function PricingPage() {
 
       <MarketingFinalCta
         title="Start free without a credit card."
-        body="Create a project in 30 seconds, paste the lightweight widget once, and upgrade to $19/mo flat Pro ($15/mo annual) only when you need custom domains, SSO, or unlimited scale."
+        body="Create a project in 30 seconds, paste the lightweight widget once, and upgrade to $19/mo flat Pro ($15/mo annual) only when you need JWT SSO, private boards, branding removal, or unlimited scale."
         secondaryHref="/docs/quickstart"
         secondaryLabel="Read quickstart"
       />

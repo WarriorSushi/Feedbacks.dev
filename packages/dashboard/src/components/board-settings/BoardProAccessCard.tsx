@@ -2,23 +2,11 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { Check, Copy, Globe, KeyRound, Loader2, Lock, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
+import { Check, Copy, KeyRound, Loader2, Lock, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/hooks/use-toast'
-
-interface DomainState {
-  configured: boolean
-  customDomain: string | null
-  verified: boolean
-  verifiedAt: string | null
-  dns: {
-    cname: { type: string; host: string; value: string }
-    txt: { type: string; host: string; value: string }
-  } | null
-  migrationPending?: boolean
-}
 
 interface SsoState {
   configured: boolean
@@ -29,9 +17,6 @@ interface SsoState {
 }
 
 export function BoardProAccessCard({ projectId }: { projectId: string }) {
-  const [domainState, setDomainState] = React.useState<DomainState | null>(null)
-  const [domainInput, setDomainInput] = React.useState('')
-  const [domainBusy, setDomainBusy] = React.useState(false)
   const [ssoState, setSsoState] = React.useState<SsoState | null>(null)
   const [revealedSecret, setRevealedSecret] = React.useState<string | null>(null)
   const [ssoBusy, setSsoBusy] = React.useState(false)
@@ -44,15 +29,7 @@ export function BoardProAccessCard({ projectId }: { projectId: string }) {
 
   const load = React.useCallback(async () => {
     try {
-      const [dRes, sRes] = await Promise.all([
-        fetch(`/api/projects/${projectId}/board/domain`, { cache: 'no-store' }),
-        fetch(`/api/projects/${projectId}/sso-secret`, { cache: 'no-store' }),
-      ])
-      if (dRes.ok) {
-        const d = (await dRes.json()) as DomainState
-        setDomainState(d)
-        setDomainInput(d.customDomain || '')
-      }
+      const sRes = await fetch(`/api/projects/${projectId}/sso-secret`, { cache: 'no-store' })
       if (sRes.ok) {
         const s = (await sRes.json()) as SsoState
         setSsoState(s)
@@ -75,60 +52,6 @@ export function BoardProAccessCard({ projectId }: { projectId: string }) {
       setTimeout(() => setCopiedKey((c) => (c === key ? null : c)), 1400)
     } catch {
       // Clipboard unavailable
-    }
-  }
-
-  const saveDomain = async () => {
-    setDomainBusy(true)
-    setError('')
-    try {
-      const res = await fetch(`/api/projects/${projectId}/board/domain`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ domain: domainInput }),
-      })
-      const data = await res.json().catch(() => null)
-      if (!res.ok) {
-        setError(data?.error || 'Could not save custom domain.')
-        return
-      }
-      setDomainState(data as DomainState)
-      toast({ title: 'Custom domain saved', description: 'Add the DNS records below, then click Verify DNS.' })
-    } finally {
-      setDomainBusy(false)
-    }
-  }
-
-  const verifyDomain = async () => {
-    setDomainBusy(true)
-    setError('')
-    try {
-      const res = await fetch(`/api/projects/${projectId}/board/domain`, { method: 'PUT' })
-      const data = await res.json().catch(() => null)
-      if (!res.ok) {
-        setError(data?.error || 'Verification check failed.')
-        return
-      }
-      if (data?.verified) {
-        toast({ title: 'Custom domain verified!' })
-        await load()
-      } else {
-        setError(data?.message || 'DNS record not found yet.')
-      }
-    } finally {
-      setDomainBusy(false)
-    }
-  }
-
-  const removeDomain = async () => {
-    setDomainBusy(true)
-    try {
-      await fetch(`/api/projects/${projectId}/board/domain`, { method: 'DELETE' })
-      setDomainInput('')
-      await load()
-      toast({ title: 'Custom domain removed' })
-    } finally {
-      setDomainBusy(false)
     }
   }
 
@@ -204,7 +127,7 @@ export function BoardProAccessCard({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-4 border-t border-border pt-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold text-foreground">Pro Brand &amp; Access Controls</p>
+        <p className="text-xs font-semibold text-foreground">Pro Access &amp; JWT SSO</p>
         <Badge variant="outline" className="font-mono text-[10px] text-[#9E2449] dark:text-[#F79BB2]">
           Pro · $19/mo flat
         </Badge>
@@ -220,55 +143,6 @@ export function BoardProAccessCard({ projectId }: { projectId: string }) {
           )}
         </div>
       )}
-
-      {/* Custom Domain */}
-      <div className="space-y-2 border border-border bg-surface-raised/30 p-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Globe className="h-3.5 w-3.5" />
-            Custom Domain
-          </span>
-          {domainState?.verified && (
-            <Badge className="bg-emerald-600 text-[10px] text-white">Verified</Badge>
-          )}
-        </div>
-        <div className="flex gap-2">
-          <Input
-            value={domainInput}
-            onChange={(e) => setDomainInput(e.target.value)}
-            placeholder="feedback.yourdomain.com"
-            className="h-8 text-xs"
-          />
-          <Button type="button" size="sm" className="h-8 shrink-0 text-xs" disabled={domainBusy || !domainInput.trim()} onClick={() => void saveDomain()}>
-            {domainBusy && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
-            Save
-          </Button>
-        </div>
-        {domainState?.dns && !domainState.verified && (
-          <div className="space-y-1.5 border border-border bg-card p-2.5 font-mono text-[10.5px]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate">CNAME: {domainState.dns.cname.host} &rarr; {domainState.dns.cname.value}</span>
-              <button type="button" onClick={() => void copy(domainState.dns!.cname.value, 'cname')} className="shrink-0 underline">
-                {copiedKey === 'cname' ? 'Copied' : 'Copy'}
-              </button>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate">TXT: {domainState.dns.txt.host} = {domainState.dns.txt.value}</span>
-              <button type="button" onClick={() => void copy(domainState.dns!.txt.value, 'txt')} className="shrink-0 underline">
-                {copiedKey === 'txt' ? 'Copied' : 'Copy'}
-              </button>
-            </div>
-            <div className="flex gap-2 pt-1">
-              <Button type="button" size="sm" variant="outline" className="h-7 text-[11px]" disabled={domainBusy} onClick={() => void verifyDomain()}>
-                <RefreshCw className="mr-1 h-3 w-3" /> Verify DNS
-              </Button>
-              <Button type="button" size="sm" variant="ghost" className="h-7 text-[11px] text-destructive" disabled={domainBusy} onClick={() => void removeDomain()}>
-                <Trash2 className="mr-1 h-3 w-3" /> Remove
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
 
       {/* Private / Internal Board Access Mode */}
       <div className="space-y-2 border border-border bg-surface-raised/30 p-3">

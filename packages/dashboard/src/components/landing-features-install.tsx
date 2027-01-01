@@ -279,7 +279,7 @@ export function LandingFeaturesInstall({
             One snippet. One MCP URL.
           </h2>
           <p className="mt-3 max-w-[660px] text-[15px] leading-relaxed text-muted-foreground">
-            Paste the script once, then manage form presets, Capture Links, custom domains, and OAuth/scoped MCP access remotely.
+            Paste the script once, then manage form presets, Capture Links, private boards, and OAuth/scoped MCP access remotely.
           </p>
 
           <div className="mt-7 grid gap-5 lg:grid-cols-2">

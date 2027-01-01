@@ -60,8 +60,8 @@ const FAQ_ITEMS = [
     'Metered boards raise your bill as adoption grows, and seat-based suites punish teams for inviting engineers. Flat pricing lets unlimited tracked voters participate with zero surprise invoices.',
   ],
   [
-    'Can I use my own domain and auto-log customers into the public board?',
-    'Yes. Pro includes Custom Domains (feedback.yourdomain.com with CNAME/TXT verification), Private/Internal Boards (password, email domain allowlist, or JWT-only), and Seamless HS256 JWT End-User SSO that also cryptographically verifies customer MRR.',
+    'Can I auto-log customers into my public board or make it private?',
+    'Yes. Pro includes Seamless HS256 JWT End-User SSO (auto-login voters and cryptographically verify customer MRR) plus Private/Internal Boards with password, email domain allowlist, or JWT-only access.',
   ],
   [
     'Can we migrate from Canny or Featurebase and sync GitHub, Linear, or Jira?',
@@ -105,7 +105,7 @@ const landingGraphJsonLd = {
       url: SITE_ORIGIN,
       publisher: { '@id': `${SITE_ORIGIN}/#organization` },
       description:
-        'Flight-Recorder feedbacks widget (~20 KB gzip) with annotated screenshots, MRR-weighted AI Signals, 36-tool Remote MCP (OAuth 2.1 + scoped keys), public boards with custom domains & JWT SSO, changelogs, and flat $19/mo Pro pricing ($15/mo annual).',
+        'Flight-Recorder feedbacks widget (~20 KB gzip) with annotated screenshots, MRR-weighted AI Signals, 36-tool Remote MCP (OAuth 2.1 + scoped keys), public boards with JWT SSO & private access modes, changelogs, and flat $19/mo Pro pricing ($15/mo annual).',
       offers: [
         { '@type': 'Offer', name: 'Free', price: freePlan.monthlyPrice, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
         { '@type': 'Offer', name: 'Pro Monthly', price: proPlan.monthlyPrice, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
@@ -216,7 +216,7 @@ export default async function LandingPage({
               Unlimited tracked voters on every plan.
             </h2>
             <p className="mt-3 max-w-[660px] text-[15px] leading-relaxed text-muted-foreground">
-              Start free with no card and no trial timer. Upgrade to Pro for custom domains, JWT SSO, private boards, Stripe auto-MRR, 365-day Analytics, and unlimited scale.
+              Start free with no card and no trial timer. Upgrade to Pro for JWT SSO, private boards, Stripe auto-MRR, branding removal, 365-day Analytics, and unlimited scale.
             </p>
             <PricingCardsToggle authHref={authHref} proAuthHrefBase={proAuthHref} />
           </div>

@@ -104,7 +104,7 @@ export const PLAN_MATRIX: Record<PlanTier, EntitlementSet> = {
     captureLinkLimit: null,
     emailAlerts: true,
     customBranding: true,
-    customDomain: true,
+    customDomain: false,
     jwtSso: true,
     privateBoards: true,
     mrrEnrichment: true,

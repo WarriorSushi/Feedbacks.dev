@@ -28,7 +28,6 @@ Billing model: Flat workspace rate. Unlimited tracked voters on every plan.
 - Projects: Unlimited
 - Monthly feedbacks: Unlimited
 - Tracked voters / commenters: Unlimited
-- Custom domain: Included (feedback.yourdomain.com via CNAME + TXT verification)
 - Seamless JWT End-User SSO & verified MRR: Included (HS256)
 - Private / internal boards: Included (password, email domain allowlist, JWT-only)
 - Automatic Stripe & Dodo MRR enrichment: Included (server-side, cached 24h)

@@ -15,7 +15,7 @@ const docsList = DOCS_PAGES.map((page) => {
 
 const content = `# feedbacks.dev
 
-> feedbacks.dev is an agent-native feedbacks engine and Hosted Remote MCP platform: a ~20 KB gzip Flight-Recorder web widget (<25 KB CI budget) with lazy-loaded screenshot annotation & PII blur, zero-dependency Mobile SDK helpers (React Native / Expo, Flutter, SwiftUI, Jetpack Compose), Feedbacks.identify() + HS256 JWT SSO + Stripe/Dodo auto-MRR attribution, MRR-weighted AI Signals, 1-click Agent Fix Packets, ${MCP_TOOLS.length}-tool Streamable HTTP Remote MCP (OAuth 2.1 + scoped keys, ${MCP_RESOURCES.length} resources, ${MCP_PROMPTS.length} prompts), 1-click Canny/Featurebase/GitHub importer, zero-install Capture Links, public boards with custom domains & private access modes, and in-app What's New changelogs.
+> feedbacks.dev is an agent-native feedbacks engine and Hosted Remote MCP platform: a ~20 KB gzip Flight-Recorder web widget (<25 KB CI budget) with lazy-loaded screenshot annotation & PII blur, zero-dependency Mobile SDK helpers (React Native / Expo, Flutter, SwiftUI, Jetpack Compose), Feedbacks.identify() + HS256 JWT SSO + Stripe/Dodo auto-MRR attribution, MRR-weighted AI Signals, 1-click Agent Fix Packets, ${MCP_TOOLS.length}-tool Streamable HTTP Remote MCP (OAuth 2.1 + scoped keys, ${MCP_RESOURCES.length} resources, ${MCP_PROMPTS.length} prompts), 1-click Canny/Featurebase/GitHub importer, zero-install Capture Links, public boards with JWT SSO & private access modes, and in-app What's New changelogs.
 
 ## Pricing and limits (flat, unlimited tracked voters)
 

@@ -14,7 +14,7 @@ const canonicalPath = '/featurebase-alternative'
 export const metadata: Metadata = {
   title: 'Featurebase Alternative - Flat $19/mo, Zero Seat Tax + Bug Telemetry',
   description:
-    'Looking for a focused Featurebase alternative? feedbacks.dev gives you a ~20 KB Flight-Recorder bug widget, annotated screenshots, MRR-ranked Signals, 36-tool Remote MCP, custom domain, JWT SSO, and public boards for $19/mo flat ($15/mo annual).',
+    'Looking for a focused Featurebase alternative? feedbacks.dev gives you a ~20 KB Flight-Recorder bug widget, annotated screenshots, MRR-ranked Signals, 36-tool Remote MCP, JWT SSO, and public boards for $19/mo flat ($15/mo annual).',
   alternates: { canonical: canonicalPath },
   openGraph: {
     type: 'article',
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 const ROWS = [
   ['Pricing model', `$${proPlan.monthlyPrice}/mo flat ($${proPlan.yearlyMonthlyPrice}/mo annual) - unlimited voters & feedbacks`, '$29–$99/seat/mo annual + $0.49 per Fibi AI resolution'],
   ['Bug telemetry & console logs', 'Auto-captured console errors, HTTP 504 traces, breadcrumbs & PII-blurred screenshots', 'Support chat & feedback forms only (no dev Flight-Recorder)'],
-  ['Custom domain', `Included on $${proPlan.monthlyPrice}/mo Pro`, 'Growth tier ($29/seat/mo annual)'],
+  ['Private / internal boards', `Included on $${proPlan.monthlyPrice}/mo Pro`, 'Growth / Business tiers'],
   ['End-user JWT SSO', `Included on $${proPlan.monthlyPrice}/mo Pro`, 'Professional tier ($59/seat/mo annual)'],
   ['Remote MCP for coding agents', 'All 36 tools + OAuth 2.1 + Fix Packets on Free & Pro', 'MCP gated on paid Growth tier'],
   ['Migration', '1-click Featurebase CSV importer built in', 'Manual export'],
