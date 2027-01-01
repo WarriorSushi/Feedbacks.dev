@@ -119,8 +119,10 @@ export interface BoardBranding {
   coverEmoji?: string
   coverColor?: string
   coverText?: string
+  coverTextColor?: string
   coverTextX?: number
   coverTextY?: number
+  coverEmojiOpacity?: number
   coverImageUrl?: string
   coverPositionY?: number
   cardDensity?: BoardCardDensity
@@ -323,8 +325,10 @@ function parseLegacyBranding(input: Record<string, unknown> | undefined): BoardB
     coverEmoji: sanitizeString(input.coverEmoji ?? input.cover_emoji, 16),
     coverColor: sanitizeColor(input.coverColor ?? input.cover_color),
     coverText: sanitizeString(input.coverText ?? input.cover_text, 90),
+    coverTextColor: sanitizeColor(input.coverTextColor ?? input.cover_text_color),
     coverTextX: sanitizeCoverCoord(input.coverTextX ?? input.cover_text_x, 8, 92),
     coverTextY: sanitizeCoverCoord(input.coverTextY ?? input.cover_text_y, 18, 82),
+    coverEmojiOpacity: sanitizeCoverCoord(input.coverEmojiOpacity ?? input.cover_emoji_opacity, 10, 100),
     coverImageUrl: sanitizeHttpsAssetUrl(input.coverImageUrl ?? input.cover_image_url),
     coverPositionY: sanitizeCoverPositionY(input.coverPositionY ?? input.cover_position_y),
     cardDensity: sanitizeCardDensity(input.cardDensity ?? input.card_density),
@@ -366,8 +370,10 @@ export function sanitizeBoardBranding(input: BoardBrandingInput | null | undefin
     coverEmoji: sanitizeString(input.coverEmoji, 16),
     coverColor: sanitizeColor(input.coverColor),
     coverText: sanitizeString(input.coverText, 90),
+    coverTextColor: sanitizeColor(input.coverTextColor),
     coverTextX: sanitizeCoverCoord(input.coverTextX, 8, 92),
     coverTextY: sanitizeCoverCoord(input.coverTextY, 18, 82),
+    coverEmojiOpacity: sanitizeCoverCoord(input.coverEmojiOpacity, 10, 100),
     coverImageUrl: sanitizeHttpsAssetUrl(input.coverImageUrl),
     coverPositionY: sanitizeCoverPositionY(input.coverPositionY),
     cardDensity: sanitizeCardDensity(input.cardDensity),
@@ -418,8 +424,10 @@ export function parseBoardBranding(
     coverEmoji: (record as Record<string, unknown>).coverEmoji ?? legacy.coverEmoji,
     coverColor: (record as Record<string, unknown>).coverColor ?? legacy.coverColor,
     coverText: (record as Record<string, unknown>).coverText ?? legacy.coverText,
+    coverTextColor: (record as Record<string, unknown>).coverTextColor ?? legacy.coverTextColor,
     coverTextX: (record as Record<string, unknown>).coverTextX ?? legacy.coverTextX,
     coverTextY: (record as Record<string, unknown>).coverTextY ?? legacy.coverTextY,
+    coverEmojiOpacity: (record as Record<string, unknown>).coverEmojiOpacity ?? legacy.coverEmojiOpacity,
     coverImageUrl: (record as Record<string, unknown>).coverImageUrl ?? legacy.coverImageUrl,
     coverPositionY: (record as Record<string, unknown>).coverPositionY ?? legacy.coverPositionY,
     cardDensity: (record as Record<string, unknown>).cardDensity ?? legacy.cardDensity,
@@ -476,8 +484,10 @@ export function serializeBoardBranding(
   if (sanitized.coverEmoji) next.coverEmoji = sanitized.coverEmoji
   if (sanitized.coverColor) next.coverColor = sanitized.coverColor
   if (sanitized.coverText) next.coverText = sanitized.coverText
+  if (sanitized.coverTextColor) next.coverTextColor = sanitized.coverTextColor
   if (typeof sanitized.coverTextX === 'number') next.coverTextX = sanitized.coverTextX
   if (typeof sanitized.coverTextY === 'number') next.coverTextY = sanitized.coverTextY
+  if (typeof sanitized.coverEmojiOpacity === 'number') next.coverEmojiOpacity = sanitized.coverEmojiOpacity
   if (sanitized.coverImageUrl) next.coverImageUrl = sanitized.coverImageUrl
   if (typeof sanitized.coverPositionY === 'number') next.coverPositionY = sanitized.coverPositionY
   if (sanitized.cardDensity) next.cardDensity = sanitized.cardDensity

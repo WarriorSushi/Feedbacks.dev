@@ -53,6 +53,56 @@ test('coverPositionY, coverTextX, and coverTextY clamp safely and round-trip thr
   assert.equal(artCovers.length, 30)
 })
 
+test('coverTextColor and coverEmojiOpacity validate, clamp, round-trip, and wire into Cover Studio UI', () => {
+  const sanitized = sanitizeBoardBranding({
+    coverTextColor: '#FAF9F5',
+    coverEmojiOpacity: 5,
+  })
+  assert.equal(sanitized.coverTextColor, '#FAF9F5')
+  assert.equal(sanitized.coverEmojiOpacity, 10)
+
+  const invalidAndHigh = sanitizeBoardBranding({
+    coverTextColor: 'not-a-color',
+    coverEmojiOpacity: 140,
+  })
+  assert.equal(invalidAndHigh.coverTextColor, undefined)
+  assert.equal(invalidAndHigh.coverEmojiOpacity, 100)
+
+  const serialized = serializeBoardBranding({
+    coverType: 'emoji',
+    coverEmoji: '🚀',
+    coverText: 'Hello',
+    coverTextColor: '#F2CA2C',
+    coverEmojiOpacity: 65,
+  })
+  assert.equal(serialized.coverTextColor, '#F2CA2C')
+  assert.equal(serialized.coverEmojiOpacity, 65)
+
+  const parsed = parseBoardBranding({ branding: serialized })
+  assert.equal(parsed.coverTextColor, '#F2CA2C')
+  assert.equal(parsed.coverEmojiOpacity, 65)
+
+  const banner = read('../../src/components/boards/BoardCoverBanner.tsx')
+  const inspector = read('../../src/components/board-settings/BoardVisualInspector.tsx')
+
+  assert.match(banner, /textColor=\{branding\.coverTextColor\}/)
+  assert.match(banner, /emojiOpacity=\{isMini \? undefined : branding\.coverEmojiOpacity\}/)
+  assert.match(inspector, /text-primary-foreground shadow-sm ring-2 ring-lapis\/30/)
+  assert.match(inspector, /border-foreground\/25 bg-surface-overlay/)
+  assert.match(inspector, /id="board-cover-color"/)
+  assert.match(inspector, /id="board-cover-text-color"/)
+  assert.match(inspector, /id="board-cover-emoji-opacity"/)
+
+  for (const [label, src] of [
+    ['BoardCoverBanner.tsx', banner],
+    ['BoardVisualInspector.tsx', inspector],
+  ] as const) {
+    assert.doesNotMatch(src, /#FFFFFF|#FEFEFE|\bbg-white\b|\btext-white\b/i, `${label} must not use pure white`)
+    assert.equal(src.includes(String.fromCodePoint(0x2014)), false, `${label} must not contain literal em dashes`)
+    assert.doesNotMatch(src, /<select\b/, `${label} must not use native <select>`)
+  }
+})
+
 test('BoardCoverBanner wires draggable 2D headline coordinates and vertical focal crop', () => {
   const banner = read('../../src/components/boards/BoardCoverBanner.tsx')
   const canvas = read('../../src/components/board-settings/BoardVisualCanvas.tsx')

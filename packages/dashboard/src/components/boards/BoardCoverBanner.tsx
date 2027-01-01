@@ -20,6 +20,7 @@ function isLightHexColor(hex: string): boolean {
 
 function CoverHeadlineOverlay({
   text,
+  textColor,
   posX,
   posY,
   lightSurface,
@@ -27,6 +28,7 @@ function CoverHeadlineOverlay({
   onMove,
 }: {
   text?: string
+  textColor?: string
   posX?: number
   posY?: number
   lightSurface: boolean
@@ -148,9 +150,14 @@ function CoverHeadlineOverlay({
         <p
           className={cn(
             'truncate font-display text-lg font-bold tracking-[-0.02em] sm:text-2xl',
-            !lightSurface && 'drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)]',
+            ((!lightSurface && !textColor) || Boolean(scrim)) && 'drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)]',
           )}
-          style={{ color: lightSurface ? '#18181B' : '#FAF9F5' }}
+          style={{
+            color:
+              textColor && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(textColor)
+                ? textColor
+                : (lightSurface ? '#18181B' : '#FAF9F5'),
+          }}
         >
           {text}
         </p>
@@ -164,15 +171,21 @@ function EmojiPatternSurface({
   bg,
   isMini,
   dimmed,
+  emojiOpacity,
 }: {
   emoji: string
   bg: string
   isMini: boolean
   dimmed?: boolean
+  emojiOpacity?: number
 }) {
   const glyph = (emoji || '🚀').trim().slice(0, 4)
   const cols = isMini ? 9 : 14
   const rows = isMini ? 2 : 3
+  const resolvedOpacity =
+    typeof emojiOpacity === 'number'
+      ? Math.max(10, Math.min(100, emojiOpacity)) / 100
+      : (dimmed ? 0.24 : 0.42)
 
   return (
     <div
@@ -189,7 +202,7 @@ function EmojiPatternSurface({
             className="flex items-center justify-around whitespace-nowrap"
             style={{
               transform: rowIdx % 2 === 1 ? 'translateX(18px)' : undefined,
-              opacity: dimmed ? 0.24 : 0.42,
+              opacity: resolvedOpacity,
               fontSize: isMini ? '12px' : '22px',
             }}
           >
@@ -252,6 +265,7 @@ export function BoardCoverBanner({
         />
         <CoverHeadlineOverlay
           text={overlayText}
+          textColor={branding.coverTextColor}
           posX={branding.coverTextX}
           posY={branding.coverTextY}
           lightSurface={false}
@@ -272,9 +286,11 @@ export function BoardCoverBanner({
           bg={emojiBg}
           isMini={isMini}
           dimmed={Boolean(overlayText)}
+          emojiOpacity={isMini ? undefined : branding.coverEmojiOpacity}
         />
         <CoverHeadlineOverlay
           text={overlayText}
+          textColor={branding.coverTextColor}
           posX={branding.coverTextX}
           posY={branding.coverTextY}
           lightSurface={light}
@@ -301,6 +317,7 @@ export function BoardCoverBanner({
       >
         <CoverHeadlineOverlay
           text={overlayText}
+          textColor={branding.coverTextColor}
           posX={branding.coverTextX}
           posY={branding.coverTextY}
           lightSurface={isLight}
@@ -319,9 +336,11 @@ export function BoardCoverBanner({
           bg={preset.previewBg}
           isMini={isMini}
           dimmed={Boolean(overlayText)}
+          emojiOpacity={isMini ? undefined : branding.coverEmojiOpacity}
         />
         <CoverHeadlineOverlay
           text={overlayText}
+          textColor={branding.coverTextColor}
           posX={branding.coverTextX}
           posY={branding.coverTextY}
           lightSurface={light}
@@ -359,6 +378,7 @@ export function BoardCoverBanner({
       >
         <CoverHeadlineOverlay
           text={overlayText}
+          textColor={branding.coverTextColor}
           posX={branding.coverTextX}
           posY={branding.coverTextY}
           lightSurface={lightWash}
@@ -399,6 +419,7 @@ export function BoardCoverBanner({
       />
       <CoverHeadlineOverlay
         text={overlayText}
+        textColor={branding.coverTextColor}
         posX={branding.coverTextX}
         posY={branding.coverTextY}
         lightSurface={false}

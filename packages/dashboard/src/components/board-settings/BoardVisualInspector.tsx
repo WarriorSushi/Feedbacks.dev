@@ -6,13 +6,17 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
+  EyeOff,
   Image as ImageIcon,
   Layers,
+  Link2,
   Loader2,
+  Palette,
   Pipette,
   Plus,
   Rocket,
   ShieldCheck,
+  Smile,
   Sparkles,
   Trash2,
   Upload,
@@ -54,6 +58,16 @@ const QUICK_ACCENT_SWATCHES = [
   '#346BCB', '#0F766E', '#D94D73', '#18181B', '#7C3AED',
   '#EA580C', '#0284C7', '#15803D', '#B45309', '#4F46E5',
 ] as const
+const QUICK_SOLID_BG_SWATCHES = [
+  '#346BCB', '#1E222A', '#0F766E', '#D94D73',
+  '#7C3AED', '#B45309', '#F4F3EC', '#EAF0FA',
+] as const
+const QUICK_COVER_TEXT_SWATCHES = [
+  '#FAF9F5', '#18181B', '#F2CA2C', '#F386A1', '#79AFFF', '#34D399',
+] as const
+const QUICK_EMOJI_OPACITY_STEPS = [20, 40, 70, 100] as const
+const HEX_COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
+const HEX_COLOR_FULL_RE = /^#[0-9a-f]{6}$/i
 const INITIAL_PRESET_COUNT = 8
 
 const FEEDBACK_TYPES = [
@@ -597,14 +611,14 @@ export function BoardVisualInspector({
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-1" role="group" aria-label="Cover banner mode">
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Cover banner mode">
               {([
-                ['preset', `Gallery (${BOARD_COVER_PRESETS.length})`],
-                ['emoji', 'Emoji'],
-                ['solid', 'Solid + Text'],
-                ['image', 'Image URL'],
-                ['none', 'None'],
-              ] as const).map(([mode, label]) => {
+                ['preset', `Gallery (${BOARD_COVER_PRESETS.length})`, ImageIcon],
+                ['emoji', 'Emoji', Smile],
+                ['solid', 'Solid + Text', Palette],
+                ['image', 'Image URL', Link2],
+                ['none', 'None', EyeOff],
+              ] as const).map(([mode, label, ModeIcon]) => {
                 const active = activeCoverType === mode
                 return (
                   <button
@@ -616,16 +630,19 @@ export function BoardVisualInspector({
                         coverType: mode,
                         ...(mode === 'preset' && !settings.branding.coverPreset ? { coverPreset: DEFAULT_BOARD_COVER_PRESET } : {}),
                         ...(mode === 'emoji' && !settings.branding.coverEmoji ? { coverEmoji: '🚀', coverColor: settings.branding.coverColor || '#EAF0FA' } : {}),
+                        ...(mode === 'solid' && !settings.branding.coverColor ? { coverColor: settings.branding.accentColor || '#346BCB' } : {}),
                       })
                     }
                     className={cn(
-                      'border px-2 py-1 font-mono text-[10.5px] font-medium transition-colors',
+                      'inline-flex h-9 items-center justify-center gap-1.5 border px-2.5 text-xs transition-all',
+                      mode === 'none' && 'col-span-2 h-8 font-mono text-[11px]',
                       active
-                        ? 'border-lapis bg-lapis text-[#FAF9F5]'
-                        : 'border-border bg-surface-raised/60 text-muted-foreground hover:border-lapis/50 hover:text-foreground',
+                        ? 'border-lapis bg-lapis font-semibold text-primary-foreground shadow-sm ring-2 ring-lapis/30'
+                        : 'border-foreground/25 bg-surface-overlay font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:border-lapis hover:bg-lapis-soft/45',
                     )}
                   >
-                    {label}
+                    <ModeIcon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{label}</span>
                   </button>
                 )
               })}
@@ -633,9 +650,10 @@ export function BoardVisualInspector({
 
             {activeCoverType === 'preset' && (
               <div className="space-y-3">
-                <div className="flex flex-wrap gap-1 border-b border-border pb-2">
+                <div className="flex flex-wrap gap-1.5 border-b border-border pb-2.5">
                   {PRESET_CATEGORIES.map((cat) => {
                     const count = BOARD_COVER_PRESETS.filter((p) => p.category === cat).length
+                    const selectedCat = coverCategory === cat
                     return (
                       <button
                         key={cat}
@@ -645,10 +663,10 @@ export function BoardVisualInspector({
                           setShowAllPresets(false)
                         }}
                         className={cn(
-                          'px-2 py-1 text-[11px] font-semibold transition-colors',
-                          coverCategory === cat
-                            ? 'bg-lapis-soft text-lapis'
-                            : 'text-muted-foreground hover:text-foreground',
+                          'border px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                          selectedCat
+                            ? 'border-lapis bg-lapis-soft text-lapis'
+                            : 'border-border bg-surface-overlay text-foreground hover:border-lapis/55 hover:text-lapis',
                         )}
                       >
                         {cat} ({count})
@@ -741,44 +759,237 @@ export function BoardVisualInspector({
                     ))}
                   </div>
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="board-emoji-bg" className="text-xs">Backdrop color</Label>
-                  <div className="flex gap-2">
-                    <input
-                      type="color"
-                      id="board-emoji-bg"
-                      value={settings.branding.coverColor || '#EAF0FA'}
-                      onChange={(e) => onBrandingChange({ coverColor: e.target.value })}
-                      className="h-9 w-9 shrink-0 cursor-pointer border border-border bg-card"
-                    />
+                <div className="space-y-2 border-t border-border pt-3">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="board-emoji-bg" className="text-xs">Backdrop color</Label>
+                    <span className="font-mono text-[10px] text-muted-foreground">Swatches or any color</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor="board-emoji-bg"
+                      className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 border border-foreground/25 bg-surface-overlay px-2.5 text-xs font-medium text-foreground transition-colors hover:border-lapis"
+                    >
+                      <span
+                        className="h-4 w-4 border border-foreground/25"
+                        style={{ backgroundColor: HEX_COLOR_RE.test(settings.branding.coverColor || '') ? settings.branding.coverColor : '#EAF0FA' }}
+                        aria-hidden="true"
+                      />
+                      <Pipette className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span>Pick</span>
+                      <input
+                        type="color"
+                        id="board-emoji-bg"
+                        value={HEX_COLOR_FULL_RE.test(settings.branding.coverColor || '') ? settings.branding.coverColor : '#EAF0FA'}
+                        onChange={(e) => onBrandingChange({ coverColor: e.target.value })}
+                        className="sr-only"
+                      />
+                    </label>
                     <Input
                       value={settings.branding.coverColor || ''}
                       onChange={(e) => onBrandingChange({ coverColor: e.target.value || undefined })}
                       placeholder="#EAF0FA"
+                      aria-label="Emoji backdrop hex color"
                       className="h-9 font-mono text-xs"
                     />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {QUICK_SOLID_BG_SWATCHES.map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        aria-label={`Use emoji backdrop ${hex}`}
+                        onClick={() => onBrandingChange({ coverColor: hex })}
+                        className={cn(
+                          'h-5 w-5 border transition-transform hover:scale-110',
+                          (settings.branding.coverColor || '').toLowerCase() === hex.toLowerCase()
+                            ? 'border-foreground ring-1 ring-ring'
+                            : 'border-foreground/25',
+                        )}
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
                   </div>
                 </div>
               </div>
             )}
 
+            {(activeCoverType === 'emoji' ||
+              (activeCoverType === 'preset' && BOARD_COVER_PRESETS.find((p) => p.id === activePresetId)?.kind === 'emoji')) && (
+              <div className="space-y-2 border-t border-border pt-3">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="board-cover-emoji-opacity" className="text-xs">
+                    Emoji opacity
+                  </Label>
+                  <span className="font-mono text-[10.5px] font-medium text-foreground">
+                    {typeof settings.branding.coverEmojiOpacity === 'number' ? settings.branding.coverEmojiOpacity : 42}%
+                  </span>
+                </div>
+                <input
+                  id="board-cover-emoji-opacity"
+                  type="range"
+                  min={10}
+                  max={100}
+                  step={5}
+                  value={typeof settings.branding.coverEmojiOpacity === 'number' ? settings.branding.coverEmojiOpacity : 42}
+                  onChange={(e) => onBrandingChange({ coverEmojiOpacity: Number(e.target.value) })}
+                  className="h-2 w-full cursor-pointer accent-[#346BCB]"
+                />
+                <div className="grid grid-cols-4 gap-1.5">
+                  {QUICK_EMOJI_OPACITY_STEPS.map((step) => {
+                    const currentOpacity = typeof settings.branding.coverEmojiOpacity === 'number' ? settings.branding.coverEmojiOpacity : 42
+                    const isSelectedStep = currentOpacity === step
+                    return (
+                      <button
+                        key={step}
+                        type="button"
+                        aria-pressed={isSelectedStep}
+                        onClick={() => onBrandingChange({ coverEmojiOpacity: step })}
+                        className={cn(
+                          'border py-1 font-mono text-[10.5px] transition-colors',
+                          isSelectedStep
+                            ? 'border-lapis bg-lapis font-semibold text-primary-foreground'
+                            : 'border-foreground/20 bg-surface-overlay text-foreground hover:border-lapis/60',
+                        )}
+                      >
+                        {step}%
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
             {activeCoverType === 'solid' && (
-              <div className="space-y-1.5">
-                <Label htmlFor="board-cover-color" className="text-xs">Banner background color</Label>
-                <div className="flex gap-2">
-                  <input
-                    type="color"
-                    id="board-cover-color"
-                    value={settings.branding.coverColor || settings.branding.accentColor || '#346BCB'}
-                    onChange={(e) => onBrandingChange({ coverColor: e.target.value })}
-                    className="h-9 w-9 shrink-0 cursor-pointer border border-border bg-card"
-                  />
-                  <Input
-                    value={settings.branding.coverColor || ''}
-                    onChange={(e) => onBrandingChange({ coverColor: e.target.value || undefined })}
-                    placeholder="#346BCB"
-                    className="h-9 font-mono text-xs"
-                  />
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="board-cover-color" className="text-xs">Banner background color</Label>
+                    <span className="font-mono text-[10px] text-muted-foreground">Swatches or any color</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor="board-cover-color"
+                      className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 border border-foreground/25 bg-surface-overlay px-2.5 text-xs font-medium text-foreground transition-colors hover:border-lapis"
+                    >
+                      <span
+                        className="h-4 w-4 border border-foreground/25"
+                        style={{
+                          backgroundColor: HEX_COLOR_RE.test(settings.branding.coverColor || '')
+                            ? settings.branding.coverColor
+                            : (HEX_COLOR_RE.test(settings.branding.accentColor || '') ? settings.branding.accentColor : '#346BCB'),
+                        }}
+                        aria-hidden="true"
+                      />
+                      <Pipette className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span>Pick</span>
+                      <input
+                        type="color"
+                        id="board-cover-color"
+                        value={
+                          HEX_COLOR_FULL_RE.test(settings.branding.coverColor || '')
+                            ? settings.branding.coverColor
+                            : (HEX_COLOR_FULL_RE.test(settings.branding.accentColor || '') ? settings.branding.accentColor : '#346BCB')
+                        }
+                        onChange={(e) => onBrandingChange({ coverColor: e.target.value })}
+                        className="sr-only"
+                      />
+                    </label>
+                    <Input
+                      value={settings.branding.coverColor || ''}
+                      onChange={(e) => onBrandingChange({ coverColor: e.target.value || undefined })}
+                      placeholder="#346BCB"
+                      aria-label="Banner background hex color"
+                      className="h-9 font-mono text-xs"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {QUICK_SOLID_BG_SWATCHES.map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        aria-label={`Use banner background ${hex}`}
+                        onClick={() => onBrandingChange({ coverColor: hex })}
+                        className={cn(
+                          'h-5 w-5 border transition-transform hover:scale-110',
+                          (settings.branding.coverColor || '').toLowerCase() === hex.toLowerCase()
+                            ? 'border-foreground ring-1 ring-ring'
+                            : 'border-foreground/25',
+                        )}
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2 border-t border-border pt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="board-cover-text-color" className="text-xs">Banner text color</Label>
+                    <button
+                      type="button"
+                      onClick={() => onBrandingChange({ coverTextColor: undefined })}
+                      className={cn(
+                        'font-mono text-[10.5px] font-medium transition-colors',
+                        !settings.branding.coverTextColor
+                          ? 'text-lapis'
+                          : 'text-muted-foreground hover:text-foreground hover:underline',
+                      )}
+                    >
+                      {settings.branding.coverTextColor ? 'Reset to Auto' : 'Auto contrast'}
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor="board-cover-text-color"
+                      className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 border border-foreground/25 bg-surface-overlay px-2.5 text-xs font-medium text-foreground transition-colors hover:border-lapis"
+                    >
+                      <span
+                        className="h-4 w-4 border border-foreground/25"
+                        style={{
+                          backgroundColor: HEX_COLOR_RE.test(settings.branding.coverTextColor || '')
+                            ? settings.branding.coverTextColor
+                            : '#FAF9F5',
+                        }}
+                        aria-hidden="true"
+                      />
+                      <Pipette className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span>Pick</span>
+                      <input
+                        type="color"
+                        id="board-cover-text-color"
+                        value={
+                          HEX_COLOR_FULL_RE.test(settings.branding.coverTextColor || '')
+                            ? settings.branding.coverTextColor
+                            : '#FAF9F5'
+                        }
+                        onChange={(e) => onBrandingChange({ coverTextColor: e.target.value })}
+                        className="sr-only"
+                      />
+                    </label>
+                    <Input
+                      value={settings.branding.coverTextColor || ''}
+                      onChange={(e) => onBrandingChange({ coverTextColor: e.target.value || undefined })}
+                      placeholder="Auto"
+                      aria-label="Banner text hex color"
+                      className="h-9 font-mono text-xs"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {QUICK_COVER_TEXT_SWATCHES.map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        aria-label={`Use banner text color ${hex}`}
+                        onClick={() => onBrandingChange({ coverTextColor: hex })}
+                        className={cn(
+                          'h-5 w-5 border transition-transform hover:scale-110',
+                          (settings.branding.coverTextColor || '').toLowerCase() === hex.toLowerCase()
+                            ? 'border-foreground ring-1 ring-ring'
+                            : 'border-foreground/25',
+                        )}
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
@@ -833,17 +1044,69 @@ export function BoardVisualInspector({
                   className="h-9 text-xs"
                 />
                 {settings.branding.coverText?.trim() ? (
-                  <div className="flex items-center justify-between gap-2 pt-0.5 font-mono text-[10.5px] text-muted-foreground">
-                    <span>
-                      Grab &amp; drag text on banner (X {settings.branding.coverTextX ?? 50}% · Y {settings.branding.coverTextY ?? 50}%)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onBrandingChange({ coverTextX: 50, coverTextY: 50 })}
-                      className="shrink-0 font-semibold text-lapis hover:underline"
-                    >
-                      Center
-                    </button>
+                  <div className="space-y-2.5 pt-0.5">
+                    <div className="flex items-center justify-between gap-2 font-mono text-[10.5px] text-muted-foreground">
+                      <span>
+                        Grab &amp; drag text on banner (X {settings.branding.coverTextX ?? 50}% · Y {settings.branding.coverTextY ?? 50}%)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onBrandingChange({ coverTextX: 50, coverTextY: 50 })}
+                        className="shrink-0 font-semibold text-lapis hover:underline"
+                      >
+                        Center
+                      </button>
+                    </div>
+                    {activeCoverType !== 'solid' && (
+                      <div className="space-y-1.5 border-t border-border/70 pt-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label htmlFor="board-cover-headline-color" className="text-xs">Headline text color</Label>
+                          <button
+                            type="button"
+                            onClick={() => onBrandingChange({ coverTextColor: undefined })}
+                            className="font-mono text-[10.5px] font-medium text-muted-foreground hover:text-foreground hover:underline"
+                          >
+                            {settings.branding.coverTextColor ? 'Reset to Auto' : 'Auto contrast'}
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <label
+                            htmlFor="board-cover-headline-color"
+                            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 border border-foreground/25 bg-surface-overlay px-2 text-xs font-medium text-foreground transition-colors hover:border-lapis"
+                          >
+                            <span
+                              className="h-3.5 w-3.5 border border-foreground/25"
+                              style={{
+                                backgroundColor: HEX_COLOR_RE.test(settings.branding.coverTextColor || '')
+                                  ? settings.branding.coverTextColor
+                                  : '#FAF9F5',
+                              }}
+                              aria-hidden="true"
+                            />
+                            <Pipette className="h-3 w-3 text-muted-foreground" />
+                            <span>Pick</span>
+                            <input
+                              type="color"
+                              id="board-cover-headline-color"
+                              value={
+                                HEX_COLOR_FULL_RE.test(settings.branding.coverTextColor || '')
+                                  ? settings.branding.coverTextColor
+                                  : '#FAF9F5'
+                              }
+                              onChange={(e) => onBrandingChange({ coverTextColor: e.target.value })}
+                              className="sr-only"
+                            />
+                          </label>
+                          <Input
+                            value={settings.branding.coverTextColor || ''}
+                            onChange={(e) => onBrandingChange({ coverTextColor: e.target.value || undefined })}
+                            placeholder="Auto"
+                            aria-label="Headline text hex color"
+                            className="h-8 font-mono text-xs"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : null}
               </div>
