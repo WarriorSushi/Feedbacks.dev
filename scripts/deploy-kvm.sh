@@ -4,8 +4,9 @@ set -euo pipefail
 HOST="${KVM_HOST:-editoragent-vps}"
 REMOTE_DIR="/opt/feedbacks-dev"
 LOCAL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+DEPLOY_SHA="$(git -C "${LOCAL_DIR}" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 
-echo "Syncing feedbacks.dev to ${HOST}:${REMOTE_DIR}..."
+echo "Syncing feedbacks.dev (${DEPLOY_SHA}) to ${HOST}:${REMOTE_DIR}..."
 ssh "${HOST}" "mkdir -p ${REMOTE_DIR}"
 
 rsync -az --delete \
@@ -19,14 +20,23 @@ rsync -az --delete \
   --exclude 'archived_project' \
   "${LOCAL_DIR}/" "${HOST}:${REMOTE_DIR}/"
 
-echo "Building and starting containers on ${HOST}..."
+echo "Building and starting containers on ${HOST} (commit ${DEPLOY_SHA})..."
 ssh "${HOST}" "cd ${REMOTE_DIR} && \
   if [ ! -f .env.production ]; then echo 'ERROR: Missing /opt/feedbacks-dev/.env.production'; exit 1; fi && \
   PROFILE_ARGS=''; \
   if grep -q '^CLOUDFLARE_TUNNEL_TOKEN=.\+' .env.production; then PROFILE_ARGS='--profile tunnel'; fi; \
   docker compose --env-file .env.production -f docker-compose.kvm.yml \$PROFILE_ARGS up -d --build --remove-orphans && \
-  for i in \$(seq 1 30); do curl -sf http://127.0.0.1:3100/api/mcp >/dev/null && break; sleep 1; done && \
-  echo '=== Live KVM Health ===' && \
+  READY=0; \
+  for i in \$(seq 1 45); do \
+    if curl -sf --max-time 2 http://127.0.0.1:3100/api/mcp >/dev/null; then READY=1; break; fi; \
+    sleep 1; \
+  done && \
+  if [ \"\$READY\" -ne 1 ]; then \
+    echo 'ERROR: feedbacks-web failed readiness check after 45s' >&2; \
+    docker logs --tail 60 feedbacks-web >&2 || true; \
+    exit 1; \
+  fi && \
+  echo '=== Live KVM Health (commit ${DEPLOY_SHA}) ===' && \
   curl -s http://127.0.0.1:3100/api/mcp && echo '' && \
   CRON_SECRET_VAL=\$(grep '^CRON_SECRET=' .env.production | head -n 1 | cut -d= -f2- | tr -d '\"' | tr -d \"'\") && \
   if [ -n \"\${CRON_SECRET_VAL}\" ]; then \

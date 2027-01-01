@@ -322,12 +322,9 @@ class FeedbacksWidget {
       tv['--fb-accent-text'] = accentFor(rgb, surfaceRgb);
       tv['--fb-soft-bg'] = rgbToHex(mixRgb(rgb, surfaceRgb, 0.86));
     }
-    if (p === 'sharp' || p === 'terminal') tv['--fb-radius'] = tv['--fb-radius-sm'] = '0px';
-    else if (p === 'dark') { tv['--fb-radius'] = '10px'; tv['--fb-radius-sm'] = '6px'; }
-    else if (p === 'editorial') tv['--fb-radius'] = tv['--fb-radius-sm'] = '1px';
-    else if (p === 'ultra-minimal') tv['--fb-radius'] = tv['--fb-radius-sm'] = '2px';
-    else if (p === 'minimal') { tv['--fb-radius'] = '6px'; tv['--fb-radius-sm'] = '4px'; }
-    else if (p === 'glass') { tv['--fb-radius'] = '16px'; tv['--fb-radius-sm'] = '10px'; }
+    const RADII: Record<string, [number, number]> = { sharp: [0, 0], terminal: [0, 0], dark: [10, 6], editorial: [1, 1], 'ultra-minimal': [2, 2], minimal: [6, 4], glass: [16, 10] };
+    const pr = RADII[p];
+    if (pr) { tv['--fb-radius'] = `${pr[0]}px`; tv['--fb-radius-sm'] = `${pr[1]}px`; }
     if (typeof this.cfg.borderRadiusPx === 'number') {
       const r = Math.max(0, Math.min(28, Math.round(this.cfg.borderRadiusPx)));
       tv['--fb-radius'] = `${r}px`;
@@ -703,10 +700,10 @@ class FeedbacksWidget {
 
       const message = textarea.value.trim();
       const email = emailInput?.value.trim() || '';
-      if (message.length < 2) return err('Enter at least 2 characters.', textarea);
-      if (message.length > 2000) return err('Max 2,000 characters.', textarea);
-      if (this.cfg.requireEmail && !email) return err('Enter an email address.', emailInput);
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err('Enter a valid email.', emailInput);
+      if (message.length < 2) return err('Min 2 chars.', textarea);
+      if (message.length > 2000) return err('Max 2,000 chars.', textarea);
+      if (this.cfg.requireEmail && !email) return err('Email required.', emailInput);
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err('Invalid email.', emailInput);
       if (this.cfg.screenshotRequired && !this.screenshotData) {
         return err('Screenshot: capture the page or choose an image before sending.', captureBtn || chooseScreenshotBtn);
       }
@@ -812,7 +809,7 @@ class FeedbacksWidget {
         await new Promise((r) => setTimeout(r, 500 * attempt));
         return this._fb_sm(data, attempt + 1);
       }
-      if (err instanceof DOMException && err.name === 'AbortError') throw new Error('Upload timed out. Try again.');
+      if (err instanceof DOMException && err.name === 'AbortError') throw new Error('Upload timed out.');
       throw err;
     } finally {
       clearTimeout(timer);

@@ -71,6 +71,12 @@ Recommended high-level shape:
 - product-update visibility is independent from publication status; toggling visibility preserves the stable update ID, publication timestamp, metrics, and visitor seen state
 - publication is the announcement boundary: edits and re-enabling never reset seen state, and a new announcement requires a new product-update record
 
+## Embeddable Widget Byte-Budget Rule
+
+- Core `widget.js` is hard-capped at **20,480 B gzip** (enforced by `pnpm widget:check-size` inside `pnpm ci:verify`).
+- Zero net-new product features may be added directly inside core `packages/widget/src/widget.ts`.
+- Any future heavy capability (annotations, visual pickers, replay helpers, richer editors) must be lazy-loaded in a separate chunk like `capture.mjs`, or computed server-side and delivered via `/api/widget/bootstrap`.
+
 ## Archived project note
 
 The archived implementation can be mined for:

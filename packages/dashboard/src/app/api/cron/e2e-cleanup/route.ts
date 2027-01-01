@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { cleanupFeedbackStorageForProjectIds } from '@/lib/feedback-storage-cleanup'
+import { pruneOperationalTables } from '@/lib/operational-retention'
 import { finishCronRun, startCronRun } from '@/lib/cron-runs'
 import { getRequestId, logOperationalEvent } from '@/lib/operational-logging'
 import { verifyBearerSecret } from '@/lib/secret-auth'
@@ -29,30 +30,33 @@ export async function GET(request: NextRequest) {
 
     if (error) throw error
     const projectIds = (expired || []).map((project) => project.id)
-    if (projectIds.length === 0) {
-      await finishCronRun(admin, cronRunId, { status: 'succeeded', processedCount: 0 })
-      logOperationalEvent('info', 'e2e_cleanup.cron_completed', requestId, { deletedProjects: 0 })
-      return NextResponse.json({ deletedProjects: 0 })
+    let storage: { screenshots: number; attachments: number; productUpdateImages: number } | null = null
+
+    if (projectIds.length > 0) {
+      storage = await cleanupFeedbackStorageForProjectIds(admin, projectIds)
+      const { error: deleteError } = await admin
+        .from('projects')
+        .delete()
+        .in('id', projectIds)
+        .eq('environment', 'e2e')
+      if (deleteError) throw deleteError
     }
 
-    const storage = await cleanupFeedbackStorageForProjectIds(admin, projectIds)
-    const { error: deleteError } = await admin
-      .from('projects')
-      .delete()
-      .in('id', projectIds)
-      .eq('environment', 'e2e')
-    if (deleteError) throw deleteError
-
+    const retention = await pruneOperationalTables(admin)
     await finishCronRun(admin, cronRunId, {
       status: 'succeeded',
       processedCount: projectIds.length,
-      metadata: { storage },
+      metadata: { ...(storage ? { storage } : {}), retention },
     })
     logOperationalEvent('info', 'e2e_cleanup.cron_completed', requestId, {
       deletedProjects: projectIds.length,
-      storageRemoved: storage.screenshots + storage.attachments + storage.productUpdateImages,
+      storageRemoved: storage ? storage.screenshots + storage.attachments + storage.productUpdateImages : 0,
+      prunedIdempotency: retention.apiIdempotencyKeys,
+      prunedWebhookJobs: retention.webhookJobs,
+      prunedCronRuns: retention.cronRuns,
+      retentionWarnings: retention.warnings.length,
     })
-    return NextResponse.json({ deletedProjects: projectIds.length, storage })
+    return NextResponse.json({ deletedProjects: projectIds.length, ...(storage ? { storage } : {}), retention })
   } catch (error) {
     await finishCronRun(admin, cronRunId, {
       status: 'failed',

@@ -61,6 +61,55 @@ function jsonError(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers: CORS_HEADERS })
 }
 
+const MIME_REJECTION_RE = /mime|type|format|not supported/i
+
+async function uploadSanitizedFeedbackImage({
+  admin,
+  bucket,
+  pathPrefix,
+  buffer,
+  claimedMimeType,
+  originalFilename,
+  maxBytes,
+}: {
+  admin: Awaited<ReturnType<typeof createAdminSupabase>>
+  bucket: 'feedback_screenshots' | 'feedback_attachments'
+  pathPrefix: string
+  buffer: Buffer
+  claimedMimeType: string
+  originalFilename: string
+  maxBytes: number
+}) {
+  let validated = await validateAndSanitizeFeedbackImage({
+    buffer,
+    claimedMimeType,
+    originalFilename,
+    maxBytes,
+    outputMode: 'webp',
+  })
+  let path = `${pathPrefix}.${validated.extension}`
+  let { error } = await admin.storage
+    .from(bucket)
+    .upload(path, validated.buffer, { contentType: validated.mimeType, upsert: false })
+
+  if (error && validated.mimeType === 'image/webp' && MIME_REJECTION_RE.test(error.message || '')) {
+    validated = await validateAndSanitizeFeedbackImage({
+      buffer,
+      claimedMimeType,
+      originalFilename,
+      maxBytes,
+      outputMode: 'compat',
+    })
+    path = `${pathPrefix}.${validated.extension}`
+    const retry = await admin.storage
+      .from(bucket)
+      .upload(path, validated.buffer, { contentType: validated.mimeType, upsert: false })
+    error = retry.error
+  }
+
+  return { validated, path, error }
+}
+
 /** Sanitize filename: only allow alphanumerics, dots, hyphens, underscores */
 function sanitizeFilename(name: string): string {
   return name.replace(/[^a-zA-Z0-9.\-_]/g, '')
@@ -340,9 +389,12 @@ export async function POST(request: NextRequest) {
       if (!ALLOWED_SCREENSHOT_TYPES.includes(screenshotFile.type)) return jsonError('Screenshot type not allowed (png, jpeg, or webp only)', 400)
 
       const buffer = Buffer.from(await screenshotFile.arrayBuffer())
-      let validated
+      let uploadResult
       try {
-        validated = await validateAndSanitizeFeedbackImage({
+        uploadResult = await uploadSanitizedFeedbackImage({
+          admin,
+          bucket: 'feedback_screenshots',
+          pathPrefix: `${project.id}/${feedbackId}/${crypto.randomUUID()}`,
           buffer,
           claimedMimeType: screenshotFile.type,
           originalFilename: screenshotFile.name || 'feedback-screenshot',
@@ -351,10 +403,7 @@ export async function POST(request: NextRequest) {
       } catch (error) {
         return jsonError(error instanceof Error ? error.message : 'Screenshot is invalid', 400)
       }
-      const path = `${project.id}/${feedbackId}/${crypto.randomUUID()}.${validated.extension}`
-      const { error: uploadErr } = await admin.storage
-        .from('feedback_screenshots')
-        .upload(path, validated.buffer, { contentType: validated.mimeType, upsert: false })
+      const { validated, path, error: uploadErr } = uploadResult
       if (!uploadErr) {
         screenshotPath = path
         uploadedObjects.push({ bucket: 'feedback_screenshots', path })
@@ -387,9 +436,12 @@ export async function POST(request: NextRequest) {
       {
         const buffer = Buffer.from(match[2], 'base64')
         if (buffer.length > MAX_SCREENSHOT_SIZE) return jsonError('Screenshot too large (max 3MB)', 400)
-        let validated
+        let uploadResult
         try {
-          validated = await validateAndSanitizeFeedbackImage({
+          uploadResult = await uploadSanitizedFeedbackImage({
+            admin,
+            bucket: 'feedback_screenshots',
+            pathPrefix: `${project.id}/${feedbackId}/${crypto.randomUUID()}`,
             buffer,
             claimedMimeType: `image/${match[1]}`,
             originalFilename: `feedback-screenshot.${match[1]}`,
@@ -398,10 +450,7 @@ export async function POST(request: NextRequest) {
         } catch (error) {
           return jsonError(error instanceof Error ? error.message : 'Screenshot is invalid', 400)
         }
-        const path = `${project.id}/${feedbackId}/${crypto.randomUUID()}.${validated.extension}`
-        const { error: uploadErr } = await admin.storage
-          .from('feedback_screenshots')
-          .upload(path, validated.buffer, { contentType: validated.mimeType, upsert: false })
+        const { validated, path, error: uploadErr } = uploadResult
         if (!uploadErr) {
           screenshotPath = path
           uploadedObjects.push({ bucket: 'feedback_screenshots', path })
@@ -439,9 +488,13 @@ export async function POST(request: NextRequest) {
 
       const safeName = sanitizeFilename(attachmentFile.name)
       const buffer = Buffer.from(await attachmentFile.arrayBuffer())
-      let validated
+      const mediaId = crypto.randomUUID()
+      let uploadResult
       try {
-        validated = await validateAndSanitizeFeedbackImage({
+        uploadResult = await uploadSanitizedFeedbackImage({
+          admin,
+          bucket: 'feedback_attachments',
+          pathPrefix: `${project.id}/${feedbackId}/${mediaId}`,
           buffer,
           claimedMimeType: attachmentFile.type,
           originalFilename: safeName,
@@ -451,11 +504,7 @@ export async function POST(request: NextRequest) {
         await cleanupUploadedObjects()
         return jsonError(error instanceof Error ? error.message : 'Attachment is invalid', 400)
       }
-      const mediaId = crypto.randomUUID()
-      const path = `${project.id}/${feedbackId}/${mediaId}.${validated.extension}`
-      const { error: uploadErr } = await admin.storage
-        .from('feedback_attachments')
-        .upload(path, validated.buffer, { contentType: validated.mimeType, upsert: false })
+      const { validated, path, error: uploadErr } = uploadResult
       if (!uploadErr) {
         uploadedObjects.push({ bucket: 'feedback_attachments', path })
         attachments = [{

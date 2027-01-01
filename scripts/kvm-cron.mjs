@@ -12,6 +12,7 @@ export const DEFAULT_JOBS = [
 const MAX_DAILY_RETRIES = 3
 const DAILY_RETRY_DELAY_MS = 5 * 60 * 1000
 const FREQUENT_FAILURE_ALERT_THRESHOLD = 5
+const DEFAULT_HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000
 const SHUTDOWN_DRAIN_MS = 15_000
 
 export function msUntilNextUtcMinute(nowMs = Date.now()) {
@@ -38,6 +39,8 @@ export function createCronRunner({
   cronSecret,
   alertWebhookUrl = process.env.CRON_ALERT_WEBHOOK_URL?.trim() || '',
   alertEmail = process.env.CRON_ALERT_EMAIL?.trim() || '',
+  heartbeatUrl = process.env.CRON_HEARTBEAT_URL?.trim() || '',
+  heartbeatIntervalMs = DEFAULT_HEARTBEAT_INTERVAL_MS,
   resendApiKey = process.env.RESEND_API_KEY?.trim() || '',
   resendFromEmail = process.env.RESEND_FROM_EMAIL?.trim() || '',
   jobs = DEFAULT_JOBS,
@@ -50,8 +53,33 @@ export function createCronRunner({
   const lastSucceededDate = new Map()
   const retryState = new Map()
   const consecutiveFailures = new Map()
+  let lastHeartbeatAt = 0
   let stopping = false
   let timer = null
+
+  async function maybeSendHeartbeat() {
+    if (!heartbeatUrl) return
+    const currentMs = now()
+    if (lastHeartbeatAt > 0 && currentMs - lastHeartbeatAt < heartbeatIntervalMs) return
+    try {
+      const res = await fetchImpl(heartbeatUrl, {
+        method: 'GET',
+        signal: AbortSignal.timeout(5_000),
+      })
+      if (!res.ok) {
+        log('stderr', { level: 'warn', event: 'cron.heartbeat_failed', status: res.status })
+        return
+      }
+      lastHeartbeatAt = now()
+      log('stdout', { level: 'info', event: 'cron.heartbeat_sent', status: res.status })
+    } catch (heartbeatErr) {
+      log('stderr', {
+        level: 'warn',
+        event: 'cron.heartbeat_failed',
+        error: heartbeatErr instanceof Error ? heartbeatErr.message : String(heartbeatErr),
+      })
+    }
+  }
 
   async function sendFailureAlert(job, attempts, errorMessage) {
     const ts = new Date(now()).toISOString()
@@ -167,6 +195,9 @@ export function createCronRunner({
           status: res.status,
           durationMs,
         })
+        if (job.name === 'webhook_jobs') {
+          await maybeSendHeartbeat()
+        }
       } catch (error) {
         const durationMs = Math.max(0, now() - startedAt)
         const message = error instanceof Error ? error.message : String(error)

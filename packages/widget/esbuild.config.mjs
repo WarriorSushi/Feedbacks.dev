@@ -29,7 +29,7 @@ const INTERNAL_CSS_VARS = [
   '--fb-dev',
   '--fb-bg',
   '--fb-t',
-].map((full, index) => [full, `--f${index.toString(36)}`]);
+].map((full, index) => [full, `--${index.toString(36)}`]);
 
 const INTERNAL_CLASSES = [
   'fb-choose-screenshot-btn',
@@ -45,6 +45,7 @@ const INTERNAL_CLASSES = [
   'fb-update-overlay',
   'fb-update-actions',
   'fb-update-powered',
+  'fb-widget-styles',
   'fb-update-modal',
   'fb-update-close',
   'fb-update-image',
@@ -79,6 +80,7 @@ const INTERNAL_CLASSES = [
   'fb-success',
   'fb-captcha',
   'fb-powered',
+  'fb-overlay',
   'fb-header',
   'fb-cf-chk',
   'fb-sim-hd',
@@ -92,10 +94,12 @@ const INTERNAL_CLASSES = [
   'fb-stars',
   'fb-error',
   'fb-close',
+  'fb-modal',
   'fb-body',
   'fb-form',
   'fb-star',
   'fb-help',
+  'fb-spin',
   'fb-art',
   'fb-b-p',
   'fb-b-d',

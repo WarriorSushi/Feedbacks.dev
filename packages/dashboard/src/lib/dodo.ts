@@ -49,6 +49,7 @@ async function dodoRequest<T>(path: string, body: Record<string, unknown> = {}):
     method: 'POST',
     headers: getDodoAuthHeaders(),
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(12_000),
   })
 
   if (!response.ok) {

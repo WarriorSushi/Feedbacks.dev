@@ -187,3 +187,43 @@ test('cron runner sends Resend email alert when retry budget exhausts', async ()
   assert.match(String(emails[0].subject), /early_adopter/)
   assert.ok(logs.some((l) => l.entry.event === 'cron.alert_email_sent'))
 })
+
+test('cron runner pings external heartbeat URL on webhook_jobs success with throttling and failure safety', async () => {
+  let heartbeatHits = 0
+  let shouldFailHeartbeat = false
+  let fakeNow = Date.parse('2027-01-01T10:00:00.050Z')
+  const logs: Array<{ stream: string; entry: Record<string, unknown> }> = []
+
+  const runner = createCronRunner({
+    baseUrl: 'http://feedbacks-web:3000',
+    cronSecret: 'test-secret',
+    heartbeatUrl: 'https://hc-ping.example.test/abc',
+    heartbeatIntervalMs: 5 * 60 * 1000,
+    jobs: [{ name: 'webhook_jobs', path: '/api/cron/webhook-jobs', schedule: 'every-minute', timeoutMs: 5_000 }],
+    now: () => fakeNow,
+    log: (stream, entry) => logs.push({ stream, entry }),
+    fetchImpl: async (url) => {
+      if (String(url) === 'https://hc-ping.example.test/abc') {
+        heartbeatHits += 1
+        if (shouldFailHeartbeat) return new Response('down', { status: 503 })
+        return new Response('OK', { status: 200 })
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    },
+  })
+
+  await runner.tick(fakeNow) // first success -> pings
+  assert.equal(heartbeatHits, 1)
+  assert.ok(logs.some((l) => l.entry.event === 'cron.heartbeat_sent'))
+
+  fakeNow += 2 * 60 * 1000 // within 5m window -> throttled
+  await runner.tick(fakeNow)
+  assert.equal(heartbeatHits, 1)
+
+  fakeNow += 4 * 60 * 1000 // past 5m window -> pings again, even if heartbeat endpoint fails it must not fail job
+  shouldFailHeartbeat = true
+  await runner.tick(fakeNow)
+  assert.equal(heartbeatHits, 2)
+  assert.ok(logs.some((l) => l.entry.event === 'cron.heartbeat_failed'))
+  assert.ok(!logs.some((l) => l.entry.event === 'cron.failed'))
+})

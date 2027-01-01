@@ -110,7 +110,43 @@ export async function cleanupFeedbackStorageForProjectIds(admin: SupabaseClient,
     .select('image_path')
     .in('project_id', ids)
   if (updatesError) throw updatesError
-  const updatePaths = unique((updateRows ?? []).map((row) => typeof row.image_path === 'string' ? row.image_path : ''))
+
+  const boardLogoPaths: string[] = []
+  try {
+    const { data: boardRows, error: boardError } = await admin
+      .from('public_board_settings')
+      .select('branding')
+      .in('project_id', ids)
+    if (boardError && !boardError.message.includes("Could not find the table 'public.public_board_settings'")) {
+      throw boardError
+    }
+    for (const row of boardRows ?? []) {
+      const branding = row?.branding && typeof row.branding === 'object' ? row.branding as Record<string, unknown> : null
+      const logoUrl = branding && typeof branding.logoUrl === 'string' ? branding.logoUrl : null
+      const logoPath = extractStoragePathFromPublicUrl(logoUrl, PRODUCT_UPDATE_BUCKET)
+      if (logoPath) boardLogoPaths.push(logoPath)
+    }
+  } catch (boardCleanupErr) {
+    console.warn('Unable to inspect public_board_settings logos for cleanup:', boardCleanupErr)
+  }
+
+  for (const projectId of ids) {
+    try {
+      const { data: listed } = await admin.storage
+        .from(PRODUCT_UPDATE_BUCKET)
+        .list(`${projectId}/board-logo`, { limit: 1000 })
+      for (const item of listed ?? []) {
+        if (item?.name) boardLogoPaths.push(`${projectId}/board-logo/${item.name}`)
+      }
+    } catch (listErr) {
+      console.warn(`Unable to list board-logo orphans for project ${projectId}:`, listErr)
+    }
+  }
+
+  const updatePaths = unique([
+    ...(updateRows ?? []).map((row) => typeof row.image_path === 'string' ? row.image_path : ''),
+    ...boardLogoPaths,
+  ])
 
   await removeBucketObjects(admin, SCREENSHOT_BUCKET, screenshotPaths)
   await removeBucketObjects(admin, ATTACHMENT_BUCKET, attachmentPaths)
