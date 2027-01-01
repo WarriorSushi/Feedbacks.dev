@@ -214,16 +214,16 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
             {!billingEnabled && <Badge variant="outline">Checkout unavailable</Badge>}
           </div>
           <div className="mt-3 flex items-center gap-2">
-            <h2 className="text-xl font-semibold tracking-tight">{effectivePro ? 'Your feedback operation is fully unlocked' : hasProIntent ? 'Finish upgrading to Pro' : 'Turn feedback into a shipping system'}</h2>
+            <h2 className="text-xl font-semibold tracking-tight">{effectivePro ? 'Your feedbacks operation is fully unlocked' : hasProIntent ? 'Finish upgrading to Pro' : 'Turn feedbacks into a shipping system'}</h2>
             <InfoTip
               label="Explain Free vs Pro billing"
               title="Flat $19/mo for your whole product operation"
               description="Unlike seat-taxed tools ($79-$399/mo), Pro is a flat $19/mo with unlimited projects, unlimited monthly submissions, 365-day MRR & URL analytics, subscriber changelog emails, and full white-label branding."
-              useCase="Cancel any time with zero data loss: downgrading keeps 100% of your feedback history and simply freezes projects above the 2-project Free limit."
+              useCase="Cancel any time with zero data loss: downgrading keeps 100% of your feedbacks history and simply freezes projects above the 2-project Free limit."
             />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            {effectivePro ? 'Every project, integration, advanced update control, and branding option stays available.' : 'Pro removes the ceilings when feedback becomes part of how your product team ships.'}
+            {effectivePro ? 'Every project, integration, advanced update control, and branding option stays available.' : 'Pro removes the ceilings when feedbacks becomes part of how your product team ships.'}
           </p>
           {cancellationScheduled && (
             <div className="mt-4 flex items-start gap-3 border-y border-amber-500/30 bg-amber-500/10 px-3 py-3 text-sm">
@@ -266,7 +266,7 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
                 hint: summary.entitlements.projectLimit ? 'Free plan limit' : 'Unlimited on Pro',
               },
               {
-                label: 'Feedback this month',
+                label: 'Feedbacks this month',
                 value: feedbackLimitText,
                 hint: summary.entitlements.feedbackMonthlyLimit ? 'Monthly quota' : 'Unlimited on Pro',
               },
@@ -293,9 +293,9 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
                   ]
                   : [
                     {
-                      label: 'Feedback history',
+                      label: 'Feedbacks history',
                       value: 'Full history',
-                      hint: 'Free accounts keep and can view every feedback item',
+                      hint: 'Free accounts keep and can view every feedbacks item',
                     },
                   ]),
             ].map((item) => (
@@ -370,7 +370,7 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
             <div className="grid grid-cols-[1fr_170px_210px] bg-muted/25 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><span>Capability</span><span>Free ($0 forever)</span><span className="text-foreground">Pro, $19/month flat</span></div>
             {[
               ['Live projects', '2 projects', 'Unlimited projects'],
-              ['Feedback volume & history', '500 / month · Full history', 'Unlimited · Full history'],
+              ['Feedbacks volume & history', '500 / month · Full history', 'Unlimited · Full history'],
               ['Product Analytics & MRR insights', '7-day overview + exports', '365-day trends, MRR at risk & URL heatmaps'],
               ['Changelog & closed-loop emails', 'In-app + public board', 'Subscriber email broadcasts + status alerts'],
               ['Owner email alerts & daily digests', 'Not included', 'Instant alerts + daily digest'],

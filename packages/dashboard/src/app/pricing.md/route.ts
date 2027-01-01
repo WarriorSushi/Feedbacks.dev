@@ -16,7 +16,7 @@ feedbacks.dev uses flat pricing with unlimited tracked voters on every plan. We 
 ## Free Forever
 - Price: $${freePlan.monthlyPrice}/month (no credit card required)
 - Projects: ${freePlan.projectLimit}
-- Monthly feedback: ${freePlan.feedbackMonthlyLimit}
+- Monthly feedbacks: ${freePlan.feedbackMonthlyLimit}
 - Tracked voters / commenters: Unlimited
 - History retention: Full history
 - Widget: <20 KB gzip Flight-Recorder widget (CI-enforced byte budget), 12 Form Studio templates, up to 3 custom fields
@@ -31,7 +31,7 @@ feedbacks.dev uses flat pricing with unlimited tracked voters on every plan. We 
 ## Pro Flat
 - Price: $${proPlan.monthlyPrice}/month flat (month-to-month, no annual commitment required)
 - Projects: Unlimited
-- Monthly feedback: Unlimited
+- Monthly feedbacks: Unlimited
 - Tracked voters / commenters: Unlimited
 - History retention: Full history
 - Widget & Mobile helpers: Everything in Free
@@ -50,7 +50,7 @@ feedbacks.dev uses flat pricing with unlimited tracked voters on every plan. We 
 
 ## Downgrade Policy
 - Paid access remains active through the provider-authoritative paid-through date.
-- At expiry, workspaces return to Free limits without deleting projects or feedback items.
+- At expiry, workspaces return to Free limits without deleting projects or feedbacks.
 - Projects beyond the Free allowance are safely frozen and automatically restored upon upgrading again.
 `
 

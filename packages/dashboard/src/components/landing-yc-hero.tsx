@@ -4,7 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 
 const ROTATOR_WORDS = [
-  'feedback',
+  'feedbacks',
   'bug reports',
   'feature ideas',
   'user issues',
@@ -251,7 +251,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       ctx.textAlign = 'left'
       setHeroFont(ctx, `700 ${w < 420 ? 9.5 : 10.5}px ${MONO_FONT}`)
       ctx.fillStyle = pal.pink
-      ctx.fillText('TURBULENT FEEDBACK ->', 8, 16)
+      ctx.fillText('TURBULENT FEEDBACKS ->', 8, 16)
       ctx.textAlign = 'right'
       ctx.fillStyle = pal.green
       ctx.fillText(w < 440 ? 'CALM SIGNAL' : 'CALM SIGNAL (AGENT RESOLVED)', w - 8, 16)
@@ -414,8 +414,8 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       setHeroFont(ctx, `700 ${w < 440 ? 9 : 10}px ${MONO_FONT}`)
       const bottomLegend =
         w < 440
-          ? 'raw feedback -> agent -> 3 calm signal lines'
-          : 'raw feedback -> AI agent scan beam -> 3 calm signal lines'
+          ? 'raw feedbacks -> agent -> 3 calm signal lines'
+          : 'raw feedbacks -> AI agent scan beam -> 3 calm signal lines'
       ctx.fillText(bottomLegend, 8, h - 14, w - 16)
     }
 
@@ -868,7 +868,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
                       customer complaints
                     </span>
                     <span ref={rotatorWordRef} className="lp-rotator-word">
-                      feedback
+                      feedbacks
                     </span>
                   </span>
                 </span>

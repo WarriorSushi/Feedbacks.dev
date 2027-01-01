@@ -35,7 +35,7 @@ test('simple 3rd-grade sidebar nav, icon-only ThemeToggle in footer, and system 
   const layout = read('../../src/app/layout.tsx')
 
   assert.match(layout, /defaultTheme="system"/)
-  for (const label of ['Feedback', 'Your App', 'Connect', 'Top Issues', 'Feedback Form', 'Updates', 'Install', 'API & AI', 'Webhooks']) {
+  for (const label of ['Feedbacks', 'Your App', 'Connect', 'Top Issues', 'Feedbacks Form', 'Board Designer', 'Updates', 'Install', 'API & AI', 'Webhooks']) {
     assert.match(sidebar, new RegExp(`label: '${label}'`))
   }
   assert.match(sidebar, /data-tour="theme-switcher"/)

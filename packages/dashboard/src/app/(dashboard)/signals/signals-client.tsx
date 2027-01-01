@@ -163,8 +163,8 @@ export function SignalsClient({
       toast({
         title: 'Signals synthesized',
         description: aiEnabled
-          ? 'Feedback items were clustered and ranked by revenue impact using AI.'
-          : 'Feedback items were clustered and ranked by revenue impact.',
+          ? 'Feedbacks were clustered and ranked by revenue impact using AI.'
+          : 'Feedbacks were clustered and ranked by revenue impact.',
       })
     } catch (err) {
       toast({
@@ -240,7 +240,7 @@ export function SignalsClient({
         })
         toast({
           title: 'Loop closed - marked Shipped',
-          description: 'Linked feedback closed. Opening a pre-filled changelog draft.',
+          description: 'Linked feedbacks closed. Opening a pre-filled changelog draft.',
         })
         router.push(`/projects/${encodeURIComponent(projectId)}/release-notes/new`)
       }
@@ -564,7 +564,7 @@ export function SignalsClient({
             <div>
               <p className="text-sm font-semibold">No signals in this view yet</p>
               <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                As feedback arrives via the widget, public board, or Remote MCP chatbots, clusters appear here ranked by customer MRR.
+                As feedbacks arrive via the widget, public board, or Remote MCP chatbots, clusters appear here ranked by customer MRR.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2.5">

@@ -44,6 +44,9 @@ const API_COPY = {
 
 const FEATURE_COPY: Record<string, { eyebrow: string; title: string; description: string }> = {
   // Simple sidebar labels
+  Feedbacks: FORM_COPY,
+  'Feedbacks Form': FORM_COPY,
+  'Board Designer': BOARD_COPY,
   'Feedback Form': FORM_COPY,
   'Public Board': BOARD_COPY,
   Updates: UPDATES_COPY,

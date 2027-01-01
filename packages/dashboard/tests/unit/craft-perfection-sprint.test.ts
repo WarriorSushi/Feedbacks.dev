@@ -223,3 +223,38 @@ test('Track 8 & 9: billing return polling & clean error copy, BoardCoverBanner r
   assert.doesNotMatch(poweredBanner, /museum-art board/)
   assert.match(poweredBanner, /initialUtm/)
 })
+
+test('Form Designer card elevation, Board Designer + Manage workspace, and plural Feedbacks brand copy', () => {
+  const customize = read('../../src/app/(dashboard)/projects/[id]/customize-tab.tsx')
+  assert.match(customize, /data-tour="widget-settings" className="min-w-0 overflow-visible bg-surface-soft\/80 dark:bg-surface-canvas"/)
+  assert.match(customize, /data-tour="widget-appearance" className="overflow-hidden rounded-lg border border-border border-l-2 border-l-lapis bg-card shadow-\[var\(--shadow-card\)\]"/)
+  assert.match(customize, /border-l-teal bg-card shadow-\[var\(--shadow-card\)\]/)
+
+  const sidebar = read('../../src/components/sidebar.tsx')
+  assert.match(sidebar, /label: 'Board Designer'/)
+  assert.match(sidebar, /label: 'Manage'/)
+  assert.match(sidebar, /panel=manage/)
+  assert.match(sidebar, /label: 'Feedbacks'/)
+  assert.match(sidebar, /label: 'Feedbacks Form'/)
+
+  const topbar = read('../../src/components/dashboard-topbar.tsx')
+  assert.match(topbar, /Board Designer/)
+  assert.match(topbar, /Feedbacks Form/)
+
+  const boardTabs = read('../../src/components/board-settings/BoardSettingsTabs.tsx')
+  assert.match(boardTabs, /'Board Designer'/)
+  assert.match(boardTabs, /'Manage Public Board'/)
+  assert.match(boardTabs, /<BoardManageView/)
+  assert.match(boardTabs, /panel === 'manage'/)
+
+  const manageView = read('../../src/components/board-settings/BoardManageView.tsx')
+  assert.match(manageView, /\/api\/projects\/\$\{encodeURIComponent\(projectId\)\}\/board\/posts/)
+  assert.match(manageView, /Total upvotes/)
+  assert.match(manageView, /Official replies/)
+  assert.match(manageView, /Add from Feedbacks Inbox/)
+
+  const postsRoute = read('../../src/app/api/projects/[id]/board/posts/route.ts')
+  assert.match(postsRoute, /export async function GET/)
+  assert.match(postsRoute, /export async function PATCH/)
+  assert.match(postsRoute, /notifyPublicBoardSubscribersOfStatusChange/)
+})

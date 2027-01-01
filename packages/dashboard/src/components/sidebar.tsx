@@ -86,13 +86,13 @@ type NavGroup = {
 
 const primaryNavGroups: NavGroup[] = [
   {
-    label: 'Feedback',
+    label: 'Feedbacks',
     items: [
       { href: '/dashboard', label: 'Home', icon: House, exact: true, tourId: 'nav-dashboard' },
       {
         href: '/feedback', label: 'Inbox', icon: Inbox, tourId: 'nav-feedback',
         children: [
-          { id: 'inbox-all', label: 'All Feedback', defaultWhenNoQuery: true },
+          { id: 'inbox-all', label: 'All Feedbacks', defaultWhenNoQuery: true },
           { id: 'inbox-unread', label: 'Unread', query: 'read=unread', matchQuery: ['read', 'unread'] },
           { id: 'inbox-bugs', label: 'Bugs', query: 'type=bug', matchQuery: ['type', 'bug'] },
           { id: 'inbox-ideas', label: 'Ideas', query: 'type=idea', matchQuery: ['type', 'idea'] },
@@ -107,7 +107,7 @@ const primaryNavGroups: NavGroup[] = [
     label: 'Your App',
     items: [
       {
-        href: '/feedback-form', label: 'Feedback Form', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form',
+        href: '/feedback-form', label: 'Feedbacks Form', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form',
         children: [
           { id: 'form-placement', label: 'Placement', query: 'tab=placement', matchQuery: ['tab', 'placement'], defaultWhenNoQuery: true },
           { id: 'form-templates', label: 'Styles & Templates', query: 'tab=templates', matchQuery: ['tab', 'templates'] },
@@ -116,12 +116,13 @@ const primaryNavGroups: NavGroup[] = [
         ],
       },
       {
-        href: '/board', label: 'Public Board', icon: Globe, tourId: 'nav-boards', projectTab: 'board',
+        href: '/board', label: 'Board Designer', icon: Globe, tourId: 'nav-boards', projectTab: 'board',
         children: [
           { id: 'board-blocks', label: 'Blocks & Feed', query: 'panel=blocks', matchQuery: ['panel', 'blocks'], defaultWhenNoQuery: true },
           { id: 'board-setup', label: 'Brand & Hero', query: 'panel=hero', matchQuery: ['panel', 'hero'] },
           { id: 'board-design', label: 'Design & Cover Art', query: 'panel=cover', matchQuery: ['panel', 'cover'] },
-          { id: 'board-manage', label: 'Manage & Publish', query: 'panel=access', matchQuery: ['panel', 'access'] },
+          { id: 'board-access', label: 'Publish & Access', query: 'panel=access', matchQuery: ['panel', 'access'] },
+          { id: 'board-manage', label: 'Manage', query: 'panel=manage', matchQuery: ['panel', 'manage'] },
         ],
       },
       {
@@ -813,7 +814,7 @@ export function Sidebar({
                           >
                             {itemUnreadCount > 99 ? '99+' : itemUnreadCount}
                           </span>
-                          {!collapsed ? <span className="sr-only">{itemUnreadCount} unread feedback items</span> : null}
+                          {!collapsed ? <span className="sr-only">{itemUnreadCount} unread feedbacks</span> : null}
                         </>
                       ) : null}
                       {!collapsed && item.external ? <ExternalLink className="ml-auto h-3 w-3 shrink-0 opacity-60" /> : null}

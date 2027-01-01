@@ -309,7 +309,8 @@ export function CommandPalette({
       ...(encodedProjectId
         ? [
             { id: 'form', group: 'Navigation' as const, label: 'Form Studio', hint: '12 templates, live preview, colors & custom fields', href: `/projects/${encodedProjectId}/feedback-form`, icon: ClipboardPenLine, keywords: 'form studio customize templates design preview' },
-            { id: 'board', group: 'Navigation' as const, label: 'Public Board', hint: 'Roadmap & community voting settings', href: `/projects/${encodedProjectId}/board`, icon: Globe, keywords: 'board roadmap voting public' },
+            { id: 'board', group: 'Navigation' as const, label: 'Board Designer', hint: 'Design hero, cover, blocks & publishing', href: `/projects/${encodedProjectId}/board`, icon: Globe, keywords: 'board designer roadmap voting public' },
+            { id: 'board-manage', group: 'Navigation' as const, label: 'Manage Public Board', hint: 'See upvotes, posts, replies & moderation', href: `/projects/${encodedProjectId}/board?panel=manage`, icon: Globe, keywords: 'board manage upvotes posts replies moderation' },
             { id: 'updates', group: 'Navigation' as const, label: 'Changelog', hint: 'Publish What’s New release notes', href: `/projects/${encodedProjectId}/release-notes`, icon: Megaphone, keywords: 'changelog updates release notes' },
             { id: 'install', group: 'Navigation' as const, label: 'Install & SDKs', hint: 'Embed snippet, Mobile SDKs & verify', href: `/projects/${encodedProjectId}/install`, icon: Code2, keywords: 'install snippet widget sdk' },
             { id: 'mcp', group: 'Navigation' as const, label: 'Remote MCP & API', hint: '36 tools, scoped keys & live playground', href: `/projects/${encodedProjectId}/api`, icon: Bot, keywords: 'mcp api key chatbot claude cursor codex antigravity' },

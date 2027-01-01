@@ -212,7 +212,7 @@ export function CustomizeTab({
     })
     const payload = await response.json().catch(() => null)
     if (!response.ok || !payload?.updated_at) {
-      throw new Error(readErrorMessage(payload, 'The latest saved feedback form could not be loaded.'))
+      throw new Error(readErrorMessage(payload, 'The latest saved feedbacks form could not be loaded.'))
     }
     return payload as Project
   }, [project.id])
@@ -516,9 +516,9 @@ export function CustomizeTab({
       if (typeof window !== 'undefined') {
         window.sessionStorage.removeItem(storageKey)
       }
-      toast({ title: 'Latest saved feedback form loaded' })
+      toast({ title: 'Latest saved feedbacks form loaded' })
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'The latest saved feedback form could not be loaded.')
+      setSaveError(error instanceof Error ? error.message : 'The latest saved feedbacks form could not be loaded.')
     } finally {
       setSaving(false)
     }
@@ -531,7 +531,7 @@ export function CustomizeTab({
     if (!HEX_COLOR_RE.test(primaryColor)) {
       setActiveTab('design')
       setFieldErrors({ primaryColor: 'Enter a hex color such as #6366f1.' })
-      setSaveError('Review the highlighted feedback form field.')
+      setSaveError('Review the highlighted feedbacks form field.')
       window.requestAnimationFrame(() => document.getElementById('primary-color-hex')?.focus())
       return false
     }
@@ -574,7 +574,7 @@ export function CustomizeTab({
               notifyInstalledWidget(latestConfig)
             }
             toast({
-              title: 'Feedback form already saved',
+              title: 'Feedbacks form already saved',
               description: 'The saved version already matches this draft.',
             })
             return true
@@ -588,7 +588,7 @@ export function CustomizeTab({
           }
 
           setConflictingProject(latestProject)
-          setSaveError('The saved feedback form changed while this draft was open. Reload the saved settings, review them, then make your changes again.')
+          setSaveError('The saved feedbacks form changed while this draft was open. Reload the saved settings, review them, then make your changes again.')
           return false
         }
 
@@ -610,14 +610,14 @@ export function CustomizeTab({
       }
       setDraftRestored(false)
       toast({
-        title: 'Feedback form published',
+        title: 'Feedbacks form published',
         description: nextSavedConfig.embedMode === 'trigger'
           ? `Trigger selector: ${nextSavedConfig.target}.`
           : 'Synced to installed embeds.',
       })
       return true
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'Feedback form settings could not be saved. Check your connection and try again.')
+      setSaveError(error instanceof Error ? error.message : 'Feedbacks form settings could not be saved. Check your connection and try again.')
       return false
     } finally {
       setSaving(false)
@@ -745,9 +745,9 @@ export function CustomizeTab({
       {/* Studio 2-Column Split Workspace - Starts IMMEDIATELY Above the Fold */}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_440px]">
         {/* LEFT COLUMN: Tabbed Controls Studio */}
-        <Card data-tour="widget-settings" className="min-w-0 overflow-visible">
+        <Card data-tour="widget-settings" className="min-w-0 overflow-visible bg-surface-soft/80 dark:bg-surface-canvas">
           {/* Studio Tab Bar - Recessed tactile segmented track */}
-          <div className="border-b border-border bg-surface-raised/85 px-3 py-2.5">
+          <div className="border-b border-border bg-surface-raised/95 px-3 py-2.5">
             <div
               role="tablist"
               aria-label="Form designer sections"
@@ -784,7 +784,7 @@ export function CustomizeTab({
             {activeTab === 'design' && (
               <div className="space-y-4">
                 {/* Active Template Quick Switcher Strip */}
-                <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-surface-soft/80 px-3.5 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-card px-3.5 py-2.5 shadow-[var(--shadow-card)]">
                   <div className="flex min-w-0 items-center gap-2">
                     <Sparkles className="h-3.5 w-3.5 shrink-0 text-lapis" />
                     <p className="truncate text-xs font-medium text-foreground">
@@ -803,7 +803,7 @@ export function CustomizeTab({
                 </div>
 
                 {/* Zone 1: Brand Accent + Launcher Basics */}
-                <section data-tour="widget-appearance" className="overflow-hidden rounded-lg border border-border border-l-2 border-l-lapis bg-surface-soft/55">
+                <section data-tour="widget-appearance" className="overflow-hidden rounded-lg border border-border border-l-2 border-l-lapis bg-card shadow-[var(--shadow-card)]">
                   <header className="flex items-center gap-2.5 border-b border-border/75 bg-surface-raised/80 px-4 py-2.5">
                     <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-lapis">
                       <Palette className="h-3.5 w-3.5" />
@@ -936,7 +936,7 @@ export function CustomizeTab({
                   ] as const
 
                   return (
-                    <section className="overflow-hidden rounded-lg border border-border border-l-2 border-l-teal bg-surface-soft/55">
+                    <section className="overflow-hidden rounded-lg border border-border border-l-2 border-l-teal bg-card shadow-[var(--shadow-card)]">
                       <header className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/75 bg-surface-raised/80 px-4 py-2.5">
                         <div className="flex items-center gap-2.5">
                           <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-teal">
@@ -950,7 +950,7 @@ export function CustomizeTab({
                       </header>
 
                       {/* One-Click Form Surface Polarity + Custom Color Bar */}
-                      <div className="flex flex-col gap-3 border-b border-border/75 bg-card/65 px-4 py-3">
+                      <div className="flex flex-col gap-3 border-b border-border/75 bg-surface-soft/75 px-4 py-3 dark:bg-surface-inset/55">
                         <div className="flex flex-wrap items-center justify-between gap-2.5">
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-medium text-foreground">Form background</span>
@@ -1110,7 +1110,7 @@ export function CustomizeTab({
                               className={`group flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-3 text-left transition-[background-color,border-color,color,box-shadow,transform] active:scale-[0.99] ${
                                 active
                                   ? 'border-lapis bg-lapis-soft/55 ring-1 ring-lapis/25'
-                                  : 'border-border bg-card hover:border-lapis/55 hover:bg-lapis-soft/20'
+                                  : 'border-border bg-surface-soft/75 hover:border-lapis/55 hover:bg-lapis-soft/20 dark:bg-surface-inset/75'
                               }`}
                             >
                               <div className="min-w-0">
@@ -1180,7 +1180,7 @@ export function CustomizeTab({
                 })()}
 
                 {/* Zone 2B: Heavy Geometry, Typography & Behavior Overrides */}
-                <section className="overflow-hidden rounded-lg border border-border border-l-2 border-l-live bg-surface-soft/55">
+                <section className="overflow-hidden rounded-lg border border-border border-l-2 border-l-live bg-card shadow-[var(--shadow-card)]">
                   <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/75 bg-surface-raised/80 px-4 py-2.5">
                     <div className="flex items-center gap-2.5">
                       <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-emerald-700 dark:text-live">
@@ -1295,7 +1295,7 @@ export function CustomizeTab({
                 </section>
 
                 {/* Zone 3: Launcher Style, Icon & Header Artwork */}
-                <section className="overflow-hidden rounded-lg border border-border border-l-2 border-l-purple bg-surface-soft/55">
+                <section className="overflow-hidden rounded-lg border border-border border-l-2 border-l-purple bg-card shadow-[var(--shadow-card)]">
                   <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/75 bg-surface-raised/80 px-4 py-2.5">
                     <div className="flex items-center gap-2.5">
                       <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-purple">
@@ -1444,7 +1444,7 @@ export function CustomizeTab({
                   {/* ZONE 1: Header & Prompt Copy (Lapis Blue) */}
                   <section
                     data-tour="widget-content"
-                    className="overflow-hidden rounded-lg border border-border border-l-2 border-l-lapis bg-surface-soft/55"
+                    className="overflow-hidden rounded-lg border border-border border-l-2 border-l-lapis bg-card shadow-[var(--shadow-card)]"
                   >
                     <header className="flex items-center gap-2.5 border-b border-border/75 bg-surface-raised/80 px-4 py-2.5">
                       <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-lapis">
@@ -1508,7 +1508,7 @@ export function CustomizeTab({
                   </section>
 
                   {/* ZONE 2: Post-Submit Confirmation (Live Green) */}
-                  <section className="overflow-hidden rounded-lg border border-border border-l-2 border-l-live bg-surface-soft/55">
+                  <section className="overflow-hidden rounded-lg border border-border border-l-2 border-l-live bg-card shadow-[var(--shadow-card)]">
                     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/75 bg-surface-raised/80 px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
                         <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-emerald-700 dark:text-live">
@@ -1552,7 +1552,7 @@ export function CustomizeTab({
                   </section>
 
                   {/* ZONE 3: Built-in Fields (Teal) - Interactive ON/OFF Toggle Cards */}
-                  <section className="overflow-hidden rounded-lg border border-border border-l-2 border-l-teal bg-surface-soft/55">
+                  <section className="overflow-hidden rounded-lg border border-border border-l-2 border-l-teal bg-card shadow-[var(--shadow-card)]">
                     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/75 bg-surface-raised/80 px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
                         <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-inset text-teal">
@@ -1575,8 +1575,8 @@ export function CustomizeTab({
                             key={key}
                             className={`flex cursor-pointer items-center justify-between gap-3 border p-3 transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 focus-within:ring-offset-background ${
                               checked
-                                ? 'border-lapis/55 bg-card'
-                                : 'border-border/70 bg-surface-inset/45 hover:border-border hover:bg-surface-soft'
+                                ? 'border-lapis/55 bg-lapis-soft/35'
+                                : 'border-border/80 bg-surface-soft/65 hover:border-border hover:bg-surface-raised/70 dark:bg-surface-inset/60'
                             }`}
                           >
                             <input
@@ -1610,7 +1610,7 @@ export function CustomizeTab({
                   {/* ZONE 4: Custom Fields Builder (Purple, Progressive Disclosure) */}
                   <details
                     open={(config.customFields?.length || 0) > 0}
-                    className="group overflow-hidden rounded-lg border border-border border-l-2 border-l-purple bg-surface-soft/55"
+                    className="group overflow-hidden rounded-lg border border-border border-l-2 border-l-purple bg-card shadow-[var(--shadow-card)]"
                   >
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-2 bg-surface-raised/80 px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
@@ -1662,7 +1662,7 @@ export function CustomizeTab({
                 <details
                   open={Boolean(config.requireCaptcha)}
                   data-tour="widget-protection"
-                  className="group overflow-hidden rounded-lg border border-border bg-surface-soft/55"
+                  className="group overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-card)]"
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-2 bg-surface-raised/80 px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-raised">
                     <span className="flex items-center gap-2.5">

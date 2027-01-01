@@ -33,13 +33,13 @@ export const metadata: Metadata = {
     type: 'website',
     url: SITE_ORIGIN,
     siteName: 'feedbacks.dev',
-    title: 'feedbacks.dev | Agent-native feedback engine & Remote MCP',
+    title: 'feedbacks.dev | Agent-native feedbacks engine & Remote MCP',
     description:
       'Capture bugs with console & network telemetry in a <20 KB widget, rank signals by customer MRR, connect chatbots & coding agents over Remote MCP, and pay $19/mo flat with unlimited tracked users.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'feedbacks.dev | Agent-native feedback engine & Remote MCP',
+    title: 'feedbacks.dev | Agent-native feedbacks engine & Remote MCP',
     description:
       'Flight-recorder widget + MRR-ranked signals + Hosted Remote MCP for Claude Code, ChatGPT, Antigravity, Cursor & support bots. Flat $19/mo.',
   },
@@ -102,7 +102,7 @@ const landingGraphJsonLd = {
         { '@type': 'Offer', name: 'Pro', price: proPlan.monthlyPrice, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
       ],
       featureList: [
-        '<20 KB gzip Flight-Recorder feedback widget (CI-enforced byte budget)',
+        '<20 KB gzip Flight-Recorder feedbacks widget (CI-enforced byte budget)',
         '12 Form Studio templates, 8 style presets, 7 button styles, and up to 3 custom fields',
         '36-tool Hosted Remote Streamable HTTP MCP server with scoped fb_live_ keys',
         'MRR-weighted AI signal clustering & live duplicate deflection',
@@ -231,8 +231,8 @@ export default async function LandingPage({
                 <ul className="my-6 grid gap-2.5 text-[13.5px] text-muted-foreground">
                   {[
                     `${freePlan.projectLimit} projects`,
-                    `${freePlan.feedbackMonthlyLimit} feedback items / month`,
-                    'Full feedback history',
+                    `${freePlan.feedbackMonthlyLimit} feedbacks / month`,
+                    'Full feedbacks history',
                     'Unlimited tracked voters',
                     '<20 KB gzip Flight-Recorder widget + 12 templates',
                     '36-tool Hosted Remote MCP + scoped keys',
@@ -262,7 +262,7 @@ export default async function LandingPage({
                 </p>
                 <ul className="my-6 grid gap-2.5 text-[13.5px] text-muted-foreground">
                   {[
-                    'Unlimited projects, feedback & tracked voters',
+                    'Unlimited projects, feedbacks & tracked voters',
                     '365-day Analytics (MRR, URL heatmaps & CTR)',
                     'Changelog subscriber email broadcasts',
                     'Unlimited webhooks & delivery logs',
@@ -332,7 +332,7 @@ export default async function LandingPage({
               Pricing
             </Link>
             <Link href="/feedback-widget" className="hover:text-foreground hover:underline">
-              Feedback Widget
+              Feedbacks Widget
             </Link>
             <Link href="/feedback-widget/nextjs" className="hover:text-foreground hover:underline">
               Next.js Guide

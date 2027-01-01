@@ -203,7 +203,7 @@ export function LandingFeaturesInstall({
                     Fix what moves revenue first.
                   </h3>
                   <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                    Duplicate feedback merges into clear signals ranked by paying customer impact instead of whoever shouted loudest.
+                    Duplicate feedbacks merge into clear signals ranked by paying customer impact instead of whoever shouted loudest.
                   </p>
                 </div>
                 <div className="flex flex-col gap-2.5">
@@ -238,7 +238,7 @@ export function LandingFeaturesInstall({
               <div id="stage-panel-mcp" role="tabpanel" aria-labelledby="stage-tab-mcp" className="grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_1.15fr]">
                 <div>
                   <h3 className="font-display text-2xl font-bold leading-[1.1] tracking-[-0.03em] sm:text-[1.95rem]">
-                    Stream feedback straight into AI editors.
+                    Stream feedbacks straight into AI editors.
                   </h3>
                   <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
                     Connect Claude Code, ChatGPT, Antigravity, Cursor, Codex App, Claude Desktop, or support bots to one hosted endpoint with 36 scoped tools and revocable keys.

@@ -20,10 +20,10 @@ function resolveTopbarSection(pathname: string): { label: string; hideProject?: 
   if (pathname === '/feedback' || pathname.startsWith('/feedback/')) return { label: 'Inbox' }
   if (pathname === '/signals' || pathname.startsWith('/signals/')) return { label: 'Top Issues' }
   if (pathname === '/analytics' || pathname.startsWith('/analytics/') || pathname.includes('/analytics')) return { label: 'Analytics' }
-  if (pathname.includes('/feedback-form')) return { label: 'Feedback Form' }
+  if (pathname.includes('/feedback-form')) return { label: 'Feedbacks Form' }
   if (pathname.includes('/install')) return { label: 'Install' }
   if (pathname.includes('/verify')) return { label: 'Test' }
-  if (pathname.includes('/board')) return { label: 'Public Board' }
+  if (pathname.includes('/board')) return { label: 'Board Designer' }
   if (pathname.includes('/release-notes') || pathname.includes('/updates')) return { label: 'Updates' }
   if (pathname.includes('/api')) return { label: 'API & AI' }
   if (pathname.includes('/integrations')) return { label: 'Webhooks' }
@@ -114,11 +114,11 @@ export function DashboardTopbar({
         <button
           type="button"
           onClick={openFeedbackWidget}
-          title="Send product feedback to feedbacks.dev"
+          title="Send product feedbacks to feedbacks.dev"
           className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-transparent px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:bg-card hover:text-foreground"
         >
           <MessageSquareText className="h-3.5 w-3.5" />
-          <span className="hidden xl:inline">Feedback</span>
+          <span className="hidden xl:inline">Feedbacks</span>
         </button>
 
         {onToggleContextRail ? (

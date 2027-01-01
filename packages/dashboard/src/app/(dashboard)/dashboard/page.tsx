@@ -240,7 +240,7 @@ export default async function DashboardPage({
   const statCards = [
     {
       id: 'total',
-      label: 'Feedback',
+      label: 'Feedbacks',
       value: total,
       urgent: false,
       sub: `${sparkCounts[sparkCounts.length - 1]} today`,
@@ -362,7 +362,7 @@ export default async function DashboardPage({
                 Ship from live signals
               </h1>
               <InfoTip
-                title="How Your Feedback Loop Works"
+                title="How Your Feedbacks Loop Works"
                 description="1) Your <20 KB gzip widget captures user notes + console/API errors automatically. 2) Top Issues groups duplicates by customer MRR. 3) Your AI agent (Codex, Claude, Cursor) pulls the fix spec via Remote MCP and ships the patch."
                 useCase="Open Agent Dock (top right, Cmd+.) anytime for a 1-click prompt tailored to the exact screen you are on."
               />
@@ -521,7 +521,7 @@ export default async function DashboardPage({
         {/* Recent Feedback */}
         <section className="min-w-0 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-card)]">
           <header className="flex items-center justify-between border-b border-border bg-surface-raised/85 px-5 py-3.5">
-            <h2 className="text-sm font-medium text-foreground">Recent feedback</h2>
+            <h2 className="text-sm font-medium text-foreground">Recent feedbacks</h2>
             <Link
               href={feedbackHref}
               className="inline-flex items-center gap-1 text-xs font-medium text-lapis hover:underline"
@@ -534,7 +534,7 @@ export default async function DashboardPage({
           {!recentFeedback || recentFeedback.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <Inbox className="h-8 w-8 text-muted-foreground/35" />
-              <p className="mt-3 text-sm font-medium text-foreground">No feedback yet</p>
+              <p className="mt-3 text-sm font-medium text-foreground">No feedbacks yet</p>
               <p className="mt-1 max-w-[280px] text-xs leading-relaxed text-muted-foreground">
                 Your first verified widget test or MCP submission will appear here automatically.
               </p>
@@ -623,7 +623,7 @@ export default async function DashboardPage({
 
             {typeBreakdown.length === 0 ? (
               <div className="mt-4 border border-dashed border-border bg-surface-soft px-3 py-5 text-center text-xs text-muted-foreground">
-                No feedback data yet
+                No feedbacks data yet
               </div>
             ) : (
               <div className="mt-4 space-y-3">

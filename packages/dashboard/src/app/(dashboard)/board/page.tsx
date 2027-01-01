@@ -5,7 +5,7 @@ import { CURRENT_PROJECT_COOKIE, getSelectedProject } from '@/lib/project-select
 import { getOwnedProjects, getRequestUser } from '@/lib/supabase-server'
 
 export const metadata = {
-  title: 'Public Board',
+  title: 'Board Designer',
 }
 
 export default async function BoardShortcutPage() {
@@ -20,9 +20,9 @@ export default async function BoardShortcutPage() {
 
   return (
     <ProjectRequiredEmpty
-      eyebrow="Public Board"
+      eyebrow="Board Designer"
       title="Share a public roadmap and voting board"
-      description="Create a project first, then enable your public board slug and customize roadmap categories."
+      description="Create a project first, then design your public feedbacks page, publish it, and manage upvotes and posts."
     />
   )
 }

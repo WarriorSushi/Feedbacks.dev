@@ -98,7 +98,7 @@ const PAIN_OPTIONS = [
   },
   {
     id: 'scattered_dms',
-    label: 'Feedback gets buried across DMs, Discord, email & Notion',
+    label: 'Feedbacks get buried across DMs, Discord, email & Notion',
     impactHours: 5.5,
     fixHeadline: 'One <20 KB gzip widget + public voting board funnels every signal into one inbox.',
   },
@@ -532,7 +532,7 @@ export function OnboardingClient({
                   05 / Bottleneck Diagnosis
                 </p>
                 <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                  What frustrates you most about user feedback right now?
+                  What frustrates you most about user feedbacks right now?
                 </h1>
                 <p className="mt-2 text-sm text-muted-foreground">
                   Pick the #1 bottleneck you want eliminated this week.
@@ -580,7 +580,7 @@ export function OnboardingClient({
                   06 / Widget Aesthetic
                 </p>
                 <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                  Pick a feedback form style that matches your vibe
+                  Pick a feedbacks form style that matches your vibe
                 </h1>
                 <p className="mt-2 text-sm text-muted-foreground">
                   Includes our brand-new Ultra Minimal, Terminal Mono, Frosted Glass, and Warm Editorial styles. Change anytime remotely without touching code.
@@ -626,7 +626,7 @@ export function OnboardingClient({
                   07 / Your Custom Blueprint Is Ready
                 </p>
                 <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                  {firstName}&apos;s AI-Native Feedback Loop
+                  {firstName}&apos;s AI-Native Feedbacks Loop
                 </h1>
                 <p className="mt-2 text-sm text-muted-foreground">
                   Calibrated for <strong className="text-foreground">{primaryStack}</strong> + <strong className="text-foreground">{chosenAi.label}</strong> with the <strong className="text-foreground">{chosenPreset.label}</strong> widget.
@@ -672,7 +672,7 @@ export function OnboardingClient({
                 <div className="grid gap-2 text-xs text-muted-foreground">
                   <div className="flex items-start gap-2.5">
                     <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-lapis" />
-                    <span><strong className="text-foreground">1. Capture:</strong> Users send feedback through your &lt;20 KB gzip <strong className="text-foreground">{chosenPreset.label}</strong> widget with zero page slowdown.</span>
+                    <span><strong className="text-foreground">1. Capture:</strong> Users send feedbacks through your &lt;20 KB gzip <strong className="text-foreground">{chosenPreset.label}</strong> widget with zero page slowdown.</span>
                   </div>
                   <div className="flex items-start gap-2.5">
                     <Terminal className="mt-0.5 h-3.5 w-3.5 shrink-0 text-lapis" />
@@ -784,7 +784,7 @@ export function OnboardingClient({
                       </li>
                       <li className="flex items-start gap-2">
                         <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-lapis" />
-                        <span><strong>Unlimited Everything:</strong> Unlimited projects, monthly feedback, webhooks, scheduled releases & delivery logs</span>
+                        <span><strong>Unlimited Everything:</strong> Unlimited projects, monthly feedbacks, webhooks, scheduled releases & delivery logs</span>
                       </li>
                     </ul>
                   </div>
@@ -836,7 +836,7 @@ export function OnboardingClient({
                     <ul className="mt-3.5 space-y-2 text-xs text-muted-foreground">
                       <li className="flex items-start gap-2">
                         <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                        <span><strong className="text-foreground">2 live projects</strong> & <strong className="text-foreground">500 feedback/mo</strong></span>
+                        <span><strong className="text-foreground">2 live projects</strong> & <strong className="text-foreground">500 feedbacks/mo</strong></span>
                       </li>
                       <li className="flex items-start gap-2">
                         <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />

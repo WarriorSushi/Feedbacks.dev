@@ -204,7 +204,7 @@ export function FeedbackInboxClient({
     if (!initialLoadFailed || initialErrorShownRef.current) return
     initialErrorShownRef.current = true
     toast({
-      title: 'Could not load feedback',
+      title: 'Could not load feedbacks',
       description: 'The list may be out of date. Check your connection and retry.',
       variant: 'destructive',
     })
@@ -369,7 +369,7 @@ export function FeedbackInboxClient({
 
       if (event.key === '/' && !event.shiftKey) {
         event.preventDefault()
-        document.querySelector<HTMLInputElement>('[aria-label="Search feedback"]')?.focus()
+        document.querySelector<HTMLInputElement>('[aria-label="Search feedbacks"]')?.focus()
         return
       }
 
@@ -450,7 +450,7 @@ export function FeedbackInboxClient({
     } catch {
       if (signal?.aborted || requestId !== latestFetchRef.current) return false
       toast({
-        title: 'Could not load feedback',
+        title: 'Could not load feedbacks',
         description: 'The list may be out of date. Check your connection and retry.',
         variant: 'destructive',
       })
@@ -704,7 +704,7 @@ export function FeedbackInboxClient({
     const payload = await requestBulkChange(
       'DELETE',
       { ids: Array.from(selectedIds) },
-      'Feedback was not deleted',
+      'Feedbacks were not deleted',
     )
     if (!payload) {
       setFeedbacks(previousFeedbacks)
@@ -718,7 +718,7 @@ export function FeedbackInboxClient({
     window.dispatchEvent(new CustomEvent('feedbacks:unread-count-changed'))
     toast({
       title: deletedCount > 0
-        ? `${deletedCount} feedback item${deletedCount === 1 ? '' : 's'} deleted`
+        ? `${deletedCount} feedback${deletedCount === 1 ? '' : 's'} deleted`
         : 'Inbox was already up to date',
       description: staleSelectionDescription(skippedCount),
     })
@@ -738,7 +738,7 @@ export function FeedbackInboxClient({
       {/* ─── Header ─────────────────────────────────────── */}
       <PageHeader
         eyebrow="Inbox"
-        title="Feedback"
+        title="Feedbacks"
         description="Review new messages, inspect Flight-Recorder console logs, or press [c] on any row to copy an AI Fix Spec."
         meta={initialHistoryDays && (
           <p className="text-xs text-muted-foreground">
@@ -758,14 +758,14 @@ export function FeedbackInboxClient({
                 <a
                   href={`/api/projects/${encodeURIComponent(projectId)}/feedback.csv`}
                   className="inline-flex h-8 items-center gap-1 border border-border bg-card px-2.5 font-mono text-[11px] font-medium text-foreground transition-colors hover:bg-surface-raised"
-                  title="Download project feedback as CSV"
+                  title="Download project feedbacks as CSV"
                 >
                   CSV
                 </a>
                 <a
                   href={`/api/projects/${encodeURIComponent(projectId)}/feedback.csv?format=json`}
                   className="inline-flex h-8 items-center gap-1 border border-border bg-card px-2.5 font-mono text-[11px] font-medium text-foreground transition-colors hover:bg-surface-raised"
-                  title="Download project feedback as JSON"
+                  title="Download project feedbacks as JSON"
                 >
                   JSON
                 </a>
@@ -796,8 +796,8 @@ export function FeedbackInboxClient({
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Search feedback…"
-                aria-label="Search feedback"
+                placeholder="Search feedbacks…"
+                aria-label="Search feedbacks"
                 className="h-9 w-full pl-9 text-sm"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
@@ -821,7 +821,7 @@ export function FeedbackInboxClient({
           <CustomSelect
             value={sort}
             onChange={(nextSort) => updateParams({ sort: nextSort })}
-            ariaLabel="Sort feedback"
+            ariaLabel="Sort feedbacks"
             className="w-auto min-w-[168px] shrink-0 self-start sm:self-auto"
             triggerClassName="font-mono text-xs"
             leadingIcon={<ArrowUpDown aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />}
@@ -902,7 +902,7 @@ export function FeedbackInboxClient({
               <FeedbackFilterPill active={priority === 'high'} onClick={() => updateParams({ priority: priority === 'high' ? '' : 'high' })}><Star className="h-3.5 w-3.5"/>High priority</FeedbackFilterPill>
             </div>
             <form onSubmit={handleTagSearch} className="max-w-sm">
-              <div className="relative"><Tag className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Find a tag…" aria-label="Filter feedback by tag" className="h-9 w-full pl-9 text-sm" value={tagInput} onChange={(e) => setTagInput(e.target.value)}/>{tagInput && <button type="button" aria-label="Clear tag filter" onClick={() => { setTagInput(''); updateParams({ tag: '' }) }} className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"><X className="h-3.5 w-3.5"/></button>}</div>
+              <div className="relative"><Tag className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Find a tag…" aria-label="Filter feedbacks by tag" className="h-9 w-full pl-9 text-sm" value={tagInput} onChange={(e) => setTagInput(e.target.value)}/>{tagInput && <button type="button" aria-label="Clear tag filter" onClick={() => { setTagInput(''); updateParams({ tag: '' }) }} className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"><X className="h-3.5 w-3.5"/></button>}</div>
             </form>
             <SavedInboxViews currentQuery={currentQuery} />
           </div>
@@ -916,7 +916,7 @@ export function FeedbackInboxClient({
         className="relative overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-card)]"
       >
         {loading ? (
-          <div role="status" aria-label="Loading feedback inbox" className="divide-y divide-border">
+          <div role="status" aria-label="Loading feedbacks inbox" className="divide-y divide-border">
             {Array.from({ length: 5 }).map((_, idx) => (
               <div key={idx} className="flex items-start gap-3 px-4 py-3.5">
                 <div className="skeleton mt-1 h-4 w-4 shrink-0" />
@@ -955,13 +955,13 @@ export function FeedbackInboxClient({
             <div className="flex items-center justify-between gap-3 border-b border-border bg-surface-raised px-4 py-2.5">
               <div className="flex items-center gap-3">
                 <label className="-m-2 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
-                  <span className="sr-only">Select all feedback on this page</span>
+                  <span className="sr-only">Select all feedbacks on this page</span>
                   <input
                     type="checkbox"
                     checked={selected.size === feedbacks.length && feedbacks.length > 0}
                     onChange={toggleSelectAll}
                     className="h-4 w-4 border accent-primary"
-                    aria-label="Select all feedback on this page"
+                    aria-label="Select all feedbacks on this page"
                   />
                 </label>
                 <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
@@ -1074,7 +1074,7 @@ export function FeedbackInboxClient({
       {selected.size > 0 && bulkPortalReady && createPortal(<div
         data-toast-clearance
         role="region"
-        aria-label="Bulk feedback actions"
+        aria-label="Bulk feedbacks actions"
         className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-1/2 z-30 w-[calc(100vw-1.5rem)] max-w-5xl -translate-x-1/2 md:bottom-6 md:left-[calc(50%+128px)] md:max-w-[calc(100vw-288px)]"
       >
         <div className="flex flex-wrap items-center gap-1.5 rounded-xl border bg-background px-3 py-2 shadow-xl ring-1 ring-black/5 dark:ring-white/5">
@@ -1156,7 +1156,7 @@ export function FeedbackInboxClient({
             value={bulkTagInput}
             onChange={(e) => setBulkTagInput(e.target.value)}
             placeholder="tag"
-            aria-label="Tag for selected feedback"
+            aria-label="Tag for selected feedbacks"
             className="h-8 w-28 shrink-0 rounded-full px-2.5 text-[12px]"
           />
           <Button

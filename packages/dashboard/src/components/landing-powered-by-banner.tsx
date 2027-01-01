@@ -9,7 +9,7 @@ function resolveSourceCopy(medium?: string | null, source?: string | null): stri
 
   if (source === 'public_board') return 'from a live public board'
   if (source === 'updates') return "from a What's New changelog widget"
-  if (source === 'widget') return 'from an embedded feedback widget'
+  if (source === 'widget') return 'from an embedded feedbacks widget'
   return 'from a live feedbacks.dev workspace'
 }
 

@@ -17,7 +17,7 @@ const canonicalPath = '/pricing'
 export const metadata: Metadata = {
   title: 'Pricing: $0 Free Forever, $19/mo Flat Pro',
   description:
-    'Simple flat pricing with unlimited tracked voters on every plan. Free includes 2 projects, 500 feedback items/mo, and 36 MCP tools; Pro is $19/mo flat with unlimited projects, 365-day analytics, and subscriber changelog emails.',
+    'Simple flat pricing with unlimited tracked voters on every plan. Free includes 2 projects, 500 feedbacks/mo, and 36 MCP tools; Pro is $19/mo flat with unlimited projects, 365-day analytics, and subscriber changelog emails.',
   alternates: { canonical: canonicalPath },
   openGraph: {
     type: 'website',
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     siteName: 'feedbacks.dev',
     title: 'feedbacks.dev Pricing: $0 Free Forever, $19/mo Flat Pro',
     description:
-      'Unlimited tracked voters on every plan. Start free with 2 projects, 500 feedback items/mo, AI Signals, and 36 Remote MCP tools. Upgrade to Pro for $19/mo flat.',
+      'Unlimited tracked voters on every plan. Start free with 2 projects, 500 feedbacks/mo, AI Signals, and 36 Remote MCP tools. Upgrade to Pro for $19/mo flat.',
     images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'feedbacks.dev pricing' }],
   },
   twitter: {
@@ -40,9 +40,9 @@ export const metadata: Metadata = {
 const COMPARISON_ROWS: Array<{ feature: string; free: string; pro: string }> = [
   { feature: 'Monthly price', free: `$${freePlan.monthlyPrice} forever`, pro: `$${proPlan.monthlyPrice}/mo flat` },
   { feature: 'Projects', free: String(freePlan.projectLimit), pro: 'Unlimited' },
-  { feature: 'Monthly feedback', free: String(freePlan.feedbackMonthlyLimit), pro: 'Unlimited' },
+  { feature: 'Monthly feedbacks', free: String(freePlan.feedbackMonthlyLimit), pro: 'Unlimited' },
   { feature: 'Tracked voters / commenters', free: 'Unlimited', pro: 'Unlimited' },
-  { feature: 'Feedback history retention', free: 'Full history', pro: 'Full history' },
+  { feature: 'Feedbacks history retention', free: 'Full history', pro: 'Full history' },
   { feature: '<20 KB Flight-Recorder widget + 12 templates', free: 'Included', pro: 'Included' },
   { feature: '36-tool Hosted Remote MCP & REST API v1', free: 'Included', pro: 'Included' },
   { feature: 'Product Analytics & MRR insights', free: '7-day overview', pro: '365-day MRR, URL heatmaps & CTR' },
@@ -67,7 +67,7 @@ const PRICING_FAQ = [
   ],
   [
     'What happens if I cancel Pro?',
-    'Paid access continues through the end of your current billing period. At expiry, your workspace returns to Free limits without deleting any projects or feedback items; projects above the Free allowance are safely frozen until you upgrade again.',
+    'Paid access continues through the end of your current billing period. At expiry, your workspace returns to Free limits without deleting any projects or feedbacks; projects above the Free allowance are safely frozen until you upgrade again.',
   ],
   [
     'Is there a machine-readable pricing spec for AI agents?',
@@ -132,11 +132,11 @@ export default function PricingPage() {
                 <span className="font-display text-5xl font-bold tracking-[-0.04em] tabular-nums">${freePlan.monthlyPrice}</span>
                 <span className="font-mono text-xs text-muted-foreground">/ month</span>
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">No credit card required. Full core feedback loop for early products.</p>
+              <p className="mt-2 text-sm text-muted-foreground">No credit card required. Full core feedbacks loop for early products.</p>
               <ul className="my-6 space-y-2.5 text-sm text-foreground/85">
                 {[
-                  `${freePlan.projectLimit} projects and ${freePlan.feedbackMonthlyLimit} feedback items / month`,
-                  'Full feedback history & unlimited tracked voters',
+                  `${freePlan.projectLimit} projects and ${freePlan.feedbackMonthlyLimit} feedbacks / month`,
+                  'Full feedbacks history & unlimited tracked voters',
                   '36-tool Remote MCP server & REST API v1',
                   `${freePlan.webhookEndpointLimit} active webhook endpoint (${freePlan.webhookDeliveryLogLimit} logs)`,
                   `${freePlan.productUpdateActiveLimit} active What's New updates`,
@@ -161,7 +161,7 @@ export default function PricingPage() {
               <p className="mt-2 text-sm text-muted-foreground">Predictable month-to-month billing. Never metered by voter count.</p>
               <ul className="my-6 space-y-2.5 text-sm text-foreground/85">
                 {[
-                  'Unlimited projects, feedback & tracked voters',
+                  'Unlimited projects, feedbacks & tracked voters',
                   '365-day Analytics (MRR, URL heatmaps & CTR)',
                   'Changelog subscriber email broadcasts',
                   'Unlimited webhooks & delivery history logs',

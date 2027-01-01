@@ -30,6 +30,7 @@ import { getMarketingOrigin } from '@/lib/domain-routing'
 import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-errors'
 import { BoardVisualCanvas, type VisualBoardSection } from './BoardVisualCanvas'
 import { BoardVisualInspector, type BoardInspectorSettings } from './BoardVisualInspector'
+import { BoardManageView } from './BoardManageView'
 
 interface BoardStats {
   followerCount: number
@@ -100,6 +101,9 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
   const [loadError, setLoadError] = React.useState('')
   const [reloadKey, setReloadKey] = React.useState(0)
   const [saving, setSaving] = React.useState(false)
+  const [viewMode, setViewMode] = React.useState<'designer' | 'manage'>(() =>
+    panelParam === 'manage' ? 'manage' : 'designer',
+  )
   const [activeSection, setActiveSection] = React.useState<VisualBoardSection>(() => {
     if (panelParam === 'blocks' || panelParam === 'hero' || panelParam === 'cover' || panelParam === 'access') {
       return panelParam
@@ -108,6 +112,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
   })
 
   const selectSection = React.useCallback((next: VisualBoardSection) => {
+    setViewMode('designer')
     setActiveSection(next)
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search)
@@ -117,8 +122,24 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
     }
   }, [pathname])
 
+  const selectViewMode = React.useCallback((nextMode: 'designer' | 'manage') => {
+    setViewMode(nextMode)
+    const nextPanel = nextMode === 'manage' ? 'manage' : activeSection
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      params.set('panel', nextPanel)
+      window.history.replaceState(null, '', `${pathname}?${params.toString()}`)
+      window.dispatchEvent(new CustomEvent('feedbacks:board-panel-change', { detail: { panel: nextPanel } }))
+    }
+  }, [activeSection, pathname])
+
   React.useEffect(() => {
+    if (panelParam === 'manage') {
+      setViewMode('manage')
+      return
+    }
     if (panelParam === 'hero' || panelParam === 'cover' || panelParam === 'blocks' || panelParam === 'access') {
+      setViewMode('designer')
       setActiveSection(panelParam)
     }
   }, [panelParam])
@@ -126,7 +147,12 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
   React.useEffect(() => {
     const onPanelSelect = (event: Event) => {
       const panel = (event as CustomEvent<{ panel?: string }>).detail?.panel
+      if (panel === 'manage') {
+        setViewMode('manage')
+        return
+      }
       if (panel === 'blocks' || panel === 'hero' || panel === 'cover' || panel === 'access') {
+        setViewMode('designer')
         setActiveSection(panel)
       }
     }
@@ -461,14 +487,36 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
       {/* Compact 1-Row Floating Visual Page Builder Header */}
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-[var(--shadow-card)]">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h1 className="text-lg font-semibold tracking-tight text-foreground">Public Board Studio</h1>
+          <h1 className="text-lg font-semibold tracking-tight text-foreground">
+            {viewMode === 'manage' ? 'Manage Public Board' : 'Board Designer'}
+          </h1>
           <InfoTip
-            label="Explain Public Board Studio"
-            title="Live visual public roadmap builder"
-            description="Edit Blocks, Hero, Cover, and Access in the left inspector panel, or click any section directly on the live public board preview on the right to jump to it."
+            label="Explain Board Designer"
+            title="Design & manage your public feedbacks page"
+            description="Use Board Designer to style Blocks, Hero, Cover, and Access with a live preview on the right. Switch to Manage to review upvotes, change post statuses, reply publicly, and publish Inbox feedbacks."
             useCase="Toggle Desktop/Mobile and Light/Dark previews in real time, or let your AI agent style the board via configure_public_board."
             agentPrompt="Use configure_public_board on feedbacks-dev MCP to enable our public board, set cover_preset to art-venice-canal (or art-school-of-athens), and set card_density to compact."
           />
+          <div role="tablist" aria-label="Board workspace mode" className="segmented-track ml-1">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'designer'}
+              onClick={() => selectViewMode('designer')}
+              className="segmented-item h-7 px-2.5 text-[11px]"
+            >
+              Board Designer
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'manage'}
+              onClick={() => selectViewMode('manage')}
+              className="segmented-item h-7 px-2.5 text-[11px]"
+            >
+              Manage
+            </button>
+          </div>
           <Badge variant={canOpenBoard ? 'secondary' : 'outline'} className="h-5 px-1.5 font-mono text-[10px]">
             {canOpenBoard ? 'Published' : 'Draft'}
           </Badge>
@@ -545,7 +593,21 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
         </div>
       ) : null}
 
-      {/* 2-Column Live Visual Page Builder: Inspector Left + Live Preview Canvas Right */}
+      {viewMode === 'manage' ? (
+        <BoardManageView
+          projectId={project.id}
+          boardUrl={boardUrl}
+          canOpenBoard={canOpenBoard}
+          followerCount={stats.followerCount}
+          watchCount={stats.watchCount}
+          reports={reports}
+          reportBusyId={reportBusyId}
+          openReportCount={stats.openReportCount}
+          onReportStatusUpdate={updateReportStatus}
+          onSwitchToDesigner={() => selectViewMode('designer')}
+        />
+      ) : (
+      /* 2-Column Live Visual Page Builder: Inspector Left + Live Preview Canvas Right */
       <div className="grid items-start gap-5 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] 2xl:grid-cols-[430px_minmax(0,1fr)]">
         <BoardVisualInspector
           projectId={project.id}
@@ -587,6 +649,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
           onMoveHeadline={(x, y) => updateBranding({ coverTextX: x, coverTextY: y })}
         />
       </div>
+      )}
 
       {(isDirty || saveError) ? (
         <div className="sticky bottom-4 z-30 border border-lapis/50 bg-card p-3 shadow-[var(--shadow-float)]">
