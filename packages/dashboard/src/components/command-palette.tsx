@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
+import { ModalPortal } from '@/components/ui/modal-portal'
 import { generateInstallSnippets } from '@feedbacks/shared'
 import {
   Bot,
@@ -377,8 +378,9 @@ export function CommandPalette({
   }
 
   return (
+    <ModalPortal>
     <div
-      className="fixed inset-0 z-[95] flex items-start justify-center bg-black/50 px-4 pt-[11vh] backdrop-blur-[1px]"
+      className="fixed inset-0 z-[110] flex items-start justify-center bg-black/50 px-4 pt-[11vh] backdrop-blur-[1px]"
       onClick={() => setOpen(false)}
       role="dialog"
       aria-modal="true"
@@ -474,5 +476,6 @@ export function CommandPalette({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

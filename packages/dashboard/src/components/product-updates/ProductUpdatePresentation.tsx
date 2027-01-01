@@ -3,6 +3,7 @@
 import * as React from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ModalPortal } from "@/components/ui/modal-portal";
 import type {
   ProductUpdateForm,
   ProductUpdateSettings,
@@ -207,9 +208,10 @@ export function ProductUpdatePrivateTestDialog({
   }
 
   return (
+    <ModalPortal>
     <div
       ref={dialogRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Private release note test"
@@ -245,5 +247,6 @@ export function ProductUpdatePrivateTestDialog({
         </p>
       </div>
     </div>
+    </ModalPortal>
   );
 }

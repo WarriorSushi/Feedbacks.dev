@@ -3,6 +3,7 @@
 import * as React from 'react'
 import Image from 'next/image'
 import { motion, useReducedMotion } from 'motion/react'
+import { ModalPortal } from '@/components/ui/modal-portal'
 import {
   PRO_ACTIVATED_EVENT,
   PRO_CELEBRATION_COMPLETE_EVENT,
@@ -166,12 +167,13 @@ export function ProActivationCelebration({ userId, active, activationKey }: ProA
     : 'circle(150vmax at 50% 40%)'
 
   return (
+    <ModalPortal>
     <div
       data-pro-celebration
       data-pro-celebration-phase={phase}
       data-pro-celebration-duration={DISPLAY_MS}
       data-pro-celebration-ready={assetsReady ? 'true' : 'false'}
-      className="fixed inset-0 z-[120] overflow-hidden"
+      className="fixed inset-0 z-[130] overflow-hidden"
       role="status"
       aria-live="polite"
       aria-label="Pro is active"
@@ -283,5 +285,6 @@ export function ProActivationCelebration({ userId, active, activationKey }: ProA
         </motion.div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

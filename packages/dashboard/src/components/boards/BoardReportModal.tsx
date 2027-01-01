@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ModalPortal } from '@/components/ui/modal-portal'
 import type { ReportTarget } from './board-types'
 import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
 import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-errors'
@@ -96,7 +97,8 @@ export function BoardReportModal({ slug, target, captchaConfig = null, onClose }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalPortal>
+    <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
       <div className="fixed inset-0 bg-slate-950/55 backdrop-blur-sm" onClick={onClose} />
       <div
         ref={dialogRef}
@@ -209,5 +211,6 @@ export function BoardReportModal({ slug, target, captchaConfig = null, onClose }
         )}
       </div>
     </div>
+    </ModalPortal>
   )
 }

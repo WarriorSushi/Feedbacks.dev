@@ -4,6 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { ArrowUp, Check, Loader2, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ModalPortal } from '@/components/ui/modal-portal'
 import { cn } from '@/lib/utils'
 import { typeConfig, statusConfig, type BoardSuggestion } from './board-types'
 import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
@@ -240,7 +241,8 @@ export function BoardSubmitForm({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <ModalPortal>
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
       <div className="fixed inset-0 bg-black/55" onClick={onClose} />
       <div
         ref={dialogRef}
@@ -461,5 +463,6 @@ export function BoardSubmitForm({
         </form>
       </div>
     </div>
+    </ModalPortal>
   )
 }

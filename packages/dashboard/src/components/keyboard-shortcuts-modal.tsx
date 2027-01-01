@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { Keyboard, X } from 'lucide-react'
+import { ModalPortal } from '@/components/ui/modal-portal'
 import { subscribeOpenShortcutsModal } from '@/lib/console-context-bridge'
 
 const SHORTCUT_GROUPS = [
@@ -66,8 +67,9 @@ export function KeyboardShortcutsModal() {
   if (!open) return null
 
   return (
+    <ModalPortal>
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="keyboard-shortcuts-title"
@@ -146,5 +148,6 @@ export function KeyboardShortcutsModal() {
         </footer>
       </div>
     </div>
+    </ModalPortal>
   )
 }

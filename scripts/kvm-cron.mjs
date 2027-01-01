@@ -37,6 +37,9 @@ export function createCronRunner({
   baseUrl,
   cronSecret,
   alertWebhookUrl = process.env.CRON_ALERT_WEBHOOK_URL?.trim() || '',
+  alertEmail = process.env.CRON_ALERT_EMAIL?.trim() || '',
+  resendApiKey = process.env.RESEND_API_KEY?.trim() || '',
+  resendFromEmail = process.env.RESEND_FROM_EMAIL?.trim() || '',
   jobs = DEFAULT_JOBS,
   fetchImpl = fetch,
   log = defaultLog,
@@ -51,37 +54,71 @@ export function createCronRunner({
   let timer = null
 
   async function sendFailureAlert(job, attempts, errorMessage) {
-    if (!alertWebhookUrl) return
     const ts = new Date(now()).toISOString()
     const summary = `[feedbacks.dev cron alert] Job "${job.name}" (${job.path}) failed after ${attempts} attempt(s): ${errorMessage}`
-    try {
-      const res = await fetchImpl(alertWebhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: summary,
-          content: summary,
-          event: 'cron.alert',
+
+    if (alertWebhookUrl) {
+      try {
+        const res = await fetchImpl(alertWebhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: summary,
+            content: summary,
+            event: 'cron.alert',
+            job: job.name,
+            path: job.path,
+            attempts,
+            error: errorMessage,
+            ts,
+          }),
+          signal: AbortSignal.timeout(8_000),
+        })
+        if (!res.ok) {
+          log('stderr', { level: 'error', event: 'cron.alert_failed', job: job.name, status: res.status })
+        } else {
+          log('stdout', { level: 'info', event: 'cron.alert_sent', job: job.name, attempts })
+        }
+      } catch (alertErr) {
+        log('stderr', {
+          level: 'error',
+          event: 'cron.alert_failed',
           job: job.name,
-          path: job.path,
-          attempts,
-          error: errorMessage,
-          ts,
-        }),
-        signal: AbortSignal.timeout(8_000),
-      })
-      if (!res.ok) {
-        log('stderr', { level: 'error', event: 'cron.alert_failed', job: job.name, status: res.status })
-      } else {
-        log('stdout', { level: 'info', event: 'cron.alert_sent', job: job.name, attempts })
+          error: alertErr instanceof Error ? alertErr.message : String(alertErr),
+        })
       }
-    } catch (alertErr) {
-      log('stderr', {
-        level: 'error',
-        event: 'cron.alert_failed',
-        job: job.name,
-        error: alertErr instanceof Error ? alertErr.message : String(alertErr),
-      })
+    }
+
+    if (alertEmail && resendApiKey && resendFromEmail) {
+      try {
+        const res = await fetchImpl('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: resendFromEmail,
+            to: [alertEmail],
+            subject: `[feedbacks.dev] Cron alert: ${job.name} failed (${attempts}x)`,
+            text: `${summary}\n\nTimestamp: ${ts}\nBase URL: ${normalizedBaseUrl}`,
+            html: `<div style="font-family:system-ui,-apple-system,sans-serif;line-height:1.5;color:#171923"><h2>Cron job failure alert</h2><p><strong>Job:</strong> ${job.name} (${job.path})</p><p><strong>Attempts:</strong> ${attempts}</p><p><strong>Error:</strong> ${String(errorMessage).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c))}</p><p style="color:#585D6E;font-size:12px">Timestamp: ${ts}</p></div>`,
+          }),
+          signal: AbortSignal.timeout(8_000),
+        })
+        if (!res.ok) {
+          log('stderr', { level: 'error', event: 'cron.alert_email_failed', job: job.name, status: res.status })
+        } else {
+          log('stdout', { level: 'info', event: 'cron.alert_email_sent', job: job.name, attempts })
+        }
+      } catch (emailErr) {
+        log('stderr', {
+          level: 'error',
+          event: 'cron.alert_email_failed',
+          job: job.name,
+          error: emailErr instanceof Error ? emailErr.message : String(emailErr),
+        })
+      }
     }
   }
 

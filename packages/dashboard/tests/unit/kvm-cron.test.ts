@@ -152,3 +152,38 @@ test('cron runner fires alert webhook when daily retries exhaust or every-minute
   assert.ok(alerts.some((a) => a.job === 'billing_lifecycle' && a.attempts === 3))
   assert.ok(logs.some((l) => l.entry.event === 'cron.alert_sent'))
 })
+
+test('cron runner sends Resend email alert when retry budget exhausts', async () => {
+  const emails: Array<Record<string, unknown>> = []
+  let fakeNow = Date.parse('2027-01-01T03:30:00.050Z')
+  const logs: Array<{ stream: string; entry: Record<string, unknown> }> = []
+
+  const runner = createCronRunner({
+    baseUrl: 'http://feedbacks-web:3000',
+    cronSecret: 'test-secret',
+    alertEmail: 'ops@example.test',
+    resendApiKey: 're_test_key',
+    resendFromEmail: 'alerts@feedbacks.dev',
+    jobs: [{ name: 'early_adopter', path: '/api/cron/early-adopter', schedule: '03:30', timeoutMs: 5_000 }],
+    now: () => fakeNow,
+    log: (stream, entry) => logs.push({ stream, entry }),
+    fetchImpl: async (url, init) => {
+      if (String(url) === 'https://api.resend.com/emails') {
+        emails.push(JSON.parse(String(init?.body || '{}')))
+        return new Response(JSON.stringify({ id: 'email_1' }), { status: 200 })
+      }
+      return new Response('db down', { status: 500 })
+    },
+  })
+
+  await runner.tick(fakeNow) // attempt 1
+  fakeNow += 5 * 60 * 1000 + 100
+  await runner.tick(fakeNow) // attempt 2
+  fakeNow += 5 * 60 * 1000 + 100
+  await runner.tick(fakeNow) // attempt 3 -> sends email alert
+
+  assert.equal(emails.length, 1)
+  assert.deepEqual(emails[0].to, ['ops@example.test'])
+  assert.match(String(emails[0].subject), /early_adopter/)
+  assert.ok(logs.some((l) => l.entry.event === 'cron.alert_email_sent'))
+})

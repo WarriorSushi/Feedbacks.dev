@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ArrowLeft, ArrowRight, Check, Lightbulb, Loader2, Sparkles, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase-browser'
 import { Button } from '@/components/ui/button'
+import { ModalPortal } from '@/components/ui/modal-portal'
 import { toast } from '@/hooks/use-toast'
 import { GUIDED_TUTORIAL_PROGRESS_KEY, getGuidedTutorial, isUsableTutorialProjectId, resolveTutorialHref, usesBuiltInTutorialWorkspace, withTutorialContext, type GuidedTutorialId, type GuidedTutorialProgress } from '@/lib/guided-tutorials'
 import { getTourPanelPosition } from '@/lib/tour-position'
@@ -531,6 +532,7 @@ export function ProductTour({
 
   if (welcomeOpen) {
     return (
+      <ModalPortal>
       <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
         <section
           role="dialog"
@@ -581,6 +583,7 @@ export function ProductTour({
           </div>
         </section>
       </div>
+      </ModalPortal>
     )
   }
 
@@ -598,6 +601,7 @@ export function ProductTour({
   const waitingForProject = activeStep.waitingForProject
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-[90] pointer-events-none">
       {demoMode ? <ProductTourDemo activeTarget={activeStep.target} /> : null}
       {spotlight ? (
@@ -735,5 +739,6 @@ export function ProductTour({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

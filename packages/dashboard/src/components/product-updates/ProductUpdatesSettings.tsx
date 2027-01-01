@@ -3,6 +3,7 @@
 import * as React from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ModalPortal } from "@/components/ui/modal-portal";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -80,9 +81,10 @@ export function ProductUpdatesSettings({
   }
 
   return (
+    <ModalPortal>
     <div
       ref={dialogRef}
-      className="fixed inset-0 z-50 bg-foreground/35 animate-fade-in"
+      className="fixed inset-0 z-[90] bg-foreground/35 animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="product-update-settings-title"
@@ -248,5 +250,6 @@ export function ProductUpdatesSettings({
         </footer>
       </aside>
     </div>
+    </ModalPortal>
   );
 }

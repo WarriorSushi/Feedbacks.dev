@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { Loader2, RotateCcw, ZoomIn } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ModalPortal } from '@/components/ui/modal-portal'
 
 const VIEWPORT_SIZE = 224
 const OUTPUT_SIZE = 256
@@ -52,11 +53,16 @@ export function BoardLogoCropModal({
 
   React.useEffect(() => {
     if (!file) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !busy) onCancel()
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKeyDown)
+    }
   }, [file, busy, onCancel])
 
   if (!file || !objectUrl) return null
@@ -122,19 +128,20 @@ export function BoardLogoCropModal({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="board-logo-crop-title"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4"
-      onClick={() => {
-        if (!busy) onCancel()
-      }}
-    >
+    <ModalPortal>
       <div
-        className="w-full max-w-[340px] border border-border bg-card p-4 shadow-[var(--shadow-float)]"
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="board-logo-crop-title"
+        className="fixed inset-0 z-[115] flex items-center justify-center bg-black/55 p-4"
+        onClick={() => {
+          if (!busy) onCancel()
+        }}
       >
+        <div
+          className="max-h-[calc(100dvh-2rem)] w-full max-w-[340px] overflow-y-auto border border-border bg-card p-4 shadow-[var(--shadow-float)]"
+          onClick={(e) => e.stopPropagation()}
+        >
         <div className="flex items-start justify-between gap-2 border-b border-border pb-2.5">
           <div>
             <h3 id="board-logo-crop-title" className="text-sm font-semibold text-foreground">
@@ -252,5 +259,6 @@ export function BoardLogoCropModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

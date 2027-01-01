@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
+import { ModalPortal } from '@/components/ui/modal-portal'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -502,8 +503,9 @@ export default function NewProjectPage() {
 
       {/* Plan Limit Dialog */}
       {limitDialogOpen ? (
+        <ModalPortal>
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="plan-limit-dialog-title"
@@ -540,6 +542,7 @@ export default function NewProjectPage() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       ) : null}
     </div>
   )

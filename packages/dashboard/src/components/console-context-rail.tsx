@@ -3,6 +3,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
+import { ModalPortal } from '@/components/ui/modal-portal'
 import { FORM_TEMPLATES } from '@feedbacks/shared'
 import {
   AlertCircle,
@@ -1003,9 +1004,10 @@ export function ConsoleContextRail({
 
       {/* Slide-over drawer for screens < 1280px when user explicitly opens Agent Dock */}
       {open ? (
+        <ModalPortal>
         <div className="xl:hidden">
           <div
-            className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm"
+            className="fixed inset-0 z-[90] bg-black/40 backdrop-blur-sm"
             onClick={onClose}
             aria-hidden="true"
           />
@@ -1014,11 +1016,12 @@ export function ConsoleContextRail({
             aria-modal="true"
             data-copilot-drawer="true"
             aria-label="Agent Dock sidebar"
-            className="fixed inset-y-0 right-0 z-[65] w-[308px] max-w-[90vw] border-l border-border bg-surface-sidebar shadow-[var(--shadow-float)]"
+            className="fixed inset-y-0 right-0 z-[95] w-[308px] max-w-[90vw] border-l border-border bg-surface-sidebar shadow-[var(--shadow-float)]"
           >
             {railBody}
           </aside>
         </div>
+        </ModalPortal>
       ) : null}
     </>
   )

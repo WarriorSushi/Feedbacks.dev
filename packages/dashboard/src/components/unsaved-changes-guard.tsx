@@ -4,6 +4,7 @@ import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ModalPortal } from '@/components/ui/modal-portal'
 
 interface UnsavedChangesGuardProps {
   isDirty: boolean
@@ -133,8 +134,9 @@ export function UnsavedChangesGuard({
   const disabled = busy || saving
 
   return (
+    <ModalPortal>
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="unsaved-changes-title"
@@ -170,5 +172,6 @@ export function UnsavedChangesGuard({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }
