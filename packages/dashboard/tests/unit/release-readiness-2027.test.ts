@@ -115,7 +115,7 @@ test('OG cards, landing sandbox, and marketing funnel preserve locked visual & c
     ['BoardFeedbackCard.tsx', card],
   ] as const) {
     assert.doesNotMatch(src, /#FFFFFF|#FEFEFE|\bbg-white\b|\btext-white\b/i, `${label} must not use pure white`)
-    assert.doesNotMatch(src, /—/, `${label} must not contain literal em dashes`)
+    assert.equal(src.includes(String.fromCodePoint(0x2014)), false, `${label} must not contain literal em dashes`)
     assert.doesNotMatch(src, /<select\b/, `${label} must not use native <select>`)
   }
 })
@@ -138,4 +138,23 @@ test('logo upload route optimizes WebP with PNG fallback matching product_update
   const publicBoard = read('../../src/app/p/[slug]/public-board.tsx')
   assert.match(boardPage, /initialTab=\{query\?\.tab === 'changelog' \? 'changelog' : 'requests'\}/)
   assert.match(publicBoard, /initialTab\?: 'requests' \| 'changelog'/)
+})
+
+test('Public Board Studio uses pure light/dark grid (no dots), left inspector, and active default sidebar submenu', () => {
+  const shell = read('../../src/components/console-workspace-shell.tsx')
+  const css = read('../../src/app/globals.css')
+  const boardTabs = read('../../src/components/board-settings/BoardSettingsTabs.tsx')
+  const sidebar = read('../../src/components/sidebar.tsx')
+
+  assert.match(shell, /studio-grid-canvas/)
+  assert.doesNotMatch(shell, /radial-gradient/)
+  assert.doesNotMatch(shell, /bg-\[#15181F\]/)
+  assert.match(css, /\.studio-grid-canvas\s*\{[\s\S]*?linear-gradient/)
+  assert.doesNotMatch(css.match(/\.studio-grid-canvas\s*\{[\s\S]*?\}/)?.[0] || '', /radial-gradient/)
+
+  const inspectorIdx = boardTabs.indexOf('<BoardVisualInspector')
+  const canvasIdx = boardTabs.indexOf('<BoardVisualCanvas')
+  assert.ok(inspectorIdx > -1 && canvasIdx > -1 && inspectorIdx < canvasIdx, 'Inspector must render before Canvas')
+  assert.match(boardTabs, /params\.set\('panel', next\)/)
+  assert.match(sidebar, /\|\| Boolean\(sub\.defaultWhenNoQuery && !anySubMatched\)/)
 })

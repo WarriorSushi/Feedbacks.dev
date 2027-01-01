@@ -215,7 +215,7 @@ export function BoardVisualCanvas({
               title="Desktop preview"
               className={cn(
                 'inline-flex h-6 items-center gap-1 px-2 font-mono text-[10px] font-medium transition-colors',
-                viewport === 'desktop' ? 'bg-lapis text-white' : 'text-muted-foreground hover:text-foreground',
+                viewport === 'desktop' ? 'bg-lapis text-[#FAF9F5]' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               <Monitor className="h-3 w-3" />
@@ -228,7 +228,7 @@ export function BoardVisualCanvas({
               title="Mobile preview (390px)"
               className={cn(
                 'inline-flex h-6 items-center gap-1 px-2 font-mono text-[10px] font-medium transition-colors',
-                viewport === 'mobile' ? 'bg-lapis text-white' : 'text-muted-foreground hover:text-foreground',
+                viewport === 'mobile' ? 'bg-lapis text-[#FAF9F5]' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               <Smartphone className="h-3 w-3" />
@@ -244,7 +244,7 @@ export function BoardVisualCanvas({
               title="Light mode preview"
               className={cn(
                 'inline-flex h-6 w-6 items-center justify-center transition-colors',
-                themeMode === 'light' ? 'bg-lapis text-white' : 'text-muted-foreground hover:text-foreground',
+                themeMode === 'light' ? 'bg-lapis text-[#FAF9F5]' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               <Sun className="h-3 w-3" />
@@ -256,7 +256,7 @@ export function BoardVisualCanvas({
               title="Dark mode preview"
               className={cn(
                 'inline-flex h-6 w-6 items-center justify-center transition-colors',
-                themeMode === 'dark' ? 'bg-lapis text-white' : 'text-muted-foreground hover:text-foreground',
+                themeMode === 'dark' ? 'bg-lapis text-[#FAF9F5]' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               <Moon className="h-3 w-3" />
@@ -271,7 +271,7 @@ export function BoardVisualCanvas({
           className={cn(
             'mx-auto overflow-hidden transition-all duration-200',
             viewport === 'mobile'
-              ? 'max-w-[404px] border-2 border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.6)]'
+              ? 'max-w-[404px] border-2 border-border shadow-[0_18px_48px_rgba(23,25,35,0.18)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.45)]'
               : 'w-full',
             isDarkPreview ? 'dark bg-[#242830] text-[#F5F4EE]' : 'bg-[#F7F6F2] text-[#18181B]',
           )}

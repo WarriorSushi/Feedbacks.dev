@@ -1502,6 +1502,22 @@ select.appearance-none {
   background-image: none;
 }
 
+.studio-grid-canvas {
+  background-color: #EAE9E2;
+  background-image:
+    linear-gradient(to right, rgba(23, 25, 35, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 25, 35, 0.065) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.dark .studio-grid-canvas {
+  background-color: #2B313C;
+  background-image:
+    linear-gradient(to right, rgba(250, 249, 245, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(250, 249, 245, 0.065) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
 /* ─── Reduced Motion ──────────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {

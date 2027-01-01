@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
   ArrowRight,
   CheckCircle2,
@@ -93,6 +93,8 @@ interface BoardSettingsTabsProps {
 }
 
 export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
+  const pathname = usePathname()
+  const router = useRouter()
   const searchParams = useSearchParams()
   const panelParam = searchParams.get('panel')
   const [loading, setLoading] = React.useState(true)
@@ -105,6 +107,13 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
     }
     return 'blocks'
   })
+
+  const selectSection = React.useCallback((next: VisualBoardSection) => {
+    setActiveSection(next)
+    const params = new URLSearchParams(searchParams.toString())
+    params.set('panel', next)
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false })
+  }, [pathname, router, searchParams])
 
   React.useEffect(() => {
     if (panelParam === 'hero' || panelParam === 'cover' || panelParam === 'blocks' || panelParam === 'access') {
@@ -293,7 +302,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
       const saved = await persistSettings(settings, 'Step saved')
       if (!saved) return
     }
-    setActiveSection(nextSection)
+    selectSection(nextSection)
   }
 
   const handleFinalPublish = async () => {
@@ -350,7 +359,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
       ...prev,
       announcements: [...prev.announcements, createAnnouncement()],
     }))
-    setActiveSection('blocks')
+    selectSection('blocks')
   }
 
   const removeAnnouncement = (index: number) => {
@@ -404,7 +413,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
 
   if (loading) {
     return (
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_430px]">
+      <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] 2xl:grid-cols-[430px_minmax(0,1fr)]">
         <Skeleton className="h-[560px] w-full" />
         <Skeleton className="h-[560px] w-full" />
       </div>
@@ -437,13 +446,13 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
       />
 
       {/* Compact 1-Row Floating Visual Page Builder Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border border-border bg-card px-4 py-2.5 shadow-[0_10px_28px_rgba(0,0,0,0.32)]">
+      <header className="flex flex-wrap items-center justify-between gap-3 border border-border bg-card px-4 py-2.5 shadow-[var(--shadow-card)]">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h1 className="text-lg font-semibold tracking-tight text-foreground">Public Board Studio</h1>
           <InfoTip
             label="Explain Public Board Studio"
             title="Live visual public roadmap builder"
-            description="Click any block directly on your live public board canvas on the left (Cover artwork, Brand & Hero, Pinned announcements, Request feed, or Footer) to edit it in the right inspector sidebar."
+            description="Edit Blocks, Hero, Cover, and Access in the left inspector panel, or click any section directly on the live public board preview on the right to jump to it."
             useCase="Toggle Desktop/Mobile and Light/Dark previews in real time, or let your AI agent style the board via configure_public_board."
             agentPrompt="Use configure_public_board on feedbacks-dev MCP to enable our public board, set cover_preset to art-venice-canal (or art-school-of-athens), and set card_density to compact."
           />
@@ -509,29 +518,12 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
         </div>
       ) : null}
 
-      {/* 2-Column Live Visual Page Builder: Interactive Canvas Left + Contextual Inspector Right */}
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_430px]">
-        <BoardVisualCanvas
-          settings={settings}
-          boardUrl={boardUrl}
-          activeSection={activeSection}
-          onSelectSection={setActiveSection}
-          onQuickAddCover={() => {
-            updateBranding({
-              coverType: 'preset',
-              coverPreset: settings.branding.coverPreset || DEFAULT_BOARD_COVER_PRESET,
-            })
-            setActiveSection('cover')
-          }}
-          onQuickAddAnnouncement={addAnnouncement}
-          onRepositionCover={(posY) => updateBranding({ coverPositionY: posY })}
-          onMoveHeadline={(x, y) => updateBranding({ coverTextX: x, coverTextY: y })}
-        />
-
+      {/* 2-Column Live Visual Page Builder: Inspector Left + Live Preview Canvas Right */}
+      <div className="grid items-start gap-5 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] 2xl:grid-cols-[430px_minmax(0,1fr)]">
         <BoardVisualInspector
           projectId={project.id}
           activeSection={activeSection}
-          onSelectSection={setActiveSection}
+          onSelectSection={selectSection}
           settings={settings}
           onSettingsChange={updateSettings}
           onBrandingChange={updateBranding}
@@ -549,6 +541,23 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
           canOpenBoard={canOpenBoard}
           onSaveAndContinue={(nextSection) => void handleSaveAndContinue(nextSection)}
           onPublishFinal={() => void handleFinalPublish()}
+        />
+
+        <BoardVisualCanvas
+          settings={settings}
+          boardUrl={boardUrl}
+          activeSection={activeSection}
+          onSelectSection={selectSection}
+          onQuickAddCover={() => {
+            updateBranding({
+              coverType: 'preset',
+              coverPreset: settings.branding.coverPreset || DEFAULT_BOARD_COVER_PRESET,
+            })
+            selectSection('cover')
+          }}
+          onQuickAddAnnouncement={addAnnouncement}
+          onRepositionCover={(posY) => updateBranding({ coverPositionY: posY })}
+          onMoveHeadline={(x, y) => updateBranding({ coverTextX: x, coverTextY: y })}
         />
       </div>
 

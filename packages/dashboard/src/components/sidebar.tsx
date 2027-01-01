@@ -862,9 +862,8 @@ export function Sidebar({
                                   const subActive = isActive && (
                                     sub.matchSubpath
                                       ? pathname.endsWith(sub.matchSubpath)
-                                      : sub.matchQuery
-                                        ? searchParams.get(sub.matchQuery[0]) === sub.matchQuery[1]
-                                        : Boolean(sub.defaultWhenNoQuery && !anySubMatched)
+                                      : (sub.matchQuery ? searchParams.get(sub.matchQuery[0]) === sub.matchQuery[1] : false)
+                                        || Boolean(sub.defaultWhenNoQuery && !anySubMatched)
                                   )
                                   return (
                                     <Link

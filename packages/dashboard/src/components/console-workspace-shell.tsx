@@ -198,18 +198,8 @@ export function ConsoleWorkspaceShell({
         id="main-content"
         className={
           isBoardStudio
-            ? 'min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-[#15181F] pb-[env(safe-area-inset-bottom,0px)]'
+            ? 'studio-grid-canvas min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]'
             : 'min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-surface-canvas pb-[env(safe-area-inset-bottom,0px)]'
-        }
-        style={
-          isBoardStudio
-            ? {
-                backgroundImage:
-                  'radial-gradient(rgba(255,255,255,0.24) 1.25px, transparent 1.25px), linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px)',
-                backgroundSize: '24px 24px, 24px 24px, 24px 24px',
-                backgroundPosition: '-1px -1px, 0 0, 0 0',
-              }
-            : undefined
         }
       >
         <DashboardTopbar
