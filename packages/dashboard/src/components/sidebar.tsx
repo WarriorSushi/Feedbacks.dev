@@ -198,7 +198,7 @@ interface SidebarProps {
 
 function formatProgrammeDate(value: string | null) {
   if (!value) return null
-  return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(value))
+  return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(value))
 }
 
 function getProgrammeSummary(programme: NonNullable<SidebarProps['earlyAdopterProgramme']>) {

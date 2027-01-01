@@ -61,7 +61,7 @@ export function mapProductUpdateSettings(row?: Record<string, unknown> | null): 
 }
 
 export function isValidProductUpdateImage(file: File): boolean {
-  return file.size <= 2 * 1024 * 1024 && ['image/jpeg', 'image/png'].includes(file.type)
+  return file.size <= 2 * 1024 * 1024 && ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
 }
 
 export function publicImageUrl(admin: { storage: { from(bucket: string): { getPublicUrl(path: string): { data: { publicUrl: string } } } } }, imagePath: unknown): string | undefined {

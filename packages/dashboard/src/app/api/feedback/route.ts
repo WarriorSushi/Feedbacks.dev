@@ -43,8 +43,8 @@ const VALID_TYPES: FeedbackType[] = ['bug', 'idea', 'praise', 'question']
 const VALID_PRIORITIES: FeedbackPriority[] = ['low', 'medium', 'high', 'critical']
 const MAX_SCREENSHOT_DATA_URL_LENGTH = 4_200_000
 const MAX_REQUEST_BODY_SIZE = 10 * 1024 * 1024
-const ALLOWED_ATTACHMENT_TYPES = ['image/png', 'image/jpeg']
-const ALLOWED_SCREENSHOT_TYPES = ['image/png', 'image/jpeg']
+const ALLOWED_ATTACHMENT_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+const ALLOWED_SCREENSHOT_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const SCREENSHOT_CAPTURE_ERROR_CODES = new Set([
   'RENDERER_LOAD_FAILED',
@@ -337,7 +337,7 @@ export async function POST(request: NextRequest) {
     // Screenshots and attachments are validated, metadata-stripped, and stored privately.
     if (screenshotFile) {
       if (screenshotFile.size > MAX_SCREENSHOT_SIZE) return jsonError('Screenshot too large (max 3MB)', 400)
-      if (!ALLOWED_SCREENSHOT_TYPES.includes(screenshotFile.type)) return jsonError('Screenshot type not allowed (png or jpeg only)', 400)
+      if (!ALLOWED_SCREENSHOT_TYPES.includes(screenshotFile.type)) return jsonError('Screenshot type not allowed (png, jpeg, or webp only)', 400)
 
       const buffer = Buffer.from(await screenshotFile.arrayBuffer())
       let validated
@@ -380,9 +380,9 @@ export async function POST(request: NextRequest) {
       if (fields.screenshot.length > MAX_SCREENSHOT_DATA_URL_LENGTH) {
         return jsonError('Screenshot too large (max 3MB)', 400)
       }
-      const match = fields.screenshot.match(/^data:image\/(png|jpeg);base64,(.+)$/)
+      const match = fields.screenshot.match(/^data:image\/(png|jpeg|webp);base64,(.+)$/)
       if (!match) {
-        return jsonError('Screenshot type not allowed (png or jpeg only)', 400)
+        return jsonError('Screenshot type not allowed (png, jpeg, or webp only)', 400)
       }
       {
         const buffer = Buffer.from(match[2], 'base64')
@@ -434,7 +434,7 @@ export async function POST(request: NextRequest) {
       }
       if (!ALLOWED_ATTACHMENT_TYPES.includes(attachmentFile.type)) {
         await cleanupUploadedObjects()
-        return jsonError('Attachment type not allowed. PNG and JPEG are supported; PDF is disabled until malware scanning is configured.', 400)
+        return jsonError('Attachment type not allowed. PNG, JPEG, and WebP are supported; PDF is disabled until malware scanning is configured.', 400)
       }
 
       const safeName = sanitizeFilename(attachmentFile.name)

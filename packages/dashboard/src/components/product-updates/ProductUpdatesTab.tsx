@@ -796,10 +796,10 @@ export function ProductUpdatesTab({
 
   async function uploadImage(file: File | undefined) {
     if (!file || !selected) return;
-    if (!["image/jpeg", "image/png"].includes(file.type)) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setImageStatus({
         kind: "error",
-        message: "Choose a JPEG or PNG image.",
+        message: "Choose a JPEG, PNG, or WebP image.",
       });
       return;
     }
@@ -852,7 +852,7 @@ export function ProductUpdatesTab({
       const message =
         error instanceof Error
           ? error.message
-          : "Use a JPEG or PNG image under 2 MB.";
+          : "Use a JPEG, PNG, or WebP image under 2 MB.";
       setImageStatus({ kind: "error", message });
       if (!conflicted) {
         toast({
@@ -869,8 +869,8 @@ export function ProductUpdatesTab({
   function prepareImage(file: File | undefined) {
     if (!file) return;
     setPendingImage(null);
-    if (!["image/jpeg", "image/png"].includes(file.type)) {
-      setImageStatus({ kind: "error", message: "Choose a JPEG or PNG image." });
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setImageStatus({ kind: "error", message: "Choose a JPEG, PNG, or WebP image." });
       return;
     }
     if (file.size > 20 * 1024 * 1024) {
@@ -1463,7 +1463,7 @@ export function ProductUpdatesTab({
                   ref={imageInputRef}
                   id="update-image"
                   type="file"
-                  accept="image/jpeg,image/png"
+                  accept="image/jpeg,image/png,image/webp"
                   className="hidden"
                   disabled={saving || !selected || Boolean(editorConflict)}
                   onChange={(event) => {
@@ -1482,7 +1482,7 @@ export function ProductUpdatesTab({
                 </Button>
                 <span className="text-xs leading-5 text-muted-foreground">
                   {selected
-                    ? "JPEG or PNG. Edit files up to 20 MB; uploads are limited to 2 MB."
+                    ? "JPEG, PNG, or WebP. Auto-optimized to WebP; max 2 MB after edit."
                     : "Save the draft before adding an image"}
                 </span>
               </div>
@@ -1499,7 +1499,7 @@ export function ProductUpdatesTab({
                 {imageStatus.message ||
                   (selected?.imageUrl
                     ? "An image is saved and shown below."
-                    : "JPEG or PNG, up to 2 MB.")}
+                    : "JPEG, PNG, or WebP, up to 2 MB.")}
               </p>
               {pendingImage ? (
                 <ProductUpdateImageEditor

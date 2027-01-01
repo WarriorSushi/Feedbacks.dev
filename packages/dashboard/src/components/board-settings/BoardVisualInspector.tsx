@@ -235,7 +235,7 @@ export function BoardVisualInspector({
   const nextTab = currentStepIndex < INSPECTOR_TABS.length - 1 ? INSPECTOR_TABS[currentStepIndex + 1] : null
 
   return (
-    <aside className="flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-card)] lg:sticky lg:top-16 lg:max-h-[calc(100vh-5.5rem)]">
+    <aside className="flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-card)] lg:sticky lg:top-16 lg:max-h-[calc(100dvh-9.5rem)]">
       {/* Inspector Section Tabs */}
       <div className="border-b border-border bg-surface-raised/85 p-2">
         <div

@@ -113,7 +113,7 @@ export function ProductUpdateImageEditor({
       );
     };
     nextImage.onerror = () =>
-      setEditorError("This image could not be opened. Choose a valid JPEG or PNG file.");
+      setEditorError("This image could not be opened. Choose a valid JPEG, PNG, or WebP file.");
     nextImage.src = url;
     return () => URL.revokeObjectURL(url);
   }, [file, onPreviewChange]);
@@ -288,7 +288,7 @@ export function ProductUpdateImageEditor({
       finalHeight,
     );
     const previewSequence = ++previewSequenceRef.current;
-    const mimeType = file.type === "image/jpeg" ? "image/jpeg" : "image/png";
+    const preferredMimeType = file.type === "image/jpeg" ? "image/jpeg" : file.type === "image/webp" ? "image/webp" : "image/png";
     const previewCanvas = document.createElement("canvas");
     const previewWidth = Math.min(finalWidth, 480);
     const previewHeight = Math.max(
@@ -319,8 +319,8 @@ export function ProductUpdateImageEditor({
         onPreviewChange(nextPreviewUrl);
         if (previousPreviewUrl) URL.revokeObjectURL(previousPreviewUrl);
       },
-      mimeType,
-      mimeType === "image/jpeg" ? 0.86 : undefined,
+      preferredMimeType,
+      preferredMimeType === "image/png" ? undefined : 0.86,
     );
   }, [crop, file.type, finalHeight, finalWidth, image, onPreviewChange]);
 
@@ -328,12 +328,17 @@ export function ProductUpdateImageEditor({
     const canvas = canvasRef.current;
     if (!canvas) return;
     setEditorError(null);
-    const mimeType = file.type === "image/jpeg" ? "image/jpeg" : "image/png";
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, mimeType, mimeType === "image/jpeg" ? 0.9 : undefined),
-    );
+    const canvasToBlob = (type: string, quality?: number) =>
+      new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+
+    // Prefer compact WebP when browser canvas export supports it; fall back cleanly to JPEG or PNG.
+    let blob = await canvasToBlob("image/webp", 0.86);
+    if (!blob || blob.type !== "image/webp") {
+      const fallbackMime = file.type === "image/jpeg" ? "image/jpeg" : "image/png";
+      blob = await canvasToBlob(fallbackMime, fallbackMime === "image/jpeg" ? 0.88 : undefined);
+    }
     if (!blob) {
-      setEditorError("This image could not be processed. Try another JPEG or PNG file.");
+      setEditorError("This image could not be processed. Try another JPEG, PNG, or WebP file.");
       return;
     }
     if (blob.size > MAX_UPLOAD_BYTES) {
@@ -342,7 +347,8 @@ export function ProductUpdateImageEditor({
       );
       return;
     }
-    const extension = mimeType === "image/jpeg" ? "jpg" : "png";
+    const mimeType = blob.type === "image/webp" ? "image/webp" : blob.type === "image/jpeg" ? "image/jpeg" : "image/png";
+    const extension = mimeType === "image/webp" ? "webp" : mimeType === "image/jpeg" ? "jpg" : "png";
     const stem = file.name.replace(/\.[^.]+$/, "");
     await onApply(
       new File([blob], `${stem}-edited.${extension}`, { type: mimeType }),

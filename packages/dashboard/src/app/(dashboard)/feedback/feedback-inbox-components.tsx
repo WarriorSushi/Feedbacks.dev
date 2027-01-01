@@ -295,7 +295,7 @@ export function FeedbackInboxRow({
               </>
             )}
             <span className="text-muted-foreground/40">/</span>
-            <span className="text-muted-foreground">
+            <span className="text-muted-foreground" suppressHydrationWarning>
               {formatRelativeTime(fb.created_at)}
             </span>
           </div>
@@ -523,7 +523,7 @@ export function FeedbackTriagePreviewPane({
               {feedback.url}
             </p>
           )}
-          <p>
+          <p suppressHydrationWarning>
             <span className="font-semibold text-foreground">TIME:</span>{" "}
             {formatRelativeTime(feedback.created_at)}
           </p>

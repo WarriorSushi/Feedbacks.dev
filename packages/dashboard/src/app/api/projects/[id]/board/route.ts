@@ -168,6 +168,22 @@ function buildBoardSettingsPayload(
   }
 }
 
+const PUBLIC_LOGO_MARKER = '/storage/v1/object/public/product_update_images/'
+
+function extractBoardLogoStoragePath(url: string | undefined, projectId: string): string | null {
+  if (!url) return null
+  const idx = url.indexOf(PUBLIC_LOGO_MARKER)
+  if (idx === -1) return null
+  try {
+    const rawPath = url.slice(idx + PUBLIC_LOGO_MARKER.length).split(/[?#]/)[0]
+    const decoded = decodeURIComponent(rawPath)
+    if (!decoded.startsWith(`${projectId}/board-logo/`) || decoded.includes('..')) return null
+    return decoded
+  } catch {
+    return null
+  }
+}
+
 function isTypedBoardColumnError(message: string | undefined) {
   return Boolean(message && TYPED_BOARD_COLUMN_ERROR.test(message))
 }
@@ -287,9 +303,12 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const announcements = sanitizeBoardAnnouncements(body.announcements)
     const existing = await admin
       .from('public_board_settings')
-      .select('id')
+      .select('id, branding')
       .eq('project_id', id)
       .maybeSingle()
+    const previousLogoUrl = existing.data
+      ? parseBoardBranding(existing.data as Record<string, unknown>).logoUrl
+      : undefined
 
     const payload = buildBoardSettingsPayload(
       id,
@@ -403,6 +422,17 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       }
     } else {
       await admin.from('board_announcements').delete().eq('board_id', boardId)
+    }
+
+    if (previousLogoUrl && previousLogoUrl !== profile.logoUrl) {
+      const oldLogoPath = extractBoardLogoStoragePath(previousLogoUrl, id)
+      if (oldLogoPath) {
+        try {
+          await admin.storage.from('product_update_images').remove([oldLogoPath])
+        } catch (cleanupError) {
+          console.error('[board] Failed to remove replaced board logo:', cleanupError)
+        }
+      }
     }
 
     return NextResponse.json(await loadBoardSettings(id))

@@ -38,7 +38,7 @@ export async function POST(
 
   const rawBuffer = Buffer.from(bytes)
   let optimizedWebp: Buffer
-  let optimizedPng: Buffer
+  let resized: ReturnType<typeof sharp>
   try {
     const base = sharp(rawBuffer, { failOn: 'warning', limitInputPixels: MAX_LOGO_PIXELS })
     const metadata = await base.metadata()
@@ -56,7 +56,7 @@ export async function POST(
       )
     }
 
-    const resized = base
+    resized = base
       .rotate()
       .resize({
         width: LOGO_TARGET_DIM,
@@ -66,7 +66,6 @@ export async function POST(
       })
 
     optimizedWebp = await resized.clone().webp({ quality: 88, effort: 6 }).toBuffer()
-    optimizedPng = await resized.clone().png({ compressionLevel: 9 }).toBuffer()
   } catch {
     return NextResponse.json(
       { error: 'Use a valid PNG, JPEG, WebP, GIF, or AVIF image up to 4 MB.' },
@@ -74,7 +73,7 @@ export async function POST(
     )
   }
 
-  // Prefer ultra-compact WebP; fall back cleanly to optimized PNG if bucket policy restricts MIME types.
+  // Prefer ultra-compact WebP; fall back cleanly to optimized PNG only if WebP upload fails.
   const webpPath = `${id}/board-logo/${crypto.randomUUID()}.webp`
   const webpUpload = await auth.admin.storage
     .from('product_update_images')
@@ -91,6 +90,7 @@ export async function POST(
     )
   }
 
+  const optimizedPng = await resized.clone().png({ compressionLevel: 9 }).toBuffer()
   const pngPath = `${id}/board-logo/${crypto.randomUUID()}.png`
   const pngUpload = await auth.admin.storage
     .from('product_update_images')

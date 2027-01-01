@@ -444,17 +444,17 @@ export function BoardVisualCanvas({
           >
             {zoneBadge('hero', 'Brand & Hero', Sparkles)}
 
-            <div className={cn('flex flex-col gap-3', viewport === 'desktop' && 'sm:flex-row sm:items-end sm:justify-between')}>
-              <div className="flex min-w-0 items-start gap-3.5">
+            <div className={cn('flex flex-col gap-3', viewport === 'desktop' && 'flex-row flex-wrap items-end justify-between')}>
+              <div className="flex min-w-[220px] flex-1 items-start gap-3.5">
                 <BoardBrandMark
                   branding={settings.branding}
                   name={brandName}
                   size={viewport === 'mobile' ? 'md' : 'lg'}
                   className={hasCover ? 'relative z-30 -mt-10 sm:-mt-12' : 'relative z-30'}
                 />
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="truncate font-display text-2xl font-bold leading-tight tracking-[-0.03em] sm:text-[28px]">
+                    <h2 className="break-words font-display text-2xl font-bold leading-tight tracking-[-0.03em] sm:text-[28px]">
                       {brandName}
                     </h2>
                     <span

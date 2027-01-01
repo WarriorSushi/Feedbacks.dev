@@ -15,20 +15,38 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!expectedVersion) return NextResponse.json({ code: 'PRECONDITION_REQUIRED', error: 'Reload this update before changing its image.' }, { status: 428, headers: { ...headers, ETag: formatVersionEtag(update.updated_at) } })
   if (expectedVersion !== update.updated_at) return NextResponse.json(editConflictResponse(update.updated_at), { status: 409, headers: { ...headers, ETag: formatVersionEtag(update.updated_at) } })
   let bytes: Uint8Array; try { bytes = await readRequestBodyWithLimit(request, 2 * 1024 * 1024) } catch (error) { return NextResponse.json({ error: error instanceof RequestBodyTooLargeError ? 'Image exceeds 2 MB.' : 'Unable to read image.' }, { status: 413, headers }) }
+  const rawBuffer = Buffer.from(bytes)
   const contentType = request.headers.get('content-type')?.split(';')[0] || ''
   let image
   try {
     image = await validateAndSanitizeFeedbackImage({
-      buffer: Buffer.from(bytes),
+      buffer: rawBuffer,
       claimedMimeType: contentType,
       originalFilename: 'product-update-image',
       maxBytes: 2 * 1024 * 1024,
+      outputMode: 'webp',
     })
   } catch {
-    return NextResponse.json({ error: 'Use a valid JPEG or PNG image up to 2 MB.' }, { status: 400, headers })
+    return NextResponse.json({ error: 'Use a valid JPEG, PNG, or WebP image up to 2 MB.' }, { status: 400, headers })
   }
-  const path = `${id}/${updateId}/${crypto.randomUUID()}.${image.extension}`
-  const { error: uploadError } = await auth.admin.storage.from('product_update_images').upload(path, image.buffer, { contentType: image.mimeType, upsert: false })
+  let path = `${id}/${updateId}/${crypto.randomUUID()}.${image.extension}`
+  let { error: uploadError } = await auth.admin.storage.from('product_update_images').upload(path, image.buffer, { contentType: image.mimeType, upsert: false })
+  if (uploadError && image.mimeType === 'image/webp' && /mime|type|format|not supported/i.test(uploadError.message)) {
+    try {
+      image = await validateAndSanitizeFeedbackImage({
+        buffer: rawBuffer,
+        claimedMimeType: contentType,
+        originalFilename: 'product-update-image',
+        maxBytes: 2 * 1024 * 1024,
+        outputMode: 'compat',
+      })
+      path = `${id}/${updateId}/${crypto.randomUUID()}.${image.extension}`
+      const retry = await auth.admin.storage.from('product_update_images').upload(path, image.buffer, { contentType: image.mimeType, upsert: false })
+      uploadError = retry.error
+    } catch {
+      // Keep original uploadError so the user sees a clear failure response.
+    }
+  }
   if (uploadError) {
     console.error('Unable to upload product update image', uploadError)
     const bucketUnavailable = /bucket|not found/i.test(uploadError.message)

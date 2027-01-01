@@ -751,7 +751,7 @@ export function CustomizeTab({
             <div
               role="tablist"
               aria-label="Form designer sections"
-              className="segmented-track no-scrollbar flex w-full overflow-x-auto"
+              className="segmented-track grid w-full grid-cols-2 gap-1 sm:flex sm:gap-0 sm:overflow-x-auto"
             >
               {studioTabs.map((tab) => {
                 const Icon = tab.icon
@@ -763,7 +763,7 @@ export function CustomizeTab({
                     role="tab"
                     aria-selected={selected}
                     onClick={() => setActiveTab(tab.id)}
-                    className="segmented-item h-8 flex-auto shrink-0 gap-1 px-2 text-[11.5px]"
+                    className="segmented-item h-8 w-full min-w-0 justify-center gap-1 px-2 text-[11.5px] sm:w-auto sm:flex-auto sm:shrink-0"
                   >
                     <Icon className={`h-3.5 w-3.5 shrink-0 ${selected ? 'text-lapis' : 'text-muted-foreground'}`} />
                     <span className="hidden font-mono text-[10px] opacity-60 2xl:inline">{tab.step}.</span>
@@ -1318,7 +1318,7 @@ export function CustomizeTab({
                   </header>
                   <div className="space-y-4 p-4">
                     {isFloatingButton && (
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid gap-3 2xl:grid-cols-2">
                         <div className="space-y-1.5">
                           <Label htmlFor="launcher-style-picker" className="text-xs">Launcher button style</Label>
                           <VisualDropdown

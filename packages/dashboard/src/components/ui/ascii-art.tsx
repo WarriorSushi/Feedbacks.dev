@@ -369,7 +369,15 @@ export function AsciiDashboardHero({ className }: { className?: string }) {
 
     const onMotion = () => { reduced = motionQuery.matches; sync() }
     const onVis = () => { visible = document.visibilityState === 'visible'; sync() }
-    const ro = new ResizeObserver(() => { resize(); sync() })
+    let resizeRaf: number | null = null
+    const ro = new ResizeObserver(() => {
+      if (resizeRaf !== null) return
+      resizeRaf = window.requestAnimationFrame(() => {
+        resizeRaf = null
+        resize()
+        sync()
+      })
+    })
     const io = typeof IntersectionObserver !== 'undefined'
       ? new IntersectionObserver(
           (entries) => {
@@ -387,6 +395,7 @@ export function AsciiDashboardHero({ className }: { className?: string }) {
     motionQuery.addEventListener('change', onMotion)
     document.addEventListener('visibilitychange', onVis)
     return () => {
+      if (resizeRaf !== null) window.cancelAnimationFrame(resizeRaf)
       stop()
       ro.disconnect()
       io?.disconnect()

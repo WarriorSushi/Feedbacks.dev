@@ -417,7 +417,7 @@ export default async function DashboardPage({
               key={stat.id}
               href={stat.href}
               className={cn(
-                'group block border-b border-border px-5 py-4 transition-colors hover:bg-lapis-soft/55 sm:px-6 lg:border-b-0 lg:border-r',
+                'group block border-b border-border px-4 py-3.5 transition-colors hover:bg-lapis-soft/55 sm:px-6 sm:py-4 lg:border-b-0 lg:border-r',
                 stat.urgent && 'bg-flamingo/15',
                 idx % 2 === 0 && 'border-r',
                 idx === 2 && 'border-b-0',
@@ -432,11 +432,11 @@ export default async function DashboardPage({
                 </p>
                 <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/45 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-lapis" />
               </div>
-              <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                 <p className="text-2xl font-medium tracking-[-0.03em] text-foreground tabular-nums">
                   {stat.value}
                 </p>
-                <p className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">{stat.sub}</p>
+                <p className="font-mono text-[11px] text-muted-foreground">{stat.sub}</p>
               </div>
             </Link>
           ))}
