@@ -231,7 +231,7 @@ export function BoardVisualInspector({
   const nextTab = currentStepIndex < INSPECTOR_TABS.length - 1 ? INSPECTOR_TABS[currentStepIndex + 1] : null
 
   return (
-    <aside className="flex flex-col overflow-hidden border border-border bg-card shadow-[var(--shadow-card)] lg:sticky lg:top-16 lg:max-h-[calc(100vh-5.5rem)]">
+    <aside className="flex flex-col overflow-hidden border border-border bg-card shadow-[0_20px_56px_rgba(0,0,0,0.48)] lg:sticky lg:top-16 lg:max-h-[calc(100vh-5.5rem)]">
       {/* Inspector Section Tabs */}
       <div
         role="tablist"
@@ -483,7 +483,7 @@ export function BoardVisualInspector({
               <FieldError id="board-accent-color-error">{fieldErrors.accentColor}</FieldError>
             </div>
 
-            {/* Hero Copy Fields — Right Where Users Expect Them! */}
+            {/* Hero Copy Fields: Right Where Users Expect Them */}
             <div className="space-y-3 border-t border-border pt-3">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-lapis">
                 Hero copy

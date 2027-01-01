@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 test('Early Adopter lifecycle sends one stage-appropriate reminder and transitions cleanly', () => {
   const lifecycle = read('../../src/lib/early-adopter-lifecycle.ts')
   const cronRoute = read('../../src/app/api/cron/early-adopter/route.ts')
-  const vercel = read('../../vercel.json')
+  const kvmCompose = read('../../../../docker-compose.kvm.yml')
 
   assert.match(lifecycle, /\.in\('status', \['active', 'grace', 'finishing'\]\)/)
   assert.match(lifecycle, /status: 'completed'/)
@@ -17,7 +17,7 @@ test('Early Adopter lifecycle sends one stage-appropriate reminder and transitio
   assert.match(lifecycle, /grace_final_week'[\s\S]*else if[\s\S]*grace_month_one'[\s\S]*else if[\s\S]*feedback_due'[\s\S]*else if[\s\S]*feedback_window_open'/)
   assert.match(cronRoute, /processEarlyAdopterLifecycle/)
   assert.match(cronRoute, /verifyBearerSecret/)
-  assert.match(vercel, /api\/cron\/early-adopter/)
+  assert.match(kvmCompose, /api\/cron\/early-adopter/)
 })
 
 test('Early Adopter service emails explain claiming, rewards, deadlines, grace, completion, and data safety', () => {

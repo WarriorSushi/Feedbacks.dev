@@ -180,9 +180,16 @@ export function BoardVisualCanvas({
   )
 
   return (
-    <div className="overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
+    <div
+      className={cn(
+        'overflow-hidden',
+        viewport === 'desktop'
+          ? 'border border-border bg-card shadow-[0_20px_56px_rgba(0,0,0,0.48)]'
+          : 'border border-white/10 bg-transparent',
+      )}
+    >
       {/* Live Canvas Chrome Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-raised/85 px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="inline-flex items-center gap-1" aria-hidden="true">
             <span className="h-2.5 w-2.5 rounded-full bg-border" />
@@ -256,23 +263,14 @@ export function BoardVisualCanvas({
         </div>
       </div>
 
-      {/* Live Canvas Stage (Dark architectural studio stage so Light & Mobile frames pop) */}
-      <div
-        className={cn(
-          'relative border-t border-border/50 transition-colors',
-          viewport === 'mobile' ? 'bg-[#171B22] px-4 py-6 sm:px-8 sm:py-8' : 'bg-[#1E222B] p-3.5 sm:p-5',
-        )}
-        style={{
-          backgroundImage: 'radial-gradient(rgba(255,255,255,0.085) 1px, transparent 1px)',
-          backgroundSize: '18px 18px',
-        }}
-      >
+      {/* Live Canvas Stage: Desktop fills 100% flush edge-to-edge; Mobile floats centered over dark page grid */}
+      <div className={viewport === 'mobile' ? 'px-4 py-6 sm:px-8 sm:py-8' : 'p-0'}>
         <div
           className={cn(
             'mx-auto overflow-hidden transition-all duration-200',
             viewport === 'mobile'
-              ? 'max-w-[404px] border-2 border-[#3A4252] shadow-[0_24px_64px_rgba(0,0,0,0.55)]'
-              : 'w-full border border-[#343B49] shadow-[0_14px_38px_rgba(0,0,0,0.35)]',
+              ? 'max-w-[404px] border-2 border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.6)]'
+              : 'w-full',
             isDarkPreview ? 'dark bg-[#242830] text-[#F5F4EE]' : 'bg-[#F7F6F2] text-[#18181B]',
           )}
         >

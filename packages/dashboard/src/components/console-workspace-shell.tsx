@@ -184,13 +184,33 @@ export function ConsoleWorkspaceShell({
   const activeProjectName = activeProject?.name ?? (activeProjectId === projectId ? projectName : undefined)
   const activeBoardSlug = activeProjectId ? (boardSlugs[activeProjectId] ?? (activeProjectId === projectId ? boardSlug : undefined)) : undefined
 
+  const isBoardStudio =
+    /^\/projects\/[^/]+\/board(?:\/|$)/.test(pathname) ||
+    pathname === '/board'
+
   const isFullWidthStudio =
-    pathname.includes('/board') ||
+    isBoardStudio ||
     pathname.includes('/feedback-form')
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-      <main id="main-content" className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-surface-canvas pb-[env(safe-area-inset-bottom,0px)]">
+      <main
+        id="main-content"
+        className={
+          isBoardStudio
+            ? 'min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-[#15181F] pb-[env(safe-area-inset-bottom,0px)]'
+            : 'min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-surface-canvas pb-[env(safe-area-inset-bottom,0px)]'
+        }
+        style={
+          isBoardStudio
+            ? {
+                backgroundImage:
+                  'linear-gradient(to right, rgba(255,255,255,0.032) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.032) 1px, transparent 1px), radial-gradient(rgba(255,255,255,0.09) 1px, transparent 1px)',
+                backgroundSize: '24px 24px, 24px 24px, 24px 24px',
+              }
+            : undefined
+        }
+      >
         <DashboardTopbar
           projectId={activeProjectId}
           projectName={activeProjectName}

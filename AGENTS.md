@@ -51,7 +51,7 @@ Before proposing or building anything, read:
 
 - For UI-only changes, run targeted lint, type checks, relevant tests, and browser checks. Do not run the full monorepo build after every small visual commit.
 - Run the full `pnpm ci:verify` gate on every third pushed commit, after dependency, schema, or multi-package changes, and before a major release.
-- A production Vercel deployment build remains the release gate for every production push.
+- Production (`app.feedbacks.dev`, `www.feedbacks.dev`, `feedbacks.dev`) runs on the KVM VPS (`editoragent-vps`) via Cloudflare Tunnel and is deployed with `./scripts/deploy-kvm.sh` (`docker-compose.kvm.yml`). Always run `./scripts/deploy-kvm.sh` when deploying to production.
 - If a targeted check exposes a wider regression, expand verification immediately instead of waiting for the cadence.
 
 ## Archived project usage
