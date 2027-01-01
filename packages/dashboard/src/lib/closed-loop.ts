@@ -19,6 +19,9 @@ export {
  * Safely match feedback_signals linked to a Linear or GitHub issue using parameterized
  * queries (no raw `.or()` string interpolation of untrusted payloads).
  */
+const CLOSED_LOOP_SIGNAL_COLUMNS =
+  'id, project_id, title, summary, category, status, priority, feedback_count, vote_count, total_mrr_cents, impact_score, keywords, external_issue_provider, external_issue_id, external_issue_url, shipped_at, created_at, updated_at'
+
 export async function findSignalsForExternalIssue(
   admin: SupabaseClient,
   issue: ParsedClosedIssue,
@@ -26,30 +29,36 @@ export async function findSignalsForExternalIssue(
 ): Promise<FeedbackSignal[]> {
   const seen = new Map<string, FeedbackSignal>()
 
-  if (issue.issueId) {
-    let query = admin
-      .from('feedback_signals')
-      .select('*')
-      .eq('external_issue_provider', issue.provider)
-      .eq('external_issue_id', issue.issueId)
-    if (projectId) query = query.eq('project_id', projectId)
-    const { data } = await query.limit(20)
-    for (const row of (data || []) as FeedbackSignal[]) {
-      seen.set(row.id, row)
-    }
-  }
+  const [byIdRes, byUrlRes] = await Promise.all([
+    issue.issueId
+      ? (() => {
+          let query = admin
+            .from('feedback_signals')
+            .select(CLOSED_LOOP_SIGNAL_COLUMNS)
+            .eq('external_issue_provider', issue.provider)
+            .eq('external_issue_id', issue.issueId)
+          if (projectId) query = query.eq('project_id', projectId)
+          return query.limit(20)
+        })()
+      : Promise.resolve({ data: null }),
+    issue.issueUrl
+      ? (() => {
+          let query = admin
+            .from('feedback_signals')
+            .select(CLOSED_LOOP_SIGNAL_COLUMNS)
+            .eq('external_issue_provider', issue.provider)
+            .eq('external_issue_url', issue.issueUrl)
+          if (projectId) query = query.eq('project_id', projectId)
+          return query.limit(20)
+        })()
+      : Promise.resolve({ data: null }),
+  ])
 
-  if (issue.issueUrl) {
-    let query = admin
-      .from('feedback_signals')
-      .select('*')
-      .eq('external_issue_provider', issue.provider)
-      .eq('external_issue_url', issue.issueUrl)
-    if (projectId) query = query.eq('project_id', projectId)
-    const { data } = await query.limit(20)
-    for (const row of (data || []) as FeedbackSignal[]) {
-      seen.set(row.id, row)
-    }
+  for (const row of ((byIdRes.data || []) as unknown as FeedbackSignal[])) {
+    seen.set(row.id, row)
+  }
+  for (const row of ((byUrlRes.data || []) as unknown as FeedbackSignal[])) {
+    seen.set(row.id, row)
   }
 
   return Array.from(seen.values())
@@ -174,7 +183,7 @@ export async function closeFeedbackLoop(input: {
     draftedReleaseNoteId = draft?.id || null
   }
 
-  // Safe voter & requester notifications (Pro-entitled on the server, never leaking emails)
+  // Safe voter & requester notifications (Pro-entitled on the server, deduplicated to <=1 email per human)
   let boardNotificationsSent = 0
   let boardUrl: string | null = null
   const { data: board } = await input.admin
@@ -185,32 +194,16 @@ export async function closeFeedbackLoop(input: {
 
   if (board?.enabled && board.slug) {
     boardUrl = `${publicEnv.NEXT_PUBLIC_APP_ORIGIN}/p/${board.slug}`
-    const publicItems = targetItems.filter((item) => item.is_public && item.status !== 'closed').slice(0, 10)
-    const boardResults = await Promise.allSettled(
-      publicItems.map((item) =>
-        notifyPublicBoardSubscribersOfStatusChange({
-          board: {
-            id: board.id,
-            slug: board.slug,
-            title: board.title,
-            display_name: board.display_name,
-          },
-          feedback: { id: item.id, message: item.message, status: 'closed' },
-          oldStatus: item.status,
-          newStatus: 'shipped',
-          actorUserId: input.actorUserId || input.project.owner_user_id,
-        }),
-      ),
-    )
-    for (const r of boardResults) {
-      if (r.status === 'fulfilled') boardNotificationsSent += r.value.sent
-    }
   }
 
-  const requesterEmails = targetItems
-    .filter((item) => item.status !== 'closed')
-    .map((item) => item.email)
-    .filter((email): email is string => Boolean(email))
+  const requesterEmails = Array.from(
+    new Set(
+      targetItems
+        .filter((item) => item.status !== 'closed')
+        .map((item) => item.email?.trim().toLowerCase())
+        .filter((email): email is string => Boolean(email)),
+    ),
+  )
 
   const requesterResult = await notifyRequestersOfShippedFeedback({
     projectOwnerUserId: input.project.owner_user_id,
@@ -220,6 +213,26 @@ export async function closeFeedbackLoop(input: {
     recipientEmails: requesterEmails,
     boardUrl,
   })
+
+  if (board?.enabled && board.slug) {
+    // Send at most ONE board-follower status notification per shipped signal (preventing N-item spam bursts)
+    const primaryPublicItem = targetItems.find((item) => item.is_public && item.status !== 'closed')
+    if (primaryPublicItem) {
+      const boardRes = await notifyPublicBoardSubscribersOfStatusChange({
+        board: {
+          id: board.id,
+          slug: board.slug,
+          title: board.title,
+          display_name: board.display_name,
+        },
+        feedback: { id: primaryPublicItem.id, message: signalTitle || primaryPublicItem.message, status: 'closed' },
+        oldStatus: primaryPublicItem.status,
+        newStatus: 'shipped',
+        actorUserId: input.actorUserId || input.project.owner_user_id,
+      })
+      boardNotificationsSent += boardRes.sent
+    }
+  }
 
   return {
     closedFeedbackIds,

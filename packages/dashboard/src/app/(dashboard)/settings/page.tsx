@@ -8,12 +8,14 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PageHeader } from '@/components/ui/workspace-shell'
-import { AlertTriangle, Bell, Loader2, Palette, ShieldCheck, UserRound } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Bell, Compass, GraduationCap, Loader2, Palette, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import Link from 'next/link'
 import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
 import { PrivacyChoicesButton } from '@/components/privacy-choices-button'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
+import { InfoTip } from '@/components/ui/info-tip'
 
 type EmailDeliveryStatus = 'ready' | 'configured' | 'unconfigured' | 'domain_unverified' | 'provider_unavailable'
 
@@ -57,67 +59,106 @@ export default function SettingsPage() {
   const hasUnsavedChanges = !loading && currentValues !== savedValues.current
 
   React.useEffect(() => {
+    let cancelled = false
     const load = async () => {
-      const capabilitiesPromise = fetch('/api/account/capabilities', { cache: 'no-store' })
-        .then(async (response) => response.ok
-          ? await response.json() as AccountCapabilities
-          : null)
-        .catch(() => null)
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (user) {
-        setEmail(user.email || '')
-        setDisplayName(user.user_metadata?.full_name || '')
-        const { data: settings } = await supabase
-          .from('user_settings')
-          .select('notification_settings')
-          .eq('user_id', user.id)
-          .maybeSingle()
+      try {
+        const capabilitiesPromise = fetch('/api/account/capabilities', { cache: 'no-store' })
+          .then(async (response) => response.ok
+            ? await response.json() as AccountCapabilities
+            : null)
+          .catch(() => null)
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+        if (cancelled) return
+        if (user) {
+          setEmail(user.email || '')
+          setDisplayName(user.user_metadata?.full_name || '')
+          const { data: settings } = await supabase
+            .from('user_settings')
+            .select('notification_settings')
+            .eq('user_id', user.id)
+            .maybeSingle()
 
-        const notificationSettings = settings?.notification_settings as {
-          email?: boolean
-          dailyDigest?: boolean
-          webhookFailures?: boolean
-          billingFailures?: boolean
-        } | undefined
-        setEmailNotifications(notificationSettings?.email === true)
-        setDailyDigest(notificationSettings?.dailyDigest === true)
-        setWebhookFailureEmails(notificationSettings?.webhookFailures !== false)
-        setBillingFailureEmails(notificationSettings?.billingFailures !== false)
-        savedValues.current = JSON.stringify({
-          displayName: (user.user_metadata?.full_name || '').trim(),
-          emailNotifications: notificationSettings?.email === true,
-          dailyDigest: notificationSettings?.dailyDigest === true,
-          webhookFailureEmails: notificationSettings?.webhookFailures !== false,
-          billingFailureEmails: notificationSettings?.billingFailures !== false,
-        })
-      }
-      const capabilities = await capabilitiesPromise
-      setEmailDeliveryAvailable(capabilities?.emailDeliveryAvailable === true)
-      setEmailDeliveryStatus(capabilities?.emailDeliveryStatus ?? 'provider_unavailable')
-      setEmailSenderDomain(capabilities?.emailSenderDomain ?? null)
-      const alertsAvailable = capabilities?.emailAlertsAvailable === true
-      setEmailAlertsAvailable(alertsAvailable)
-      if (!alertsAvailable) {
-        setEmailNotifications(false)
-        setDailyDigest(false)
-        setWebhookFailureEmails(false)
-        if (savedValues.current) {
+          if (cancelled) return
+          const notificationSettings = settings?.notification_settings as {
+            email?: boolean
+            dailyDigest?: boolean
+            webhookFailures?: boolean
+            billingFailures?: boolean
+          } | undefined
+          setEmailNotifications(notificationSettings?.email === true)
+          setDailyDigest(notificationSettings?.dailyDigest === true)
+          setWebhookFailureEmails(notificationSettings?.webhookFailures !== false)
+          setBillingFailureEmails(notificationSettings?.billingFailures !== false)
           savedValues.current = JSON.stringify({
-            ...JSON.parse(savedValues.current),
-            emailNotifications: false,
-            dailyDigest: false,
-            webhookFailureEmails: false,
+            displayName: (user.user_metadata?.full_name || '').trim(),
+            emailNotifications: notificationSettings?.email === true,
+            dailyDigest: notificationSettings?.dailyDigest === true,
+            webhookFailureEmails: notificationSettings?.webhookFailures !== false,
+            billingFailureEmails: notificationSettings?.billingFailures !== false,
           })
         }
+        const capabilities = await capabilitiesPromise
+        if (cancelled) return
+        setEmailDeliveryAvailable(capabilities?.emailDeliveryAvailable === true)
+        setEmailDeliveryStatus(capabilities?.emailDeliveryStatus ?? 'provider_unavailable')
+        setEmailSenderDomain(capabilities?.emailSenderDomain ?? null)
+        const alertsAvailable = capabilities?.emailAlertsAvailable === true
+        setEmailAlertsAvailable(alertsAvailable)
+        if (!alertsAvailable) {
+          setEmailNotifications(false)
+          setDailyDigest(false)
+          setWebhookFailureEmails(false)
+          if (savedValues.current) {
+            savedValues.current = JSON.stringify({
+              ...JSON.parse(savedValues.current),
+              emailNotifications: false,
+              dailyDigest: false,
+              webhookFailureEmails: false,
+            })
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setSaveError('Could not load all account settings. Check your connection and refresh.')
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
       }
-      setLoading(false)
     }
-    load()
+    void load()
+    return () => {
+      cancelled = true
+    }
   }, [supabase])
 
-  const handleSaveProfile = async () => {
+  const handleDiscardProfile = () => {
+    if (!savedValues.current) return
+    try {
+      const parsed = JSON.parse(savedValues.current) as {
+        displayName?: string
+        emailNotifications?: boolean
+        dailyDigest?: boolean
+        webhookFailureEmails?: boolean
+        billingFailureEmails?: boolean
+      }
+      setDisplayName(parsed.displayName || '')
+      setEmailNotifications(Boolean(parsed.emailNotifications))
+      setDailyDigest(Boolean(parsed.dailyDigest))
+      setWebhookFailureEmails(parsed.webhookFailureEmails !== false)
+      setBillingFailureEmails(parsed.billingFailureEmails !== false)
+      setSaveError('')
+      setNameError('')
+      setSaveState('idle')
+    } catch {
+      // Ignore malformed snapshot.
+    }
+  }
+
+  const handleSaveProfile = async (): Promise<boolean> => {
     setSaveError('')
     setNameError('')
     if (!displayName.trim()) {
@@ -125,42 +166,51 @@ export default function SettingsPage() {
       setNameError(message)
       setSaveError('Review the highlighted profile field.')
       setSaveState('error')
-      return
+      return false
     }
     setSaving(true)
     setSaveState('saving')
-    const { error } = await supabase.auth.updateUser({
-      data: { full_name: displayName.trim() },
-    })
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    const settingsResult = user
-      ? await supabase
-          .from('user_settings')
-          .upsert({
-            user_id: user.id,
-            notification_settings: {
-              email: emailNotifications,
-              emailAddress: email || null,
-              dailyDigest,
-              webhookFailures: webhookFailureEmails,
-              billingFailures: billingFailureEmails,
-            },
-            updated_at: new Date().toISOString(),
-          })
-      : { error: null }
-    setSaving(false)
-    if (error || settingsResult.error) {
-      const message = error?.message || settingsResult.error?.message || 'Account settings could not be saved. Check your connection and try again.'
+    try {
+      const { error } = await supabase.auth.updateUser({
+        data: { full_name: displayName.trim() },
+      })
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      const settingsResult = user
+        ? await supabase
+            .from('user_settings')
+            .upsert({
+              user_id: user.id,
+              notification_settings: {
+                email: emailNotifications,
+                emailAddress: email || null,
+                dailyDigest,
+                webhookFailures: webhookFailureEmails,
+                billingFailures: billingFailureEmails,
+              },
+              updated_at: new Date().toISOString(),
+            })
+        : { error: null }
+      if (error || settingsResult.error) {
+        const message = error?.message || settingsResult.error?.message || 'Account settings could not be saved. Check your connection and try again.'
+        setSaveError(message)
+        if (error) setNameError(message)
+        setSaveState('error')
+        return false
+      }
+      savedValues.current = currentValues
+      setSaveState('saved')
+      toast({ title: 'Profile saved' })
+      return true
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Account settings could not be saved. Check your connection and try again.'
       setSaveError(message)
-      if (error) setNameError(message)
       setSaveState('error')
-      return
+      return false
+    } finally {
+      setSaving(false)
     }
-    savedValues.current = currentValues
-    setSaveState('saved')
-    toast({ title: 'Profile saved' })
   }
 
   const handleDeleteAccount = async () => {
@@ -189,8 +239,8 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-2xl space-y-6">
-        <Skeleton className="h-8 w-32" />
+      <div className="mx-auto max-w-4xl space-y-6">
+        <Skeleton className="h-8 w-40" />
         <Card>
           <CardHeader>
             <Skeleton className="h-5 w-20" />
@@ -226,19 +276,78 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8">
-      <PageHeader eyebrow="Account" title="Settings" description="Manage your profile, alerts, privacy, appearance, and account." />
+    <div className="mx-auto max-w-4xl space-y-6">
+      <UnsavedChangesGuard
+        isDirty={hasUnsavedChanges}
+        saving={saving}
+        onSave={handleSaveProfile}
+        onDiscard={handleDiscardProfile}
+      />
+      <PageHeader
+        eyebrow="Account & Workspace"
+        title="Settings"
+        description="Manage your profile, alerts, AI onboarding blueprint, appearance, privacy, and account safety."
+        meta={
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+            <span>Workspace preferences sync across all projects and AI clients</span>
+            <InfoTip
+              label="Explain Account Settings"
+              title="Account-wide defaults"
+              description="Profile, appearance, and owner alert rules apply across your entire workspace. Per-project webhooks, Slack, Discord, GitHub, and Linear live inside each project's Integrations tab."
+              useCase="Replay the 9-step personalized onboarding below any time you switch your primary coding agent or OS."
+            />
+          </span>
+        }
+      />
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link
+          href="/onboarding"
+          className="group flex items-start justify-between gap-3 border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:border-lapis/45 hover:bg-lapis-soft/25"
+        >
+          <div className="flex items-start gap-3">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-lapis/30 bg-lapis-soft text-lapis">
+              <Sparkles className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-foreground group-hover:text-lapis">Personalized AI &amp; Stack Setup</p>
+              <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+                Re-run the 9-step blueprint to tailor your install prompt, widget vibe, and Codex / Claude / Cursor setup.
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-lapis" />
+        </Link>
+
+        <Link
+          href="/tutorials"
+          className="group flex items-start justify-between gap-3 border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:border-lapis/45 hover:bg-lapis-soft/25"
+        >
+          <div className="flex items-start gap-3">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-border bg-surface-raised text-foreground">
+              <GraduationCap className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-foreground group-hover:text-lapis">Interactive Vibe-Coder Tutorials</p>
+              <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+                7 bite-sized walkthroughs covering 2-minute widget setup, MCP agent triage, MRR signals, and public roadmaps.
+              </p>
+            </div>
+          </div>
+          <Compass className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-lapis" />
+        </Link>
+      </div>
 
       <div className="overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
-        <section className="grid gap-6 border-l-[3px] border-l-lapis p-5 sm:p-6 md:grid-cols-[170px_minmax(0,1fr)]">
+        <section className="grid gap-6 p-5 sm:p-6 md:grid-cols-[210px_minmax(0,1fr)]">
           <div>
-            <span className="inline-flex h-7 w-7 items-center justify-center bg-lapis-soft text-lapis">
+            <span className="inline-flex h-7 w-7 items-center justify-center border border-lapis/25 bg-lapis-soft text-lapis">
               <UserRound className="h-3.5 w-3.5" />
             </span>
             <h2 className="mt-2 text-sm font-semibold">Profile</h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">How your account appears.</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">Your display name on public replies and owner activity.</p>
           </div>
-          <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="settings-email">Email</Label>
               <Input id="settings-email" value={email} disabled />
@@ -259,13 +368,21 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="grid gap-6 border-l-[3px] border-t border-l-teal border-t-border p-5 sm:p-6 md:grid-cols-[170px_minmax(0,1fr)]">
+        <section className="grid gap-6 border-t border-border p-5 sm:p-6 md:grid-cols-[210px_minmax(0,1fr)]">
           <div>
-            <span className="inline-flex h-7 w-7 items-center justify-center bg-teal/15 text-teal">
+            <span className="inline-flex h-7 w-7 items-center justify-center border border-border bg-surface-raised text-foreground">
               <Bell className="h-3.5 w-3.5" />
             </span>
-            <h2 className="mt-2 text-sm font-semibold">Notifications</h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">Choose which alerts reach your email.</p>
+            <div className="mt-2 flex items-center gap-1.5">
+              <h2 className="text-sm font-semibold">Notifications</h2>
+              <InfoTip
+                label="Explain email notifications"
+                title="Inbox alerts vs critical billing notices"
+                description="Pro unlocks instant new-report emails, daily digests, and webhook circuit-breaker alerts. Critical billing notices stay active on every plan so you are never surprised."
+                useCase="Turn on Daily Digest if you prefer one morning summary instead of per-report pings."
+              />
+            </div>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">Choose which alerts reach your inbox.</p>
           </div>
           <div className="space-y-3">
             {!emailAlertsAvailable && (
@@ -358,12 +475,12 @@ export default function SettingsPage() {
               </label>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link href="/projects">
-                <Button variant="outline" size="sm">Choose a project</Button>
-              </Link>
-              <Link href="/billing">
-                <Button variant="ghost" size="sm">View billing</Button>
-              </Link>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/projects">Choose a project</Link>
+              </Button>
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/billing">View billing</Link>
+              </Button>
             </div>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <Bell className="h-3.5 w-3.5" />
@@ -397,9 +514,29 @@ export default function SettingsPage() {
           </Button>
         </section>
 
-        <section className="grid gap-6 border-l-[3px] border-t border-l-live border-t-border p-5 sm:p-6 md:grid-cols-[170px_minmax(0,1fr)]">
+        <section className="grid gap-6 border-t border-border p-5 sm:p-6 md:grid-cols-[210px_minmax(0,1fr)]">
           <div>
-            <span className="inline-flex h-7 w-7 items-center justify-center bg-live/15 text-emerald-700 dark:text-live">
+            <span className="inline-flex h-7 w-7 items-center justify-center border border-border bg-surface-raised text-foreground">
+              <Palette className="h-3.5 w-3.5" />
+            </span>
+            <div className="mt-2 flex items-center gap-1.5">
+              <h2 className="text-sm font-semibold">Appearance</h2>
+              <InfoTip
+                label="Explain workspace themes"
+                title="Warm Editorial Ivory & Airy Graphite-Slate"
+                description="Light mode uses warm paper ivory (#ECECE4) to eliminate glare; Dark mode uses airy graphite-slate (#242830) instead of harsh pitch black."
+              />
+            </div>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">Choose light mode, dark mode, or system preference.</p>
+          </div>
+          <div className="flex items-center">
+            <ThemeToggle showLabels />
+          </div>
+        </section>
+
+        <section className="grid gap-6 border-t border-border p-5 sm:p-6 md:grid-cols-[210px_minmax(0,1fr)]">
+          <div>
+            <span className="inline-flex h-7 w-7 items-center justify-center border border-border bg-surface-raised text-emerald-700 dark:text-live">
               <ShieldCheck className="h-3.5 w-3.5" />
             </span>
             <h2 className="mt-2 text-sm font-semibold">Privacy</h2>
@@ -413,19 +550,6 @@ export default function SettingsPage() {
               <PrivacyChoicesButton className="inline-flex h-9 items-center justify-center border border-border bg-background px-3 text-sm font-medium transition-colors hover:border-lapis/40 hover:bg-lapis-soft hover:text-foreground" />
               <Button variant="ghost" size="sm" asChild><Link href="/privacy">Read the privacy policy</Link></Button>
             </div>
-          </div>
-        </section>
-
-        <section className="grid gap-6 border-l-[3px] border-t border-l-purple border-t-border p-5 sm:p-6 md:grid-cols-[170px_minmax(0,1fr)]">
-          <div>
-            <span className="inline-flex h-7 w-7 items-center justify-center bg-purple/15 text-purple">
-              <Palette className="h-3.5 w-3.5" />
-            </span>
-            <h2 className="mt-2 text-sm font-semibold">Appearance</h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">Choose light mode, dark mode, or system preference.</p>
-          </div>
-          <div className="flex items-center">
-            <ThemeToggle showLabels />
           </div>
         </section>
       </div>

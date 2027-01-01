@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase-browser'
 import { Button } from '@/components/ui/button'
 import { CustomSelect } from '@/components/ui/custom-select'
+import { InfoTip } from '@/components/ui/info-tip'
 import { Input } from '@/components/ui/input'
 import {
   cn,
@@ -292,7 +293,7 @@ export function FeedbackInboxClient({
       window.setTimeout(() => setCopiedFixSpecId((curr) => (curr === fb.id ? null : curr)), 1800)
       toast({
         title: 'Agent Fix Spec copied',
-        description: 'Paste directly into Claude Code, Cursor, or Codex.',
+        description: 'Paste directly into Claude Code, ChatGPT, Antigravity, or Cursor.',
       })
     } catch {
       toast({
@@ -698,14 +699,38 @@ export function FeedbackInboxClient({
       <PageHeader
         eyebrow="Inbox"
         title="Feedback"
-        description="Review new messages and move the useful signal forward."
+        description="Review new messages, inspect Flight-Recorder console logs, or press [c] on any row to copy an AI Fix Spec."
         meta={initialHistoryDays && (
           <p className="text-xs text-muted-foreground">
             Free plan shows the most recent {initialHistoryDays} days.
           </p>
         )}
         action={(
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <InfoTip
+              title="Vibe-Coder Inbox & Flight Recorder"
+              description="Every widget report automatically attaches the page URL, browser/device, and recent console or API errors. Use [j/k] to move, [c] to copy an AI Fix Prompt for Cursor/Claude/Codex, and [s] to mark shipped."
+              useCase="Instead of asking users 'what page were you on?', click any bug row to see the exact error trace."
+              agentPrompt="Call list_feedback(status: 'new') and triage incoming items by severity, grouping any duplicates into a signal."
+            />
+            {projectId ? (
+              <>
+                <a
+                  href={`/api/projects/${encodeURIComponent(projectId)}/feedback.csv`}
+                  className="inline-flex h-8 items-center gap-1 border border-border bg-card px-2.5 font-mono text-[11px] font-medium text-foreground transition-colors hover:bg-surface-hover"
+                  title="Download project feedback as CSV"
+                >
+                  CSV
+                </a>
+                <a
+                  href={`/api/projects/${encodeURIComponent(projectId)}/feedback.csv?format=json`}
+                  className="inline-flex h-8 items-center gap-1 border border-border bg-card px-2.5 font-mono text-[11px] font-medium text-foreground transition-colors hover:bg-surface-hover"
+                  title="Download project feedback as JSON"
+                >
+                  JSON
+                </a>
+              </>
+            ) : null}
             <Button
               type="button"
               variant="outline"
@@ -716,7 +741,7 @@ export function FeedbackInboxClient({
               <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5', refreshing && 'animate-spin')} />
               Refresh
             </Button>
-            <div className="text-right">
+            <div className="pl-1 text-right">
               <p className="text-xl font-semibold tabular-nums">{loading ? '…' : total}</p>
               <p className="text-xs text-muted-foreground">{hasFilters ? 'shown' : total === 1 ? 'message' : 'messages'}</p>
             </div>
@@ -992,7 +1017,7 @@ export function FeedbackInboxClient({
         data-toast-clearance
         role="region"
         aria-label="Bulk feedback actions"
-        className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-1/2 z-50 w-[calc(100vw-1.5rem)] max-w-5xl -translate-x-1/2 md:bottom-6 md:left-[calc(50%+128px)] md:max-w-[calc(100vw-288px)]"
+        className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-1/2 z-30 w-[calc(100vw-1.5rem)] max-w-5xl -translate-x-1/2 md:bottom-6 md:left-[calc(50%+128px)] md:max-w-[calc(100vw-288px)]"
       >
         <div className="flex flex-wrap items-center gap-1.5 rounded-xl border bg-background px-3 py-2 shadow-xl ring-1 ring-black/5 dark:ring-white/5">
           <span className="shrink-0 pl-1 pr-2 text-xs font-semibold">

@@ -1,13 +1,15 @@
 'use client'
 
 import * as React from 'react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { InfoTip } from '@/components/ui/info-tip'
 import { toast } from '@/hooks/use-toast'
 import type { BillingSummary } from '@/lib/types'
 import type { BillingMode } from '@/lib/billing-mode'
-import { ArrowUpRight, Check, Loader2, ShieldCheck } from 'lucide-react'
+import { ArrowUpRight, BarChart3, Check, Gift, Loader2, ShieldCheck } from 'lucide-react'
 
 interface BillingClientProps {
   initialSummary: BillingSummary
@@ -174,7 +176,15 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
             {testPayments && <Badge variant="outline" className="font-mono text-[10px]">Sandbox</Badge>}
             {!billingEnabled && <Badge variant="outline">Checkout unavailable</Badge>}
           </div>
-          <h2 className="mt-3 text-xl font-semibold tracking-tight">{effectivePro ? 'Your feedback operation is fully unlocked' : hasProIntent ? 'Finish upgrading to Pro' : 'Turn feedback into a shipping system'}</h2>
+          <div className="mt-3 flex items-center gap-2">
+            <h2 className="text-xl font-semibold tracking-tight">{effectivePro ? 'Your feedback operation is fully unlocked' : hasProIntent ? 'Finish upgrading to Pro' : 'Turn feedback into a shipping system'}</h2>
+            <InfoTip
+              label="Explain Free vs Pro billing"
+              title="Flat $19/mo for your whole product operation"
+              description="Unlike seat-taxed tools ($79-$399/mo), Pro is a flat $19/mo with unlimited projects, unlimited monthly submissions, 365-day MRR & URL analytics, subscriber changelog emails, and full white-label branding."
+              useCase="Cancel any time with zero data loss: downgrading keeps 100% of your feedback history and simply freezes projects above the 2-project Free limit."
+            />
+          </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {effectivePro ? 'Every project, integration, advanced update control, and branding option stays available.' : 'Pro removes the ceilings when feedback becomes part of how your product team ships.'}
           </p>
@@ -275,6 +285,20 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
               {syncing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Refresh status
             </Button>
+            <Button variant="ghost" asChild className="gap-1.5 text-muted-foreground hover:text-foreground">
+              <Link href="/analytics">
+                <BarChart3 className="h-4 w-4 text-lapis" />
+                Preview Pro Analytics
+              </Link>
+            </Button>
+            {!effectivePro && (
+              <Button variant="ghost" asChild className="gap-1.5 text-muted-foreground hover:text-foreground">
+                <Link href="/invites">
+                  <Gift className="h-4 w-4 text-flamingo" />
+                  Invite 5 builders for 30d Pro
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
       </section>
@@ -288,21 +312,22 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
         </header>
         <div className="overflow-x-auto p-5 sm:p-6">
           <div className="min-w-[620px] divide-y border-y text-sm">
-            <div className="grid grid-cols-[1fr_160px_180px] bg-muted/25 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><span>Capability</span><span>Free</span><span className="text-foreground">Pro, $19/month</span></div>
+            <div className="grid grid-cols-[1fr_170px_210px] bg-muted/25 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><span>Capability</span><span>Free ($0 forever)</span><span className="text-foreground">Pro, $19/month flat</span></div>
             {[
-              ['Live projects', '2', 'Unlimited'],
-              ['Feedback volume', '500 / month', 'Unlimited'],
-              ['Feedback history', 'Full history', 'Full history'],
-              ['Email alerts and daily digests', 'Not included', 'Included'],
-              ['Branding', 'feedbacks.dev attribution', 'Your brand only'],
-              ['Webhooks', '1 endpoint, 10 logs', 'Unlimited endpoints and logs'],
-              ['Product updates', '3 active, 7-day analytics', 'Unlimited, scheduling, 90-day analytics'],
-              ['API, MCP, and public boards', 'Included', 'Included'],
+              ['Live projects', '2 projects', 'Unlimited projects'],
+              ['Feedback volume & history', '500 / month · Full history', 'Unlimited · Full history'],
+              ['Product Analytics & MRR insights', '7-day overview + exports', '365-day trends, MRR at risk & URL heatmaps'],
+              ['Changelog & closed-loop emails', 'In-app + public board', 'Subscriber email broadcasts + status alerts'],
+              ['Owner email alerts & daily digests', 'Not included', 'Instant alerts + daily digest'],
+              ['8 Form styles & custom branding', '8 styles · feedbacks.dev badge', 'Your brand only (white-label + custom CSS)'],
+              ['Webhooks & GitHub / Linear sync', '1 endpoint, 10 logs', 'Unlimited endpoints & full delivery logs'],
+              ['Product updates ("What\'s new")', '3 active, 7-day metrics', 'Unlimited active, scheduling, 90-day CTR'],
+              ['36-tool Remote MCP, API & Notion boards', 'Included (Codex, Claude, Cursor)', 'Included + custom CSS & white-label'],
             ].map(([feature, free, pro]) => (
-              <div key={feature} className="grid grid-cols-[1fr_160px_180px] items-center px-4 py-3">
+              <div key={feature} className="grid grid-cols-[1fr_170px_210px] items-center gap-3 px-4 py-3">
                 <span className="font-medium">{feature}</span>
                 <span className="text-muted-foreground">{free}</span>
-                <span className="flex items-center gap-2 font-medium"><Check className="h-4 w-4 text-primary" />{pro}</span>
+                <span className="flex items-center gap-2 font-medium"><Check className="h-4 w-4 shrink-0 text-primary" />{pro}</span>
               </div>
             ))}
           </div>

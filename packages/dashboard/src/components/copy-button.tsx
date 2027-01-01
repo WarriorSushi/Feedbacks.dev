@@ -33,11 +33,15 @@ export function CopyButton({
   }, [])
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(value)
-    onCopied?.()
-    setCopied(true)
-    if (timeoutRef.current) clearTimeout(timeoutRef.current)
-    timeoutRef.current = setTimeout(() => setCopied(false), 1800)
+    try {
+      await navigator.clipboard.writeText(value)
+      onCopied?.()
+      setCopied(true)
+      if (timeoutRef.current) clearTimeout(timeoutRef.current)
+      timeoutRef.current = setTimeout(() => setCopied(false), 1800)
+    } catch {
+      // Clipboard API may fail if document lost focus or permissions were denied.
+    }
   }
 
   const visibleLabel = copied ? copiedLabel : label
@@ -48,10 +52,26 @@ export function CopyButton({
       onClick={() => void handleCopy()}
       disabled={disabled || !value}
       aria-label={iconOnly ? visibleLabel : undefined}
-      className={cn('transition active:translate-y-px', className)}
+      className={cn('transition-colors', className)}
       {...props}
     >
-      {copied ? <Check className={cn('h-4 w-4', !iconOnly && 'mr-2')} /> : <Copy className={cn('h-4 w-4', !iconOnly && 'mr-2')} />}
+      <span
+        aria-hidden="true"
+        className={cn('inline-grid items-center justify-items-center [&>*]:[grid-area:1/1]', !iconOnly && 'mr-2')}
+      >
+        <Copy
+          className={cn(
+            'h-4 w-4 transition-[transform,opacity] duration-150 ease-out',
+            copied ? 'scale-50 opacity-0' : 'scale-100 opacity-100',
+          )}
+        />
+        <Check
+          className={cn(
+            'h-4 w-4 text-live transition-[transform,opacity] duration-150 ease-out',
+            copied ? 'scale-100 opacity-100' : 'scale-50 opacity-0',
+          )}
+        />
+      </span>
       {iconOnly ? <span className="sr-only" aria-live="polite">{visibleLabel}</span> : <span aria-live="polite">{visibleLabel}</span>}
     </Button>
   )

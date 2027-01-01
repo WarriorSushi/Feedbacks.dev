@@ -10,11 +10,13 @@ import type {
 
 export function ProductUpdateField({
   label,
+  htmlFor,
   children,
   className,
   error,
 }: {
   label: string;
+  htmlFor?: string;
   children: React.ReactNode;
   className?: string;
   error?: string;
@@ -24,10 +26,19 @@ export function ProductUpdateField({
       data-field-error={error ? "true" : undefined}
       className={`block space-y-1.5 ${error ? "rounded-md bg-destructive/10 p-2 ring-1 ring-destructive/70" : ""} ${className || ""}`}
     >
-      <label className="block space-y-1.5">
-        <span className="text-sm font-medium">{label}</span>
-        {children}
-      </label>
+      {htmlFor ? (
+        <div className="space-y-1.5">
+          <label htmlFor={htmlFor} className="block text-sm font-medium">
+            {label}
+          </label>
+          {children}
+        </div>
+      ) : (
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium">{label}</span>
+          {children}
+        </label>
+      )}
       {error ? (
         <p className="text-xs font-medium text-destructive" role="alert">
           {error}

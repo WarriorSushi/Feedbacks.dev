@@ -119,7 +119,7 @@ test('AI discovery routes, MCP count, OG card, and landing guardrails stay accur
   const featuresSrc = read('../../src/components/landing-features-install.tsx')
   const mcpRouteSrc = read('../../src/app/api/mcp/route.ts')
 
-  assert.equal(MCP_TOOLS.length, 28)
+  assert.equal(MCP_TOOLS.length, 36)
   assert.equal(DOCS_PAGES.length, 18)
   assert.match(llmsSrc, /DOCS_PAGES\.map/)
   assert.match(llmsSrc, /pricing\.md/)
@@ -127,7 +127,7 @@ test('AI discovery routes, MCP count, OG card, and landing guardrails stay accur
   assert.match(llmsFullSrc, /MCP_TOOLS/)
   assert.match(llmsFullSrc, /FORM_TEMPLATES/)
   assert.match(pricingMdSrc, /PLAN_MATRIX/)
-  assert.match(ogSrc, /28 MCP TOOLS/)
+  assert.match(ogSrc, /36 MCP TOOLS/)
   assert.match(mcpRouteSrc, /toolCount: MCP_TOOLS\.length/)
   assert.match(featuresSrc, /get_agent_fix_packet/)
   assert.match(featuresSrc, /\/api\/feedback/)

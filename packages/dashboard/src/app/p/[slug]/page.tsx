@@ -1,11 +1,18 @@
-import { createAdminSupabase, createServerSupabase } from '@/lib/supabase-server'
+import { cache } from 'react'
+import { createAdminSupabase, getRequestUser } from '@/lib/supabase-server'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { loadBoardDirectoryEntries, recommendBoards } from '@/lib/board-discovery'
-import { isBoardListedInDirectory, isBoardPubliclyAccessible, parseBoardBranding } from '@/lib/public-board'
+import {
+  BOARD_SETTINGS_FULL_COLUMNS,
+  isBoardListedInDirectory,
+  isBoardPubliclyAccessible,
+  parseBoardBranding,
+} from '@/lib/public-board'
 import { PublicBoard } from './public-board'
 import { sanitizeCustomBoardCss } from '@/lib/board-custom-css'
 import { SITE_ORIGIN } from '@/lib/site'
+import { getUserEntitlementsOnly } from '@/lib/billing'
 
 interface PageProps {
   params: Promise<{ slug: string }>
@@ -14,15 +21,20 @@ interface PageProps {
 
 const PUBLIC_FEEDBACK_PAGE_SIZE = 30
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { slug } = await params
+const getPublicBoardBySlug = cache(async (slug: string) => {
   const admin = await createAdminSupabase()
-  const { data: board } = await admin
+  const { data } = await admin
     .from('public_board_settings')
-    .select('*')
+    .select(BOARD_SETTINGS_FULL_COLUMNS)
     .eq('slug', slug)
     .eq('enabled', true)
     .single()
+  return data
+})
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params
+  const board = await getPublicBoardBySlug(slug)
 
   if (!board || !isBoardPubliclyAccessible(board)) {
     return {
@@ -61,93 +73,122 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function PublicBoardPage({ params, searchParams }: PageProps) {
-  const { slug } = await params
-  const query = await searchParams
+  const [{ slug }, query, admin] = await Promise.all([
+    params,
+    searchParams,
+    createAdminSupabase(),
+  ])
   const requestedPage = Math.max(1, Math.min(1000, Number(query?.page) || 1))
-  const admin = await createAdminSupabase()
-  const supabase = await createServerSupabase()
 
-  const { data: board } = await admin
-    .from('public_board_settings')
-    .select('*')
-    .eq('slug', slug)
-    .eq('enabled', true)
-    .single()
+  // Stage 1: Fetch board, authenticated user, and directory entries concurrently
+  const [board, user, directoryEntries] = await Promise.all([
+    getPublicBoardBySlug(slug),
+    getRequestUser(),
+    loadBoardDirectoryEntries(),
+  ])
 
   if (!board || !isBoardPubliclyAccessible(board)) notFound()
   const branding = parseBoardBranding(board)
 
-  const { data: feedback, count: feedbackCount } = await admin
-    .from('feedback')
-    .select('id, message, type, status, vote_count, created_at', { count: 'exact' })
-    .eq('project_id', board.project_id)
-    .eq('is_public', true)
-    .eq('is_archived', false)
-    .in('type', board.show_types || ['idea', 'bug'])
-    .order('vote_count', { ascending: false })
-    .order('created_at', { ascending: false })
-    .range(
-      (requestedPage - 1) * PUBLIC_FEEDBACK_PAGE_SIZE,
-      requestedPage * PUBLIC_FEEDBACK_PAGE_SIZE - 1,
-    )
-
-  // Fetch public admin comments
-  const feedbackIds = (feedback || []).map((f) => f.id)
-  let comments: { id: string; feedback_id: string; content: string; created_at: string }[] = []
-  if (feedbackIds.length > 0) {
-    const { data: notesData } = await admin
-      .from('feedback_notes')
-      .select('id, feedback_id, content, created_at')
+  // Stage 2: Fetch public feedback, announcements, published changelog updates, project owner, and user follow state concurrently
+  const nowIso = new Date().toISOString()
+  const [
+    { data: feedback, count: feedbackCount },
+    { data: announcementsData },
+    { data: updatesData },
+    projectInfoRes,
+    followRes,
+  ] = await Promise.all([
+    admin
+      .from('feedback')
+      .select('id, message, type, status, vote_count, created_at', { count: 'exact' })
+      .eq('project_id', board.project_id)
       .eq('is_public', true)
-      .in('feedback_id', feedbackIds)
-      .order('created_at', { ascending: true })
-    comments = notesData || []
-  }
-
-  const { data: { user } } = await supabase.auth.getUser()
-  let canModerate = false
-  let initialFollowed = false
-  let initialWatchedIds: string[] = []
-  if (user) {
-    const { data: project } = await admin
-      .from('projects')
-      .select('id')
-      .eq('id', board.project_id)
-      .eq('owner_user_id', user.id)
-      .single()
-    canModerate = Boolean(project)
-
-    const { data: follow } = await admin
-      .from('board_follows')
-      .select('id')
+      .eq('is_archived', false)
+      .in('type', board.show_types || ['idea', 'bug'])
+      .order('vote_count', { ascending: false })
+      .order('created_at', { ascending: false })
+      .range(
+        (requestedPage - 1) * PUBLIC_FEEDBACK_PAGE_SIZE,
+        requestedPage * PUBLIC_FEEDBACK_PAGE_SIZE - 1,
+      ),
+    admin
+      .from('board_announcements')
+      .select('id, title, body, href, published_at, sort_order')
       .eq('board_id', board.id)
-      .eq('user_id', user.id)
-      .maybeSingle()
+      .order('sort_order', { ascending: true })
+      .order('published_at', { ascending: false }),
+    admin
+      .from('product_updates')
+      .select('id, title, summary, highlights, version_label, published_at, cta_label, cta_url, image_path, image_alt_text')
+      .eq('project_id', board.project_id)
+      .eq('status', 'published')
+      .eq('is_enabled', true)
+      .lte('published_at', nowIso)
+      .order('published_at', { ascending: false })
+      .limit(25),
+    admin
+      .from('projects')
+      .select('id, owner_user_id')
+      .eq('id', board.project_id)
+      .maybeSingle(),
+    user
+      ? admin
+          .from('board_follows')
+          .select('id')
+          .eq('board_id', board.id)
+          .eq('user_id', user.id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+  ])
 
-    let watches: { feedback_id: string }[] = []
-    if (feedbackIds.length > 0) {
-      const { data } = await admin
-        .from('feedback_watches')
-        .select('feedback_id')
-        .eq('board_id', board.id)
-        .eq('user_id', user.id)
-        .in('feedback_id', feedbackIds)
-      watches = data || []
-    }
+  const ownerUserId = projectInfoRes.data?.owner_user_id || null
+  const ownerBilling = ownerUserId ? await getUserEntitlementsOnly(ownerUserId) : null
+  const canCustomBrand = Boolean(ownerBilling?.entitlements.customBranding)
 
-    initialFollowed = Boolean(follow)
-    initialWatchedIds = (watches || []).map((watch) => watch.feedback_id)
-  }
+  // Stage 3: Fetch public comments and user watched request IDs concurrently
+  const feedbackIds = (feedback || []).map((f) => f.id)
+  const [notesRes, watchesRes] = feedbackIds.length > 0
+    ? await Promise.all([
+        admin
+          .from('feedback_notes')
+          .select('id, feedback_id, content, created_at')
+          .eq('is_public', true)
+          .in('feedback_id', feedbackIds)
+          .order('created_at', { ascending: true }),
+        user
+          ? admin
+              .from('feedback_watches')
+              .select('feedback_id')
+              .eq('board_id', board.id)
+              .eq('user_id', user.id)
+              .in('feedback_id', feedbackIds)
+          : Promise.resolve({ data: [] as { feedback_id: string }[] }),
+      ])
+    : [{ data: [] }, { data: [] as { feedback_id: string }[] }]
 
-  const { data: announcementsData } = await admin
-    .from('board_announcements')
-    .select('id, title, body, href, published_at, sort_order')
-    .eq('board_id', board.id)
-    .order('sort_order', { ascending: true })
-    .order('published_at', { ascending: false })
-
-  const directoryEntries = await loadBoardDirectoryEntries()
+  const comments = (notesRes.data || []) as { id: string; feedback_id: string; content: string; created_at: string }[]
+  const canModerate = Boolean(user && ownerUserId && user.id === ownerUserId)
+  const initialFollowed = Boolean(followRes.data)
+  const initialWatchedIds = ((watchesRes.data || []) as { feedback_id: string }[]).map((watch) => watch.feedback_id)
   const recommendations = recommendBoards(directoryEntries, board.slug, branding.categories || [], 3)
+  const publicUpdates = (updatesData || []).map((u) => {
+    const publicImageUrl = u.image_path
+      ? admin.storage.from('product_update_images').getPublicUrl(u.image_path).data.publicUrl
+      : null
+    return {
+      id: u.id,
+      title: u.title,
+      summary: u.summary,
+      highlights: Array.isArray(u.highlights) ? u.highlights : [],
+      versionLabel: u.version_label,
+      publishedAt: u.published_at || new Date().toISOString(),
+      ctaLabel: u.cta_label,
+      ctaUrl: u.cta_url,
+      imageUrl: publicImageUrl,
+      imageAlt: u.image_alt_text,
+    }
+  })
 
   const boardJsonLd = isBoardListedInDirectory(board)
     ? {
@@ -180,43 +221,46 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
         />
       )}
       <PublicBoard
-      board={{
-        projectId: board.project_id,
-        title: board.title,
-        description: board.description,
-        slug: board.slug,
-        allow_submissions: board.allow_submissions,
-        show_types: board.show_types || ['idea', 'bug'],
-        branding,
-        customCss: (() => {
-          try {
-            return sanitizeCustomBoardCss(board.custom_css)
-          } catch {
-            return null
-          }
-        })(),
-        displayName: board.display_name || null,
-      }}
-      initialFeedback={feedback || []}
-      totalFeedback={feedbackCount || 0}
-      pagination={{
-        currentPage: requestedPage,
-        pageCount: Math.max(1, Math.ceil((feedbackCount || 0) / PUBLIC_FEEDBACK_PAGE_SIZE)),
-      }}
-      initialComments={comments}
-      initialAnnouncements={(announcementsData || []).map((announcement) => ({
-        id: announcement.id,
-        title: announcement.title,
-        body: announcement.body,
-        publishedAt: announcement.published_at,
-        ...(announcement.href ? { href: announcement.href } : {}),
-      }))}
-      canModerate={canModerate}
-      viewerSignedIn={Boolean(user)}
-      initialFollowed={initialFollowed}
-      initialWatchedIds={initialWatchedIds}
-      recommendations={recommendations}
-    />
+        board={{
+          projectId: board.project_id,
+          title: board.title,
+          description: board.description,
+          slug: board.slug,
+          allow_submissions: board.allow_submissions,
+          show_types: board.show_types || ['idea', 'bug'],
+          branding,
+          customCss: (() => {
+            if (!canCustomBrand) return null
+            try {
+              return sanitizeCustomBoardCss(board.custom_css)
+            } catch {
+              return null
+            }
+          })(),
+          displayName: board.display_name || null,
+          hidePoweredBy: Boolean(canCustomBrand && branding.hidePoweredBy),
+        }}
+        initialFeedback={feedback || []}
+        initialUpdates={publicUpdates}
+        totalFeedback={feedbackCount || 0}
+        pagination={{
+          currentPage: requestedPage,
+          pageCount: Math.max(1, Math.ceil((feedbackCount || 0) / PUBLIC_FEEDBACK_PAGE_SIZE)),
+        }}
+        initialComments={comments}
+        initialAnnouncements={(announcementsData || []).map((announcement) => ({
+          id: announcement.id,
+          title: announcement.title,
+          body: announcement.body,
+          publishedAt: announcement.published_at,
+          ...(announcement.href ? { href: announcement.href } : {}),
+        }))}
+        canModerate={canModerate}
+        viewerSignedIn={Boolean(user)}
+        initialFollowed={initialFollowed}
+        initialWatchedIds={initialWatchedIds}
+        recommendations={recommendations}
+      />
     </>
   )
 }

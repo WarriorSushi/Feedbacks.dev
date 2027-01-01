@@ -3,6 +3,7 @@
 import * as React from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -130,42 +131,46 @@ export function ProductUpdatesSettings({
             value={draft.autoShow}
             onChange={(autoShow) => setDraft({ ...draft, autoShow })}
           />
-          <ProductUpdateField label="Appearance">
-            <select
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          <ProductUpdateField label="Appearance" htmlFor="product-update-appearance">
+            <CustomSelect<ProductUpdateSettings["theme"]>
+              id="product-update-appearance"
+              ariaLabel="Appearance"
+              size="lg"
               value={draft.theme}
-              onChange={(event) =>
+              onChange={(theme) =>
                 setDraft({
                   ...draft,
-                  theme: event.target.value as ProductUpdateSettings["theme"],
+                  theme,
                 })
               }
-            >
-              <option value="auto">Match visitor device</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
+              options={[
+                { value: "auto", label: "Match visitor device" },
+                { value: "light", label: "Light" },
+                { value: "dark", label: "Dark" },
+              ]}
+            />
           </ProductUpdateField>
-          <ProductUpdateField label="Show after">
-            <select
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              value={delaySeconds}
-              onChange={(event) =>
+          <ProductUpdateField label="Show after" htmlFor="product-update-delay">
+            <CustomSelect
+              id="product-update-delay"
+              ariaLabel="Show after"
+              size="lg"
+              value={String(delaySeconds)}
+              onChange={(val) =>
                 setDraft({
                   ...draft,
-                  displayDelayMs: Number(event.target.value) * 1000,
+                  displayDelayMs: Number(val) * 1000,
                 })
               }
-            >
-              {hasCustomDelay && (
-                <option value={delaySeconds}>
-                  {delaySeconds} seconds (current)
-                </option>
-              )}
-              <option value="0">Immediately</option>
-              <option value="3">3 seconds</option>
-              <option value="5">5 seconds</option>
-            </select>
+              options={[
+                ...(hasCustomDelay
+                  ? [{ value: String(delaySeconds), label: `${delaySeconds} seconds (current)` }]
+                  : []),
+                { value: "0", label: "Immediately" },
+                { value: "3", label: "3 seconds" },
+                { value: "5", label: "5 seconds" },
+              ]}
+            />
           </ProductUpdateField>
           <ProductUpdateField label="Accent color">
             <Input

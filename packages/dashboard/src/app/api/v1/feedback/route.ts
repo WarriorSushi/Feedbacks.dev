@@ -1,7 +1,7 @@
 import { after, NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { authenticateApiKey } from '@/lib/api-auth'
-import { assertCanReceiveFeedback, assertFeatureAccess, getBillingSummaryForUser, getHistoryCutoff } from '@/lib/billing'
+import { assertCanReceiveFeedback, assertFeatureAccess, getHistoryCutoff } from '@/lib/billing'
 import { notifyProjectOwnerOfNewFeedback } from '@/lib/notifications'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { enqueueWebhookJobs, processWebhookJobs } from '@/lib/webhook-delivery'
@@ -485,11 +485,13 @@ export async function GET(request: NextRequest) {
     const includeArchived = searchParams.get('include_archived') === 'true'
 
     const admin = await createAdminSupabase()
-    const summary = await getBillingSummaryForUser(project.owner_user_id)
-    const historyCutoff = getHistoryCutoff(summary)
+    const historyCutoff = getHistoryCutoff(feature.summary)
     let query = admin
       .from('feedback')
-      .select('*', { count: 'exact' })
+      .select(
+        'id, project_id, message, email, url, user_agent, type, rating, priority, status, tags, screenshot_url, attachments, metadata, is_archived, is_public, vote_count, agent_name, agent_session_id, structured_data, telemetry, customer_mrr_cents, customer_plan, customer_company, signal_id, resolved_at, read_at, created_at, updated_at',
+        { count: 'exact' },
+      )
       .eq('project_id', project.id)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })

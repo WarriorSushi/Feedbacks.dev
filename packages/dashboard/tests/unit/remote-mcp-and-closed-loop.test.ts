@@ -38,8 +38,8 @@ import type { Feedback } from '../../src/lib/types.ts'
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8')
 
-test('Remote MCP exposes 28 tools with MCP 2025-03-26 annotations covering chatbot, founder/PM, and coding agent workflows', () => {
-  assert.equal(MCP_TOOLS.length, 28, `Expected 28 tools, got ${MCP_TOOLS.length}`)
+test('Remote MCP exposes 36 tools with MCP 2025-03-26 annotations covering chatbot, founder/PM, coding agent, and full-app control workflows', () => {
+  assert.equal(MCP_TOOLS.length, 36, `Expected 36 tools, got ${MCP_TOOLS.length}`)
   const names = new Set(MCP_TOOLS.map((t) => t.name))
 
   const requiredTools = [

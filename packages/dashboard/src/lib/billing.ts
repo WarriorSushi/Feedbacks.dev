@@ -112,11 +112,14 @@ export function resolvePlanTier(account: Pick<BillingAccount, 'plan_tier' | 'bil
   return account.plan_tier === 'pro' && statusPlan === 'pro' ? 'pro' : statusPlan
 }
 
+const BILLING_ACCOUNT_COLUMNS =
+  'user_id, plan_tier, billing_status, complimentary_pro_until, grace_started_at, grace_ends_at, grace_cycle_id, downgrade_finalized_at, dodo_customer_id, dodo_subscription_id, dodo_product_id, billing_email, recurring_amount, billing_currency, billing_interval, billing_interval_count, current_period_start, current_period_end, cancel_at_period_end, last_event_id, last_event_type, last_event_at, created_at, updated_at'
+
 export async function getOrCreateBillingAccount(userId: string, email?: string | null) {
   const admin = await createAdminSupabase()
   const { data: existing, error: selectError } = await admin
     .from('billing_accounts')
-    .select('*')
+    .select(BILLING_ACCOUNT_COLUMNS)
     .eq('user_id', userId)
     .maybeSingle()
 
@@ -133,7 +136,7 @@ export async function getOrCreateBillingAccount(userId: string, email?: string |
   const { data, error: insertError } = await admin
     .from('billing_accounts')
     .insert(seed)
-    .select('*')
+    .select(BILLING_ACCOUNT_COLUMNS)
     .single()
 
   if (insertError && isMissingBillingSchemaError(insertError)) {
@@ -151,7 +154,7 @@ export async function getUsageSnapshot(userId: string, entitlements: Entitlement
   const [{ count: projectCount }, { data: usageRow, error: usageError }] = await Promise.all([
     admin
       .from('projects')
-      .select('*', { count: 'exact', head: true })
+      .select('id', { count: 'exact', head: true })
       .eq('owner_user_id', userId)
       .not('settings', 'cs', JSON.stringify({ internal_feedback_project: true })),
     admin
@@ -184,7 +187,7 @@ export const getBillingSummaryForUser = cache(async (userId: string, email?: str
     getOrCreateBillingAccount(userId, email),
     admin
       .from('projects')
-      .select('*', { count: 'exact', head: true })
+      .select('id', { count: 'exact', head: true })
       .eq('owner_user_id', userId)
       .not('settings', 'cs', JSON.stringify({ internal_feedback_project: true })),
     admin

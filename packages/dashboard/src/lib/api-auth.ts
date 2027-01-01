@@ -107,19 +107,24 @@ export async function authenticateApiKey(
     updatePayload.request_count = keyRecord.request_count + 1
   }
 
-  const runUsageWrite = () =>
-    Promise.all([
-      admin.from('project_api_keys').update(updatePayload).eq('id', keyRecord.id),
-      shouldRecordUsageEvent
-        ? admin.from('project_api_key_events').insert({
-            project_id: keyRecord.project_id,
-            api_key_id: keyRecord.id,
-            event_type: 'used',
-            metadata: { scope: requiredScope },
-            created_at: usedAt,
-          })
-        : Promise.resolve(),
-    ])
+  const runUsageWrite = async () => {
+    try {
+      await Promise.all([
+        admin.from('project_api_keys').update(updatePayload).eq('id', keyRecord.id),
+        shouldRecordUsageEvent
+          ? admin.from('project_api_key_events').insert({
+              project_id: keyRecord.project_id,
+              api_key_id: keyRecord.id,
+              event_type: 'used',
+              metadata: { scope: requiredScope },
+              created_at: usedAt,
+            })
+          : Promise.resolve(),
+      ])
+    } catch {
+      // Non-blocking API key telemetry write
+    }
+  }
 
   try {
     after(runUsageWrite)

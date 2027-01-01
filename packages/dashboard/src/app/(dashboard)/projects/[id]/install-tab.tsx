@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { CodeSnippet } from '@/components/code-snippet'
 import { Badge } from '@/components/ui/badge'
 import { PageHeader, SectionPanel } from '@/components/ui/workspace-shell'
+import { InfoTip } from '@/components/ui/info-tip'
 import { SendTestFeedbackButton } from '@/components/send-test-feedback-button'
 import { ArrowRight, Bot, CheckCircle2, Code2, KeyRound, Loader2, RefreshCw, ShieldCheck, Smartphone, Sparkles, X, XCircle } from 'lucide-react'
 import { CopyButton } from '@/components/copy-button'
@@ -335,6 +336,18 @@ export function FeedbacksWidgetScript() {
       <PageHeader
         title="Install feedback"
         description="Choose your stack, copy the snippet once, then verify a real test."
+        meta={
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+            <span>Uses browser-safe publishable key ({projectKey.slice(0, 12)}...)</span>
+            <InfoTip
+              label="Explain publishable vs private keys"
+              title="Safe in public HTML & mobile apps"
+              description="Your fb_pub_... key can only submit feedback and load public widget settings - it can never read your inbox. Private fb_live_... keys live in API & AI for your coding agent."
+              useCase="Vibe-coder tip: open AI Agent Setup on the left to hand a 1-paste install prompt to Claude Code, Codex App, Cursor, or Antigravity."
+              agentPrompt={agentSetupPrompt}
+            />
+          </span>
+        }
       />
 
       {isNewlyCreated && !createdBannerDismissed ? (
@@ -609,8 +622,8 @@ export function FeedbacksWidgetScript() {
       {activeSection === 'agent' && (
       <SectionPanel
         title="Install with an AI coding agent"
-        description="Hand a short-lived setup packet link or repo-aware prompt to Claude Code, ChatGPT, Antigravity, or Cursor."
-        action={<Badge variant="secondary">Optional</Badge>}
+        description="Hand a short-lived setup packet link or repo-aware prompt to Claude Code, ChatGPT, Antigravity, Cursor, Codex App (Mac / Win / Linux), or Claude Desktop."
+        action={<Badge variant="secondary">Vibe-coder favorite</Badge>}
         contentClassName="space-y-4"
       >
         <div className="space-y-4">
@@ -722,9 +735,9 @@ export function FeedbacksWidgetScript() {
           />
           <div className="grid gap-2 sm:grid-cols-3">
             {[
-              'Best for Claude Code, ChatGPT, Antigravity, Cursor, or any repo-aware agent.',
+              'Works in Claude Code, Codex App (Mac/Win/Linux), Claude Desktop, ChatGPT, Antigravity, and Cursor.',
               'Supplies exact snippets and verification URLs instead of vague prose.',
-              'Verification stays explicit: one real test report must land in the inbox.',
+              'Want full 36-tool app control after installing? Connect Remote MCP in API & AI.',
             ].map((item) => (
               <div key={item} className="border border-border bg-surface-soft/55 px-3 py-2.5 text-xs leading-5 text-muted-foreground">
                 {item}

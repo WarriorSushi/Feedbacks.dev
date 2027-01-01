@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sanitizeProductUpdateInput } from '@feedbacks/shared'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
-import { publicImageUrl } from '@/lib/product-update-service'
+import { OWNER_PRODUCT_UPDATE_COLUMNS, publicImageUrl } from '@/lib/product-update-service'
 import { readJsonBody } from '@/lib/api-request'
 import {
   editConflictResponse,
@@ -16,7 +16,7 @@ async function resolve(params: Promise<{ id: string; updateId: string }>) {
 }
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string; updateId: string }> }) {
   const { id, updateId, auth } = await resolve(params); if ('error' in auth) return auth.error
-  const { data, error } = await auth.admin.from('product_updates').select('*').eq('project_id', id).eq('id', updateId).maybeSingle()
+  const { data, error } = await auth.admin.from('product_updates').select(OWNER_PRODUCT_UPDATE_COLUMNS).eq('project_id', id).eq('id', updateId).maybeSingle()
   if (error || !data) return NextResponse.json({ error: 'Update not found.' }, { status: 404, headers })
   return NextResponse.json(
     { update: { ...data, imageUrl: publicImageUrl(auth.admin, data.image_path) } },
@@ -29,7 +29,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!bodyResult.ok) return bodyResult.response
   const body: unknown = bodyResult.data
   if (!body || typeof body !== 'object' || ['status', 'projectId', 'project_id', 'publishedAt', 'published_at', 'expiresAt', 'expires_at'].some((key) => key in body)) return NextResponse.json({ error: 'Lifecycle fields require their explicit action.' }, { status: 400, headers })
-  const { data: existing, error: existingError } = await auth.admin.from('product_updates').select('*').eq('project_id', id).eq('id', updateId).maybeSingle()
+  const { data: existing, error: existingError } = await auth.admin.from('product_updates').select(OWNER_PRODUCT_UPDATE_COLUMNS).eq('project_id', id).eq('id', updateId).maybeSingle()
   if (existingError || !existing) return NextResponse.json({ error: 'Update not found.' }, { status: 404, headers })
   const expectedVersion = parseMutationVersion(request.headers)
   if (!expectedVersion) {
@@ -68,7 +68,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     ctas: parsed.data.ctas || [],
     image_alt_text: parsed.data.imageAltText || null,
     updated_at: new Date().toISOString(),
-  }).eq('project_id', id).eq('id', updateId).eq('updated_at', expectedVersion).select('*').maybeSingle()
+  }).eq('project_id', id).eq('id', updateId).eq('updated_at', expectedVersion).select(OWNER_PRODUCT_UPDATE_COLUMNS).maybeSingle()
   if (error) {
     console.error('Unable to save product update', error)
     return NextResponse.json({

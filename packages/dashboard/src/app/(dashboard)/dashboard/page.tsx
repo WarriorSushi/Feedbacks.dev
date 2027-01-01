@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { getCurrentUserBillingSummary, getHistoryCutoff } from '@/lib/billing'
 import { Button } from '@/components/ui/button'
 import { AsciiDashboardHero } from '@/components/ui/ascii-art'
+import { InfoTip } from '@/components/ui/info-tip'
 import { DashboardRefresher } from '@/components/dashboard-refresher'
 import { SetupActivationRail } from '@/components/setup-activation-rail'
 import { SendTestFeedbackButton } from '@/components/send-test-feedback-button'
@@ -276,7 +277,7 @@ export default async function DashboardPage({
                 Welcome, {displayName}
               </h1>
               <p className="mt-3 max-w-lg text-sm leading-6 text-muted-foreground">
-                Create one project, drop the &lt;20KB Flight-Recorder snippet into your app, and connect Claude Code, ChatGPT, or Antigravity over Remote MCP.
+                Create one project, drop the &lt;20KB Flight-Recorder snippet into your app, and connect Claude Code, ChatGPT, Antigravity, or Cursor over Remote MCP.
               </p>
               <Button asChild size="lg" className="mt-6 gap-2">
                 <Link href="/projects/new">
@@ -289,7 +290,7 @@ export default async function DashboardPage({
               {[
                 ['01', 'Name project', 'Creates a browser-safe project key'],
                 ['02', 'Install widget', 'Captures errors, failed APIs & MRR'],
-                ['03', 'Connect MCP', '28 tools for agents & chatbots'],
+                ['03', 'Connect MCP', '36 tools for agents & chatbots'],
               ].map(([step, label, desc], index) => (
                 <li key={step} className="flex items-start gap-3 px-5 py-4">
                   <span className={cn(
@@ -312,7 +313,8 @@ export default async function DashboardPage({
   }
 
   const hasConnectedLoop = Boolean((apiKeysCount || 0) > 0 || (boardEnabledCount || 0) > 0 || (updatesEnabledCount || 0) > 0)
-  const hasCompletedCoreSetup = Boolean(embedInstallation && total > 0 && hasConnectedLoop)
+  const embedOrFeedbackActive = Boolean(embedInstallation || total > 0)
+  const hasCompletedCoreSetup = Boolean(embedOrFeedbackActive && total > 0 && hasConnectedLoop)
   const projectApiHref = primaryProject ? `/projects/${encodeURIComponent(primaryProject.id)}/api` : '/projects/new'
   const projectInstallHref = primaryProject ? `/projects/${encodeURIComponent(primaryProject.id)}/install` : '/projects/new'
   const projectBoardHref = primaryProject ? `/projects/${encodeURIComponent(primaryProject.id)}/board` : '/projects/new'
@@ -322,7 +324,7 @@ export default async function DashboardPage({
       {/* Section 1: Spacious Executive Hero + 4-Cell KPI Bar */}
       <section className="overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
         <div className="grid lg:grid-cols-[minmax(0,1fr)_280px]">
-          <div className="p-6 sm:p-8">
+          <div className="min-w-0 p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
                 <span aria-hidden="true" className="h-1.5 w-1.5 bg-flamingo" />
@@ -359,9 +361,16 @@ export default async function DashboardPage({
               )}
             </div>
 
-            <h1 className="text-title-2xl mt-4 font-display text-foreground">
-              Ship from live signals
-            </h1>
+            <div className="mt-4 flex items-center gap-2">
+              <h1 className="text-title-2xl font-display text-foreground">
+                Ship from live signals
+              </h1>
+              <InfoTip
+                title="How Your Feedback Loop Works"
+                description="1) Your 19.4 KB widget captures user notes + console/API errors automatically. 2) Top Issues groups duplicates by customer MRR. 3) Your AI agent (Codex, Claude, Cursor) pulls the fix spec via Remote MCP and ships the patch."
+                useCase="Open Agent Dock (top right, Cmd+.) anytime for a 1-click prompt tailored to the exact screen you are on."
+              />
+            </div>
             <p className="mt-2.5 max-w-xl text-sm leading-6 text-muted-foreground">
               {unread > 0
                 ? `${unread} unread ${unread === 1 ? 'report needs' : 'reports need'} triage. Review in Inbox or pull the top MRR fix spec over Remote MCP.`
@@ -469,7 +478,7 @@ export default async function DashboardPage({
         <SetupActivationRail
           projectId={primaryProject.id}
           projectName={primaryProject.name}
-          embedConnected={Boolean(embedInstallation)}
+          embedConnected={embedOrFeedbackActive}
           hasFeedback={total > 0}
           hasCustomizedForm={Boolean(primaryProject.settings?.widget_config?.templateId)}
           hasConnectedLoop={hasConnectedLoop}
@@ -512,7 +521,7 @@ export default async function DashboardPage({
       ) : null}
 
       {/* Section 2: Balanced 2-Column Content (Recent Feedback + Signal Mix & Workflow Cards) */}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(290px,1fr)]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(250px,1fr)]">
         {/* Recent Feedback */}
         <section className="min-w-0 border border-border bg-card shadow-[var(--shadow-card)]">
           <header className="flex items-center justify-between border-b border-border px-5 py-3.5">

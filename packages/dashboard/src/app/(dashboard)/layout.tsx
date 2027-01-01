@@ -31,14 +31,24 @@ export default async function DashboardLayout({
   }
 
   const [
-    projects,
+    { projects, boardSettings },
     billingSummary,
     { data: userSettings },
     earlyAdopterMembership,
     headersList,
     cookieStore,
   ] = await Promise.all([
-    getOwnedProjects(user.id),
+    getOwnedProjects(user.id).then(async (owned) => {
+      const ids = owned.map((project) => project.id)
+      const { data: boards } = ids.length > 0
+        ? await supabase
+            .from('public_board_settings')
+            .select('project_id, slug, enabled')
+            .eq('enabled', true)
+            .in('project_id', ids)
+        : { data: [] }
+      return { projects: owned, boardSettings: boards }
+    }),
     getCurrentUserBillingSummary(),
     supabase
       .from('user_settings')
@@ -56,14 +66,6 @@ export default async function DashboardLayout({
     name: project.name,
     settings: (project.settings || {}) as { icon?: string },
   }))
-  const projectIds = projectList.map((project) => project.id)
-  const { data: boardSettings } = projectIds.length > 0
-    ? await supabase
-        .from('public_board_settings')
-        .select('project_id, slug, enabled')
-        .eq('enabled', true)
-        .in('project_id', projectIds)
-    : { data: [] }
 
   // Extract current project ID from URL path (never treat /projects/new as a project ID)
   const pathname = headersList.get('x-pathname') || headersList.get('x-invoke-path') || ''
@@ -115,7 +117,7 @@ export default async function DashboardLayout({
   return (
     <div className="dashboard-shell flex h-dvh flex-col overflow-hidden bg-background">
       <ConsoleAnnouncementBar projectId={activeProjectId} />
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:flex-row">
         <Sidebar
           user={{
             email: user.email,

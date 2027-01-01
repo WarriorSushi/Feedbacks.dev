@@ -62,8 +62,14 @@ export function RightDrawer({
     if (!open) return
     previousFocusRef.current = document.activeElement as HTMLElement | null
     const main = document.querySelector<HTMLElement>('main')
-    const prevMainOverflow = main?.style.overflow ?? ''
-    if (main) main.style.overflow = 'hidden'
+    if (main) {
+      const currentLocks = Number(main.dataset.drawerLockCount || '0')
+      if (currentLocks === 0) {
+        main.dataset.prevOverflow = main.style.overflow || ''
+        main.style.overflow = 'hidden'
+      }
+      main.dataset.drawerLockCount = String(currentLocks + 1)
+    }
 
     const getFocusables = () =>
       Array.from(
@@ -110,7 +116,16 @@ export function RightDrawer({
       dispatchRightDrawerState(-1)
       window.cancelAnimationFrame(frame)
       document.removeEventListener('keydown', handleKeyDown)
-      if (main) main.style.overflow = prevMainOverflow
+      if (main) {
+        const nextLocks = Math.max(0, Number(main.dataset.drawerLockCount || '1') - 1)
+        if (nextLocks === 0) {
+          main.style.overflow = main.dataset.prevOverflow || ''
+          delete main.dataset.drawerLockCount
+          delete main.dataset.prevOverflow
+        } else {
+          main.dataset.drawerLockCount = String(nextLocks)
+        }
+      }
       previousFocusRef.current?.focus?.()
     }
   }, [open, onClose])

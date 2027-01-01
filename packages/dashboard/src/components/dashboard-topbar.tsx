@@ -19,6 +19,7 @@ function resolveTopbarSection(pathname: string): { label: string; hideProject?: 
   if (pathname === '/invites' || pathname.startsWith('/invites/')) return { label: 'Pro for free', hideProject: true }
   if (pathname === '/feedback' || pathname.startsWith('/feedback/')) return { label: 'Inbox' }
   if (pathname === '/signals' || pathname.startsWith('/signals/')) return { label: 'Top Issues' }
+  if (pathname === '/analytics' || pathname.startsWith('/analytics/') || pathname.includes('/analytics')) return { label: 'Analytics' }
   if (pathname.includes('/feedback-form')) return { label: 'Feedback Form' }
   if (pathname.includes('/install')) return { label: 'Install' }
   if (pathname.includes('/verify')) return { label: 'Test' }
@@ -69,10 +70,10 @@ export function DashboardTopbar({
         </Link>
         {showProject ? (
           <>
-            <span className="text-muted-foreground/45">/</span>
+            <span className="shrink-0 text-muted-foreground/45">/</span>
             <Link
               href={projectId ? `/projects/${projectId}` : '/projects'}
-              className="max-w-[200px] truncate font-medium text-foreground transition-colors hover:text-lapis"
+              className="max-w-[140px] truncate font-medium text-foreground transition-colors hover:text-lapis lg:max-w-[200px]"
             >
               {projectName}
             </Link>
@@ -80,8 +81,8 @@ export function DashboardTopbar({
         ) : null}
         {section ? (
           <>
-            <span className="text-muted-foreground/45">/</span>
-            <span className="truncate font-medium text-foreground">{section.label}</span>
+            <span className="shrink-0 text-muted-foreground/45">/</span>
+            <span className="shrink-0 font-medium text-foreground">{section.label}</span>
           </>
         ) : null}
       </div>
@@ -125,8 +126,8 @@ export function DashboardTopbar({
             type="button"
             onClick={onToggleContextRail}
             aria-pressed={contextRailOpen}
-            aria-label={contextRailOpen ? 'Hide AI Copilot' : 'Show AI Copilot'}
-            title={contextRailOpen ? 'Hide AI Copilot (⌘.)' : 'Show AI Copilot (⌘.)'}
+            aria-label={contextRailOpen ? 'Hide Agent Dock' : 'Show Agent Dock'}
+            title={contextRailOpen ? 'Hide Agent Dock (⌘.)' : 'Show Agent Dock (⌘.)'}
             className={cn(
               'inline-flex h-8 items-center gap-1.5 border px-2.5 text-xs font-medium transition-colors',
               contextRailOpen
@@ -136,7 +137,7 @@ export function DashboardTopbar({
           >
             <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-live" />
             <Sparkles className="h-3.5 w-3.5 shrink-0" />
-            <span>AI Copilot</span>
+            <span>Agent Dock</span>
             <kbd className="hidden border border-border/70 bg-background/80 px-1 py-0.5 font-mono text-[9.5px] text-muted-foreground lg:inline">
               ⌘.
             </kbd>

@@ -16,7 +16,7 @@ export default async function ProjectVerifyPage({
   const supabase = await createServerSupabase()
   const { data: project } = await supabase
     .from('projects')
-    .select('*')
+    .select('id, name, domain, settings')
     .eq('id', id)
     .single()
 

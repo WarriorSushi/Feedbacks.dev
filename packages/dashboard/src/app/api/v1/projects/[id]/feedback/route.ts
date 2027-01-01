@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { authenticateApiKey } from '@/lib/api-auth'
-import { assertFeatureAccess, getBillingSummaryForUser, getHistoryCutoff } from '@/lib/billing'
+import { assertFeatureAccess, getHistoryCutoff } from '@/lib/billing'
 import type { FeedbackType, FeedbackStatus, FeedbackPriority } from '@/lib/types'
 import { readJsonBody } from '@/lib/api-request'
 import { apiV1Error } from '@/lib/api-v1-response'
@@ -32,6 +32,8 @@ function parsePositiveInt(value: string | null, fallback: number): number {
 const VALID_TYPES: FeedbackType[] = ['bug', 'idea', 'praise', 'question']
 const VALID_STATUSES: FeedbackStatus[] = ['new', 'reviewed', 'planned', 'in_progress', 'closed']
 const VALID_PRIORITIES: FeedbackPriority[] = ['low', 'medium', 'high', 'critical']
+const SAFE_V1_FEEDBACK_COLUMNS =
+  'id, project_id, message, email, url, user_agent, type, rating, priority, status, tags, screenshot_url, attachments, metadata, is_archived, is_public, vote_count, agent_name, agent_session_id, structured_data, telemetry, customer_mrr_cents, customer_plan, customer_company, signal_id, resolved_at, read_at, created_at, updated_at'
 
 function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: CORS_HEADERS })
@@ -76,11 +78,10 @@ export async function GET(
     const includeArchived = searchParams.get('include_archived') === 'true'
 
     const admin = await createAdminSupabase()
-    const summary = await getBillingSummaryForUser(auth.project.owner_user_id)
-    const historyCutoff = getHistoryCutoff(summary)
+    const historyCutoff = getHistoryCutoff(feature.summary)
     let query = admin
       .from('feedback')
-      .select('*', { count: 'exact' })
+      .select(SAFE_V1_FEEDBACK_COLUMNS, { count: 'exact' })
       .eq('project_id', id)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
@@ -169,7 +170,7 @@ export async function PATCH(
       .update(updates)
       .eq('id', feedbackId)
       .eq('project_id', id)
-      .select()
+      .select(SAFE_V1_FEEDBACK_COLUMNS)
       .single()
 
     if (error || !data) return jsonError('Feedback not found', 404)

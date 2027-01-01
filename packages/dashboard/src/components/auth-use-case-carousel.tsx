@@ -200,7 +200,7 @@ export function AuthUseCaseCarousel({
       <div className="mt-4 flex items-center justify-between gap-5">
         <div
           className={cn(
-            'flex items-center gap-1.5 px-2.5 py-2',
+            'flex items-center gap-0.5 px-2 py-1',
             !compact && 'border border-white/12 bg-[#0E0E13]/80 backdrop-blur-md',
           )}
           aria-label="Choose a use case"
@@ -212,24 +212,28 @@ export function AuthUseCaseCarousel({
               aria-label={`Show slide ${index + 1}: ${useCase.title}`}
               aria-pressed={activeIndex === index}
               onClick={() => setActiveIndex(index)}
-              className={cn(
-                'auth-carousel-dot relative h-1.5 overflow-hidden rounded-full transition-all',
-                compact
-                  ? activeIndex === index
-                    ? 'w-8 bg-foreground/20'
-                    : 'w-2.5 bg-foreground/15 hover:bg-foreground/30'
-                  : activeIndex === index
-                    ? 'w-9 bg-white/20'
-                    : 'w-2.5 bg-white/15 hover:bg-white/40',
-              )}
+              className="group flex min-h-7 min-w-6 items-center justify-center px-1"
             >
-              {activeIndex === index && (
-                <span
-                  key={`${activeIndex}-${rotationEnabled}`}
-                  className="auth-carousel-dot-progress absolute inset-y-0 left-0 w-full origin-left bg-flamingo/85"
-                  style={{ animationPlayState: rotating ? 'running' : 'paused' }}
-                />
-              )}
+              <span
+                className={cn(
+                  'auth-carousel-dot relative block h-1.5 overflow-hidden rounded-full transition-all',
+                  compact
+                    ? activeIndex === index
+                      ? 'w-8 bg-foreground/20'
+                      : 'w-2.5 bg-foreground/15 group-hover:bg-foreground/30'
+                    : activeIndex === index
+                      ? 'w-9 bg-white/20'
+                      : 'w-2.5 bg-white/15 group-hover:bg-white/40',
+                )}
+              >
+                {activeIndex === index && (
+                  <span
+                    key={`${activeIndex}-${rotationEnabled}`}
+                    className="auth-carousel-dot-progress absolute inset-y-0 left-0 w-full origin-left bg-flamingo/85"
+                    style={{ animationPlayState: rotating ? 'running' : 'paused' }}
+                  />
+                )}
+              </span>
             </button>
           ))}
         </div>
@@ -246,7 +250,7 @@ export function AuthUseCaseCarousel({
                 : 'Start automatic story rotation'}
             title={reducedMotion ? 'Motion reduced' : rotationEnabled ? 'Pause stories' : 'Play stories'}
             className={cn(
-              'auth-rotation-control inline-flex h-8 w-8 items-center justify-center border transition-colors disabled:cursor-default disabled:opacity-50',
+              'auth-rotation-control inline-flex h-9 w-9 items-center justify-center border transition-colors disabled:cursor-default disabled:opacity-50',
               compact
                 ? 'border-border bg-card text-foreground hover:bg-surface-raised'
                 : 'border-white/12 bg-[#0E0E13]/80 text-[#D4D4DC] backdrop-blur-md hover:border-flamingo/60 hover:bg-[#16161E] hover:text-white',
@@ -259,7 +263,7 @@ export function AuthUseCaseCarousel({
             onClick={showPrevious}
             aria-label="Show previous use case"
             className={cn(
-              'inline-flex h-8 w-8 items-center justify-center border transition-colors',
+              'inline-flex h-9 w-9 items-center justify-center border transition-colors',
               compact
                 ? 'border-border bg-card text-foreground hover:bg-surface-raised'
                 : 'border-white/12 bg-[#0E0E13]/80 text-[#D4D4DC] backdrop-blur-md hover:border-flamingo/60 hover:bg-[#16161E] hover:text-white',
@@ -272,7 +276,7 @@ export function AuthUseCaseCarousel({
             onClick={showNext}
             aria-label="Show next use case"
             className={cn(
-              'inline-flex h-8 w-8 items-center justify-center border transition-colors',
+              'inline-flex h-9 w-9 items-center justify-center border transition-colors',
               compact
                 ? 'border-border bg-card text-foreground hover:bg-surface-raised'
                 : 'border-white/12 bg-[#0E0E13]/80 text-[#D4D4DC] backdrop-blur-md hover:border-flamingo/60 hover:bg-[#16161E] hover:text-white',

@@ -64,10 +64,10 @@ async function copyToProductInbox(input: {
     }
     const { error } = await admin.from('feedback').insert(feedback)
     if (error) return
-    after(() => notifyProjectOwnerOfNewFeedback(
+    await notifyProjectOwnerOfNewFeedback(
       project,
       { message, type: 'idea', email: input.email || null, url: feedback.url, rating: null, created_at: now },
-    ))
+    )
   } catch {
     // The programme record is authoritative. Inbox mirroring must not undo a renewal.
   }
@@ -108,16 +108,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: messages[result.reason || ''] || 'This check-in cannot be renewed right now.', reason: result.reason }, { status: 409 })
     }
 
-    void copyToProductInbox({
-      request,
-      userId: user.id,
-      email: user.email,
-      month: result.proMonthsEarned || 1,
-      good,
-      bad,
-      improve,
-      anythingElse,
-    })
+    after(() =>
+      copyToProductInbox({
+        request,
+        userId: user.id,
+        email: user.email,
+        month: result.proMonthsEarned || 1,
+        good,
+        bad,
+        improve,
+        anythingElse,
+      }),
+    )
     return NextResponse.json(result)
   } catch {
     return NextResponse.json({ error: 'Your feedback could not be saved. Please try again.' }, { status: 500 })

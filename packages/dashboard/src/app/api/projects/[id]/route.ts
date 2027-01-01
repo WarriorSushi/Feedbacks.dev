@@ -21,20 +21,19 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 
     const { project, admin } = result
 
-    // Get feedback stats
-    const { count: totalFeedback } = await admin
-      .from('feedback')
-      .select('*', { count: 'exact', head: true })
-      .eq('project_id', id)
-
-    const { count: newFeedback } = await admin
-      .from('feedback')
-      .select('*', { count: 'exact', head: true })
-      .eq('project_id', id)
-      .eq('status', 'new')
-
-    const { data: avgData } = await admin
-      .rpc('avg_rating_for_project', { p_project_id: id })
+    // Get feedback stats concurrently
+    const [{ count: totalFeedback }, { count: newFeedback }, { data: avgData }] = await Promise.all([
+      admin
+        .from('feedback')
+        .select('id', { count: 'exact', head: true })
+        .eq('project_id', id),
+      admin
+        .from('feedback')
+        .select('id', { count: 'exact', head: true })
+        .eq('project_id', id)
+        .eq('status', 'new'),
+      admin.rpc('avg_rating_for_project', { p_project_id: id }),
+    ])
 
     return NextResponse.json(
       {

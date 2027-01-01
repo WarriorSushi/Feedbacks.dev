@@ -10,6 +10,20 @@ export interface BoardInfo {
   branding: BoardBranding
   customCss?: string | null
   displayName: string | null
+  hidePoweredBy?: boolean
+}
+
+export interface PublicReleaseNoteItem {
+  id: string
+  title: string
+  summary: string
+  highlights: string[]
+  versionLabel: string | null
+  publishedAt: string
+  ctaLabel: string | null
+  ctaUrl: string | null
+  imageUrl: string | null
+  imageAlt: string | null
 }
 
 export interface FeedbackItem {
@@ -55,18 +69,18 @@ export type SortMode = 'votes' | 'newest' | 'status'
 export type FilterType = 'all' | 'idea' | 'bug' | 'praise' | 'question'
 
 export const typeConfig: Record<string, { label: string; tone: string }> = {
-  idea: { label: 'Feature request', tone: 'border-sky-200/80 bg-sky-50/80 text-sky-800' },
-  bug: { label: 'Bug', tone: 'border-rose-200/80 bg-rose-50/80 text-rose-800' },
-  praise: { label: 'Praise', tone: 'border-emerald-200/80 bg-emerald-50/80 text-emerald-800' },
-  question: { label: 'Question', tone: 'border-amber-200/80 bg-amber-50/80 text-amber-900' },
+  idea: { label: 'Feature request', tone: 'border-sky-500/30 bg-sky-500/10 text-sky-800 dark:text-sky-300' },
+  bug: { label: 'Bug', tone: 'border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-300' },
+  praise: { label: 'Praise', tone: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300' },
+  question: { label: 'Question', tone: 'border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-300' },
 }
 
 export const statusConfig: Record<string, { label: string; tone: string }> = {
-  new: { label: 'New', tone: 'border-slate-200/80 bg-slate-100/80 text-slate-700' },
-  reviewed: { label: 'Under review', tone: 'border-amber-200/80 bg-amber-100/80 text-amber-900' },
-  planned: { label: 'Planned', tone: 'border-violet-200/80 bg-violet-100/80 text-violet-800' },
-  in_progress: { label: 'In progress', tone: 'border-orange-200/80 bg-orange-100/80 text-orange-900' },
-  closed: { label: 'Shipped', tone: 'border-emerald-200/80 bg-emerald-100/80 text-emerald-800' },
+  new: { label: 'New', tone: 'border-border bg-surface-raised text-muted-foreground' },
+  reviewed: { label: 'Under review', tone: 'border-amber-500/35 bg-amber-500/12 text-amber-900 dark:text-amber-300' },
+  planned: { label: 'Planned', tone: 'border-lapis/35 bg-lapis-soft text-lapis' },
+  in_progress: { label: 'In progress', tone: 'border-orange-500/35 bg-orange-500/12 text-orange-900 dark:text-orange-300' },
+  closed: { label: 'Shipped', tone: 'border-live/40 bg-live/15 text-emerald-800 dark:text-live' },
 }
 
 export function getTitle(message: string): string {

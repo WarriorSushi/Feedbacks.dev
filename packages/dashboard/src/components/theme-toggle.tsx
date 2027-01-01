@@ -35,6 +35,7 @@ function getMaxRadius(x: number, y: number) {
 export function ThemeToggle({ collapsed = false, className, landing = false, showLabels = false }: ThemeToggleProps) {
   const { theme, resolvedTheme, setTheme } = useTheme()
   const [mounted, setMounted] = React.useState(false)
+  const [domDark, setDomDark] = React.useState<boolean | null>(null)
 
   React.useEffect(() => {
     const raw = window.localStorage.getItem('theme')
@@ -43,17 +44,32 @@ export function ThemeToggle({ collapsed = false, className, landing = false, sho
       setTheme('light')
     }
     if (normalized) persistSharedAppearance(normalized)
+    setDomDark(document.documentElement.classList.contains('dark'))
     setMounted(true)
+
+    const observer = new MutationObserver(() => {
+      setDomDark(document.documentElement.classList.contains('dark'))
+    })
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+    return () => observer.disconnect()
   }, [setTheme])
 
-  const currentTheme = mounted ? (normalizeAppearanceTheme(theme) || (resolvedTheme === 'dark' ? 'dark' : 'light')) : 'light'
-  const selectedTheme = currentTheme === 'system' ? (resolvedTheme || 'light') : currentTheme
+  const normalizedPref = mounted ? normalizeAppearanceTheme(theme) : null
+  const effectiveDark = domDark ?? (resolvedTheme === 'dark')
+  const currentTheme: AppearanceTheme = !mounted
+    ? 'system'
+    : normalizedPref === 'system'
+      ? 'system'
+      : effectiveDark
+        ? 'dark'
+        : (normalizedPref || 'light')
+  const selectedTheme: 'light' | 'dark' = effectiveDark ? 'dark' : 'light'
   const currentIndex = Math.max(0, APPEARANCE_OPTIONS.findIndex((o) => o.value === currentTheme))
   const currentOption = APPEARANCE_OPTIONS[currentIndex]
   const nextOption = APPEARANCE_OPTIONS[(currentIndex + 1) % APPEARANCE_OPTIONS.length]
 
   const changeTheme = async (nextTheme: AppearanceTheme, target: HTMLElement) => {
-    if (nextTheme === currentTheme) return
+    if (mounted && nextTheme === currentTheme) return
     persistSharedAppearance(nextTheme)
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -77,7 +93,7 @@ export function ThemeToggle({ collapsed = false, className, landing = false, sho
       await transition.ready
       document.documentElement.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxRadius}px at ${x}px ${y}px)`] },
-        { duration: 280, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', pseudoElement: '::view-transition-new(root)' },
+        { duration: 160, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' },
       )
     } catch {
       // Ignore skipped view transitions on rapid toggles.
@@ -97,7 +113,7 @@ export function ThemeToggle({ collapsed = false, className, landing = false, sho
       >
         {landingOptions.map((option) => {
           const Icon = option.icon
-          const selected = selectedTheme === option.value
+          const selected = mounted && selectedTheme === option.value
           return (
             <button
               key={option.value}
@@ -149,7 +165,7 @@ export function ThemeToggle({ collapsed = false, className, landing = false, sho
     >
       {APPEARANCE_OPTIONS.map((option) => {
         const Icon = option.icon
-        const selected = currentTheme === option.value
+        const selected = mounted && currentTheme === option.value
         return (
           <button
             key={option.value}

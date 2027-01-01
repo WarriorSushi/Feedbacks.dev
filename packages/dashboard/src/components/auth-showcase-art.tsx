@@ -173,6 +173,7 @@ export function AuthShowcaseArt() {
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     let reducedMotion = motionQuery.matches
     let pageVisible = document.visibilityState === 'visible'
+    let inView = true
     let rafId: number | null = null
     let elapsed = INITIAL_TIME
     let lastTs = 0
@@ -206,7 +207,7 @@ export function AuthShowcaseArt() {
       lastTs = 0
     }
 
-    const shouldAnimate = () => !reducedMotion && pageVisible && width > 0 && height > 0
+    const shouldAnimate = () => !reducedMotion && pageVisible && inView && width > 0 && height > 0
 
     const tick = (ts: number) => {
       if (!shouldAnimate()) {
@@ -252,17 +253,28 @@ export function AuthShowcaseArt() {
       resize()
       syncLoop()
     })
+    const io = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(
+          (entries) => {
+            inView = entries[0]?.isIntersecting ?? true
+            syncLoop()
+          },
+          { threshold: 0.01 },
+        )
+      : null
 
     resize()
     syncLoop()
 
     observer.observe(container)
+    io?.observe(container)
     motionQuery.addEventListener('change', handleMotionChange)
     document.addEventListener('visibilitychange', handleVisibilityChange)
 
     return () => {
       stopLoop()
       observer.disconnect()
+      io?.disconnect()
       motionQuery.removeEventListener('change', handleMotionChange)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }

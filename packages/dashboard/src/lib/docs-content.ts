@@ -39,7 +39,7 @@ const apiRequest = `curl https://app.feedbacks.dev/api/v1/feedback \\
 export const DOCS_PAGES: DocsPage[] = [
   {
     slug: 'overview', category: 'Start', title: 'Documentation',
-    description: 'Complete developer docs for feedbacks.dev: 18.9 KB Flight-Recorder widget, 12 Form Studio templates, Mobile SDK helpers, REST API v1, and 28-tool Remote MCP.',
+    description: 'Complete developer docs for feedbacks.dev: <20 KB Flight-Recorder widget, 8 surface styles, 12 Form Studio templates, Mobile SDK helpers, REST API v1, and 36-tool Remote MCP.',
     blocks: [
       { type: 'heading', id: 'fast-path', title: 'The fast path' },
       { type: 'steps', items: [
@@ -54,7 +54,7 @@ export const DOCS_PAGES: DocsPage[] = [
         ['Add the in-product form (12 templates, <20KB gzip)', 'Quickstart, then Website installation'],
         ['Use React, Next.js, Vue, or WordPress', 'Framework installation'],
         ['Add native iOS, Android, React Native, or Flutter', 'Mobile apps (iOS & Android)'],
-        ['Connect AI agents & chatbots (28 MCP tools)', 'Hosted Remote MCP (28 tools)'],
+        ['Connect AI agents & chatbots (36 MCP tools)', 'Hosted Remote MCP (36 tools)'],
         ['Send feedback from a backend or script', 'REST API'],
         ['Publish requests and collect votes', 'Public boards'],
         ['Notify another system', 'Webhooks and routing'],
@@ -323,8 +323,8 @@ export const DOCS_PAGES: DocsPage[] = [
     ],
   },
   {
-    slug: 'api/mcp', category: 'Developers', title: 'Hosted Remote MCP (28 tools)',
-    description: 'Connect Claude Code, ChatGPT, Antigravity, Cursor, Codex, and support chatbots over Streamable HTTP with scoped multi-keys.',
+    slug: 'api/mcp', category: 'Developers', title: 'Hosted Remote MCP (36 tools)',
+    description: 'Connect Claude Code, ChatGPT, Antigravity, Cursor, Codex App (Mac/Win/Linux), Claude Desktop, and support chatbots over Streamable HTTP with scoped multi-keys.',
     blocks: [
       { type: 'heading', id: 'install', title: 'Connect in one command (Streamable HTTP)' },
       { type: 'paragraph', text: 'Create a least-privilege scoped key (fb_live_...) in your project Remote MCP & API hub. Keys are SHA-256 hashed at rest, rate-limited per key, and revocable individually. No local daemon or npm tarball required.' },
@@ -364,16 +364,24 @@ Header: Authorization: Bearer fb_live_YOUR_SCOPED_KEY` },
     }
   }
 }` },
-      { type: 'code', label: 'Codex CLI (~/.codex/config.toml)', language: 'toml', code: `[mcp_servers.feedbacks]
+      { type: 'code', label: 'Codex App & CLI (macOS/Linux: ~/.codex/config.toml · Windows: %USERPROFILE%\\.codex\\config.toml)', language: 'toml', code: `[mcp_servers.feedbacks]
 url = "https://app.feedbacks.dev/api/mcp"
-bearer_token_env_var = "FEEDBACKS_API_KEY"` },
-      { type: 'heading', id: 'tools', title: '28 Available MCP Tools' },
+http_headers = { Authorization = "Bearer fb_live_YOUR_SCOPED_KEY" }` },
+      { type: 'code', label: 'Claude Desktop App (macOS / Windows / Linux claude_desktop_config.json)', language: 'json', code: `{
+  "mcpServers": {
+    "feedbacks": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://app.feedbacks.dev/api/mcp", "--header", "Authorization: Bearer fb_live_YOUR_SCOPED_KEY"]
+    }
+  }
+}` },
+      { type: 'heading', id: 'tools', title: '36 Available MCP Tools' },
       { type: 'table', columns: ['Category', 'Tools'], rows: [
         ['Coding Agents & Fix Specs', 'list_actionable_bugs, get_agent_fix_packet, mark_shipped_and_notify'],
-        ['AI Signals & Triage', 'list_top_signals, update_signal, merge_into_signal, list_feedback, get_feedback_detail, search_feedback, triage_feedback, archive_feedback'],
-        ['Form Design & Setup', 'get_project_config, list_form_templates, configure_feedback_form, get_project_setup_packet'],
+        ['AI Signals & Triage', 'list_top_signals, update_signal, merge_into_signal, list_feedback, get_feedback_detail, search_feedback, triage_feedback, bulk_triage_feedback, archive_feedback'],
+        ['Form Design & Project Control', 'get_project_config, list_form_templates, configure_feedback_form, update_project_settings, list_webhooks, configure_webhook, get_project_setup_packet'],
         ['Support Chatbots & Deflection', 'check_known_issues, search_public_roadmap, submit_or_upvote_feedback, get_feedback_status'],
-        ['Board, Changelog & Analytics', 'get_project_overview, get_public_roadmap, publish_to_board, get_recent_releases, list_release_notes, draft_release_note, publish_release_note, get_weekly_digest, get_analytics_summary'],
+        ['Board, Changelog & Analytics', 'get_project_overview, get_public_roadmap, configure_public_board, publish_to_board, get_recent_releases, list_release_notes, draft_release_note, update_release_note, publish_release_note, broadcast_release_note, get_weekly_digest, get_analytics_summary, get_project_analytics'],
       ] },
       { type: 'heading', id: 'agent-routine', title: 'Recommended vibe-coder workflow' },
       { type: 'steps', items: [

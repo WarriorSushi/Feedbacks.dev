@@ -5,6 +5,7 @@ import { Loader2, Play } from 'lucide-react'
 import { MCP_TOOLS } from '@/lib/remote-mcp-spec'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { CustomSelect } from '@/components/ui/custom-select'
 import { CopyButton } from '@/components/copy-button'
 import { Label } from '@/components/ui/label'
 import { RightDrawer } from '@/components/ui/right-drawer'
@@ -99,24 +100,22 @@ export function ApiDocsPlaygroundDrawer({
               {selectedToolMeta.annotations.readOnlyHint ? 'READ-ONLY' : selectedToolMeta.annotations.destructiveHint ? 'WRITE · NOTIFIES' : 'WRITE'}
             </Badge>
           </div>
-          <select
+          <CustomSelect
             id="mcp-playground-tool"
+            ariaLabel="MCP tool"
+            mono
             value={selectedTool}
-            onChange={(e) => {
-              const name = e.target.value
+            onChange={(name) => {
               setSelectedTool(name)
               setToolArgs(buildPlaygroundDefaultArgs(name, playgroundContext))
               setSelectedTargetId('')
               setToolOutput(null)
             }}
-            className="h-9 w-full border border-border bg-background px-2.5 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
-          >
-            {MCP_TOOLS.map((tool) => (
-              <option key={tool.name} value={tool.name}>
-                {tool.name} ({tool.annotations.readOnlyHint ? 'read' : 'write'})
-              </option>
-            ))}
-          </select>
+            options={MCP_TOOLS.map((tool) => ({
+              value: tool.name,
+              label: `${tool.name} (${tool.annotations.readOnlyHint ? 'read' : 'write'})`,
+            }))}
+          />
           <p className="text-xs leading-5 text-muted-foreground">{selectedToolMeta.description}</p>
           <p className="font-mono text-[10px] text-muted-foreground">
             Scopes: {selectedToolMeta.requiredScopes.join(' or ')}
@@ -127,20 +126,20 @@ export function ApiDocsPlaygroundDrawer({
           <Label htmlFor="mcp-playground-key" className="text-xs text-muted-foreground">
             Execute as key
           </Label>
-          <select
+          <CustomSelect
             id="mcp-playground-key"
-            aria-label="Run playground as key"
+            ariaLabel="Run playground as key"
+            mono
             value={playgroundKeyId}
-            onChange={(e) => setPlaygroundKeyId(e.target.value)}
-            className="h-9 w-full border border-border bg-background px-2.5 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
-          >
-            <option value="playground-full">Key: Owner Full Access</option>
-            {activeKeys.map((k) => (
-              <option key={k.id} value={k.id}>
-                Key: {k.name} (••••{k.key_last_four})
-              </option>
-            ))}
-          </select>
+            onChange={setPlaygroundKeyId}
+            options={[
+              { value: 'playground-full', label: 'Key: Owner Full Access' },
+              ...activeKeys.map((k) => ({
+                value: k.id,
+                label: `Key: ${k.name} (••••${k.key_last_four})`,
+              })),
+            ]}
+          />
         </div>
 
         {(() => {
@@ -191,25 +190,26 @@ export function ApiDocsPlaygroundDrawer({
               <Label htmlFor="mcp-playground-record" className="text-xs text-muted-foreground">
                 Use real project record ({label})
               </Label>
-              <select
+              <CustomSelect
                 id="mcp-playground-record"
+                ariaLabel={`Use real project record (${label})`}
+                mono
                 value={selectedTargetId}
-                onChange={(e) => {
-                  const nextId = e.target.value
+                placeholder={`Select a ${label} to fill ID...`}
+                onChange={(nextId) => {
                   setSelectedTargetId(nextId)
                   if (nextId) {
                     setToolArgs((prev) => patchPlaygroundTargetId(prev, targetKind, nextId))
                   }
                 }}
-                className="h-9 w-full border border-border bg-background px-2.5 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
-              >
-                <option value="">Select a {label} to fill ID…</option>
-                {records.map((rec) => (
-                  <option key={rec.id} value={rec.id}>
-                    {rec.status ? `[${rec.status}] ` : ''}{rec.label} ({rec.id.slice(0, 8)})
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: `Select a ${label} to fill ID...` },
+                  ...records.map((rec) => ({
+                    value: rec.id,
+                    label: `${rec.status ? `[${rec.status}] ` : ''}${rec.label} (${rec.id.slice(0, 8)})`,
+                  })),
+                ]}
+              />
             </div>
           )
         })()}

@@ -10,6 +10,7 @@ import {
   type ProjectApiScope,
 } from '@feedbacks/shared'
 import { Button } from '@/components/ui/button'
+import { CustomSelect } from '@/components/ui/custom-select'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RightDrawer } from '@/components/ui/right-drawer'
@@ -105,18 +106,20 @@ export function ApiDocsCreateKeyDrawer({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="mcp-key-expiry">Expiration</Label>
-            <select
+            <CustomSelect
               id="mcp-key-expiry"
+              ariaLabel="Expiration"
+              size="lg"
               value={expiresInDays}
-              onChange={(e) => setExpiresInDays(e.target.value)}
-              className="h-10 w-full border border-border bg-background px-2.5 text-sm text-foreground"
-            >
-              <option value="">Never expires</option>
-              <option value="30">30 days</option>
-              <option value="90">90 days</option>
-              <option value="180">180 days</option>
-              <option value="365">1 year</option>
-            </select>
+              onChange={setExpiresInDays}
+              options={[
+                { value: '', label: 'Never expires' },
+                { value: '30', label: '30 days' },
+                { value: '90', label: '90 days' },
+                { value: '180', label: '180 days' },
+                { value: '365', label: '1 year' },
+              ]}
+            />
           </div>
         </div>
 

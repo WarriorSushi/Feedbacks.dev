@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { hashMarketingValue, normalizeMarketingEmail } from '@/lib/marketing'
 import type { Database, Json } from '@/lib/database.types'
@@ -144,11 +145,14 @@ export async function activateEarlyAdopterMembership(userId: string, emailInput:
   return parseActivationResult(data)
 }
 
-export async function getEarlyAdopterMembershipForUser(userId: string) {
+const EARLY_ADOPTER_MEMBERSHIP_COLUMNS =
+  'id, user_id, email, email_hash, status, seat_number, pro_months_earned, accepted_at, account_linked_at, onboarding_completed_at, feedback_opens_at, feedback_due_at, last_feedback_at, grace_ends_at, programme_ends_at, programme_expires_at, completed_at, removed_at, created_at, updated_at'
+
+export const getEarlyAdopterMembershipForUser = cache(async (userId: string) => {
   const admin = await createAdminSupabase()
   const { data, error } = await admin
     .from('early_adopter_memberships')
-    .select('*')
+    .select(EARLY_ADOPTER_MEMBERSHIP_COLUMNS)
     .eq('user_id', userId)
     .maybeSingle()
   if (error) {
@@ -156,7 +160,7 @@ export async function getEarlyAdopterMembershipForUser(userId: string) {
     throw new Error(error.message)
   }
   return data as EarlyAdopterMembership | null
-}
+})
 
 export function isEarlyAdopterProgrammeActive(membership: EarlyAdopterMembership | null | undefined) {
   return Boolean(membership && ['accepted', 'onboarding', 'active', 'grace', 'finishing'].includes(membership.status))

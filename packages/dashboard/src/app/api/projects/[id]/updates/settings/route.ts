@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sanitizeProductUpdateSettings } from '@feedbacks/shared'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
 import { getProductUpdateEntitlements } from '@/lib/product-update-entitlements'
-import { mapProductUpdateSettings } from '@/lib/product-update-service'
+import { OWNER_PRODUCT_UPDATE_SETTINGS_COLUMNS, mapProductUpdateSettings } from '@/lib/product-update-service'
 import { readJsonBody } from '@/lib/api-request'
 import {
   editConflictResponse,
@@ -13,7 +13,7 @@ import {
 const headers = { 'Cache-Control': 'no-store' }
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params; const auth = await getAuthedUserAndProject(id); if ('error' in auth) return auth.error
-  const { data, error } = await auth.admin.from('product_update_settings').select('*').eq('project_id', id).maybeSingle()
+  const { data, error } = await auth.admin.from('product_update_settings').select(OWNER_PRODUCT_UPDATE_SETTINGS_COLUMNS).eq('project_id', id).maybeSingle()
   if (error) return NextResponse.json({ error: 'Unable to load settings.' }, { status: 500, headers })
   return NextResponse.json(
     {
@@ -36,7 +36,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const entitlements = await getProductUpdateEntitlements(auth.user.id)
   const { data: existing, error: existingError } = await auth.admin
     .from('product_update_settings')
-    .select('*')
+    .select(OWNER_PRODUCT_UPDATE_SETTINGS_COLUMNS)
     .eq('project_id', id)
     .maybeSingle()
   if (existingError) return NextResponse.json({ error: 'Unable to load settings.' }, { status: 500, headers })
@@ -70,7 +70,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         .eq('project_id', id)
         .eq('updated_at', expectedVersion!)
     : auth.admin.from('product_update_settings').insert(values)
-  const { data, error } = await mutation.select('*').maybeSingle()
+  const { data, error } = await mutation.select(OWNER_PRODUCT_UPDATE_SETTINGS_COLUMNS).maybeSingle()
   if (!error && !data && existing) {
     const { data: latest } = await auth.admin
       .from('product_update_settings')

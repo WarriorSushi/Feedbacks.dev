@@ -1,28 +1,21 @@
-import { createServerSupabase } from '@/lib/supabase-server'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { ProjectRequiredEmpty } from '@/components/project-required-empty'
 import { CURRENT_PROJECT_COOKIE, getSelectedProject } from '@/lib/project-selection'
+import { getOwnedProjects, getRequestUser } from '@/lib/supabase-server'
 
 export const metadata = {
   title: 'API',
 }
 
 export default async function ApiDocsIndexPage() {
-  const cookieStore = await cookies()
+  const [cookieStore, user] = await Promise.all([cookies(), getRequestUser()])
+  if (!user) redirect('/auth')
+
   const preferredProjectId = cookieStore.get(CURRENT_PROJECT_COOKIE)?.value
-  const supabase = await createServerSupabase()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const projects = await getOwnedProjects(user.id)
 
-  const { data: projects } = await supabase
-    .from('projects')
-    .select('id')
-    .eq('owner_user_id', user!.id)
-    .order('created_at', { ascending: false })
-
-  const project = getSelectedProject(projects || [], preferredProjectId)
+  const project = getSelectedProject(projects, preferredProjectId)
   if (project) redirect(`/projects/${project.id}/api`)
 
   return (

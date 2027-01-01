@@ -6,7 +6,14 @@ import { getPublicProjectLookup } from '@/lib/project-api-keys'
 import { isWidgetRequestOriginAllowed } from '@/lib/origin-allowlist'
 import { publicEnv } from '@/lib/public-env'
 import { checkRateLimit } from '@/lib/rate-limit'
-import { isProductUpdateResponseBounded, mapProductUpdate, mapProductUpdateSettings, publicImageUrl } from '@/lib/product-update-service'
+import {
+  PUBLIC_PRODUCT_UPDATE_COLUMNS,
+  PUBLIC_PRODUCT_UPDATE_SETTINGS_COLUMNS,
+  isProductUpdateResponseBounded,
+  mapProductUpdate,
+  mapProductUpdateSettings,
+  publicImageUrl,
+} from '@/lib/product-update-service'
 import type { Project } from '@/lib/types'
 import { getUserEntitlementsOnly } from '@/lib/billing'
 
@@ -42,17 +49,22 @@ export async function GET(request: NextRequest) {
 
   const [billing, { data: updateSettings, error: updateSettingsError }] = await Promise.all([
     getUserEntitlementsOnly(project.owner_user_id),
-    admin.from('product_update_settings').select('*').eq('project_id', project.id).maybeSingle(),
+    admin.from('product_update_settings').select(PUBLIC_PRODUCT_UPDATE_SETTINGS_COLUMNS).eq('project_id', project.id).maybeSingle(),
   ])
   const projectFrozen = Boolean(project.plan_frozen_at)
   if (updateSettingsError) return NextResponse.json({ error: 'Bootstrap temporarily unavailable.' }, { status: 503, headers: cors })
   const feedback = !projectFrozen && (project as Project).settings?.widget_config?.feedbackEnabled !== false
   const updates = !projectFrozen && updateSettings?.enabled === true
-  const rawPublicConfig = buildPublicWidgetConfig(
-    projectKey!,
-    (project as Project).settings?.widget_config,
-    { appOrigin: publicEnv.NEXT_PUBLIC_APP_ORIGIN },
-  )
+  const rawPublicConfig = {
+    ...buildPublicWidgetConfig(
+      projectKey!,
+      (project as Project).settings?.widget_config,
+      {
+        appOrigin: publicEnv.NEXT_PUBLIC_APP_ORIGIN,
+      },
+    ),
+    apiUrl: `${publicEnv.NEXT_PUBLIC_APP_ORIGIN}/api/feedback`,
+  }
   // Support Managed hCaptcha out of the box when enabled without a customer-supplied site key.
   if (
     rawPublicConfig.requireCaptcha
@@ -74,7 +86,7 @@ export async function GET(request: NextRequest) {
   if (updates) {
     const now = new Date().toISOString()
     const publicUpdateLimit = billing.entitlements.productUpdateActiveLimit ?? 20
-    const { data, error } = await admin.from('product_updates').select('*').eq('project_id', project.id).eq('status', 'published').eq('is_enabled', true).lte('published_at', now).or(`expires_at.is.null,expires_at.gt.${now}`).order('published_at', { ascending: false }).order('id', { ascending: false }).limit(publicUpdateLimit)
+    const { data, error } = await admin.from('product_updates').select(PUBLIC_PRODUCT_UPDATE_COLUMNS).eq('project_id', project.id).eq('status', 'published').eq('is_enabled', true).lte('published_at', now).or(`expires_at.is.null,expires_at.gt.${now}`).order('published_at', { ascending: false }).order('id', { ascending: false }).limit(publicUpdateLimit)
     if (error) return NextResponse.json({ error: 'Bootstrap temporarily unavailable.' }, { status: 503, headers: cors })
     response.updates = { settings: { ...mapProductUpdateSettings(updateSettings), showPoweredBy: !billing.entitlements.customBranding }, updates: (data || []).map((row) => mapProductUpdate(row, publicImageUrl(admin, row.image_path))).filter((update) => !update.ctaUrl || Boolean(sanitizeProductUpdateCta(update.ctaUrl))) }
   }

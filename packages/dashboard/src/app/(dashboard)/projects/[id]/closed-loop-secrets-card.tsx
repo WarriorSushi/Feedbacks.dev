@@ -26,20 +26,36 @@ export function ClosedLoopSecretsCard({ projectId, bare = false }: { projectId: 
   const [copiedUrl, setCopiedUrl] = React.useState<string | null>(null)
   const [activeProvider, setActiveProvider] = React.useState<Provider | null>(null)
 
+  const loadAbortRef = React.useRef<AbortController | null>(null)
+
   const load = React.useCallback(async () => {
+    loadAbortRef.current?.abort()
+    const controller = new AbortController()
+    loadAbortRef.current = controller
     setLoading(true)
     try {
-      const res = await fetch(`/api/projects/${projectId}/closed-loop-secrets`, { cache: 'no-store' })
+      const res = await fetch(`/api/projects/${projectId}/closed-loop-secrets`, {
+        cache: 'no-store',
+        signal: controller.signal,
+      })
       if (!res.ok) return
       const data = await res.json() as Record<Provider, ProviderState>
       setStatus(data)
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
     } finally {
-      setLoading(false)
+      if (loadAbortRef.current === controller) {
+        setLoading(false)
+      }
     }
   }, [projectId])
 
   React.useEffect(() => {
+    setRevealedSecret(null)
     void load()
+    return () => {
+      loadAbortRef.current?.abort()
+    }
   }, [load])
 
   const saveSecret = async (provider: Provider, generate: boolean) => {

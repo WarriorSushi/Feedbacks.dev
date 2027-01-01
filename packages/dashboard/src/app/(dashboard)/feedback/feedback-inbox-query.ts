@@ -108,6 +108,9 @@ export function getFeedbackInboxQueryKey(
   })
 }
 
+const FEEDBACK_INBOX_COLUMNS =
+  'id, project_id, message, email, url, type, rating, priority, status, tags, metadata, is_archived, is_public, vote_count, agent_name, structured_data, telemetry, customer_mrr_cents, customer_plan, customer_company, signal_id, resolved_at, read_at, created_at, updated_at, projects(id, name)'
+
 export async function queryFeedbackInbox(
   supabase: SupabaseClient,
   filters: FeedbackInboxFilters,
@@ -117,7 +120,7 @@ export async function queryFeedbackInbox(
 ) {
   let query = supabase
     .from('feedback')
-    .select('*, projects(id, name)', { count: 'exact' })
+    .select(FEEDBACK_INBOX_COLUMNS, { count: 'exact' })
     .eq('is_archived', false)
     .range(
       (filters.page - 1) * FEEDBACK_INBOX_PAGE_SIZE,
@@ -142,7 +145,7 @@ export async function queryFeedbackInbox(
 
   const { data, count, error } = await query
   return {
-    feedbacks: (data as Feedback[] | null) || [],
+    feedbacks: (data as unknown as Feedback[] | null) || [],
     total: count || 0,
     error,
   }

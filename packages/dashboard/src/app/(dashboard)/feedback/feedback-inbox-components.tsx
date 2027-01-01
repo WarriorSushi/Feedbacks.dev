@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { SendTestFeedbackButton } from "@/components/send-test-feedback-button";
 import { setPendingChangelogDraft } from "@/lib/console-context-bridge";
+import { AsciiEmptyArt } from "@/components/ui/ascii-art";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RightDrawer } from "@/components/ui/right-drawer";
@@ -697,10 +698,8 @@ export function FeedbackInboxEmptyState({
   }
 
   return (
-    <div className="flex flex-col items-center justify-center py-20 text-center">
-      <div className="flex h-11 w-11 items-center justify-center border border-border bg-surface-raised">
-        <Inbox className="h-5 w-5 text-muted-foreground" />
-      </div>
+    <div className="flex flex-col items-center justify-center py-16 text-center">
+      <AsciiEmptyArt variant="inbox" />
       <p className="mt-4 text-sm font-medium">
         {hasProjects
           ? "Your inbox is empty"
@@ -719,24 +718,24 @@ export function FeedbackInboxEmptyState({
             onCreated={onTestFeedbackCreated}
           />
         ) : null}
-        <Link
-          href={
-            selectedProjectId
-              ? `/projects/${selectedProjectId}/verify`
-              : hasProjects
-                ? "/projects"
-                : "/projects/new"
-          }
-        >
-          <Button variant="outline" size="default" className="gap-1.5">
+        <Button asChild variant="outline" size="default" className="gap-1.5">
+          <Link
+            href={
+              selectedProjectId
+                ? `/projects/${selectedProjectId}/verify`
+                : hasProjects
+                  ? "/projects"
+                  : "/projects/new"
+            }
+          >
             <Inbox className="h-3.5 w-3.5" />
             {selectedProjectId
               ? "Verify this project"
               : hasProjects
                 ? "Open projects"
                 : "Create project"}
-          </Button>
-        </Link>
+          </Link>
+        </Button>
       </div>
     </div>
   );

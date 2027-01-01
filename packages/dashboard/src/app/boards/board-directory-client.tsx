@@ -7,6 +7,7 @@ import { ArrowDown, ArrowUpRight, FolderOpen, Loader2, Search } from 'lucide-rea
 import { cn } from '@/lib/utils'
 import { normalizeBoardCategory, type BoardCategoryOption } from '@/lib/board-categories'
 import type { BoardBranding } from '@/lib/public-board'
+import { BoardBrandMark, BoardCoverBanner } from '@/components/boards/BoardCoverBanner'
 
 type BoardSortMode = 'trending' | 'active' | 'responsive' | 'shipping' | 'new'
 
@@ -258,71 +259,85 @@ export function BoardDirectoryClient({
         </div>
       </section>
 
-      <section className="mt-4 grid min-w-0 gap-4 sm:mt-6 xl:grid-cols-2">
-        {visibleEntries.map((entry) => (
+      <section className="mt-4 grid min-w-0 gap-3.5 sm:mt-5 xl:grid-cols-2">
+        {visibleEntries.map((entry) => {
+          const brandName = entry.displayName || entry.title
+          const showMiniCover = entry.branding.coverType !== 'none'
+          return (
           <Link
             key={entry.slug}
             href={`/p/${entry.slug}`}
-            className="group min-w-0 cursor-pointer border-[1.2px] border-border bg-card p-4 shadow-[var(--shadow-card)] transition-all hover:border-lapis/60 hover:bg-lapis-soft/20 active:scale-[0.99] sm:p-5"
+            className="group flex min-w-0 cursor-pointer flex-col overflow-hidden border border-border bg-card shadow-[var(--shadow-card)] transition-all hover:border-lapis/60 active:scale-[0.995]"
           >
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0 flex items-start gap-3">
-                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center border border-border bg-flamingo/30 font-mono text-sm font-bold text-ink dark:text-foreground">
-                  {entry.branding.logoEmoji || (entry.displayName || entry.title).slice(0, 1).toUpperCase()}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-lg font-semibold tracking-tight text-foreground">
-                    {entry.displayName || entry.title}
-                  </p>
-                  <p className="truncate text-sm text-muted-foreground">{entry.projectName}</p>
-                </div>
-              </div>
-              <div className="hidden text-right sm:block">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                  {getBoardHealthLabel(entry)}
-                </p>
-                <p className="mt-1 text-xs text-foreground/68" suppressHydrationWarning>
-                  {formatActivity(entry.recentActivityAt, entry.updatedAt, ready)}
-                </p>
-              </div>
-            </div>
-
-            <p className="mt-4 break-words text-sm leading-7 text-foreground/72">
-              {entry.branding.tagline || entry.description}
-            </p>
-
-            {entry.branding.categories && entry.branding.categories.length > 0 && (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {entry.branding.categories.slice(0, 4).map((tag) => (
-                  <span
-                    key={tag}
-                    className="max-w-full break-words border border-border/50 bg-surface-raised px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
+            {showMiniCover && (
+              <BoardCoverBanner branding={entry.branding} height="mini" className="h-11" />
             )}
+            <div className="flex flex-1 flex-col justify-between p-4">
+              <div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <BoardBrandMark
+                      branding={entry.branding}
+                      name={brandName}
+                      size="md"
+                      className={showMiniCover ? '-mt-7' : undefined}
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-lg font-bold tracking-tight text-foreground group-hover:text-lapis">
+                        {brandName}
+                      </p>
+                      <p className="truncate font-mono text-[11px] text-muted-foreground">/p/{entry.slug}</p>
+                    </div>
+                  </div>
+                  <div className="hidden shrink-0 text-right sm:block">
+                    <span className="inline-flex border border-border bg-surface-raised px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                      {getBoardHealthLabel(entry)}
+                    </span>
+                    <p className="mt-1 font-mono text-[11px] text-muted-foreground" suppressHydrationWarning>
+                      {formatActivity(entry.recentActivityAt, entry.updatedAt, ready)}
+                    </p>
+                  </div>
+                </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-border/70 pt-4">
-              <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-                <span>
-                  <span className="font-semibold text-foreground">{entry.feedbackCount}</span> requests
-                </span>
-                <span>
-                  <span className="font-semibold text-foreground">{entry.voteCount}</span> votes
-                </span>
-                <span>
-                  <span className="font-semibold text-foreground">{entry.publicReplyCount}</span> replies
+                <p className="mt-2.5 line-clamp-2 break-words text-xs leading-5 text-muted-foreground">
+                  {entry.branding.tagline || entry.description}
+                </p>
+
+                {entry.branding.categories && entry.branding.categories.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {entry.branding.categories.slice(0, 4).map((tag) => (
+                      <span
+                        key={tag}
+                        className="border border-border/60 bg-surface-raised px-1.5 py-0.5 font-mono text-[10px] uppercase text-muted-foreground"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-muted-foreground">
+                  <span>
+                    <strong className="font-semibold text-foreground">{entry.feedbackCount}</strong> requests
+                  </span>
+                  <span>
+                    <strong className="font-semibold text-foreground">{entry.voteCount}</strong> votes
+                  </span>
+                  <span>
+                    <strong className="font-semibold text-foreground">{entry.publicReplyCount}</strong> replies
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-foreground transition-colors group-hover:text-lapis">
+                  Open board
+                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                 </span>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground transition-colors group-hover:text-lapis">
-                Open board
-                <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-              </span>
             </div>
           </Link>
-        ))}
+          )
+        })}
       </section>
 
       {hasMore && nextCursor && (

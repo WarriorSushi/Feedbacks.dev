@@ -1,4 +1,4 @@
-import { createServerSupabase, getRequestUser } from '@/lib/supabase-server'
+import { createServerSupabase, getOwnedProjects, getRequestUser } from '@/lib/supabase-server'
 import { getCurrentUserBillingSummary } from '@/lib/billing'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -52,15 +52,12 @@ export default async function ProjectsPage() {
     createServerSupabase(),
     getRequestUser(),
   ])
-  const [billingSummary, { data: projects }] = await Promise.all([
+  const [billingSummary, ownedProjects] = await Promise.all([
     getCurrentUserBillingSummary(),
-    supabase
-      .from('projects')
-      .select('id, name, domain, created_at, plan_frozen_at')
-      .eq('owner_user_id', user!.id)
-      .order('created_at', { ascending: false }),
+    getOwnedProjects(user!.id),
   ])
-  const projectList = (projects as Project[] | null) || []
+  const projects = ownedProjects as unknown as Project[]
+  const projectList = projects
   const projectIds = projectList.map((project) => project.id)
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
 

@@ -9,13 +9,20 @@ import { getProjectPublishableKey } from '@/lib/project-api-keys'
 import {
   FORM_TEMPLATES,
   WIDGET_BUTTON_STYLES,
+  WIDGET_DENSITY_OPTIONS,
+  WIDGET_FONT_STYLES,
   WIDGET_HEADER_ART_OPTIONS,
   WIDGET_STYLE_PRESETS,
   generateInstallSnippets,
   getFormTemplate,
   mergeOwnerEditableWidgetConfig,
+  type EmbedMode,
   type SavedWidgetConfig,
+  type WidgetButtonIcon,
   type WidgetCustomField,
+  type WidgetDensity,
+  type WidgetFontStyle,
+  type WidgetPosition,
 } from '@feedbacks/shared'
 import { publicEnv } from '@/lib/public-env'
 import { getUserEntitlementsOnly } from '@/lib/billing'
@@ -56,9 +63,11 @@ import {
   buildSanitizedReleaseCtas,
   fetchProjectFeedback,
   sanitizeReleaseHighlights,
+  scheduleBackground,
 } from './remote-mcp-helpers'
 import { FEEDBACK_MCP_TOOLS, executeFeedbackMcpTool } from './remote-mcp-feedback-handlers'
 import { SIGNALS_MCP_TOOLS, executeSignalsMcpTool } from './remote-mcp-signals-handlers'
+import { CONTROL_MCP_TOOLS, executeControlMcpTool } from './remote-mcp-control-handlers'
 import { readMcpResourceWithExecutor } from './remote-mcp-resources'
 
 async function logMcpToolCall(
@@ -92,21 +101,28 @@ export async function executeMcpTool(
   const startedAt = Date.now()
   const tool = MCP_TOOLS.find((t) => t.name === toolName)
   if (!tool) {
-    await logMcpToolCall(ctx, toolName, 'error', Date.now() - startedAt, 'Unknown tool')
+    scheduleBackground(() => logMcpToolCall(ctx, toolName, 'error', Date.now() - startedAt, 'Unknown tool'))
     return {
       isError: true,
-      content: [{ type: 'text', text: JSON.stringify({ error: `Unknown MCP tool: ${toolName}` }) }],
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          error: `Unknown MCP tool: ${toolName}`,
+          next_step: 'Call tools/list to inspect the 36 available feedbacks.dev MCP tools.',
+        }),
+      }],
     }
   }
 
   if (!hasAnyScope(ctx.scopes, tool.requiredScopes)) {
-    await logMcpToolCall(ctx, toolName, 'denied', Date.now() - startedAt, `Missing scope (${tool.requiredScopes.join(' or ')})`)
+    scheduleBackground(() => logMcpToolCall(ctx, toolName, 'denied', Date.now() - startedAt, `Missing scope (${tool.requiredScopes.join(' or ')})`))
     return {
       isError: true,
       content: [{
         type: 'text',
         text: JSON.stringify({
           error: `API key "${ctx.keyName}" lacks required scope. Needs one of: ${tool.requiredScopes.join(', ')}`,
+          next_step: 'Create or select an API key with the required scope under Project -> API & AI in feedbacks.dev.',
         }),
       }],
     }
@@ -121,6 +137,8 @@ export async function executeMcpTool(
       result = await executeFeedbackMcpTool(toolName, { admin, ctx, projectId, rawArgs })
     } else if (SIGNALS_MCP_TOOLS.has(toolName)) {
       result = await executeSignalsMcpTool(toolName, { admin, ctx, projectId, rawArgs })
+    } else if (CONTROL_MCP_TOOLS.has(toolName)) {
+      result = await executeControlMcpTool(toolName, { admin, ctx, projectId, rawArgs })
     } else switch (toolName) {
       case 'get_recent_releases': {
         const limit = Math.max(1, Math.min(20, Number(rawArgs.limit) || 10))
@@ -154,7 +172,30 @@ export async function executeMcpTool(
         }
 
         const { data: updates } = await query.limit(limit)
-        result = { count: (updates || []).length, release_notes: updates || [] }
+        const rows = updates || []
+        const updateIds = rows.map((u) => u.id)
+        const metricsById = new Map<string, { views: number; dismissals: number; cta_clicks: number }>()
+        if (updateIds.length > 0) {
+          const { data: metricRows } = await admin
+            .from('product_update_metrics')
+            .select('update_id, event_type, count')
+            .in('update_id', updateIds)
+          for (const row of (metricRows || []) as Array<{ update_id: string; event_type: string; count: number | null }>) {
+            const prev = metricsById.get(row.update_id) || { views: 0, dismissals: 0, cta_clicks: 0 }
+            const c = Number(row.count || 0)
+            if (row.event_type === 'impression') prev.views += c
+            else if (row.event_type === 'dismissal') prev.dismissals += c
+            else if (row.event_type === 'cta_click') prev.cta_clicks += c
+            metricsById.set(row.update_id, prev)
+          }
+        }
+        result = {
+          count: rows.length,
+          release_notes: rows.map((u) => ({
+            ...u,
+            metrics: metricsById.get(u.id) || { views: 0, dismissals: 0, cta_clicks: 0 },
+          })),
+        }
         break
       }
 
@@ -177,6 +218,8 @@ export async function executeMcpTool(
             status: 'draft',
             is_enabled: true,
             ctas,
+            cta_label: ctas[0]?.label || null,
+            cta_url: ctas[0]?.url || null,
             created_by: ctx.project.owner_user_id,
             created_at: now,
             updated_at: now,
@@ -185,7 +228,7 @@ export async function executeMcpTool(
           .single()
 
         if (error || !draft) throw new Error('Failed to create release note draft')
-        result = { draft, next_step: 'Review and publish from the Changelog tab or call publish_release_note.' }
+        result = { draft, next_step: 'Review and publish from the Updates tab or call publish_release_note.' }
         break
       }
 
@@ -197,6 +240,7 @@ export async function executeMcpTool(
         const { entitlements } = await getUserEntitlementsOnly(ctx.project.owner_user_id)
         const activeLimit = entitlements.productUpdateActiveLimit
         let targetUpdateId = updateId
+        let expectedUpdatedAt = now
 
         if (!targetUpdateId) {
           const title = String(rawArgs.title || '').trim()
@@ -221,15 +265,16 @@ export async function executeMcpTool(
               created_at: now,
               updated_at: now,
             })
-            .select('id')
+            .select('id, updated_at')
             .single()
 
           if (draftErr || !draft) throw new Error('Failed to create release note draft')
           targetUpdateId = draft.id
+          expectedUpdatedAt = draft.updated_at
         } else {
           const { data: existingNote } = await admin
             .from('product_updates')
-            .select('id, status')
+            .select('id, status, updated_at')
             .eq('id', targetUpdateId)
             .eq('project_id', projectId)
             .maybeSingle()
@@ -237,14 +282,18 @@ export async function executeMcpTool(
           if (existingNote.status === 'archived') {
             throw new Error('Archived release notes cannot be published directly. Restore it to draft first.')
           }
+          expectedUpdatedAt = existingNote.updated_at
         }
 
-        // Use advisory-locked RPC so concurrent MCP calls cannot exceed Free active-update limits.
+        // Use advisory-locked 7-arg RPC so concurrent MCP calls cannot exceed plan active-update limits.
         const { data: rpcPublished, error: rpcErr } = await admin.rpc('publish_product_update', {
           p_project_id: projectId,
           p_update_id: targetUpdateId,
           p_published_at: now,
+          p_expires_at: null,
           p_active_limit: activeLimit,
+          p_allow_scheduling: entitlements.productUpdateScheduling,
+          p_expected_updated_at: expectedUpdatedAt,
         })
         if (rpcErr) {
           if (rpcErr.message?.includes('limit')) {
@@ -345,6 +394,8 @@ export async function executeMcpTool(
             custom_fields: t.config.customFields || [],
           })),
           style_presets: WIDGET_STYLE_PRESETS,
+          font_styles: WIDGET_FONT_STYLES,
+          density_options: WIDGET_DENSITY_OPTIONS,
           button_styles: WIDGET_BUTTON_STYLES,
           header_art_options: WIDGET_HEADER_ART_OPTIONS,
         }
@@ -362,12 +413,27 @@ export async function executeMcpTool(
         if (typeof rawArgs.primary_color === 'string' && !HEX_COLOR_RE.test(rawArgs.primary_color.trim())) {
           throw new Error('primary_color must be a hex color like #F386A1 or #346BCB')
         }
+        if (typeof rawArgs.background_color === 'string' && rawArgs.background_color.trim() && !HEX_COLOR_RE.test(rawArgs.background_color.trim())) {
+          throw new Error('background_color must be a hex color like #FAF9F5 or #242830')
+        }
 
+        const validEmbedModes: readonly EmbedMode[] = ['modal', 'popover', 'drawer', 'sidebar-tab', 'inline', 'trigger']
+        const validPositions: readonly WidgetPosition[] = ['bottom-right', 'bottom-left', 'top-right', 'top-left']
+        const validButtonIcons: readonly WidgetButtonIcon[] = ['none', 'chat', 'bug', 'spark', 'megaphone', 'heart', 'help', 'bolt', 'lightbulb']
+        if (typeof rawArgs.embed_mode === 'string' && !validEmbedModes.includes(rawArgs.embed_mode as EmbedMode)) {
+          throw new Error(`Invalid embed_mode "${rawArgs.embed_mode}".`)
+        }
+        if (typeof rawArgs.position === 'string' && !validPositions.includes(rawArgs.position as WidgetPosition)) {
+          throw new Error(`Invalid position "${rawArgs.position}".`)
+        }
         if (typeof rawArgs.style_preset === 'string' && !WIDGET_STYLE_PRESETS.some((p) => p.id === rawArgs.style_preset)) {
           throw new Error(`Invalid style_preset "${rawArgs.style_preset}".`)
         }
         if (typeof rawArgs.button_style === 'string' && !WIDGET_BUTTON_STYLES.some((b) => b.id === rawArgs.button_style)) {
           throw new Error(`Invalid button_style "${rawArgs.button_style}".`)
+        }
+        if (typeof rawArgs.button_icon === 'string' && !validButtonIcons.includes(rawArgs.button_icon as WidgetButtonIcon)) {
+          throw new Error(`Invalid button_icon "${rawArgs.button_icon}".`)
         }
         if (typeof rawArgs.header_art === 'string' && !WIDGET_HEADER_ART_OPTIONS.some((h) => h.id === rawArgs.header_art)) {
           throw new Error(`Invalid header_art "${rawArgs.header_art}".`)
@@ -377,15 +443,28 @@ export async function executeMcpTool(
         const patch: SavedWidgetConfig = {
           ...currentConfig,
           ...(template ? { ...template.config, customFields: template.config.customFields } : {}),
+          ...(typeof rawArgs.embed_mode === 'string' ? { embedMode: rawArgs.embed_mode as EmbedMode } : {}),
+          ...(typeof rawArgs.position === 'string' ? { position: rawArgs.position as WidgetPosition } : {}),
           ...(typeof rawArgs.style_preset === 'string' ? { stylePreset: rawArgs.style_preset as SavedWidgetConfig['stylePreset'] } : {}),
           ...(typeof rawArgs.button_style === 'string' ? { buttonStyle: rawArgs.button_style as SavedWidgetConfig['buttonStyle'] } : {}),
+          ...(typeof rawArgs.button_icon === 'string' ? { buttonIcon: rawArgs.button_icon as SavedWidgetConfig['buttonIcon'] } : {}),
           ...(typeof rawArgs.header_art === 'string' ? { headerArt: rawArgs.header_art as SavedWidgetConfig['headerArt'] } : {}),
           ...(typeof rawArgs.header_art_url === 'string' ? { headerArtUrl: rawArgs.header_art_url } : {}),
           ...(typeof rawArgs.primary_color === 'string' ? { primaryColor: rawArgs.primary_color.trim() } : {}),
+          ...(typeof rawArgs.background_color === 'string' ? { backgroundColor: rawArgs.background_color.trim() || undefined } : {}),
+          ...(typeof rawArgs.border_radius_px === 'number' ? { borderRadiusPx: rawArgs.border_radius_px } : {}),
+          ...(typeof rawArgs.font_style === 'string' ? { fontStyle: rawArgs.font_style as WidgetFontStyle } : {}),
+          ...(typeof rawArgs.density === 'string' ? { density: rawArgs.density as WidgetDensity } : {}),
+          ...(typeof rawArgs.modal_width === 'number' ? { modalWidth: rawArgs.modal_width } : {}),
+          ...(typeof rawArgs.open_on_key === 'string' ? { openOnKey: rawArgs.open_on_key } : {}),
+          ...(typeof rawArgs.open_after_ms === 'number' ? { openAfterMs: rawArgs.open_after_ms } : {}),
           ...(typeof rawArgs.button_text === 'string' ? { buttonText: rawArgs.button_text } : {}),
           ...(typeof rawArgs.form_title === 'string' ? { formTitle: rawArgs.form_title } : {}),
           ...(typeof rawArgs.form_subtitle === 'string' ? { formSubtitle: rawArgs.form_subtitle } : {}),
           ...(typeof rawArgs.message_placeholder === 'string' ? { messagePlaceholder: rawArgs.message_placeholder } : {}),
+          ...(typeof rawArgs.submit_button_text === 'string' ? { submitButtonText: rawArgs.submit_button_text } : {}),
+          ...(typeof rawArgs.success_title === 'string' ? { successTitle: rawArgs.success_title } : {}),
+          ...(typeof rawArgs.success_description === 'string' ? { successDescription: rawArgs.success_description } : {}),
           ...(typeof rawArgs.enable_screenshot === 'boolean' ? { enableScreenshot: rawArgs.enable_screenshot } : {}),
           ...(typeof rawArgs.enable_rating === 'boolean' ? { enableRating: rawArgs.enable_rating } : {}),
           ...(typeof rawArgs.enable_type === 'boolean' ? { enableType: rawArgs.enable_type } : {}),
@@ -428,7 +507,7 @@ export async function executeMcpTool(
           throw new Error('Missing scope: signals:write is required to mark items shipped.')
         }
         if (wantDraftReleaseNote && !ctx.scopes.includes('updates:write')) {
-          throw new Error('Missing scope: updates:write is required when draft_release_note is true.')
+          throw new Error('Missing scope: updates:write is required when draft_release_note is true. Pass draft_release_note: false or use a key with updates:write.')
         }
 
         const loopResult = await closeFeedbackLoop({
@@ -462,14 +541,14 @@ export async function executeMcpTool(
     }
 
     const durationMs = Date.now() - startedAt
-    await logMcpToolCall(ctx, toolName, 'ok', durationMs, `Completed in ${durationMs}ms`)
+    scheduleBackground(() => logMcpToolCall(ctx, toolName, 'ok', durationMs, `Completed in ${durationMs}ms`))
 
     return {
       content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Tool execution failed'
-    await logMcpToolCall(ctx, toolName, 'error', Date.now() - startedAt, message)
+    scheduleBackground(() => logMcpToolCall(ctx, toolName, 'error', Date.now() - startedAt, message))
     return {
       isError: true,
       content: [{ type: 'text', text: JSON.stringify({ error: message }) }],

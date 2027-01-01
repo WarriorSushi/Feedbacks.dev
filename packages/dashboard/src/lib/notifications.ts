@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import { env, isEmailEnabled } from '@/lib/env'
 import { createAdminSupabase } from '@/lib/supabase-server'
 export { escapeEmailHtml } from './notification-html'
@@ -19,9 +20,51 @@ interface EmailPayload {
   subject: string
   html: string
   text: string
+  unsubscribeUrl?: string
 }
 
-async function sendResendEmail(payload: EmailPayload) {
+function getUnsubscribeSecret(): string {
+  return (
+    process.env.INTEGRATION_SECRET_ENCRYPTION_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    'feedbacks-local-unsubscribe-key'
+  )
+}
+
+export function createEmailUnsubscribeToken(email: string): string {
+  const normalized = email.trim().toLowerCase()
+  const payload = Buffer.from(JSON.stringify({ e: normalized }), 'utf8').toString('base64url')
+  const sig = createHmac('sha256', getUnsubscribeSecret()).update(payload).digest('base64url')
+  return `${payload}.${sig}`
+}
+
+export function verifyEmailUnsubscribeToken(token: string | null | undefined): string | null {
+  if (!token || typeof token !== 'string' || token.length > 600) return null
+  const dot = token.indexOf('.')
+  if (dot <= 0 || dot >= token.length - 1) return null
+  const payload = token.slice(0, dot)
+  const providedSig = token.slice(dot + 1)
+  const expectedSig = createHmac('sha256', getUnsubscribeSecret()).update(payload).digest('base64url')
+  const a = Buffer.from(providedSig, 'utf8')
+  const b = Buffer.from(expectedSig, 'utf8')
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { e?: unknown }
+    if (typeof parsed.e === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parsed.e)) {
+      return parsed.e.toLowerCase()
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+export function buildEmailUnsubscribeUrl(email: string): string {
+  const origin = (env.NEXT_PUBLIC_APP_ORIGIN || 'https://app.feedbacks.dev').replace(/\/$/, '')
+  return `${origin}/api/unsubscribe?token=${encodeURIComponent(createEmailUnsubscribeToken(email))}`
+}
+
+export async function sendResendEmail(payload: EmailPayload) {
   if (!isEmailEnabled()) return false
   const admin = await createAdminSupabase()
   const { data: suppression, error: suppressionError } = await admin
@@ -48,8 +91,19 @@ async function sendResendEmail(payload: EmailPayload) {
         subject: payload.subject,
         contentHtml: payload.html,
         appOrigin: env.NEXT_PUBLIC_APP_ORIGIN,
+        unsubscribeUrl: payload.unsubscribeUrl,
       }),
-      text: payload.text,
+      text: payload.unsubscribeUrl
+        ? `${payload.text}\n\nUnsubscribe: ${payload.unsubscribeUrl}`
+        : payload.text,
+      ...(payload.unsubscribeUrl
+        ? {
+            headers: {
+              'List-Unsubscribe': `<${payload.unsubscribeUrl}>`,
+              'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+            },
+          }
+        : {}),
     }),
   })
 
@@ -138,19 +192,19 @@ export async function notifyProjectOwnerOfNewFeedback(
       subject,
       text: lines.join('\n'),
       html: `
-        <h2 style="margin:0 0 12px;color:#18221c;font-size:28px;line-height:1.18;">New feedback, ready to triage</h2>
-        <p style="margin:0 0 24px;color:#5a695f;font-size:15px;line-height:1.6;">A new ${safeType} arrived on <strong style="color:#18221c;">${safeProjectName}</strong>.</p>
-        <div style="margin:0 0 24px;padding:20px;background:#edf3e9;border:1px solid #c9d7c5;border-radius:10px;">
-          <p style="margin:0 0 8px;color:#4a6a50;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;">Feedback</p>
-          <p style="margin:0;color:#18221c;font-size:17px;line-height:1.6;">${safeMessage}</p>
+        <h2 style="margin:0 0 12px;color:#171923;font-size:28px;line-height:1.18;">New feedback, ready to triage</h2>
+        <p style="margin:0 0 24px;color:#585D6E;font-size:15px;line-height:1.6;">A new ${safeType} arrived on <strong style="color:#171923;">${safeProjectName}</strong>.</p>
+        <div style="margin:0 0 24px;padding:20px;background:#F1F0E9;border:1px solid #DDDCD4;border-left:3px solid #346BCB;border-radius:1px;">
+          <p style="margin:0 0 8px;color:#346BCB;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;">Feedback</p>
+          <p style="margin:0;color:#171923;font-size:17px;line-height:1.6;">${safeMessage}</p>
         </div>
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 26px;border-top:1px solid #d8dfd6;">
-          <tr><td style="padding:12px 0;border-bottom:1px solid #d8dfd6;color:#68756c;font-size:12px;">Type</td><td align="right" style="padding:12px 0;border-bottom:1px solid #d8dfd6;color:#18221c;font-size:13px;font-weight:700;">${safeType}</td></tr>
-          ${feedback.rating ? `<tr><td style="padding:12px 0;border-bottom:1px solid #d8dfd6;color:#68756c;font-size:12px;">Rating</td><td align="right" style="padding:12px 0;border-bottom:1px solid #d8dfd6;color:#18221c;font-size:13px;font-weight:700;">${feedback.rating}/5</td></tr>` : ''}
-          ${safeReporterEmail ? `<tr><td style="padding:12px 0;border-bottom:1px solid #d8dfd6;color:#68756c;font-size:12px;">Reporter</td><td align="right" style="padding:12px 0;border-bottom:1px solid #d8dfd6;color:#18221c;font-size:13px;font-weight:700;">${safeReporterEmail}</td></tr>` : ''}
-          ${safeUrl ? `<tr><td style="padding:12px 0;border-bottom:1px solid #d8dfd6;color:#68756c;font-size:12px;">Page</td><td align="right" style="max-width:340px;padding:12px 0;border-bottom:1px solid #d8dfd6;color:#18221c;font-size:12px;word-break:break-all;">${safeUrl}</td></tr>` : ''}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 26px;border-top:1px solid #DDDCD4;">
+          <tr><td style="padding:12px 0;border-bottom:1px solid #DDDCD4;color:#585D6E;font-size:12px;">Type</td><td align="right" style="padding:12px 0;border-bottom:1px solid #DDDCD4;color:#171923;font-size:13px;font-weight:700;">${safeType}</td></tr>
+          ${feedback.rating ? `<tr><td style="padding:12px 0;border-bottom:1px solid #DDDCD4;color:#585D6E;font-size:12px;">Rating</td><td align="right" style="padding:12px 0;border-bottom:1px solid #DDDCD4;color:#171923;font-size:13px;font-weight:700;">${feedback.rating}/5</td></tr>` : ''}
+          ${safeReporterEmail ? `<tr><td style="padding:12px 0;border-bottom:1px solid #DDDCD4;color:#585D6E;font-size:12px;">Reporter</td><td align="right" style="padding:12px 0;border-bottom:1px solid #DDDCD4;color:#171923;font-size:13px;font-weight:700;">${safeReporterEmail}</td></tr>` : ''}
+          ${safeUrl ? `<tr><td style="padding:12px 0;border-bottom:1px solid #DDDCD4;color:#585D6E;font-size:12px;">Page</td><td align="right" style="max-width:340px;padding:12px 0;border-bottom:1px solid #DDDCD4;color:#171923;font-size:12px;word-break:break-all;">${safeUrl}</td></tr>` : ''}
         </table>
-        <p style="margin:0;"><a href="${escapeEmailHtml(`${env.NEXT_PUBLIC_APP_ORIGIN}/feedback`)}" style="display:inline-block;padding:12px 18px;border-radius:7px;background:#286b12;color:#f3f7ef;text-decoration:none;font-size:14px;font-weight:700;">Open feedback inbox</a></p>
+        <p style="margin:0;"><a href="${escapeEmailHtml(`${env.NEXT_PUBLIC_APP_ORIGIN}/feedback`)}" style="display:inline-block;padding:12px 18px;border-radius:1px;background:#346BCB;color:#FAF9F5;text-decoration:none;font-size:14px;font-weight:700;">Open feedback inbox</a></p>
       `,
     })
   } catch (error) {
@@ -252,12 +306,12 @@ export async function notifyUserOfDowngradeGrace(input: {
       subject: `[feedbacks.dev] ${message.subject}`,
       text: `${message.heading}\n\n${message.body}\n\n${message.action}\n\nReview billing: ${billingUrl}`,
       html: `
-        <div style="font-family:Arial,sans-serif;line-height:1.55;color:#17211b;max-width:560px">
-          <p style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#2f7d4a">Plan change notice, day ${input.day} of 3</p>
+        <div style="font-family:Arial,sans-serif;line-height:1.55;color:#171923;max-width:560px">
+          <p style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#346BCB">Plan change notice, day ${input.day} of 3</p>
           <h2>${escapeEmailHtml(message.heading)}</h2>
           <p>${escapeEmailHtml(message.body)}</p>
           <p>${escapeEmailHtml(message.action)}</p>
-          <p><a href="${escapeEmailHtml(billingUrl)}" style="display:inline-block;padding:10px 14px;border-radius:6px;background:#1f7a46;color:#f7fbf8;text-decoration:none;font-weight:700">Review billing</a></p>
+          <p><a href="${escapeEmailHtml(billingUrl)}" style="display:inline-block;padding:10px 14px;border-radius:1px;background:#346BCB;color:#FAF9F5;text-decoration:none;font-weight:700">Review billing</a></p>
         </div>
       `,
     })
@@ -284,12 +338,12 @@ export async function notifyEarlyAdopterWelcome(input: { email: string }) {
       subject: '[feedbacks.dev] Your Early Adopter place is ready to claim',
       text: `Your Early Adopter Programme claim is ready.\n\nSign in with this email and complete every step of the guided onboarding. When you finish, one of the remaining 100 places is confirmed and Pro activates automatically. Email submission alone does not consume a programme place.\n\nStart guided onboarding: ${onboardingUrl}`,
       html: `
-        <div style="font-family:Arial,sans-serif;line-height:1.6;color:#17211b;max-width:580px">
+        <div style="font-family:Arial,sans-serif;line-height:1.6;color:#171923;max-width:580px">
           <h2>Your Early Adopter place is ready to claim</h2>
           <p>Your programme claim is ready.</p>
           <p>Sign in with this email and complete every step of the guided onboarding. When you finish, one of the remaining 100 places is confirmed and Pro activates automatically. Email submission alone does not consume a programme place.</p>
-          <p><a href="${escapeEmailHtml(onboardingUrl)}" style="display:inline-block;padding:11px 16px;border-radius:6px;background:#286b12;color:#f8fbf6;text-decoration:none;font-weight:700">Start guided onboarding</a></p>
-          <p style="color:#59645d">Programme reminders are service emails for the benefit you requested. Marketing emails remain a separate choice.</p>
+          <p><a href="${escapeEmailHtml(onboardingUrl)}" style="display:inline-block;padding:11px 16px;border-radius:1px;background:#346BCB;color:#FAF9F5;text-decoration:none;font-weight:700">Start guided onboarding</a></p>
+          <p style="color:#585D6E">Programme reminders are service emails for the benefit you requested. Marketing emails remain a separate choice.</p>
         </div>
       `,
     })
@@ -358,11 +412,11 @@ export async function notifyEarlyAdopterLifecycle(input: {
       subject: `[feedbacks.dev] ${message.subject}`,
       text: `${message.heading}\n\n${message.body}\n\n${message.action}: ${programmeUrl}`,
       html: `
-        <div style="font-family:Arial,sans-serif;line-height:1.6;color:#17211b;max-width:580px">
+        <div style="font-family:Arial,sans-serif;line-height:1.6;color:#171923;max-width:580px">
           <h2>${escapeEmailHtml(message.heading)}</h2>
           <p>${escapeEmailHtml(message.body)}</p>
-          <p><a href="${escapeEmailHtml(programmeUrl)}" style="display:inline-block;padding:11px 16px;border-radius:6px;background:#286b12;color:#f8fbf6;text-decoration:none;font-weight:700">${escapeEmailHtml(message.action)}</a></p>
-          <p style="color:#59645d">These service emails explain the Pro benefit you enrolled in. Marketing emails remain a separate choice.</p>
+          <p><a href="${escapeEmailHtml(programmeUrl)}" style="display:inline-block;padding:11px 16px;border-radius:1px;background:#346BCB;color:#FAF9F5;text-decoration:none;font-weight:700">${escapeEmailHtml(message.action)}</a></p>
+          <p style="color:#585D6E">These service emails explain the Pro benefit you enrolled in. Marketing emails remain a separate choice.</p>
         </div>
       `,
     })
@@ -644,12 +698,20 @@ export async function notifyRequestersOfShippedFeedback(input: {
       <h2 style="margin: 0 0 12px; font-size: 22px; line-height: 1.25;">${safeTitle}</h2>
       <p style="margin: 0 0 16px; color: #3D3D3D;">${safeSummary}</p>
       <p style="margin: 0 0 20px; font-size: 13px; color: #666666;">Thanks for sharing feedback with <strong>${safeProjectName}</strong>.</p>
-      ${safeBoardUrl ? `<p style="margin: 0;"><a href="${safeBoardUrl}" style="display:inline-block;padding:10px 16px;background:#1E1E1E;color:#FAF9F5;text-decoration:none;font-weight:700;font-size:13px;">View public roadmap</a></p>` : ''}
+      ${safeBoardUrl ? `<p style="margin: 0;"><a href="${safeBoardUrl}" style="display:inline-block;padding:10px 16px;border-radius:1px;background:#346BCB;color:#FAF9F5;text-decoration:none;font-weight:700;font-size:13px;">View public roadmap</a></p>` : ''}
     </div>
   `
 
   const settled = await Promise.allSettled(
-    uniqueEmails.map((to) => sendResendEmail({ to, subject, text, html })),
+    uniqueEmails.map((to) =>
+      sendResendEmail({
+        to,
+        subject,
+        text,
+        html,
+        unsubscribeUrl: buildEmailUnsubscribeUrl(to),
+      }),
+    ),
   )
   const sent = settled.filter((r) => r.status === 'fulfilled' && r.value === true).length
   return { sent, gated: false }

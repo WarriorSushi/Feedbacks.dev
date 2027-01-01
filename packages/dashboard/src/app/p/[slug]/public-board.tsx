@@ -8,12 +8,15 @@ import {
   type FeedbackItem,
   type AdminComment,
   type BoardRecommendation,
+  type PublicReleaseNoteItem,
   type ReportTarget,
   type SortMode,
   type FilterType,
+  formatDate,
   readSetStorage,
   writeSetStorage,
 } from '@/components/boards/board-types'
+import { BoardBrandMark } from '@/components/boards/BoardCoverBanner'
 import { BoardHero } from '@/components/boards/BoardHero'
 import { BoardFilters } from '@/components/boards/BoardFilters'
 import { BoardFeedbackList } from '@/components/boards/BoardFeedbackList'
@@ -27,6 +30,7 @@ import { publicEnv } from '@/lib/public-env'
 export function PublicBoard({
   board,
   initialFeedback,
+  initialUpdates = [],
   initialComments = [],
   initialAnnouncements = [],
   canModerate = false,
@@ -39,6 +43,7 @@ export function PublicBoard({
 }: {
   board: BoardInfo
   initialFeedback: FeedbackItem[]
+  initialUpdates?: PublicReleaseNoteItem[]
   initialComments?: AdminComment[]
   initialAnnouncements?: BoardAnnouncement[]
   canModerate?: boolean
@@ -49,6 +54,7 @@ export function PublicBoard({
   totalFeedback: number
   pagination: { currentPage: number; pageCount: number }
 }) {
+  const [boardTab, setBoardTab] = React.useState<'requests' | 'changelog'>('requests')
   const [feedback, setFeedback] = React.useState(initialFeedback)
   const [comments, setComments] = React.useState(initialComments)
   const [filter, setFilter] = React.useState<FilterType>('all')
@@ -171,22 +177,23 @@ export function PublicBoard({
   const handleVote = async (feedbackId: string) => {
     if (votingId) return
     const wasVoted = votedIds.has(feedbackId)
-    const prevFeedback = feedback
-    const prevVotedIds = new Set(votedIds)
     const optimisticVoted = !wasVoted
-    const optimisticSet = new Set(votedIds)
-    if (optimisticVoted) optimisticSet.add(feedbackId)
-    else optimisticSet.delete(feedbackId)
+    const delta = optimisticVoted ? 1 : -1
 
     setVotingId(feedbackId)
     setVoteError(null)
     setActionError(null)
     setActionErrorId(null)
-    setVotedIds(optimisticSet)
-    setFeedback((prev) =>
-      prev.map((entry) =>
+    setVotedIds((curr) => {
+      const next = new Set(curr)
+      if (optimisticVoted) next.add(feedbackId)
+      else next.delete(feedbackId)
+      return next
+    })
+    setFeedback((curr) =>
+      curr.map((entry) =>
         entry.id === feedbackId
-          ? { ...entry, vote_count: Math.max(0, entry.vote_count + (optimisticVoted ? 1 : -1)) }
+          ? { ...entry, vote_count: Math.max(0, entry.vote_count + delta) }
           : entry,
       ),
     )
@@ -199,27 +206,54 @@ export function PublicBoard({
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
-        setFeedback(prevFeedback)
-        setVotedIds(prevVotedIds)
+        setFeedback((curr) =>
+          curr.map((entry) =>
+            entry.id === feedbackId
+              ? { ...entry, vote_count: Math.max(0, entry.vote_count - delta) }
+              : entry,
+          ),
+        )
+        setVotedIds((curr) => {
+          const next = new Set(curr)
+          if (wasVoted) next.add(feedbackId)
+          else next.delete(feedbackId)
+          return next
+        })
         setVoteError(data.error || 'Your vote could not be saved. Please try again.')
         return
       }
       const serverVoted = Boolean(data.voted)
-      setFeedback(
-        prevFeedback.map((entry) =>
+      if (serverVoted !== optimisticVoted) {
+        const reconcileDelta = serverVoted ? 1 : -1
+        setFeedback((curr) =>
+          curr.map((entry) =>
+            entry.id === feedbackId
+              ? { ...entry, vote_count: Math.max(0, entry.vote_count - delta + reconcileDelta) }
+              : entry,
+          ),
+        )
+      }
+      setVotedIds((curr) => {
+        const next = new Set(curr)
+        if (serverVoted) next.add(feedbackId)
+        else next.delete(feedbackId)
+        writeSetStorage(votesKey, next)
+        return next
+      })
+    } catch {
+      setFeedback((curr) =>
+        curr.map((entry) =>
           entry.id === feedbackId
-            ? { ...entry, vote_count: Math.max(0, entry.vote_count + (serverVoted === wasVoted ? 0 : serverVoted ? 1 : -1)) }
+            ? { ...entry, vote_count: Math.max(0, entry.vote_count - delta) }
             : entry,
         ),
       )
-      const next = new Set(prevVotedIds)
-      if (serverVoted) next.add(feedbackId)
-      else next.delete(feedbackId)
-      setVotedIds(next)
-      writeSetStorage(votesKey, next)
-    } catch {
-      setFeedback(prevFeedback)
-      setVotedIds(prevVotedIds)
+      setVotedIds((curr) => {
+        const next = new Set(curr)
+        if (wasVoted) next.add(feedbackId)
+        else next.delete(feedbackId)
+        return next
+      })
       setVoteError('Your vote could not be saved. Check your connection and try again.')
     } finally {
       setVotingId(null)
@@ -227,11 +261,15 @@ export function PublicBoard({
   }
 
   const refreshBoard = async () => {
-    const response = await fetch(`/api/boards/${board.slug}`)
-    if (!response.ok) return
-    const data = await response.json()
-    if (data.feedback) setFeedback(data.feedback)
-    if (data.comments) setComments(data.comments)
+    try {
+      const response = await fetch(`/api/boards/${board.slug}`)
+      if (!response.ok) return
+      const data = await response.json()
+      if (data.feedback) setFeedback(data.feedback)
+      if (data.comments) setComments(data.comments)
+    } catch {
+      // Non-blocking refresh after submission
+    }
   }
 
   const handleSubmitted = async () => {
@@ -342,33 +380,38 @@ export function PublicBoard({
     })
   }, [board.slug, recommendations])
 
+  const showChangelogTab =
+    board.branding.showChangelogTab !== false && (initialUpdates.length > 0 || canModerate)
+
   return (
     <div
       data-public-board
       data-public-board-ready={ready ? 'true' : 'false'}
-      className="public-board-shell min-h-screen bg-background"
+      className="public-board-shell min-h-screen bg-surface-canvas text-foreground"
     >
       {board.customCss ? <style>{board.customCss}</style> : null}
       {viewerSignedIn && (
-        <div className="sticky top-0 z-30 border-b-[1.2px] border-border bg-card px-4 py-2">
+        <div className={`sticky top-0 z-30 border-b-[1.2px] border-border bg-card px-4 py-2 ${canModerate ? '' : 'md:hidden'}`}>
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 font-mono text-xs">
-            <span className="font-semibold text-foreground">Signed in to feedbacks.dev</span>
+            <span className="font-semibold text-foreground">
+              {canModerate ? 'Moderator view · Signed in as board owner' : 'Signed in to feedbacks.dev'}
+            </span>
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href="/dashboard"
-                className="border border-border bg-background px-3 py-1 font-semibold text-foreground transition-colors hover:bg-flamingo hover:text-ink"
+                className="border border-border bg-background px-3 py-1 font-semibold text-foreground transition-colors hover:bg-flamingo hover:text-ink md:hidden"
               >
                 Dashboard
               </Link>
               <Link
                 href="/dashboard/boards"
-                className="border border-border bg-background px-3 py-1 font-semibold text-foreground transition-colors hover:bg-flamingo hover:text-ink"
+                className="border border-border bg-background px-3 py-1 font-semibold text-foreground transition-colors hover:bg-flamingo hover:text-ink md:hidden"
               >
                 Public boards
               </Link>
               {canModerate && (
                 <Link
-                  href={`/projects/${board.projectId}?tab=board`}
+                  href={`/projects/${board.projectId}/board`}
                   className="border border-border bg-primary px-3 py-1 font-bold text-primary-foreground transition-colors hover:bg-flamingo hover:text-ink"
                 >
                   Manage board
@@ -382,6 +425,7 @@ export function PublicBoard({
         board={board}
         feedbackCount={totalFeedback}
         totalVotes={totalVotes}
+        changelogCount={initialUpdates.length}
         canModerate={canModerate}
         followed={followed}
         followLoading={followLoading}
@@ -391,24 +435,109 @@ export function PublicBoard({
         onToggleFollow={() => void toggleFollow()}
       />
 
-      <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mx-auto max-w-4xl px-4 py-5 sm:px-6 sm:py-6">
         {justSubmitted && (
-          <div className="mb-5 border border-live bg-live/10 px-4 py-3 font-mono text-xs font-semibold text-live">
+          <div className="mb-4 border border-live bg-live/10 px-3.5 py-2.5 font-mono text-xs font-semibold text-live">
             Thanks. Your post is now on the board.
           </div>
         )}
 
         {actionError && (
-          <div role="alert" aria-live="assertive" className="mb-5 flex items-start justify-between gap-3 border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          <div role="alert" aria-live="assertive" className="mb-4 flex items-start justify-between gap-3 border border-destructive bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
             <span>{actionError}</span>
             <button type="button" className="shrink-0 font-semibold underline underline-offset-2" onClick={() => { setActionError(null); setActionErrorId(null) }}>Dismiss</button>
           </div>
         )}
 
-        <div className="space-y-6">
+        <div className="space-y-4">
           <BoardAnnouncements announcements={initialAnnouncements} />
 
-          <section aria-label="Public feedback requests" className="border-y py-4 sm:py-5">
+          {showChangelogTab && (
+            <div role="tablist" aria-label="Public board sections" className="flex items-center gap-1 border-b border-border">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={boardTab === 'requests'}
+                onClick={() => setBoardTab('requests')}
+                className={`border-b-2 px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-[0.06em] transition-colors ${
+                  boardTab === 'requests'
+                    ? 'border-lapis text-foreground'
+                    : 'border-transparent text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Ideas &amp; Bugs ({totalFeedback})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={boardTab === 'changelog'}
+                onClick={() => setBoardTab('changelog')}
+                className={`border-b-2 px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-[0.06em] transition-colors ${
+                  boardTab === 'changelog'
+                    ? 'border-lapis text-foreground'
+                    : 'border-transparent text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Changelog ({initialUpdates.length})
+              </button>
+            </div>
+          )}
+
+          {boardTab === 'changelog' && showChangelogTab ? (
+            <section aria-label="Published changelog updates" className="space-y-3">
+              {initialUpdates.length === 0 ? (
+                <div className="border border-border bg-card p-6 text-center shadow-[var(--shadow-card)]">
+                  <p className="text-sm font-semibold text-foreground">No published release notes yet</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Publish a release note in Updates to automatically display it here.
+                  </p>
+                </div>
+              ) : (
+                initialUpdates.map((note) => (
+                  <article key={note.id} className="border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
+                    <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                      <span className="border border-live/35 bg-live/15 px-1.5 py-0.5 font-semibold uppercase text-emerald-800 dark:text-live">
+                        {note.versionLabel || 'Shipped'}
+                      </span>
+                      <span>{formatDate(note.publishedAt)}</span>
+                    </div>
+                    <h3 className="mt-2 font-display text-lg font-bold tracking-tight text-foreground">
+                      {note.title}
+                    </h3>
+                    <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{note.summary}</p>
+                    {note.imageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={note.imageUrl}
+                        alt={note.imageAlt || note.title}
+                        className="mt-3 max-h-72 w-auto border border-border object-contain"
+                      />
+                    )}
+                    {note.highlights.length > 0 && (
+                      <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-5 text-foreground/90">
+                        {note.highlights.map((h, i) => (
+                          <li key={i}>{h}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {note.ctaUrl && note.ctaLabel && (
+                      <div className="mt-3">
+                        <a
+                          href={note.ctaUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-8 items-center border border-lapis bg-lapis px-3 text-xs font-semibold text-white hover:opacity-95"
+                        >
+                          {note.ctaLabel}
+                        </a>
+                      </div>
+                    )}
+                  </article>
+                ))
+              )}
+            </section>
+          ) : (
+          <section aria-label="Public feedback requests">
             <BoardFilters
               showTypes={board.show_types}
               filter={filter}
@@ -420,7 +549,7 @@ export function PublicBoard({
             />
 
             {voteError && (
-              <div className="mt-4 border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              <div className="mt-2.5 border border-destructive bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
                 {voteError}
               </div>
             )}
@@ -446,6 +575,7 @@ export function PublicBoard({
                   voting={votingId === item.id}
                   canModerate={canModerate}
                   canWatchUpdates={viewerSignedIn}
+                  density={board.branding.cardDensity || 'compact'}
                   replyDraft={replyDrafts[item.id] || ''}
                   busy={busyId === item.id}
                   actionError={actionErrorId === item.id ? actionError : null}
@@ -468,22 +598,22 @@ export function PublicBoard({
             </BoardFeedbackList>
 
             {pagination.pageCount > 1 && (
-              <nav className="mt-5 flex items-center justify-between gap-3 border-t pt-4" aria-label="Feedback pages">
+              <nav className="mt-4 flex items-center justify-between gap-3 border border-border bg-card px-3.5 py-2.5" aria-label="Feedback pages">
                 {pagination.currentPage > 1 ? (
                   <Link
                     href={`/p/${board.slug}${pagination.currentPage === 2 ? '' : `?page=${pagination.currentPage - 1}`}`}
-                    className="inline-flex min-h-10 items-center rounded-md border bg-background px-3 text-sm font-semibold hover:bg-accent"
+                    className="inline-flex min-h-8 items-center border border-border bg-surface-raised px-3 text-xs font-semibold hover:border-lapis"
                   >
                     Previous
                   </Link>
                 ) : <span />}
-                <p className="text-sm text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Page <span className="font-semibold text-foreground">{pagination.currentPage}</span> of {pagination.pageCount}
                 </p>
                 {pagination.currentPage < pagination.pageCount ? (
                   <Link
                     href={`/p/${board.slug}?page=${pagination.currentPage + 1}`}
-                    className="inline-flex min-h-10 items-center rounded-md border bg-background px-3 text-sm font-semibold hover:bg-accent"
+                    className="inline-flex min-h-8 items-center border border-border bg-surface-raised px-3 text-xs font-semibold hover:border-lapis"
                   >
                     Next
                   </Link>
@@ -491,51 +621,51 @@ export function PublicBoard({
               </nav>
             )}
           </section>
+          )}
 
-          <section className="border-t pt-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground">Other public boards</p>
-                <h2 className="mt-2 text-lg font-semibold text-foreground">See what other teams are building</h2>
-              </div>
-              {uniqueRecommendations.length > 3 && (
-                <button
-                  type="button"
-                  onClick={() => setShowRecommendations((value) => !value)}
-                  aria-expanded={showRecommendations}
-                  className="text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  {showRecommendations ? 'Show fewer' : 'View all'}
-                </button>
-              )}
-            </div>
-
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {(showRecommendations ? uniqueRecommendations : uniqueRecommendations.slice(0, 4)).map(
-                (entry) => (
-                  <Link
-                    key={entry.slug}
-                    href={`/p/${entry.slug}`}
-                    className="border-t py-4 transition-colors hover:text-primary"
+          {uniqueRecommendations.length > 0 && (
+            <section className="pt-2">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  More public product boards
+                </h2>
+                {uniqueRecommendations.length > 3 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowRecommendations((value) => !value)}
+                    aria-expanded={showRecommendations}
+                    className="text-xs font-semibold text-lapis hover:underline"
                   >
-                    <span className="block font-semibold text-foreground">
-                      {entry.displayName || entry.title}
-                    </span>
-                    <span className="mt-2 block line-clamp-2 text-sm leading-6 text-foreground/68">
-                      {entry.description}
-                    </span>
-                  </Link>
-                ),
-              )}
-              {uniqueRecommendations.length === 0 && (
-                <p className="text-sm leading-6 text-foreground/70">
-                  More public boards will show here as teams publish them.
-                </p>
-              )}
-            </div>
-          </section>
+                    {showRecommendations ? 'Show fewer' : 'View all'}
+                  </button>
+                )}
+              </div>
 
-          <BoardFooter canModerate={canModerate} projectId={board.projectId} />
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {(showRecommendations ? uniqueRecommendations : uniqueRecommendations.slice(0, 4)).map(
+                  (entry) => (
+                    <Link
+                      key={entry.slug}
+                      href={`/p/${entry.slug}`}
+                      className="flex items-center gap-3 border border-border bg-card p-3 shadow-[var(--shadow-card)] transition-colors hover:border-lapis/55"
+                    >
+                      <BoardBrandMark branding={entry.branding} name={entry.displayName || entry.title} size="sm" />
+                      <div className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-foreground">
+                          {entry.displayName || entry.title}
+                        </span>
+                        <span className="mt-0.5 block line-clamp-1 text-xs text-muted-foreground">
+                          {entry.description}
+                        </span>
+                      </div>
+                    </Link>
+                  ),
+                )}
+              </div>
+            </section>
+          )}
+
+          <BoardFooter canModerate={canModerate} projectId={board.projectId} hidePoweredBy={board.hidePoweredBy} />
         </div>
       </div>
 

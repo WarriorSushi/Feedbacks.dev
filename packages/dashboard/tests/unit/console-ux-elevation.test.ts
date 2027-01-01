@@ -19,11 +19,11 @@ test('sidebar uses Feedback / Your App / Connect IA with inline board link and b
   assert.match(sidebar, /Upgrade[\s\S]*ArrowUpRight/)
 })
 
-test('topbar exposes labeled AI Copilot trigger with live dot and Cmd+. shortcut', () => {
+test('topbar exposes labeled Agent Dock trigger with live dot and Cmd+. shortcut', () => {
   const topbar = read('../../src/components/dashboard-topbar.tsx')
   const shell = read('../../src/components/console-workspace-shell.tsx')
 
-  assert.match(topbar, /AI Copilot/)
+  assert.match(topbar, /Agent Dock/)
   assert.match(topbar, /⌘\./)
   assert.match(topbar, /bg-live/)
   assert.match(topbar, /dispatchOpenShortcutsModal/)
@@ -63,7 +63,7 @@ test('command palette includes instant actions and deep-link setting shortcuts',
   assert.match(palette, /Copy Website Embed Snippet/)
   assert.match(palette, /Copy Remote MCP Endpoint/)
   assert.match(palette, /Send Live Test Feedback/)
-  assert.match(palette, /Toggle AI Copilot Rail/)
+  assert.match(palette, /Toggle Agent Dock Rail/)
   assert.match(palette, /#origin-restriction/)
   assert.match(palette, /#delete-project/)
   assert.match(palette, /\?tab=templates/)

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { BrandWordmark } from '@/components/brand-wordmark'
 import {
   House,
+  BarChart3,
   ClipboardPenLine,
   Inbox,
   CreditCard,
@@ -64,6 +65,7 @@ type NavItem = {
   exact?: boolean
   projectTab?: string
   external?: boolean
+  proBadge?: boolean
 }
 
 type NavGroup = {
@@ -78,6 +80,7 @@ const primaryNavGroups: NavGroup[] = [
       { href: '/dashboard', label: 'Home', icon: House, exact: true, tourId: 'nav-dashboard' },
       { href: '/feedback', label: 'Inbox', icon: Inbox, tourId: 'nav-feedback' },
       { href: '/signals', label: 'Top Issues', icon: Sparkles, tourId: 'nav-signals' },
+      { href: '/analytics', label: 'Analytics', icon: BarChart3, tourId: 'nav-analytics', proBadge: true },
     ],
   },
   {
@@ -324,13 +327,24 @@ export function Sidebar({
     user.user_metadata?.full_name || user.email?.split('@')[0] || 'User'
 
   React.useEffect(() => {
+    if (!projectOpen) return
     const handleClick = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setProjectOpen(false)
       }
     }
-    if (projectOpen) document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setProjectOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClick)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleClick)
+      document.removeEventListener('keydown', handleEscape)
+    }
   }, [projectOpen])
 
   React.useEffect(() => {
@@ -636,7 +650,7 @@ export function Sidebar({
                       <button
                         type="button"
                         onClick={() => toggleNavGroup(group.label!)}
-                        className="flex h-5 w-5 items-center justify-center text-muted-foreground/65 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                        className="flex h-6 w-6 items-center justify-center text-muted-foreground/65 transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring/40"
                         aria-expanded={!groupCollapsed}
                         aria-label={`${groupCollapsed ? 'Expand' : 'Collapse'} ${group.label}`}
                       >
@@ -699,6 +713,11 @@ export function Sidebar({
                         <item.icon className={cn('h-4 w-4 shrink-0 transition-colors duration-150', isActive ? 'text-lapis' : 'text-muted-foreground group-hover:text-lapis')} />
                       )}
                       {!collapsed && <span className="truncate">{item.label}</span>}
+                      {!collapsed && item.proBadge && !hasPaidPlan ? (
+                        <span className="ml-auto border border-lapis/40 bg-lapis-soft/75 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase tracking-wider text-lapis">
+                          PRO
+                        </span>
+                      ) : null}
                       {itemUnreadCount > 0 ? (
                         <>
                           <span
@@ -891,10 +910,10 @@ export function Sidebar({
           <DropdownMenu.Portal>
             <DropdownMenu.Content
               side={collapsed ? 'right' : 'top'}
-              align="start"
+              align={collapsed ? 'end' : 'start'}
               sideOffset={8}
-              collisionPadding={12}
-              className="z-[70] w-[268px] border border-border bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-float)]"
+              collisionPadding={16}
+              className="z-[70] max-h-[min(420px,var(--radix-dropdown-menu-content-available-height,calc(100dvh-32px)))] w-[268px] overflow-y-auto border border-border bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-float)]"
             >
               <div className="px-2.5 py-2">
                 <p className="truncate text-sm font-medium text-foreground">{displayName}</p>
@@ -931,6 +950,28 @@ export function Sidebar({
                   </Link>
                 </DropdownMenu.Item>
               ))}
+
+              <DropdownMenu.Item asChild>
+                <Link
+                  href="/onboarding"
+                  onClick={() => beginNavigation('/onboarding')}
+                  className="flex min-h-8 cursor-pointer items-center gap-2.5 px-2.5 text-[13px] outline-none transition-colors focus:bg-lapis-soft focus:text-lapis"
+                >
+                  <Sparkles className="h-4 w-4 shrink-0 text-lapis" />
+                  Personalized setup
+                </Link>
+              </DropdownMenu.Item>
+
+              <DropdownMenu.Item asChild>
+                <Link
+                  href="/tutorials"
+                  onClick={() => beginNavigation('/tutorials')}
+                  className="flex min-h-8 cursor-pointer items-center gap-2.5 px-2.5 text-[13px] outline-none transition-colors focus:bg-lapis-soft focus:text-lapis"
+                >
+                  <Library className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  Interactive tutorials
+                </Link>
+              </DropdownMenu.Item>
 
               <DropdownMenu.Item asChild>
                 <Link
@@ -990,7 +1031,7 @@ export function Sidebar({
             ref={mobileMenuButtonRef}
             variant="ghost"
             size="icon"
-            className="h-9 w-9 shrink-0"
+            className="h-10 w-10 shrink-0"
             onClick={() => {
               setCollapsed(false)
               setMobileOpen(!mobileOpen)
@@ -1033,7 +1074,7 @@ export function Sidebar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="h-10 w-10"
             onClick={() => window.dispatchEvent(new CustomEvent('feedbacks:open-command-palette'))}
             aria-label="Open command search"
             title="Search (⌘K)"
@@ -1044,14 +1085,14 @@ export function Sidebar({
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 gap-1.5 border border-border bg-background px-2 font-mono text-[10px] font-semibold uppercase tracking-[0.04em] text-foreground hover:border-lapis/50 hover:bg-lapis-soft hover:text-lapis"
+            className="h-10 gap-1.5 border border-border bg-background px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.04em] text-foreground hover:border-lapis/50 hover:bg-lapis-soft hover:text-lapis"
             onClick={() => window.dispatchEvent(new CustomEvent('feedbacks:toggle-context-rail'))}
-            aria-label="Toggle AI Copilot"
-            title="AI Copilot"
+            aria-label="Toggle Agent Dock"
+            title="Agent Dock"
           >
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-live" />
             <PanelRight className="h-3.5 w-3.5" />
-            <span>AI</span>
+            <span>Agent</span>
           </Button>
         </div>
       </div>
@@ -1082,7 +1123,7 @@ export function Sidebar({
       {/* Desktop TypeSafe Console sidebar (256px <-> 52px) */}
       <aside
         className={cn(
-          'hidden md:flex md:flex-col md:border-r md:border-border md:bg-surface-sidebar',
+          'hidden md:flex md:shrink-0 md:flex-col md:border-r md:border-border md:bg-surface-sidebar',
           'transition-[width] duration-200 [transition-timing-function:cubic-bezier(0.25,1,0.5,1)]',
           collapsed ? 'md:w-[52px]' : 'md:w-[256px]'
         )}

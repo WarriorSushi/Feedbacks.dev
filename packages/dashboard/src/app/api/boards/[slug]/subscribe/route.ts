@@ -1,0 +1,64 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { createAdminSupabase } from '@/lib/supabase-server'
+import { readJsonBody } from '@/lib/api-request'
+import { checkRateLimit } from '@/lib/rate-limit'
+import { subscribeEmailToProjectBoard } from '@/lib/changelog-broadcast'
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ slug: string }> },
+) {
+  const { slug } = await params
+  const rate = await checkRateLimit(request, 'board-email-subscribe', 10, 1, slug)
+  if (!rate.allowed) {
+    return NextResponse.json({ error: 'Too many requests. Please wait a minute.' }, { status: 429 })
+  }
+
+  const bodyResult = await readJsonBody<{ email?: string; hp?: string }>(request)
+  if (!bodyResult.ok) return bodyResult.response
+  if (bodyResult.data.hp) {
+    return NextResponse.json({ subscribed: true })
+  }
+
+  const email = typeof bodyResult.data.email === 'string' ? bodyResult.data.email.trim().toLowerCase() : ''
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 })
+  }
+
+  const admin = await createAdminSupabase()
+  const { data: board } = await admin
+    .from('public_board_settings')
+    .select('id, project_id, enabled, visibility')
+    .eq('slug', slug)
+    .maybeSingle()
+
+  if (!board || !board.enabled || board.visibility === 'private') {
+    return NextResponse.json({ error: 'Public board not found.' }, { status: 404 })
+  }
+
+  const { data: project } = await admin
+    .from('projects')
+    .select('id, plan_frozen_at')
+    .eq('id', board.project_id)
+    .maybeSingle()
+
+  if (!project || project.plan_frozen_at) {
+    return NextResponse.json({ error: 'This board is currently paused.' }, { status: 403 })
+  }
+
+  const sub = await subscribeEmailToProjectBoard({
+    admin,
+    projectId: board.project_id,
+    email,
+    source: 'public_board',
+  })
+
+  if (!sub.ok) {
+    return NextResponse.json({ error: 'Unable to subscribe right now.' }, { status: 400 })
+  }
+
+  return NextResponse.json({
+    subscribed: true,
+    alreadySubscribed: Boolean(sub.alreadySubscribed),
+  })
+}

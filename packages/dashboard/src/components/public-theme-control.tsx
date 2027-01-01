@@ -4,15 +4,22 @@ import { usePathname } from 'next/navigation'
 import { ThemeToggle } from '@/components/theme-toggle'
 
 const DASHBOARD_ROUTES = [
+  '/analytics',
+  '/api',
   '/api-docs',
   '/billing',
+  '/board',
   '/dashboard',
   '/early-adopter',
   '/feedback',
+  '/feedback-form',
+  '/install',
   '/integrations',
   '/invites',
+  '/onboarding',
   '/project-required',
   '/projects',
+  '/release-notes',
   '/settings',
   '/signals',
   '/tutorials',
@@ -39,14 +46,14 @@ export function PublicThemeControl() {
 
   if (pathname === '/auth') {
     return (
-      <div className="auth-theme-control absolute right-5 top-5 z-[70] sm:right-8 sm:top-8">
+      <div className="auth-theme-control absolute right-5 top-5 z-40 sm:right-8 sm:top-8">
         <ThemeToggle landing />
       </div>
     )
   }
 
   return (
-    <div data-toast-clearance className="public-theme-control fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[70] w-11 border border-border bg-popover p-1 shadow-[var(--shadow-float)]">
+    <div data-toast-clearance className="public-theme-control fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-40 w-11 border border-border bg-popover p-1 shadow-[var(--shadow-float)]">
       <ThemeToggle collapsed />
     </div>
   )

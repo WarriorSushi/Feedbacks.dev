@@ -3,6 +3,7 @@
 import * as React from "react";
 import NextImage from "next/image";
 import { Button } from "@/components/ui/button";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { Label } from "@/components/ui/label";
 import {
   calculateProductUpdateCrop,
@@ -438,20 +439,22 @@ export function ProductUpdateImageEditor({
               ))}
             </div>
           </div>
-          <label className="block text-sm font-medium">
-            Output width
-            <select
-              className="mt-2 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-              value={outputWidth}
-              onChange={(event) => setOutputWidth(Number(event.target.value))}
-            >
-              {OUTPUT_WIDTHS.map((width) => (
-                <option key={width} value={width}>
-                  {width} px
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="space-y-2">
+            <Label htmlFor="update-image-output-width" className="text-sm">
+              Output width
+            </Label>
+            <CustomSelect
+              id="update-image-output-width"
+              ariaLabel="Output width"
+              size="lg"
+              value={String(outputWidth)}
+              onChange={(val) => setOutputWidth(Number(val))}
+              options={OUTPUT_WIDTHS.map((width) => ({
+                value: String(width),
+                label: `${width} px`,
+              }))}
+            />
+          </div>
           <p className="text-xs text-muted-foreground" aria-live="polite">
             Output: {finalWidth} × {finalHeight} px. Images are never enlarged beyond their cropped size.
           </p>

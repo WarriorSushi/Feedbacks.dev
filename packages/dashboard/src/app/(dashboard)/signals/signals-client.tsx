@@ -23,8 +23,11 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
+import { CustomSelect } from '@/components/ui/custom-select'
+import { AsciiEmptyArt } from '@/components/ui/ascii-art'
 import { RightDrawer } from '@/components/ui/right-drawer'
 import { PageHeader } from '@/components/ui/workspace-shell'
+import { InfoTip } from '@/components/ui/info-tip'
 import { SendTestFeedbackButton } from '@/components/send-test-feedback-button'
 import { toast } from '@/hooks/use-toast'
 import {
@@ -93,30 +96,46 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
   const [issueUrlInput, setIssueUrlInput] = React.useState('')
   const [savingLink, setSavingLink] = React.useState(false)
   const [loadError, setLoadError] = React.useState<string | null>(null)
+  const loadAbortRef = React.useRef<AbortController | null>(null)
+  const loadSeqRef = React.useRef(0)
 
   const loadSignals = React.useCallback(async () => {
+    loadAbortRef.current?.abort()
+    const controller = new AbortController()
+    loadAbortRef.current = controller
+    const seq = ++loadSeqRef.current
     setLoading(true)
     setLoadError(null)
     try {
-      const res = await fetch(`/api/projects/${projectId}/signals`)
+      const res = await fetch(`/api/projects/${projectId}/signals`, { signal: controller.signal })
+      if (seq !== loadSeqRef.current) return
       if (!res.ok) {
         const errBody = await res.json().catch(() => null) as { error?: string } | null
         setLoadError(errBody?.error || 'Could not load signals right now.')
         return
       }
       const data = await res.json()
+      if (seq !== loadSeqRef.current) return
       setSignals(Array.isArray(data.signals) ? data.signals : [])
       if (data.metrics) setMetrics(data.metrics)
       setAiEnabled(Boolean(data.ai_enabled))
-    } catch {
-      setLoadError('Network error while loading signals.')
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
+      if (seq === loadSeqRef.current) {
+        setLoadError('Network error while loading signals.')
+      }
     } finally {
-      setLoading(false)
+      if (seq === loadSeqRef.current) {
+        setLoading(false)
+      }
     }
   }, [projectId])
 
   React.useEffect(() => {
     void loadSignals()
+    return () => {
+      loadAbortRef.current?.abort()
+    }
   }, [loadSignals])
 
   const handleSynthesize = async () => {
@@ -151,7 +170,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
       setTimeout(() => setCopiedId((curr) => (curr === signal.id ? null : curr)), 2000)
       toast({
         title: 'Agent Fix Spec copied',
-        description: 'Paste directly into Claude Code, Cursor, Codex, or Devin.',
+        description: 'Paste directly into Claude Code, ChatGPT, Antigravity, or Cursor.',
       })
     } catch {
       toast({
@@ -163,6 +182,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
   }
 
   const handleShipAndCloseLoop = async (signal: EnrichedSignal) => {
+    if (shippingId) return
     setShippingId(signal.id)
     try {
       const res = await fetch(`/api/projects/${projectId}/signals`, {
@@ -319,14 +339,26 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
         eyebrow={projectName}
         title="Product Signals"
         description="Automatically clustered bugs and requests ranked by customer MRR, vote momentum, and urgency - ready to hand straight to your coding agent."
+        meta={
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+            <span>Pass Feedbacks.identify(&#123; mrrCents &#125;) to rank clusters by revenue impact</span>
+            <InfoTip
+              label="Explain Product Signals"
+              title="Revenue-weighted bug & feature clusters"
+              description="Signals groups duplicate reports together, adds up customer MRR + votes + console/network errors, and generates a 1-click Agent Fix Spec for Claude Code, Codex App, Cursor, or Antigravity."
+              useCase="Link a signal to GitHub or Linear: when the PR closes the issue, feedbacks.dev marks the signal Shipped, emails watchers, and drafts a release note."
+              agentPrompt="List my top 3 open Signals by impact score and generate a root-cause fix plan for #1."
+            />
+          </span>
+        }
         action={
           <div className="flex items-center gap-2">
-            <Link href={`/projects/${encodeURIComponent(projectId)}/api`}>
-              <Button variant="outline" size="sm" className="gap-1.5">
+            <Button asChild variant="outline" size="sm" className="gap-1.5">
+              <Link href={`/projects/${encodeURIComponent(projectId)}/api`}>
                 <Bot className="h-3.5 w-3.5" />
                 MCP Hub
-              </Button>
-            </Link>
+              </Link>
+            </Button>
             <Button size="sm" onClick={() => void handleSynthesize()} disabled={synthesizing} className="gap-1.5">
               {synthesizing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
               Re-cluster signals
@@ -424,9 +456,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
       ) : filtered.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
-            <span className="inline-flex h-12 w-12 items-center justify-center border border-border bg-surface-raised">
-              <Sparkles className="h-5 w-5 text-muted-foreground" />
-            </span>
+            <AsciiEmptyArt variant="signals" />
             <div>
               <p className="text-sm font-semibold">No signals in this view yet</p>
               <p className="mt-1 max-w-md text-xs text-muted-foreground">
@@ -435,12 +465,16 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <SendTestFeedbackButton projectId={projectId} variant="default" onCreated={() => void loadSignals()} />
-              <Link href={`/projects/${encodeURIComponent(projectId)}/install`}>
-                <Button size="sm" variant="outline">View widget &amp; identify() snippet</Button>
-              </Link>
-              <Link href={`/feedback?projectId=${encodeURIComponent(projectId)}`}>
-                <Button size="sm" variant="ghost">Open Inbox</Button>
-              </Link>
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/projects/${encodeURIComponent(projectId)}/install`}>
+                  View widget &amp; identify() snippet
+                </Link>
+              </Button>
+              <Button asChild size="sm" variant="ghost">
+                <Link href={`/feedback?projectId=${encodeURIComponent(projectId)}`}>
+                  Open Inbox
+                </Link>
+              </Button>
             </div>
           </CardContent>
         </Card>
@@ -448,7 +482,7 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
         <div className="overflow-hidden border border-border bg-card shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between border-b border-border bg-surface-raised/70 px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
             <span>MRR-ranked signals · {projectName}</span>
-            <span className="text-foreground">{filtered.length} {filtered.length === 1 ? 'cluster' : 'clusters'}</span>
+            <span className="text-foreground">{`${filtered.length} ${filtered.length === 1 ? 'cluster' : 'clusters'}`}</span>
           </div>
           <div className="divide-y divide-border bg-card">
           {filtered.map((signal) => {
@@ -462,32 +496,31 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
             return (
               <div
                 key={signal.id}
-                role="button"
-                tabIndex={0}
                 onClick={() => setSelectedSignalId(signal.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    setSelectedSignalId(signal.id)
-                  }
-                }}
-                className={`group cursor-pointer border-l-[3px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-lapis-soft/60 ${isInspected ? 'border-l-lapis bg-lapis-soft/45' : 'border-l-transparent hover:border-l-lapis/40 hover:bg-lapis-soft/20'}`}
+                className={`group cursor-pointer border-l-[3px] transition-colors active:bg-lapis-soft/60 ${isInspected ? 'border-l-lapis bg-lapis-soft/45' : 'border-l-transparent hover:border-l-lapis/40 hover:bg-lapis-soft/20'}`}
               >
                 <div className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
                   <div className="flex min-w-0 items-start gap-3">
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <CategoryIcon category={signal.category} />
-                        <span className="text-left text-sm font-semibold text-foreground hover:underline">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setSelectedSignalId(signal.id)
+                          }}
+                          className="text-left text-sm font-semibold text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring"
+                        >
                           {signal.title}
-                        </span>
+                        </button>
                         <Badge variant="outline" className={`text-[10px] ${statusMeta.className}`}>
                           {statusMeta.label}
                         </Badge>
                         {errorCount > 0 && (
                           <Badge variant="outline" className="gap-1 border-rose-500/30 bg-rose-500/10 text-[10px] text-rose-600 dark:text-rose-400">
                             <Terminal className="h-2.5 w-2.5" />
-                            {errorCount} telemetry trace{errorCount === 1 ? '' : 's'}
+                            {`${errorCount} telemetry trace${errorCount === 1 ? '' : 's'}`}
                           </Badge>
                         )}
                         {(signal.external_issue_id || signal.external_issue_url) && (
@@ -501,16 +534,16 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                       )}
                       <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[11px] text-muted-foreground">
                         <span className="font-semibold text-foreground">
-                          Impact {Math.round(signal.impact_score)}
+                          {`Impact ${Math.round(signal.impact_score)}`}
                         </span>
-                        <span>{signal.feedback_count} report{signal.feedback_count === 1 ? '' : 's'}</span>
-                        <span>{signal.vote_count} vote{signal.vote_count === 1 ? '' : 's'}</span>
+                        <span>{`${signal.feedback_count} report${signal.feedback_count === 1 ? '' : 's'}`}</span>
+                        <span>{`${signal.vote_count} vote${signal.vote_count === 1 ? '' : 's'}`}</span>
                         {signal.total_mrr_cents > 0 && (
                           <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                             {formatMrr(signal.total_mrr_cents)}/mo MRR
                           </span>
                         )}
-                        <span>Updated {formatRelativeTime(signal.updated_at)}</span>
+                        <span>{`Updated ${formatRelativeTime(signal.updated_at)}`}</span>
                       </div>
                     </div>
                   </div>
@@ -677,15 +710,16 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
               {linkingId === inspectedSignal.id && (
                 <div className="space-y-2.5 border-t border-border pt-3">
                   <div className="grid grid-cols-[120px_minmax(0,1fr)] gap-2">
-                    <select
-                      aria-label="Issue tracker provider"
+                    <CustomSelect<'github' | 'linear'>
+                      ariaLabel="Issue tracker provider"
+                      mono
                       value={issueProvider}
-                      onChange={(e) => setIssueProvider(e.target.value as 'github' | 'linear')}
-                      className="h-9 border border-border bg-background px-2 font-mono text-xs"
-                    >
-                      <option value="github">GitHub</option>
-                      <option value="linear">Linear</option>
-                    </select>
+                      onChange={setIssueProvider}
+                      options={[
+                        { value: 'github', label: 'GitHub' },
+                        { value: 'linear', label: 'Linear' },
+                      ]}
+                    />
                     <input
                       type="text"
                       value={issueIdInput}
@@ -749,12 +783,12 @@ export function SignalsClient({ projectId, projectName }: { projectId: string; p
                           <span>{formatRelativeTime(item.created_at)}</span>
                         </div>
                       </div>
-                      <Link href={`/feedback/${item.id}`} className="shrink-0">
-                        <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs">
+                      <Button asChild variant="ghost" size="sm" className="h-7 shrink-0 gap-1 text-xs">
+                        <Link href={`/feedback/${item.id}`}>
                           Open
                           <ExternalLink className="h-3 w-3" />
-                        </Button>
-                      </Link>
+                        </Link>
+                      </Button>
                     </div>
                   )
                 })}

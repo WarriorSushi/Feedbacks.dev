@@ -18,6 +18,7 @@ import { BoardVisibilitySection } from './BoardVisibilitySection'
 import { BoardAdvancedSection } from './BoardAdvancedSection'
 import { PublicBoardIntroPreview } from './PublicBoardIntroPreview'
 import { PageHeader } from '@/components/ui/workspace-shell'
+import { InfoTip } from '@/components/ui/info-tip'
 import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { getMarketingOrigin } from '@/lib/domain-routing'
 import { FormErrorSummary } from '@/components/ui/field-error'
@@ -402,12 +403,19 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
         description="Give users one place to share ideas, vote, and see your replies."
         meta={
           <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={canOpenBoard ? 'secondary' : 'outline'}>
-                  {canOpenBoard ? 'Published' : 'Draft'}
-                </Badge>
-                <Badge variant="outline">
-                  {isListed ? 'Listed' : 'Unlisted'}
-                </Badge>
+            <Badge variant={canOpenBoard ? 'secondary' : 'outline'}>
+              {canOpenBoard ? 'Published' : 'Draft'}
+            </Badge>
+            <Badge variant="outline">
+              {isListed ? 'Listed' : 'Unlisted'}
+            </Badge>
+            <InfoTip
+              label="Explain Public Board Studio"
+              title="Notion-style public roadmap & changelog"
+              description="Customize your brand logo, mix-and-match Notion-style public-domain art, colors, gradients, and emoji pattern covers, collect upvotes with live duplicate deflection, and let visitors subscribe for changelog emails with zero sign-up friction."
+              useCase="Your AI agent can also style and update this board directly via the configure_public_board MCP tool."
+              agentPrompt="Use configure_public_board on feedbacks-dev MCP to enable our public board, set cover_preset to art-great-wave (or emoji-rocket), and set card_density to compact."
+            />
           </div>
         }
         action={

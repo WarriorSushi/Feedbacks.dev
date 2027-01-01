@@ -85,13 +85,24 @@ export function UnsavedChangesGuard({
     return () => document.removeEventListener('click', onClickCapture, true)
   }, [isDirty])
 
+  const keepEditingRef = React.useRef<HTMLButtonElement | null>(null)
+  const previousFocusRef = React.useRef<HTMLElement | null>(null)
+
   React.useEffect(() => {
     if (!pendingHref) return
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const frame = window.requestAnimationFrame(() => {
+      keepEditingRef.current?.focus()
+    })
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !busy && !saving) setPendingHref(null)
     }
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      document.removeEventListener('keydown', onKeyDown)
+      previousFocusRef.current?.focus?.()
+    }
   }, [busy, pendingHref, saving])
 
   if (!pendingHref) return null
@@ -146,7 +157,7 @@ export function UnsavedChangesGuard({
           </div>
         </div>
         <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
-          <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => setPendingHref(null)}>
+          <Button ref={keepEditingRef} type="button" variant="outline" size="sm" disabled={disabled} onClick={() => setPendingHref(null)}>
             Keep editing
           </Button>
           <Button type="button" variant="destructive" size="sm" disabled={disabled} onClick={handleDiscardAndLeave}>

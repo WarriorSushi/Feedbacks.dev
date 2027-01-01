@@ -33,14 +33,14 @@ export const metadata: Metadata = {
     type: 'article',
     url: `${SITE_ORIGIN}${canonicalPath}`,
     title: 'Collect feedback where the problem happens',
-    description: 'Compare feedbacks.dev and Canny on Flight-Recorder telemetry, flat $19/mo Pro pricing, 28-tool Remote MCP, and AI Signals.',
+    description: 'Compare feedbacks.dev and Canny on Flight-Recorder telemetry, flat $19/mo Pro pricing, 36-tool Remote MCP, and AI Signals.',
     siteName: 'feedbacks.dev',
     images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'feedbacks.dev vs Canny comparison' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Canny Alternative for In-Product Feedback',
-    description: 'Flight-Recorder telemetry, flat $19/mo Pro pricing, 28-tool Remote MCP, and unlimited tracked voters.',
+    description: 'Flight-Recorder telemetry, flat $19/mo Pro pricing, 36-tool Remote MCP, and unlimited tracked voters.',
     images: ['/opengraph-image'],
   },
 }
@@ -67,8 +67,8 @@ const advantages = [
   {
     Icon: Code2,
     title: 'Developer & AI workflows start on Free',
-    body: 'REST API v1, all 28 Streamable HTTP Remote MCP tools with scoped fb_live_ keys, AI Signals, 1-click Agent Fix Packets, 1 webhook endpoint, public boards, and What\'s New Product Updates are included on Free.',
-    proof: '28 MCP tools + AI Signals + Fix Packets on Free',
+    body: 'REST API v1, all 36 Streamable HTTP Remote MCP tools with scoped fb_live_ keys, AI Signals, 1-click Agent Fix Packets, 1 webhook endpoint, public boards, and What\'s New Product Updates are included on Free.',
+    proof: '36 MCP tools + AI Signals + Fix Packets on Free',
   },
 ] as const
 
@@ -90,7 +90,7 @@ const comparisonRows = [
   },
   {
     label: 'AI agents & MCP',
-    feedbacks: '28-tool Hosted Remote MCP server, scoped keys, MRR-ranked AI Signals & 1-click Agent Fix Packets on Free & Pro',
+    feedbacks: '36-tool Hosted Remote MCP server, scoped keys, MRR-ranked AI Signals & 1-click Agent Fix Packets on Free & Pro',
     canny: 'Open API on all plans; MCP connectors are listed with Pro features',
   },
 ] as const

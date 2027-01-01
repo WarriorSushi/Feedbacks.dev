@@ -62,7 +62,7 @@ export default async function BoardsPage({
   const authHref = `${publicEnv.NEXT_PUBLIC_APP_ORIGIN}/auth`
 
   return (
-    <div className="board-directory-shell min-h-screen bg-background text-foreground">
+    <div className="board-directory-shell min-h-screen bg-surface-canvas text-foreground">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(boardsJsonLd).replace(/</g, '\\u003c') }}

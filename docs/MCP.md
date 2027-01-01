@@ -1,6 +1,6 @@
 # feedbacks.dev Hosted Remote MCP & Stdio Server
 
-`feedbacks.dev` provides a **zero-install Hosted Remote MCP server** over Streamable HTTP (`2025-03-26`) with **28 tools**, **4 resources**, **3 prompts**, MCP tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), and least-privilege scoped API keys (`fb_live_...`).
+`feedbacks.dev` provides a **zero-install Hosted Remote MCP server** over Streamable HTTP (`2025-03-26`) with **36 tools**, **4 resources**, **3 prompts**, MCP tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), and least-privilege scoped API keys (`fb_live_...`).
 
 - **Endpoint:** `https://app.feedbacks.dev/api/mcp`
 - **Auth headers:** `Authorization: Bearer fb_live_...` or `X-API-Key: fb_live_...`
@@ -63,16 +63,30 @@ claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp \
 }
 ```
 
-### Codex CLI (`~/.codex/config.toml`)
+### Codex App & Codex CLI (macOS, Windows, Linux)
+Save in `~/.codex/config.toml` (macOS/Linux) or `%USERPROFILE%\.codex\config.toml` (Windows):
 ```toml
 [mcp_servers.feedbacks]
 url = "https://app.feedbacks.dev/api/mcp"
 http_headers = { Authorization = "Bearer fb_live_YOUR_SCOPED_KEY" }
 ```
 
+### Claude Desktop App (macOS, Windows, Linux)
+Save in `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `%APPDATA%\Claude\claude_desktop_config.json` (Windows), or `~/.config/Claude/claude_desktop_config.json` (Linux):
+```json
+{
+  "mcpServers": {
+    "feedbacks": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://app.feedbacks.dev/api/mcp", "--header", "Authorization: Bearer fb_live_YOUR_SCOPED_KEY"]
+    }
+  }
+}
+```
+
 ---
 
-## All 28 Remote MCP Tools
+## All 36 Remote MCP Tools
 
 | Tool | Required Scope | Access | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -102,8 +116,16 @@ http_headers = { Authorization = "Bearer fb_live_YOUR_SCOPED_KEY" }
 | `publish_release_note` | `updates:write` | Write* | Publish a draft or create+publish a release note (plan limits enforced) |
 | `mark_shipped_and_notify` | `signals:write` or `updates:write` | Write* | Close loop: mark shipped, post public reply, draft note, notify |
 | `get_project_setup_packet` | `setup:read` or `project:read` | Read | Exact embed snippets, `Feedbacks.identify()`, mobile guide & verify URL |
-| `list_form_templates` | `project:read` or `setup:read` | Read | All 12 templates, 4 style presets, 7 button styles, header art |
-| `configure_feedback_form` | `project:write` | Write | Apply template, style, copy, colors & custom fields remotely |
+| `list_form_templates` | `project:read` or `setup:read` | Read | All 12 templates, 8 style presets (incl. Ultra Minimal), 7 button styles |
+| `configure_feedback_form` | `project:write` | Write | Customize widget styles, radius, font, density, triggers, copy & fields |
+| `update_project_settings` | `project:write` | Write | Update project name, domain, icon, widget toggle & origin allowlist |
+| `configure_public_board` | `board:write` or `project:write` | Write | Customize public board logo, 20 Notion-style art/color/emoji covers, density & visibility |
+| `bulk_triage_feedback` | `signals:write` or `project:write` | Write | Batch-update status, priority, tags, read state, or archive up to 50 items |
+| `update_release_note` | `updates:write` or `project:write` | Write | Edit an existing draft or published release note or toggle visibility |
+| `broadcast_release_note` | `updates:write` or `project:write` | Write* | Preview subscriber audience count or send changelog email broadcast (Pro) |
+| `list_webhooks` | `project:read` or `setup:read` | Read | Inspect outbound webhook endpoints (redacted) and recent delivery logs |
+| `configure_webhook` | `project:write` | Write | Enable, pause, or update category routing filters on a webhook channel |
+| `get_project_analytics` | `analytics:read` or `project:read` | Read | Time-series volume, MRR at risk, bug-prone URLs, changelog CTR & MCP calls |
 
 `Write*` = triggers external customer notifications or public publication (`destructiveHint: true, openWorldHint: true`).
 

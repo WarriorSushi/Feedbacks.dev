@@ -84,18 +84,18 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
 
         <div className="mt-7 grid gap-5 lg:grid-cols-[1.25fr_0.95fr]">
           {/* Left Card: Slider & Curved Animated Bars */}
-          <div className="flex flex-col justify-between border-[1.5px] border-[#1A1A1A] bg-white p-6 text-[#1A1A1A] shadow-[0_14px_36px_-14px_rgba(26,26,26,0.18)] sm:p-8">
+          <div className="flex flex-col justify-between border-[1.5px] border-[#1A1A1A] bg-card p-6 text-card-foreground shadow-[0_14px_36px_-14px_rgba(26,26,26,0.18)] sm:p-8 dark:border-border">
             <div>
               <div className="flex flex-wrap items-end justify-between gap-3.5">
                 <div>
-                  <div className="font-mono text-[11px] font-bold uppercase text-[#52524A]">
+                  <div className="font-mono text-[11px] font-bold uppercase text-muted-foreground">
                     Active tracked users
                   </div>
                   <div className="mt-0.5 text-[36px] font-bold tabular-nums tracking-[-0.03em] sm:text-[38px]">
                     {trackedUsers.toLocaleString('en-US')} users
                   </div>
                 </div>
-                <span className="border-[1.5px] border-[#046C3A] bg-[#03A658]/15 px-3 py-1.5 font-mono text-xs font-bold text-[#046C3A]">
+                <span className="border-[1.5px] border-[#046C3A] bg-[#03A658]/15 px-3 py-1.5 font-mono text-xs font-bold text-[#046C3A] dark:border-emerald-400/50 dark:text-emerald-300">
                   SAVE ${annualSavings.toLocaleString('en-US')}/YR
                 </span>
               </div>
@@ -108,9 +108,9 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
                 value={trackedUsers}
                 onChange={(e) => onSlide(Number(e.target.value))}
                 aria-label="Active tracked users"
-                className="mt-6 w-full cursor-pointer accent-[#1A1A1A]"
+                className="mt-6 h-6 w-full cursor-pointer accent-lapis"
               />
-              <div className="mt-2 flex justify-between font-mono text-[11px] text-[#52524A]" aria-hidden="true">
+              <div className="mt-2 flex justify-between font-mono text-[11px] text-muted-foreground" aria-hidden="true">
                 <span>50</span>
                 <span>500</span>
                 <span>1,000</span>
@@ -120,8 +120,8 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
 
               <div className="mt-6">
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-[clamp(16px,1.85vw,20px)] font-bold tracking-[-0.02em]">
-                  <span className="text-[#52524A]">Legacy feedbacks boards</span>
-                  <span className="tabular-nums text-[#C92A2A] line-through">${legacyMonthly}/mo</span>
+                  <span className="text-muted-foreground">Legacy feedbacks boards</span>
+                  <span className="tabular-nums text-[#C92A2A] line-through dark:text-rose-400">${legacyMonthly}/mo</span>
                 </div>
                 <div className="lp-bar-track">
                   <div
@@ -137,7 +137,7 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
               <div className="mt-6">
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-[clamp(16px,1.85vw,20px)] font-bold tracking-[-0.02em]">
                   <span>
-                    <span className="font-extrabold text-[#B82552]">feedbacks</span>.dev Pro
+                    <span className="font-extrabold text-[#B82552] dark:text-flamingo">feedbacks</span>.dev Pro
                   </span>
                   <span ref={priceRef} className="lp-pro-pulse-price tabular-nums">
                     ${feedbacksMonthly}/mo flat
@@ -151,14 +151,14 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
           </div>
 
           {/* Right Card: Us vs Legacy Matrix */}
-          <div className="flex flex-col justify-between border-[1.5px] border-[#1A1A1A] bg-white p-6 text-[#1A1A1A] shadow-[0_14px_36px_-14px_rgba(26,26,26,0.18)] sm:p-8">
+          <div className="flex flex-col justify-between border-[1.5px] border-[#1A1A1A] bg-card p-6 text-card-foreground shadow-[0_14px_36px_-14px_rgba(26,26,26,0.18)] sm:p-8 dark:border-border">
             <div>
-              <div className="grid grid-cols-[1fr_44px_74px] items-center gap-2 border-b-[1.5px] border-[#1A1A1A] pb-2.5 font-mono text-[10.5px] font-bold uppercase">
+              <div className="grid grid-cols-[1fr_44px_74px] items-center gap-2 border-b-[1.5px] border-border pb-2.5 font-mono text-[10.5px] font-bold uppercase">
                 <span>Capability</span>
                 <span className="text-center">Us</span>
-                <span className="text-center text-[#52524A]">Legacy</span>
+                <span className="text-center text-muted-foreground">Legacy</span>
               </div>
-              <div className="divide-y divide-[#1A1A1A]/15 text-[12.5px]">
+              <div className="divide-y divide-border/60 text-[12.5px]">
                 {[
                   ['Unlimited tracked voters', true, '–'],
                   ['Hosted Remote MCP + Scoped Keys', true, 'Enterprise'],
@@ -169,12 +169,12 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
                 ].map(([cap, us, legacy]) => (
                   <div key={String(cap)} className="grid grid-cols-[1fr_44px_74px] items-center gap-2 py-2.5">
                     <span>{cap}</span>
-                    <span className="text-center font-extrabold text-[#047843]">{us ? '✓' : '–'}</span>
+                    <span className="text-center font-extrabold text-[#047843] dark:text-emerald-400">{us ? '✓' : '–'}</span>
                     <span
                       className={`text-center ${
                         String(legacy).length > 2
-                          ? 'font-mono text-[10px] text-[#52524A]'
-                          : 'text-[#666661]'
+                          ? 'font-mono text-[10px] text-muted-foreground'
+                          : 'text-muted-foreground'
                       }`}
                     >
                       {legacy}

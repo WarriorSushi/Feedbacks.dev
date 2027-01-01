@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase-server'
 import { isBoardPubliclyAccessible } from '@/lib/public-board'
 import { notifyPublicBoardSubscribersOfStatusChange } from '@/lib/notifications'
@@ -91,18 +91,20 @@ export async function POST(
   }
 
   if (feedback.is_public && feedback.status !== value) {
-    void notifyPublicBoardSubscribersOfStatusChange({
-      board: {
-        id: board.id,
-        slug: board.slug,
-        title: board.title,
-        display_name: board.display_name,
-      },
-      feedback,
-      oldStatus: feedback.status,
-      newStatus: value,
-      actorUserId: user.id,
-    })
+    after(() =>
+      notifyPublicBoardSubscribersOfStatusChange({
+        board: {
+          id: board.id,
+          slug: board.slug,
+          title: board.title,
+          display_name: board.display_name,
+        },
+        feedback,
+        oldStatus: feedback.status,
+        newStatus: value,
+        actorUserId: user.id,
+      }),
+    )
   }
 
   return NextResponse.json({ success: true })

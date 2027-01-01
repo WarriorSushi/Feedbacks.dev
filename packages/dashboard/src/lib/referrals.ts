@@ -8,11 +8,14 @@ import {
   readReferralCode,
 } from '@/lib/marketing'
 
+const REFERRAL_PROGRAM_COLUMNS =
+  'user_id, code, successful_referrals, reward_granted_at, reward_expires_at, created_at, updated_at'
+
 export async function getOrCreateReferralProgram(userId: string) {
   const admin = await createAdminSupabase()
   const { data: existing, error: lookupError } = await admin
     .from('referral_programs')
-    .select('*')
+    .select(REFERRAL_PROGRAM_COLUMNS)
     .eq('user_id', userId)
     .maybeSingle()
   if (lookupError) throw lookupError
@@ -23,14 +26,14 @@ export async function getOrCreateReferralProgram(userId: string) {
     const { data, error } = await admin
       .from('referral_programs')
       .insert({ user_id: userId, code })
-      .select('*')
+      .select(REFERRAL_PROGRAM_COLUMNS)
       .single()
     if (!error && data) return data
     if (error?.code !== '23505') throw error
 
     const { data: raced } = await admin
       .from('referral_programs')
-      .select('*')
+      .select(REFERRAL_PROGRAM_COLUMNS)
       .eq('user_id', userId)
       .maybeSingle()
     if (raced) return raced
@@ -39,12 +42,14 @@ export async function getOrCreateReferralProgram(userId: string) {
 }
 
 export async function getReferralProgramSummary(userId: string) {
-  const program = await getOrCreateReferralProgram(userId)
   const admin = await createAdminSupabase()
-  const { data, error } = await admin
-    .from('referral_signups')
-    .select('status')
-    .eq('inviter_user_id', userId)
+  const [program, { data, error }] = await Promise.all([
+    getOrCreateReferralProgram(userId),
+    admin
+      .from('referral_signups')
+      .select('status')
+      .eq('inviter_user_id', userId),
+  ])
   if (error) throw error
   const rows = data || []
   return {

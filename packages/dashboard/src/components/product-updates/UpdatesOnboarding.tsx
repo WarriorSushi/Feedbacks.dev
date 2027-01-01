@@ -8,6 +8,7 @@ import { ArrowRight, Bot, CheckCircle2, Code2, Copy, RefreshCw } from "lucide-re
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/workspace-shell";
+import { InfoTip } from "@/components/ui/info-tip";
 import { toast } from "@/hooks/use-toast";
 
 type ModuleState = { feedback: boolean; updates: boolean };
@@ -172,6 +173,18 @@ export function UpdatesOnboarding({
         eyebrow="Updates for your users"
         title="Show what changed inside your product"
         description='Publish a focused "What&#39;s new" popup for your users. This is where you announce improvements to your product, not changes to the feedbacks.dev website.'
+        meta={
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+            <span>Runs on the same 20 KB widget script · Syncs to Public Changelog + Subscriber Emails</span>
+            <InfoTip
+              label="How Product Updates work"
+              title="Zero second script tag required"
+              description="Product Updates piggyback on your existing feedbacks.dev widget and also populate the Changelog tab on your public board (/p/your-slug) plus optional Pro subscriber email broadcasts."
+              useCase="Choose Collect + close the loop below so one 1-line snippet powers feedback capture, telemetry, and What's New popups."
+              agentPrompt="Enable product updates on my project and draft our first release note via feedbacks-dev MCP."
+            />
+          </span>
+        }
       />
 
       <section className="space-y-5 rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">

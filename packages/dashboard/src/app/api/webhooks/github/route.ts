@@ -67,13 +67,24 @@ export async function POST(request: NextRequest) {
     let totalNotifications = 0
     const draftedReleaseNotes: string[] = []
 
+    const projectIds = Array.from(new Set(signals.map((s) => s.project_id)))
+    const { data: matchedProjects } = await admin
+      .from('projects')
+      .select('id, name, owner_user_id, plan_frozen_at')
+      .in('id', projectIds)
+    const activeProjects = (matchedProjects || []).filter((p) => !p.plan_frozen_at)
+    const uniqueOwners = new Set(activeProjects.map((p) => p.owner_user_id))
+    if (uniqueOwners.size > 1) {
+      return NextResponse.json(
+        { error: 'Ambiguous cross-tenant issue match. Configure project-scoped /api/webhooks/github/[projectId] instead.' },
+        { status: 409 },
+      )
+    }
+    const projectMap = new Map(activeProjects.map((p) => [p.id, p]))
+
     for (const sig of signals) {
       if (sig.status === 'shipped') continue
-      const { data: project } = await admin
-        .from('projects')
-        .select('id, name, owner_user_id')
-        .eq('id', sig.project_id)
-        .maybeSingle()
+      const project = projectMap.get(sig.project_id)
       if (!project) continue
 
       const loopResult = await closeFeedbackLoop({

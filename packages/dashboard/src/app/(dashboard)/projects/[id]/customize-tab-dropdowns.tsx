@@ -61,6 +61,13 @@ export const TRACKED_WIDGET_FIELDS: Array<[keyof WidgetConfig, string]> = [
   ['hcaptchaSiteKey', 'hCaptcha site key'],
   ['templateId', 'Form template'],
   ['stylePreset', 'Visual style preset'],
+  ['backgroundColor', 'Surface background'],
+  ['borderRadiusPx', 'Corner radius'],
+  ['fontStyle', 'Font style'],
+  ['density', 'Form density'],
+  ['modalWidth', 'Modal width'],
+  ['openOnKey', 'Keyboard shortcut'],
+  ['openAfterMs', 'Auto-open delay'],
   ['headerArt', 'Header artwork'],
   ['headerArtUrl', 'Custom header image'],
   ['customFields', 'Custom fields'],
@@ -122,7 +129,11 @@ export function VisualDropdown<T extends string>({
   onChange: (next: T) => void
   columns?: 1 | 2
 }) {
+  const listboxId = React.useId()
   const [open, setOpen] = React.useState(false)
+  const [highlightedIndex, setHighlightedIndex] = React.useState(() =>
+    Math.max(0, options.findIndex((opt) => opt.id === value)),
+  )
   const [menuStyle, setMenuStyle] = React.useState<React.CSSProperties | null>(null)
   const triggerRef = React.useRef<HTMLButtonElement>(null)
   const menuRef = React.useRef<HTMLDivElement>(null)
@@ -157,6 +168,8 @@ export function VisualDropdown<T extends string>({
 
   React.useEffect(() => {
     if (!open) return
+    const selectedIdx = options.findIndex((opt) => opt.id === value)
+    setHighlightedIndex(selectedIdx >= 0 ? selectedIdx : 0)
     updatePosition()
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target as Node
@@ -166,21 +179,60 @@ export function VisualDropdown<T extends string>({
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        event.stopImmediatePropagation()
         setOpen(false)
         triggerRef.current?.focus()
+      } else if (event.key === 'Tab') {
+        setOpen(false)
       }
     }
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return
+      updatePosition()
+    }
     document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('resize', updatePosition)
-    window.addEventListener('scroll', updatePosition, true)
+    window.addEventListener('scroll', onScroll, true)
     return () => {
       document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('keydown', onKeyDown, true)
       window.removeEventListener('resize', updatePosition)
-      window.removeEventListener('scroll', updatePosition, true)
+      window.removeEventListener('scroll', onScroll, true)
     }
-  }, [open, updatePosition])
+  }, [open, options, updatePosition, value])
+
+  React.useEffect(() => {
+    if (!open) return
+    const activeEl = menuRef.current?.querySelector<HTMLElement>(`[data-visual-opt="${highlightedIndex}"]`)
+    activeEl?.scrollIntoView({ block: 'nearest' })
+  }, [highlightedIndex, open])
+
+  const commitIndex = (idx: number) => {
+    const chosen = options[idx]
+    if (!chosen) return
+    onChange(chosen.id)
+    setOpen(false)
+    triggerRef.current?.focus()
+  }
+
+  const handleTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      if (!open) setOpen(true)
+      else setHighlightedIndex((curr) => Math.min(options.length - 1, curr + 1))
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (!open) setOpen(true)
+      else setHighlightedIndex((curr) => Math.max(0, curr - 1))
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      if (!open) setOpen(true)
+      else commitIndex(highlightedIndex)
+    }
+  }
 
   return (
     <div className="relative">
@@ -188,11 +240,15 @@ export function VisualDropdown<T extends string>({
         ref={triggerRef}
         id={id}
         type="button"
+        role="combobox"
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={open ? listboxId : undefined}
+        aria-activedescendant={open && options[highlightedIndex] ? `${listboxId}-opt-${highlightedIndex}` : undefined}
         aria-label={label}
         onClick={() => setOpen((prev) => !prev)}
-        className="flex h-11 w-full cursor-pointer items-center justify-between gap-2.5 border border-border bg-background px-3 text-left transition-colors hover:border-lapis/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        onKeyDown={handleTriggerKeyDown}
+        className="flex h-11 w-full cursor-pointer items-center justify-between gap-2.5 border border-border bg-background px-3 text-left transition-colors hover:border-lapis/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         <span className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-border/70 bg-surface-raised">
@@ -210,6 +266,7 @@ export function VisualDropdown<T extends string>({
         ? createPortal(
           <div
             ref={menuRef}
+            id={listboxId}
             role="listbox"
             aria-label={label}
             style={menuStyle}
@@ -217,22 +274,25 @@ export function VisualDropdown<T extends string>({
               columns === 2 ? 'grid gap-1 sm:grid-cols-2' : 'space-y-1'
             }`}
           >
-            {options.map((opt) => {
+            {options.map((opt, idx) => {
               const active = opt.id === value
+              const highlighted = idx === highlightedIndex
               return (
                 <button
                   key={opt.id}
+                  id={`${listboxId}-opt-${idx}`}
+                  data-visual-opt={idx}
                   type="button"
                   role="option"
                   aria-selected={active}
-                  onClick={() => {
-                    onChange(opt.id)
-                    setOpen(false)
-                  }}
+                  onMouseEnter={() => setHighlightedIndex(idx)}
+                  onClick={() => commitIndex(idx)}
                   className={`flex w-full cursor-pointer items-center justify-between gap-2 border px-2.5 py-2 text-left transition-colors ${
                     active
                       ? 'border-lapis bg-lapis-soft/70 text-foreground'
-                      : 'border-transparent bg-transparent hover:border-border hover:bg-surface-raised'
+                      : highlighted
+                        ? 'border-border bg-surface-raised text-foreground'
+                        : 'border-transparent bg-transparent hover:border-border hover:bg-surface-raised'
                   }`}
                 >
                   <span className="flex min-w-0 items-center gap-2">

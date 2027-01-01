@@ -35,6 +35,8 @@ export interface EntitlementSet {
   productUpdateActiveLimit: number | null
   productUpdateScheduling: boolean
   productUpdateAnalyticsDays: number
+  proAnalytics: boolean
+  analyticsDays: number
 }
 
 export interface UsageSnapshot {
@@ -64,6 +66,8 @@ export const PLAN_MATRIX: Record<PlanTier, EntitlementSet> = {
     productUpdateActiveLimit: 3,
     productUpdateScheduling: false,
     productUpdateAnalyticsDays: 7,
+    proAnalytics: false,
+    analyticsDays: 7,
   },
   pro: {
     planTier: 'pro',
@@ -84,6 +88,8 @@ export const PLAN_MATRIX: Record<PlanTier, EntitlementSet> = {
     productUpdateActiveLimit: null,
     productUpdateScheduling: true,
     productUpdateAnalyticsDays: 90,
+    proAnalytics: true,
+    analyticsDays: 365,
   },
 }
 
@@ -93,7 +99,7 @@ export function getEntitlementsForPlan(planTier: PlanTier): EntitlementSet {
 
 export function isFeatureEnabled(
   entitlements: EntitlementSet,
-  feature: 'apiAccess' | 'publicBoards' | 'webhooks' | 'mcp' | 'emailAlerts' | 'customBranding' | 'productUpdates',
+  feature: 'apiAccess' | 'publicBoards' | 'webhooks' | 'mcp' | 'emailAlerts' | 'customBranding' | 'productUpdates' | 'proAnalytics',
 ): boolean {
   return entitlements[feature]
 }

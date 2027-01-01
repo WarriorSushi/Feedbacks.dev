@@ -185,8 +185,8 @@ export function ConsoleWorkspaceShell({
   const activeBoardSlug = activeProjectId ? (boardSlugs[activeProjectId] ?? (activeProjectId === projectId ? boardSlug : undefined)) : undefined
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1">
-      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-surface-canvas pb-[env(safe-area-inset-bottom,0px)]">
+    <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+      <main id="main-content" className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-surface-canvas pb-[env(safe-area-inset-bottom,0px)]">
         <DashboardTopbar
           projectId={activeProjectId}
           projectName={activeProjectName}

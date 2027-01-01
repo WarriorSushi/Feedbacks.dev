@@ -66,7 +66,7 @@ export function SendTestFeedbackButton({
       await navigator.clipboard.writeText(result.fixSpecMarkdown)
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1800)
-      toast({ title: 'Agent Fix Spec copied', description: 'Paste into Claude Code, ChatGPT, or Antigravity to preview.' })
+      toast({ title: 'Agent Fix Spec copied', description: 'Paste into Claude Code, ChatGPT, Antigravity, or Cursor to preview.' })
     } catch {
       toast({ title: 'Copy failed', description: 'Clipboard permission was denied.', variant: 'destructive' })
     }

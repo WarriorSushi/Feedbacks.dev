@@ -42,7 +42,7 @@ test('simple 3rd-grade sidebar nav, icon-only ThemeToggle in footer, and system 
   assert.match(sidebar, /<ThemeToggle collapsed=\{collapsed\}/)
 })
 
-test('right sidebar supports universal contextual guide panels with Back to Copilot', () => {
+test('right sidebar supports universal contextual guide panels with Back to Agent Dock', () => {
   const bridge = read('../../src/lib/console-context-bridge.ts')
   const rail = read('../../src/components/console-context-rail.tsx')
 
@@ -50,7 +50,7 @@ test('right sidebar supports universal contextual guide panels with Back to Copi
     assert.match(bridge, new RegExp(panelId))
     assert.match(rail, new RegExp(panelId))
   }
-  assert.match(rail, /Back to Copilot/)
+  assert.match(rail, /Back to Agent Dock/)
 })
 
 test('/projects/new has 2-col live preview, platform guide link, default template, validation, and Plan Limit modal', () => {

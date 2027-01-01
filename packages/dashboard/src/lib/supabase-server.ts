@@ -48,10 +48,19 @@ export const getOwnedProjects = cache(async (userId: string) => {
   const supabase = await createServerSupabase()
   const { data } = await supabase
     .from('projects')
-    .select('id, name, settings')
+    .select('id, name, domain, settings, created_at, plan_frozen_at')
     .eq('owner_user_id', userId)
     .order('created_at', { ascending: false })
-  return (data as Array<{ id: string; name: string; settings: { icon?: string; widget_config?: { templateId?: string } } | null }> | null) || []
+  return (
+    (data as Array<{
+      id: string
+      name: string
+      domain: string | null
+      created_at: string
+      plan_frozen_at: string | null
+      settings: { icon?: string; widget_config?: { templateId?: string } } | null
+    }> | null) || []
+  )
 })
 
 export async function createAdminSupabase() {

@@ -7,10 +7,11 @@ const EXPORT_PAGE_SIZE = 1_000
 const headers = ['created_at', 'message', 'email', 'type', 'rating', 'priority', 'status', 'url', 'tags'] as const
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
+  const format = req.nextUrl.searchParams.get('format') === 'json' ? 'json' : 'csv'
   const result = await getAuthedUserAndProject(id)
   if ('error' in result) return result.error
 
@@ -40,6 +41,26 @@ export async function GET(
       { code: 'export_unavailable', message: 'The export could not be prepared. Please try again.', error: 'The export could not be prepared. Please try again.' },
       { status: 503 },
     )
+  }
+
+  if (format === 'json') {
+    const allRows = [...(firstPage.data || [])]
+    let offset = 0
+    while (allRows.length < 5_000 && (allRows.length % EXPORT_PAGE_SIZE === 0) && allRows.length > 0) {
+      offset += EXPORT_PAGE_SIZE
+      const nextPage = await buildQuery(offset, offset + EXPORT_PAGE_SIZE - 1)
+      if (nextPage.error || !nextPage.data?.length) break
+      allRows.push(...nextPage.data)
+      if (nextPage.data.length < EXPORT_PAGE_SIZE) break
+    }
+    return new NextResponse(JSON.stringify({ projectId: id, exportedAt: new Date().toISOString(), count: allRows.length, items: allRows }, null, 2), {
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': `attachment; filename="feedback-${id}.json"`,
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    })
   }
 
   const encoder = new TextEncoder()

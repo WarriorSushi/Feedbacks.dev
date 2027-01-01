@@ -145,151 +145,133 @@ server.tool(
   'verify_widget_install',
   'Check whether a page appears to include the feedbacks.dev widget and whether the project has received feedback',
   verifyWidgetInstallParams.shape,
-  async (params) => {
-    const projectId = params.project_id || (await getProjectId())
-    const [packet, stats] = await Promise.all([
-      apiRequest(`/projects/${projectId}/setup-packet`) as Promise<{
-        project: { publicKey: string }
-        widget: { scriptUrl: string; endpoint: string; expectedResult: string }
-        verification: { url: string }
-      }>,
-      apiRequest(`/projects/${projectId}`) as Promise<{
-        stats?: { totalFeedback?: number; newFeedback?: number }
-      }>,
-    ])
+  async (params) =>
+    safeRestCall(async () => {
+      const projectId = params.project_id || (await getProjectId())
+      const [packet, stats] = await Promise.all([
+        apiRequest(`/projects/${projectId}/setup-packet`) as Promise<{
+          project: { publicKey: string }
+          widget: { scriptUrl: string; endpoint: string; expectedResult: string }
+          verification: { url: string }
+        }>,
+        apiRequest(`/projects/${projectId}`) as Promise<{
+          stats?: { totalFeedback?: number; newFeedback?: number }
+        }>,
+      ])
 
-    let pageCheck: Record<string, unknown> | null = null
-    if (params.page_url) {
-      try {
-        const response = await fetch(params.page_url, { signal: AbortSignal.timeout(10_000) })
-        const html = await response.text()
-        pageCheck = {
-          url: params.page_url,
-          reachable: response.ok,
-          status: response.status,
-          containsWidgetScript:
-            html.includes(packet.widget.scriptUrl) ||
-            html.includes('/widget/latest.js') ||
-            html.includes('/widget/v2.js'),
-          containsProjectKey: html.includes(packet.project.publicKey),
-          containsFeedbackEndpoint: html.includes(packet.widget.endpoint),
-        }
-      } catch (error) {
-        pageCheck = {
-          url: params.page_url,
-          reachable: false,
-          error: error instanceof Error ? error.message : 'Failed to fetch page',
+      let pageCheck: Record<string, unknown> | null = null
+      if (params.page_url) {
+        try {
+          const response = await fetch(params.page_url, { signal: AbortSignal.timeout(10_000) })
+          const html = await response.text()
+          pageCheck = {
+            url: params.page_url,
+            reachable: response.ok,
+            status: response.status,
+            containsWidgetScript:
+              html.includes(packet.widget.scriptUrl) ||
+              html.includes('/widget/latest.js') ||
+              html.includes('/widget/v2.js'),
+            containsProjectKey: html.includes(packet.project.publicKey),
+            containsFeedbackEndpoint: html.includes(packet.widget.endpoint),
+          }
+        } catch (error) {
+          pageCheck = {
+            url: params.page_url,
+            reachable: false,
+            error: error instanceof Error ? error.message : 'Failed to fetch page',
+          }
         }
       }
-    }
 
-    return {
-      content: [
-        {
-          type: 'text' as const,
-          text: JSON.stringify(
-            {
-              projectId,
-              expectedWidgetResult: packet.widget.expectedResult,
-              hostedVerificationUrl: packet.verification.url,
-              inbox: {
-                totalFeedback: stats.stats?.totalFeedback ?? 0,
-                newFeedback: stats.stats?.newFeedback ?? 0,
-                hasReceivedFeedback: (stats.stats?.totalFeedback ?? 0) > 0,
-              },
-              pageCheck,
-            },
-            null,
-            2,
-          ),
+      return {
+        projectId,
+        expectedWidgetResult: packet.widget.expectedResult,
+        hostedVerificationUrl: packet.verification.url,
+        inbox: {
+          totalFeedback: stats.stats?.totalFeedback ?? 0,
+          newFeedback: stats.stats?.newFeedback ?? 0,
+          hasReceivedFeedback: (stats.stats?.totalFeedback ?? 0) > 0,
         },
-      ],
-    }
-  },
+        pageCheck,
+      }
+    }),
 )
 
 server.tool(
   'submit_test_feedback',
   'Submit a test feedback item to verify the project inbox receives agent/API submissions',
   submitTestFeedbackParams.shape,
-  async (params) => {
-    const result = await apiRequest('/feedback', {
-      method: 'POST',
-      body: JSON.stringify({
-        message: params.message,
-        type: 'question',
-        priority: 'low',
-        url: params.url,
-        agent_name: 'feedbacks-mcp',
-        structured_data: { verification: true, source: 'submit_test_feedback' },
+  async (params) =>
+    safeRestCall(() =>
+      apiRequest('/feedback', {
+        method: 'POST',
+        body: JSON.stringify({
+          message: params.message,
+          type: 'question',
+          priority: 'low',
+          url: params.url,
+          agent_name: 'feedbacks-mcp',
+          structured_data: { verification: true, source: 'submit_test_feedback' },
+        }),
       }),
-    })
-    return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
-  },
+    ),
 )
 
 server.tool(
   'submit_feedback',
   'Submit a bug report, feature request, or other feedback',
   submitFeedbackParams.shape,
-  async (params) => {
-    const result = await apiRequest('/feedback', {
-      method: 'POST',
-      body: JSON.stringify(params),
-    })
-    return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
-  },
+  async (params) =>
+    safeRestCall(() =>
+      apiRequest('/feedback', {
+        method: 'POST',
+        body: JSON.stringify(params),
+      }),
+    ),
 )
 
-server.tool('list_feedback', 'List recent feedback for the project', listFeedbackParams.shape, async (params) => {
-  const qs = new URLSearchParams()
-  if (params.status) qs.set('status', params.status)
-  if (params.type) qs.set('type', params.type)
-  if (params.search) qs.set('search', params.search)
-  qs.set('limit', String(params.limit))
-  qs.set('page', String(params.page))
-
-  const result = await apiRequest(`/feedback?${qs.toString()}`)
-  return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
-})
+server.tool('list_feedback', 'List project feedback with status, type, priority, MRR, search, and cursor filters', {
+  status: z.enum(['new', 'reviewed', 'planned', 'in_progress', 'closed']).optional().describe('Filter by status'),
+  type: z.enum(['bug', 'idea', 'praise', 'question']).optional().describe('Filter by type'),
+  priority: z.enum(['low', 'medium', 'high', 'critical']).optional().describe('Filter by priority'),
+  min_mrr_usd: z.number().min(0).optional().describe('Minimum customer MRR in USD'),
+  search: z.string().optional().describe('Search keyword in messages'),
+  cursor: z.string().optional().describe('Opaque pagination cursor returned by previous call'),
+  limit: z.number().min(1).max(50).default(20).describe('Number of results'),
+}, async (params) => remoteMcpCall('list_feedback', params))
 
 server.tool(
   'update_feedback_status',
   'Update the status, priority, or tags of a feedback item',
   updateFeedbackStatusParams.shape,
-  async (params) => {
-    const projectId = await getProjectId()
-    const qs = new URLSearchParams({ feedback_id: params.feedback_id })
-    const body: Record<string, unknown> = { status: params.status }
-    if (params.priority) body.priority = params.priority
-    if (params.tags) body.tags = params.tags
+  async (params) =>
+    safeRestCall(async () => {
+      const projectId = await getProjectId()
+      const qs = new URLSearchParams({ feedback_id: params.feedback_id })
+      const body: Record<string, unknown> = { status: params.status }
+      if (params.priority) body.priority = params.priority
+      if (params.tags) body.tags = params.tags
 
-    const result = await apiRequest(`/projects/${projectId}/feedback?${qs.toString()}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    })
-    return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
-  },
+      return apiRequest(`/projects/${projectId}/feedback?${qs.toString()}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      })
+    }),
 )
 
-server.tool('get_project_stats', 'Get project overview with feedback statistics', {}, async () => {
-  const projectId = await getProjectId()
-  const result = await apiRequest(`/projects/${projectId}`)
-  return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
-})
+server.tool('get_project_stats', 'Get project overview with feedback statistics', {}, async () =>
+  safeRestCall(async () => {
+    const projectId = await getProjectId()
+    return apiRequest(`/projects/${projectId}`)
+  }),
+)
 
 server.tool(
   'search_feedback',
-  'Search feedback by keyword with optional filters',
+  'Search feedback messages, customer companies, and tags by keyword',
   searchFeedbackParams.shape,
-  async (params) => {
-    const qs = new URLSearchParams({ search: params.query, limit: String(params.limit) })
-    if (params.type) qs.set('type', params.type)
-    if (params.status) qs.set('status', params.status)
-
-    const result = await apiRequest(`/feedback?${qs.toString()}`)
-    return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] }
-  },
+  async (params) => remoteMcpCall('search_feedback', params),
 )
 
 // v2.2 Remote-MCP-backed high-leverage tools (100% synced with /api/mcp)
@@ -504,7 +486,7 @@ server.tool(
   {
     title: z.string().min(2),
     body: z.string().min(4),
-    highlights: z.array(z.string()).max(5).optional(),
+    highlights: z.array(z.string()).max(8).optional(),
     cta_label: z.string().optional(),
     cta_url: z.string().optional(),
   },
@@ -518,7 +500,7 @@ server.tool(
     update_id: z.string().optional(),
     title: z.string().optional(),
     body: z.string().optional(),
-    highlights: z.array(z.string()).max(5).optional(),
+    highlights: z.array(z.string()).max(8).optional(),
     cta_label: z.string().optional(),
     cta_url: z.string().optional(),
   },
@@ -553,18 +535,31 @@ server.tool(
 
 server.tool(
   'configure_feedback_form',
-  'Remotely apply a curated form template, visual style preset, header artwork, custom copy, colors, and custom fields',
+  'Remotely apply a curated form template, any of the 8 visual style presets, corner radius, font, density, header artwork, custom copy, colors, and custom fields',
   {
+    embed_mode: z.enum(['modal', 'popover', 'drawer', 'sidebar-tab', 'inline', 'trigger']).optional(),
+    position: z.enum(['bottom-right', 'bottom-left', 'top-right', 'top-left']).optional(),
     template_id: z.string().optional(),
-    style_preset: z.enum(['sharp', 'rounded', 'minimal', 'dark']).optional(),
+    style_preset: z.enum(['rounded', 'ultra-minimal', 'sharp', 'minimal', 'dark', 'terminal', 'glass', 'editorial']).optional(),
     button_style: z.enum(['pill', 'rounded', 'sharp', 'outline', 'soft', 'edge-tab', 'icon']).optional(),
-    header_art: z.enum(['none', 'terminal', 'bug-radar', 'spark', 'roadmap', 'custom']).optional(),
+    button_icon: z.enum(['none', 'chat', 'bug', 'spark', 'megaphone', 'heart', 'help', 'bolt', 'lightbulb']).optional(),
+    header_art: z.enum(['none', 'terminal', 'bug-radar', 'spark', 'roadmap', 'megaphone', 'shield', 'rocket', 'heart', 'bolt', 'layers', 'compass', 'custom']).optional(),
     header_art_url: z.string().optional(),
     primary_color: z.string().optional(),
+    background_color: z.string().optional(),
+    border_radius_px: z.number().min(0).max(28).optional(),
+    font_style: z.enum(['inherit', 'sans', 'mono', 'serif']).optional(),
+    density: z.enum(['compact', 'default', 'spacious']).optional(),
+    modal_width: z.number().min(320).max(640).optional(),
+    open_on_key: z.string().optional(),
+    open_after_ms: z.number().min(0).max(600000).optional(),
     button_text: z.string().optional(),
     form_title: z.string().optional(),
     form_subtitle: z.string().optional(),
     message_placeholder: z.string().optional(),
+    submit_button_text: z.string().optional(),
+    success_title: z.string().optional(),
+    success_description: z.string().optional(),
     enable_screenshot: z.boolean().optional(),
     enable_rating: z.boolean().optional(),
     enable_type: z.boolean().optional(),
@@ -579,6 +574,121 @@ server.tool(
     })).max(3).optional(),
   },
   async (params) => remoteMcpCall('configure_feedback_form', params),
+)
+
+server.tool(
+  'update_project_settings',
+  'Update project name, domain, icon, widget feedback toggle, or allowed origins',
+  {
+    name: z.string().optional(),
+    domain: z.string().optional(),
+    icon: z.string().optional(),
+    feedback_enabled: z.boolean().optional(),
+    origin_restriction_enabled: z.boolean().optional(),
+    allowed_origins: z.array(z.string()).optional(),
+  },
+  async (params) => remoteMcpCall('update_project_settings', params),
+)
+
+server.tool(
+  'configure_public_board',
+  'Configure and style the public voting board including brand logo, Notion-style cover banner, compact card density, and changelog tab',
+  {
+    enabled: z.boolean().optional(),
+    slug: z.string().optional(),
+    display_name: z.string().optional(),
+    tagline: z.string().optional(),
+    website_url: z.string().optional(),
+    accent_color: z.string().optional(),
+    logo_url: z.string().optional(),
+    logo_emoji: z.string().optional(),
+    cover_type: z.enum(['none', 'preset', 'emoji', 'solid', 'image']).optional(),
+    cover_preset: z.enum([
+      'art-great-wave', 'art-bauhaus', 'art-starry-nocturne', 'art-botanical', 'art-sunlit-horizon', 'art-monet-lilies',
+      'color-ivory', 'color-lapis', 'color-flamingo', 'color-graphite', 'color-emerald', 'color-amber', 'color-dusk-gradient', 'color-apricot-gradient',
+      'emoji-rocket', 'emoji-sparkles', 'emoji-ideas', 'emoji-hearts', 'emoji-sprout', 'emoji-fire',
+    ]).optional(),
+    cover_emoji: z.string().optional(),
+    cover_color: z.string().optional(),
+    cover_text: z.string().optional(),
+    cover_image_url: z.string().optional(),
+    card_density: z.enum(['compact', 'comfortable']).optional(),
+    show_changelog_tab: z.boolean().optional(),
+    hide_powered_by: z.boolean().optional(),
+    allow_submissions: z.boolean().optional(),
+    visibility: z.enum(['public', 'unlisted', 'private']).optional(),
+    directory_opt_in: z.boolean().optional(),
+    categories: z.array(z.string()).optional(),
+  },
+  async (params) => remoteMcpCall('configure_public_board', params),
+)
+
+server.tool(
+  'bulk_triage_feedback',
+  'Batch-update status, priority, tags, archive state, or read state across up to 50 feedback items',
+  {
+    feedback_ids: z.array(z.string()).min(1).max(50),
+    status: z.enum(['new', 'reviewed', 'planned', 'in_progress', 'closed']).optional(),
+    priority: z.enum(['low', 'medium', 'high', 'critical']).optional(),
+    tags: z.array(z.string()).optional(),
+    is_archived: z.boolean().optional(),
+    mark_read: z.boolean().optional(),
+  },
+  async (params) => remoteMcpCall('bulk_triage_feedback', params),
+)
+
+server.tool(
+  'update_release_note',
+  'Edit an existing draft or published release note or toggle its live visibility',
+  {
+    update_id: z.string().min(1),
+    title: z.string().optional(),
+    body: z.string().optional(),
+    version_label: z.string().optional(),
+    highlights: z.array(z.string()).max(8).optional(),
+    cta_label: z.string().optional(),
+    cta_url: z.string().optional(),
+    is_enabled: z.boolean().optional(),
+  },
+  async (params) => remoteMcpCall('update_release_note', params),
+)
+
+server.tool(
+  'broadcast_release_note',
+  'Preview subscriber audience count (dry_run: true) or send an idempotent changelog email broadcast (dry_run: false)',
+  {
+    update_id: z.string().min(1),
+    dry_run: z.boolean().default(true),
+  },
+  async (params) => remoteMcpCall('broadcast_release_note', params),
+)
+
+server.tool(
+  'list_webhooks',
+  'Inspect configured outbound project webhooks with redacted secrets and recent delivery logs',
+  {},
+  async () => remoteMcpCall('list_webhooks', {}),
+)
+
+server.tool(
+  'configure_webhook',
+  'Enable, pause, or update category routing filters on a configured project webhook channel',
+  {
+    channel: z.enum(['slack', 'discord', 'github', 'telegram', 'custom']),
+    endpoint_id: z.string().optional(),
+    enabled: z.boolean().optional(),
+    filter_types: z.array(z.enum(['bug', 'idea', 'praise', 'question'])).optional(),
+  },
+  async (params) => remoteMcpCall('configure_webhook', params),
+)
+
+server.tool(
+  'get_project_analytics',
+  'Fetch comprehensive project analytics: daily series, triage funnel, 1-5 rating histogram, MRR signals, top pages, and release note CTR',
+  {
+    days: z.number().optional(),
+  },
+  async (params) => remoteMcpCall('get_project_analytics', params),
 )
 
 async function main() {

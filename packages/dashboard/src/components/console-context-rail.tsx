@@ -86,7 +86,7 @@ export function ConsoleContextRail({
   const [copied, setCopied] = React.useState(false)
   const [copiedKeyChip, setCopiedKeyChip] = React.useState<string | null>(null)
   const [copiedSelectionSpec, setCopiedSelectionSpec] = React.useState(false)
-  const [mcpClient, setMcpClient] = React.useState<'claude' | 'chatgpt' | 'antigravity' | 'cursor'>('claude')
+  const [mcpClient, setMcpClient] = React.useState<'claude' | 'chatgpt' | 'antigravity' | 'cursor' | 'codex' | 'claude_desktop'>('claude')
   const [triageSelection, setTriageSelection] = React.useState<ConsoleTriageSelection | null>(null)
   const [formSelection, setFormSelection] = React.useState<ConsoleFormSelection | null>(null)
   const [activeApiKey, setActiveApiKey] = React.useState<string | null>(null)
@@ -118,18 +118,27 @@ export function ConsoleContextRail({
   const isChangelogPage = pathname.includes('/release-notes') || pathname.includes('/updates')
   const isApiPage = pathname.includes('/api')
 
+  const embedAbortRef = React.useRef<AbortController | null>(null)
+
   const refreshEmbedHealth = React.useCallback(async () => {
     if (!projectId) return
+    embedAbortRef.current?.abort()
+    const controller = new AbortController()
+    embedAbortRef.current = controller
     setEmbedHealth((curr) => ({ ...curr, state: 'loading' }))
     try {
-      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/embed-status`, { cache: 'no-store' })
+      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/embed-status`, {
+        cache: 'no-store',
+        signal: controller.signal,
+      })
       if (!response.ok) throw new Error('status failed')
       const data = (await response.json()) as { state?: EmbedHealth['state']; lastSeenAt?: string | null }
       setEmbedHealth({
         state: data.state === 'connected' || data.state === 'stale' ? data.state : 'not_detected',
         lastSeenAt: data.lastSeenAt || null,
       })
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
       setEmbedHealth({ state: 'error', lastSeenAt: null })
     }
   }, [projectId])
@@ -137,6 +146,9 @@ export function ConsoleContextRail({
   React.useEffect(() => {
     if (open && isInstallOrVerify && projectId) {
       void refreshEmbedHealth()
+    }
+    return () => {
+      embedAbortRef.current?.abort()
     }
   }, [isInstallOrVerify, open, projectId, refreshEmbedHealth])
 
@@ -169,8 +181,8 @@ export function ConsoleContextRail({
   const context: RailContext = React.useMemo(() => {
     if (isFormPage) {
       const selectedTemplate = FORM_TEMPLATES.find((t) => t.id === formSelection?.templateId)
-      const stylePreset = formSelection?.stylePreset || 'sharp'
-      const headerArt = formSelection?.headerArt || 'none'
+      const stylePreset = formSelection?.stylePreset || 'rounded'
+      const headerArt = formSelection?.headerArt || 'rocket'
       const customFields = formSelection?.customFields || []
       const fieldList = customFields.length > 0
         ? customFields.map((f) => `${f.id} (${f.type}${f.required ? ', required' : ''})`).join(', ')
@@ -223,7 +235,7 @@ export function ConsoleContextRail({
       return {
         eyebrow: 'TRIAGE COPILOT',
         title: 'Turn feedback into PRs',
-        summary: 'Pull MRR-ranked signals, mobile telemetry, custom fields, and Flight-Recorder errors straight into Claude Code, ChatGPT, or Antigravity.',
+        summary: 'Pull MRR-ranked signals, mobile telemetry, custom fields, and Flight-Recorder errors straight into Claude Code, ChatGPT, Antigravity, or Cursor.',
         promptTitle: 'Fix Top Bug Prompt',
         copyLabel: 'Copy prompt',
         promptCode: `Using feedbacks.dev MCP (${mcpUrl}):\n1. Call list_top_signals and list_actionable_bugs.\n2. Call get_agent_fix_packet on the #1 highest-MRR bug.\n3. Implement the fix, run tests, then call mark_shipped_and_notify.`,
@@ -241,14 +253,18 @@ export function ConsoleContextRail({
           ? `Remote MCP URL: ${mcpUrl}\nHeader: Authorization: Bearer ${effectiveKeyToken}`
           : mcpClient === 'antigravity'
             ? `{\n  "mcpServers": {\n    "feedbacks": {\n      "serverUrl": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer ${effectiveKeyToken}" }\n    }\n  }\n}`
-            : `{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer ${effectiveKeyToken}" }\n    }\n  }\n}`
+            : mcpClient === 'cursor'
+              ? `{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer ${effectiveKeyToken}" }\n    }\n  }\n}`
+              : mcpClient === 'codex'
+                ? `# macOS/Linux: ~/.codex/config.toml\n# Windows: %USERPROFILE%\\.codex\\config.toml\n[mcp_servers.feedbacks]\nurl = "${mcpUrl}"\nhttp_headers = { Authorization = "Bearer ${effectiveKeyToken}" }`
+                : `# Claude Desktop -> Settings -> Connectors -> Add:\n# URL: ${mcpUrl}\n# Or claude_desktop_config.json (macOS/Windows/Linux):\n{\n  "mcpServers": {\n    "feedbacks": {\n      "command": "npx",\n      "args": ["-y", "mcp-remote", "${mcpUrl}", "--header", "Authorization: Bearer ${effectiveKeyToken}"]\n    }\n  }\n}`
 
       return {
-        eyebrow: 'REMOTE MCP · 28 TOOLS',
-        title: activeApiKey ? 'Ready with your active key' : 'Quick Client Config',
+        eyebrow: 'REMOTE MCP · 36 TOOLS',
+        title: activeApiKey ? 'Ready with your active key' : 'Connect Desktop & CLI Agents',
         summary: activeApiKey
-          ? 'Your newly revealed scoped key is auto-filled below. Copy into your coding agent before closing this view.'
-          : 'Create a scoped key to auto-fill these configs. Every key is SHA-256 hashed at rest and individually revocable.',
+          ? 'Your newly revealed scoped key is auto-filled below. Paste into Codex App, Claude Desktop, Claude Code, or Cursor.'
+          : 'Works across Codex App (Mac/Win/Linux), Claude Desktop, Claude Code, ChatGPT, Antigravity, and Cursor.',
         promptTitle: `${mcpClient.toUpperCase()} Config`,
         promptCode: clientSnippet,
         links: [
@@ -288,16 +304,32 @@ export function ConsoleContextRail({
       }
     }
 
+    if (pathname.startsWith('/analytics')) {
+      return {
+        eyebrow: 'ANALYTICS AGENT',
+        title: 'Ask your AI for product insights',
+        summary: 'Your AI agent can query 365-day feedback trends, bug-prone URLs, MRR-at-risk, and changelog CTR via get_project_analytics.',
+        promptTitle: 'Executive Product Review Prompt',
+        copyLabel: 'Copy prompt',
+        promptCode: `Using feedbacks.dev MCP (${mcpUrl}):\n1. Call get_project_analytics(days: 30) and list_top_signals.\n2. Identify the #1 page causing bugs and the #1 feature requested by paying MRR.\n3. Propose a 3-item sprint plan for this week.`,
+        links: [
+          { label: 'MCP Hub (36 tools)', href: apiHref, icon: KeyRound },
+          { label: 'Top Issues & Signals', href: '/signals', icon: Sparkles },
+        ],
+      }
+    }
+
     return {
-      eyebrow: 'QUICKSTART COPILOT',
-      title: 'Connect your AI coding agent',
-      summary: 'Offload widget installation, form templates, bug triage, and changelog drafting to Claude Code, ChatGPT, Antigravity, or Cursor.',
-      promptTitle: 'Claude Code Remote MCP',
-      promptCode: `claude mcp add --transport http feedbacks \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer ${effectiveKeyToken}"`,
+      eyebrow: 'AGENT DOCK',
+      title: 'Delegate tasks to your AI',
+      summary: 'Copy ready-to-paste prompts and MCP configs for Codex App (Mac/Win/Linux), Claude Desktop, Claude Code, ChatGPT, Antigravity, or Cursor.',
+      promptTitle: 'Vibe-Coder Master Prompt',
+      copyLabel: 'Copy prompt',
+      promptCode: `Connect to feedbacks.dev Remote MCP (${mcpUrl}) with my scoped key, call get_project_overview and list_actionable_bugs, and tell me the single highest-impact improvement we should ship today.`,
       links: [
         { label: 'Install & Mobile SDKs', href: installHref, icon: Code2 },
-        { label: 'MCP Hub (28 tools)', href: apiHref, icon: KeyRound },
-        { label: 'llms.txt', href: '/llms.txt', icon: FileCode2, external: true },
+        { label: 'MCP Hub (36 tools)', href: apiHref, icon: KeyRound },
+        { label: 'Personalized setup (9 steps)', href: '/onboarding', icon: Sparkles },
         { label: 'Docs', href: 'https://www.feedbacks.dev/docs', icon: BookOpen, external: true },
       ],
     }
@@ -393,16 +425,16 @@ export function ConsoleContextRail({
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-4">
         <div className="flex items-center gap-2 min-w-0">
           <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-live" />
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-lapis" />
+          <Terminal className="h-3.5 w-3.5 shrink-0 text-lapis" />
           <span className="truncate font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground">
-            AI Copilot
+            Agent Dock
           </span>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Hide AI Copilot"
-          title="Hide AI Copilot (⌘.)"
+          aria-label="Hide Agent Dock"
+          title="Hide Agent Dock (⌘.)"
           className="flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-lapis-soft hover:text-foreground"
         >
           <X className="h-3.5 w-3.5" />
@@ -418,7 +450,7 @@ export function ConsoleContextRail({
               className="inline-flex h-7 items-center gap-1.5 border border-border bg-card px-2.5 font-mono text-[10.5px] font-medium text-foreground transition-colors hover:border-lapis/50 hover:bg-lapis-soft hover:text-lapis"
             >
               <ArrowLeft className="h-3 w-3" />
-              Back to Copilot
+              Back to Agent Dock
             </button>
 
             {guidePanel === 'captcha-guide' ? (
@@ -621,13 +653,13 @@ export function ConsoleContextRail({
               <div className="flex items-center justify-between px-3.5 py-2">
                 <span className="text-muted-foreground">Style preset</span>
                 <span className="font-mono text-[11px] font-semibold uppercase text-foreground">
-                  {formSelection.stylePreset || 'sharp'}
+                  {formSelection.stylePreset || 'rounded'}
                 </span>
               </div>
               <div className="flex items-center justify-between px-3.5 py-2">
                 <span className="text-muted-foreground">Header art</span>
                 <span className="font-mono text-[11px] font-semibold uppercase text-foreground">
-                  {formSelection.headerArt || 'none'}
+                  {formSelection.headerArt || 'rocket'}
                 </span>
               </div>
               <div className="flex items-center justify-between px-3.5 py-2">
@@ -787,7 +819,7 @@ export function ConsoleContextRail({
           </div>
           {isApiPage ? (
             <div className="flex overflow-x-auto border-b border-white/10 bg-[#252831] px-2 pt-1.5">
-              {(['claude', 'chatgpt', 'antigravity', 'cursor'] as const).map((client) => (
+              {(['claude', 'chatgpt', 'antigravity', 'cursor', 'codex', 'claude_desktop'] as const).map((client) => (
                 <button
                   key={client}
                   type="button"
@@ -799,7 +831,17 @@ export function ConsoleContextRail({
                       : 'border-transparent text-zinc-400 hover:text-zinc-200',
                   )}
                 >
-                  {client === 'claude' ? 'Claude' : client === 'chatgpt' ? 'ChatGPT' : client === 'antigravity' ? 'Antigravity' : 'Cursor'}
+                  {client === 'claude'
+                    ? 'Claude Code'
+                    : client === 'chatgpt'
+                      ? 'ChatGPT'
+                      : client === 'antigravity'
+                        ? 'Antigravity'
+                        : client === 'cursor'
+                          ? 'Cursor'
+                          : client === 'codex'
+                            ? 'Codex App'
+                            : 'Claude App'}
                 </button>
               ))}
             </div>
@@ -902,8 +944,8 @@ export function ConsoleContextRail({
       <div className="shrink-0 border-t border-border px-4 py-2.5">
         <p className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-live" />
-            MCP 28 tools live
+            <span className="live-signal-dot relative inline-block h-1.5 w-1.5 rounded-full bg-live" />
+            MCP 36 tools live
           </span>
           <span>⌘. toggle</span>
         </p>
@@ -913,17 +955,17 @@ export function ConsoleContextRail({
 
   return (
     <>
-      {/* Desktop docked right AI Copilot sidebar (>=1280px / xl:) */}
+      {/* Desktop docked right Agent Dock sidebar (>=1280px / xl:) */}
       {open ? (
         <aside
-          aria-label="AI Copilot sidebar"
+          aria-label="Agent Dock sidebar"
           className="hidden shrink-0 border-l border-border bg-surface-sidebar xl:block xl:w-[308px]"
         >
           {railBody}
         </aside>
       ) : null}
 
-      {/* Slide-over drawer for screens < 1280px when user explicitly opens AI Copilot */}
+      {/* Slide-over drawer for screens < 1280px when user explicitly opens Agent Dock */}
       {open ? (
         <div className="xl:hidden">
           <div
@@ -935,7 +977,7 @@ export function ConsoleContextRail({
             role="dialog"
             aria-modal="true"
             data-copilot-drawer="true"
-            aria-label="AI Copilot sidebar"
+            aria-label="Agent Dock sidebar"
             className="fixed inset-y-0 right-0 z-[65] w-[308px] max-w-[90vw] border-l border-border bg-surface-sidebar shadow-[var(--shadow-float)]"
           >
             {railBody}

@@ -9,6 +9,8 @@ import {
 import { publicEnv } from '@/lib/public-env'
 import type { Feedback, FeedbackPriority, FeedbackSignal, FeedbackStatus, FeedbackType } from '@/lib/types'
 import {
+  FEEDBACK_FIX_PACKET_COLUMNS,
+  FEEDBACK_SIGNAL_COLUMNS,
   VALID_FEEDBACK_STATUSES,
   VALID_FEEDBACK_TYPES,
   VALID_PRIORITIES,
@@ -40,16 +42,17 @@ export async function executeSignalsMcpTool(
   switch (toolName) {
       case 'list_top_signals': {
         const limit = Math.max(1, Math.min(30, Number(rawArgs.limit) || 10))
-        const validCategories = ['bug', 'feature', 'ux', 'performance', 'integration', 'pricing', 'other']
         const validSignalStatuses = ['open', 'planned', 'in_progress', 'shipped', 'closed']
         let persistedQuery = admin
           .from('feedback_signals')
-          .select('*')
+          .select(FEEDBACK_SIGNAL_COLUMNS)
           .eq('project_id', projectId)
           .order('impact_score', { ascending: false })
         if (rawArgs.category !== undefined) {
           const c = String(rawArgs.category)
-          if (!validCategories.includes(c)) throw new Error(`Invalid category "${c}"`)
+          if (!VALID_FEEDBACK_TYPES.includes(c as FeedbackType)) {
+            throw new Error(`Invalid category "${c}". Expected one of: ${VALID_FEEDBACK_TYPES.join(', ')}`)
+          }
           persistedQuery = persistedQuery.eq('category', c)
         }
         if (rawArgs.status !== undefined) {
@@ -87,7 +90,11 @@ export async function executeSignalsMcpTool(
       }
 
       case 'update_signal': {
-        const signalId = assertUuid(String(rawArgs.signal_id || ''), 'signal_id')
+        const rawSignalId = String(rawArgs.signal_id || '').trim()
+        if (rawSignalId.startsWith('live-')) {
+          throw new Error('Live cluster IDs are not yet persisted. Call merge_into_signal with feedback_ids first to create a persisted signal UUID.')
+        }
+        const signalId = assertUuid(rawSignalId, 'signal_id')
         const now = new Date().toISOString()
         const updates: Record<string, unknown> = { updated_at: now }
 
@@ -143,7 +150,7 @@ export async function executeSignalsMcpTool(
           .update(updates)
           .eq('id', signalId)
           .eq('project_id', projectId)
-          .select('*')
+          .select(FEEDBACK_SIGNAL_COLUMNS)
           .maybeSingle()
 
         if (error || !updated) throw new Error('Signal not found in this project')
@@ -164,24 +171,24 @@ export async function executeSignalsMcpTool(
 
         if (signalId) {
           const [{ data: sigRow }, { data: linked }] = await Promise.all([
-            admin.from('feedback_signals').select('*').eq('id', signalId).eq('project_id', projectId).maybeSingle(),
-            admin.from('feedback').select('*').eq('signal_id', signalId).eq('project_id', projectId).limit(20),
+            admin.from('feedback_signals').select(FEEDBACK_SIGNAL_COLUMNS).eq('id', signalId).eq('project_id', projectId).maybeSingle(),
+            admin.from('feedback').select(FEEDBACK_FIX_PACKET_COLUMNS).eq('signal_id', signalId).eq('project_id', projectId).limit(20),
           ])
-          signal = (sigRow as FeedbackSignal | null) || null
-          items = (linked || []) as Feedback[]
+          signal = (sigRow as unknown as FeedbackSignal | null) || null
+          items = (linked || []) as unknown as Feedback[]
         } else if (feedbackId) {
           const { data: item } = await admin
             .from('feedback')
-            .select('*')
+            .select(FEEDBACK_FIX_PACKET_COLUMNS)
             .eq('id', feedbackId)
             .eq('project_id', projectId)
             .maybeSingle()
-          if (item) items = [item as Feedback]
+          if (item) items = [item as unknown as Feedback]
         } else {
           // Default to highest-impact unresolved bug ranked by MRR + priority + telemetry
           const { data: openBugs } = await admin
             .from('feedback')
-            .select('*')
+            .select(FEEDBACK_FIX_PACKET_COLUMNS)
             .eq('project_id', projectId)
             .eq('is_archived', false)
             .neq('status', 'closed')
@@ -246,11 +253,23 @@ export async function executeSignalsMcpTool(
         const [{ data: board }, { data: items }] = await Promise.all([
           admin
             .from('public_board_settings')
-            .select('slug, title, description, enabled')
+            .select('slug, title, description, enabled, visibility')
             .eq('project_id', projectId)
             .maybeSingle(),
           itemsQuery.limit(150),
         ])
+
+        const boardPublic = Boolean(board?.enabled) && board?.visibility !== 'private'
+        if (!boardPublic && !ctx.scopes.includes('feedback:read') && !ctx.scopes.includes('project:read')) {
+          result = {
+            query: q || null,
+            board_enabled: false,
+            board_url: null,
+            count: 0,
+            roadmap_items: [],
+          }
+          break
+        }
 
         const list = (items || []) as Array<{ id: string; message: string; type: string | null; status: string; vote_count: number | null; created_at: string }>
         const ranked = q
@@ -356,10 +375,10 @@ export async function executeSignalsMcpTool(
 
         const { data: matchedFeedback } = await admin
           .from('feedback')
-          .select('*')
+          .select('id, message, type, priority, vote_count, customer_mrr_cents')
           .eq('project_id', projectId)
           .in('id', rawIds)
-        const targetFeedback = (matchedFeedback || []) as Feedback[]
+        const targetFeedback = (matchedFeedback || []) as unknown as Feedback[]
         if (targetFeedback.length === 0) throw new Error('No matching feedback items found in this project')
 
         const now = new Date().toISOString()
@@ -370,7 +389,7 @@ export async function executeSignalsMcpTool(
         if (signalId) {
           const { data: existingSig } = await admin
             .from('feedback_signals')
-            .select('*')
+            .select('id')
             .eq('id', signalId)
             .eq('project_id', projectId)
             .maybeSingle()
@@ -411,12 +430,12 @@ export async function executeSignalsMcpTool(
 
         const { data: allLinked } = await admin
           .from('feedback')
-          .select('*')
+          .select('id, priority, vote_count, customer_mrr_cents')
           .eq('project_id', projectId)
           .eq('signal_id', signalId)
           .eq('is_archived', false)
 
-        const linkedItems = (allLinked || []) as Feedback[]
+        const linkedItems = (allLinked || []) as unknown as Feedback[]
         const totalVotes = linkedItems.reduce((s, f) => s + (f.vote_count || 0), 0)
         const totalMrrCents = linkedItems.reduce((s, f) => s + (f.customer_mrr_cents || 0), 0)
         const priorityRank: FeedbackPriority[] = ['low', 'medium', 'high', 'critical']
@@ -445,7 +464,7 @@ export async function executeSignalsMcpTool(
           })
           .eq('id', signalId)
           .eq('project_id', projectId)
-          .select('*')
+          .select(FEEDBACK_SIGNAL_COLUMNS)
           .single()
 
         result = {
@@ -518,7 +537,7 @@ export async function executeSignalsMcpTool(
 
         let bugQuery = admin
           .from('feedback')
-          .select('*')
+          .select('id, message, priority, status, url, customer_mrr_cents, vote_count, telemetry, structured_data, created_at')
           .eq('project_id', projectId)
           .eq('is_archived', false)
           .eq('type', 'bug')
@@ -529,7 +548,7 @@ export async function executeSignalsMcpTool(
         const { data: bugRows } = await bugQuery.limit(200)
         const priorityWeight: Record<string, number> = { critical: 4, high: 3, medium: 2, low: 1 }
 
-        const bugs = ((bugRows || []) as Feedback[])
+        const bugs = ((bugRows || []) as unknown as Feedback[])
           .map((f) => {
             const consoleErrors = f.telemetry?.consoleErrors?.length || 0
             const failedRequests = f.telemetry?.failedRequests?.length || 0
@@ -583,11 +602,22 @@ export async function executeSignalsMcpTool(
         const [{ data: board }, { data: items }] = await Promise.all([
           admin
             .from('public_board_settings')
-            .select('slug, title, description, enabled')
+            .select('slug, title, description, enabled, visibility')
             .eq('project_id', projectId)
             .maybeSingle(),
           itemsQuery.limit(limit),
         ])
+
+        const boardPublic = Boolean(board?.enabled) && board?.visibility !== 'private'
+        if (!boardPublic && !ctx.scopes.includes('feedback:read') && !ctx.scopes.includes('project:read')) {
+          result = {
+            board_enabled: false,
+            board_url: null,
+            count: 0,
+            roadmap_items: [],
+          }
+          break
+        }
 
         const list = (items || []) as Array<{ id: string; message: string; type: string | null; status: string; vote_count: number | null; created_at: string }>
         result = {

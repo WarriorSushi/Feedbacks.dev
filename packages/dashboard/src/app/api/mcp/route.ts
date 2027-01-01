@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticateApiKey, type AuthenticatedApiKeyContext } from '@/lib/api-auth'
+import { assertFeatureAccess } from '@/lib/billing'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { readRequestBodyWithLimit, RequestBodyTooLargeError } from '@/lib/request-body-limit'
 import {
@@ -235,6 +236,11 @@ export async function POST(request: NextRequest) {
       return rpcError(null, -32001, 'Unauthorized. Provide a valid project API key via Authorization: Bearer fb_live_... or X-API-Key header.', 401)
     }
 
+    const feature = await assertFeatureAccess(auth.project.owner_user_id, 'mcp')
+    if (!feature.allowed) {
+      return rpcError(null, -32003, feature.message, 403)
+    }
+
     let rawBytes: Uint8Array
     try {
       rawBytes = await readRequestBodyWithLimit(request, MAX_MCP_BODY_BYTES)
@@ -257,21 +263,23 @@ export async function POST(request: NextRequest) {
       return rpcError(null, -32600, `Batch size must be between 1 and ${MAX_BATCH_SIZE}`, 400)
     }
 
-    // Charge each item in a JSON-RPC batch against the key's rate limit so batching cannot bypass limits.
-    for (let i = 0; i < requestCount; i++) {
-      const rate = await checkRateLimit(
-        request,
-        `mcp-key-${auth.apiKeyId}`,
-        auth.rateLimitPerMin,
-        1,
-        auth.project.id,
+    // Charge each item in a JSON-RPC batch against the key's rate limit concurrently so batching cannot bypass limits.
+    const rateResults = await Promise.all(
+      Array.from({ length: requestCount }, () =>
+        checkRateLimit(
+          request,
+          `mcp-key-${auth.apiKeyId}`,
+          auth.rateLimitPerMin,
+          1,
+          auth.project.id,
+        ),
+      ),
+    )
+    if (rateResults.some((rate) => !rate.allowed)) {
+      return NextResponse.json(
+        { jsonrpc: '2.0', id: null, error: { code: -32029, message: 'Rate limit exceeded for this MCP API key.' } },
+        { status: 429, headers: mcpHeaders({ 'Retry-After': '60' }) },
       )
-      if (!rate.allowed) {
-        return NextResponse.json(
-          { jsonrpc: '2.0', id: null, error: { code: -32029, message: 'Rate limit exceeded for this MCP API key.' } },
-          { status: 429, headers: mcpHeaders({ 'Retry-After': '60' }) },
-        )
-      }
     }
 
     if (Array.isArray(parsed)) {

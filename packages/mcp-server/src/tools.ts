@@ -11,7 +11,7 @@ export const submitFeedbackParams = z.object({
     stack_trace: z.string().optional(),
     error_code: z.string().optional(),
     reproduction_steps: z.array(z.string()).optional(),
-    environment: z.record(z.string()).optional(),
+    environment: z.record(z.string(), z.string()).optional(),
     severity: z.string().optional(),
     component: z.string().optional(),
   }).passthrough().optional().describe('Structured data (stack traces, error codes, etc.)'),

@@ -21,7 +21,7 @@ feedbacks.dev uses flat pricing with unlimited tracked voters on every plan. We 
 - History retention: Full history
 - Widget: 18.9 KB gzip Flight-Recorder widget (<20 KB CI budget), 12 Form Studio templates, up to 3 custom fields
 - Mobile helpers: React Native / Expo, Flutter, SwiftUI, Jetpack Compose
-- Developer & AI access: REST API v1, 28-tool Hosted Remote MCP server (up to 25 scoped keys per project), AI Signals, 1-click Agent Fix Packets
+- Developer & AI access: REST API v1, 36-tool Hosted Remote MCP server (up to 25 scoped keys per project), AI Signals, 1-click Agent Fix Packets
 - Public voting boards & duplicate deflection: Included
 - Outbound webhooks: ${freePlan.webhookEndpointLimit} active endpoint (${freePlan.webhookDeliveryLogLimit} delivery history logs)
 - What's New Product Updates: ${freePlan.productUpdateActiveLimit} active updates, immediate publish, 7-day analytics
@@ -35,7 +35,7 @@ feedbacks.dev uses flat pricing with unlimited tracked voters on every plan. We 
 - Tracked voters / commenters: Unlimited
 - History retention: Full history
 - Widget & Mobile helpers: Everything in Free
-- Developer & AI access: Everything in Free (28 Remote MCP tools, REST API v1, AI Signals, Agent Fix Packets)
+- Developer & AI access: Everything in Free (36 Remote MCP tools, REST API v1, AI Signals, Agent Fix Packets) + 365-day Pro Analytics & Subscriber Changelog Emails
 - Public voting boards & duplicate deflection: Included
 - Outbound webhooks: Unlimited active endpoints and unlimited delivery history logs
 - What's New Product Updates: Unlimited active updates, scheduled publishing, 90-day analytics

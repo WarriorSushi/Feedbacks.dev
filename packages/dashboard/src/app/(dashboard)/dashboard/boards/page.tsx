@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { ArrowRight, ExternalLink, Globe, Settings2 } from 'lucide-react'
-import { createServerSupabase } from '@/lib/supabase-server'
+import { createServerSupabase, getOwnedProjects, getRequestUser } from '@/lib/supabase-server'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { getMarketingOrigin } from '@/lib/domain-routing'
@@ -16,42 +16,38 @@ export default async function DashboardBoardsPage({
   searchParams: Promise<{ project?: string }>
 }) {
   const publicBoardsUrl = `${getMarketingOrigin()}/boards`
-  const requestedProjectId = (await searchParams).project
-  const storedProjectId = (await cookies()).get(CURRENT_PROJECT_COOKIE)?.value
-  const supabase = await createServerSupabase()
-  const { data: { user } } = await supabase.auth.getUser()
+  const [resolvedParams, cookieStore, supabase, user] = await Promise.all([
+    searchParams,
+    cookies(),
+    createServerSupabase(),
+    getRequestUser(),
+  ])
+  const requestedProjectId = resolvedParams.project
+  const storedProjectId = cookieStore.get(CURRENT_PROJECT_COOKIE)?.value
 
-  const { data: projects } = user
-    ? await supabase
-        .from('projects')
-        .select('id, name, domain, created_at')
-        .eq('owner_user_id', user.id)
-        .order('created_at', { ascending: false })
-    : { data: [] }
+  const projects = user ? await getOwnedProjects(user.id) : []
 
-  const selectedProject = (projects || []).find((project) => project.id === (requestedProjectId || storedProjectId)) || projects?.[0]
-  const { data: board } = selectedProject
-    ? await supabase
-        .from('public_board_settings')
-        .select('project_id, enabled, slug, visibility, directory_opt_in, updated_at')
-        .eq('project_id', selectedProject.id)
-        .maybeSingle()
-    : { data: null }
-  const { count: publicRequestCount } = selectedProject
-    ? await supabase
-        .from('feedback')
-        .select('id', { count: 'exact', head: true })
-        .eq('project_id', selectedProject.id)
-        .eq('is_public', true)
-        .eq('is_archived', false)
-    : { count: 0 }
-  const { count: openReportCount } = selectedProject
-    ? await supabase
-        .from('board_reports')
-        .select('id', { count: 'exact', head: true })
-        .eq('project_id', selectedProject.id)
-        .eq('status', 'open')
-    : { count: 0 }
+  const selectedProject = projects.find((project) => project.id === (requestedProjectId || storedProjectId)) || projects[0]
+  const [{ data: board }, { count: publicRequestCount }, { count: openReportCount }] = selectedProject
+    ? await Promise.all([
+        supabase
+          .from('public_board_settings')
+          .select('project_id, enabled, slug, visibility, directory_opt_in, updated_at')
+          .eq('project_id', selectedProject.id)
+          .maybeSingle(),
+        supabase
+          .from('feedback')
+          .select('id', { count: 'exact', head: true })
+          .eq('project_id', selectedProject.id)
+          .eq('is_public', true)
+          .eq('is_archived', false),
+        supabase
+          .from('board_reports')
+          .select('id', { count: 'exact', head: true })
+          .eq('project_id', selectedProject.id)
+          .eq('status', 'open'),
+      ])
+    : [{ data: null }, { count: 0 }, { count: 0 }]
 
   const published = Boolean(board?.enabled && board.slug && board.visibility !== 'private')
   const state = (openReportCount || 0) > 0

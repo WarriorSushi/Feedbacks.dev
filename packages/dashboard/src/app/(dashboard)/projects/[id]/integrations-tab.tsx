@@ -30,6 +30,7 @@ import { toast } from '@/hooks/use-toast'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import { RightDrawer } from '@/components/ui/right-drawer'
 import { FormErrorSummary } from '@/components/ui/field-error'
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import {
   ChevronRight,
   GitMerge,
@@ -186,6 +187,15 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
     () => JSON.stringify(config) !== JSON.stringify(savedConfig),
     [config, savedConfig],
   )
+  const opsAbortRef = React.useRef<AbortController | null>(null)
+
+  React.useEffect(() => {
+    setConfig(initialConfig)
+    setSavedConfig(initialConfig)
+    setLastTestResult({})
+    setSaveError('')
+    setActiveChannelKind(null)
+  }, [initialConfig, project.id])
 
   React.useEffect(() => {
     if (billingSummary) return
@@ -218,9 +228,15 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
   }, [])
 
   const loadOperations = React.useCallback(async () => {
+    opsAbortRef.current?.abort()
+    const controller = new AbortController()
+    opsAbortRef.current = controller
     setLoadingOps(true)
     try {
-      const response = await fetch(`/api/projects/${project.id}/webhooks/deliveries`, { cache: 'no-store' })
+      const response = await fetch(`/api/projects/${project.id}/webhooks/deliveries`, {
+        cache: 'no-store',
+        signal: controller.signal,
+      })
       if (!response.ok) {
         const locked = await handleLockedResponse(response, 'Failed to load delivery history')
         if (locked.locked) {
@@ -236,13 +252,16 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
       setEmailDeliveries(data.emailDeliveries || [])
       setHealth(data.health || [])
     } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
       toast({
         title: 'Failed to load delivery logs',
         description: error instanceof Error ? error.message : 'Failed to load webhook delivery history',
         variant: 'destructive',
       })
     } finally {
-      setLoadingOps(false)
+      if (opsAbortRef.current === controller) {
+        setLoadingOps(false)
+      }
     }
   }, [handleLockedResponse, project.id])
 
@@ -260,22 +279,31 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
     }
 
     void loadOperations()
+    return () => {
+      opsAbortRef.current?.abort()
+    }
   }, [billingSummary, loadOperations])
 
   React.useEffect(() => {
     if (featureLocked) return
+    const controller = new AbortController()
     const loadConfig = async () => {
       try {
-        const response = await fetch(`/api/projects/${project.id}/webhooks`, { cache: 'no-store' })
+        const response = await fetch(`/api/projects/${project.id}/webhooks`, {
+          cache: 'no-store',
+          signal: controller.signal,
+        })
         if (!response.ok) return
         const next = normalizeWebhookConfig(await response.json())
         setConfig(next)
         setSavedConfig(next)
-      } catch {
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return
         // The initial server-rendered safe config remains usable when refresh fails.
       }
     }
     void loadConfig()
+    return () => controller.abort()
   }, [featureLocked, project.id])
 
   const endpointHealth = React.useMemo(() => {
@@ -310,7 +338,7 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
     })
   }
 
-  const handleSave = async () => {
+  const handleSave = async (): Promise<boolean> => {
     setSaving(true)
     setSaveError('')
     try {
@@ -327,7 +355,7 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
             title: 'Webhooks are on Pro',
             description: locked.message,
           })
-          return
+          return false
         }
       }
 
@@ -337,8 +365,10 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
       setSavedConfig(next)
       toast({ title: 'Integrations saved' })
       await loadOperations()
+      return true
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Integrations could not be saved. Check the endpoint details and try again.')
+      return false
     } finally {
       setSaving(false)
     }
@@ -470,7 +500,16 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
   const totalLogCount = deliveries.length + emailDeliveries.length
 
   return (
-    <div className="space-y-5" data-tour="integration-workspace">
+    <div className={isDirty && !featureLocked ? 'space-y-5 pb-24' : 'space-y-5'} data-tour="integration-workspace">
+      <UnsavedChangesGuard
+        isDirty={!featureLocked && isDirty}
+        saving={saving}
+        onSave={handleSave}
+        onDiscard={() => {
+          setConfig(savedConfig)
+          setSaveError('')
+        }}
+      />
       <PageHeader
         eyebrow={project.name}
         title="Webhooks"

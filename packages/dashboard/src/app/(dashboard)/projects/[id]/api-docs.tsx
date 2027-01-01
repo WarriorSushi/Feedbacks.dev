@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import dynamic from 'next/dynamic'
 import { useSearchParams } from 'next/navigation'
 import {
   Bot,
@@ -21,11 +22,13 @@ import {
 } from '@feedbacks/shared'
 import { MCP_TOOLS } from '@/lib/remote-mcp-spec'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { AsciiEmptyArt } from '@/components/ui/ascii-art'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { CopyButton } from '@/components/copy-button'
 import { CodeSnippet } from '@/components/code-snippet'
 import { PageHeader } from '@/components/ui/workspace-shell'
+import { InfoTip } from '@/components/ui/info-tip'
 import { toast } from '@/hooks/use-toast'
 import { formatRelativeTime } from '@/lib/utils'
 import { publishConsoleActiveApiKey } from '@/lib/console-context-bridge'
@@ -34,10 +37,18 @@ import {
   buildPlaygroundDefaultArgs,
   type PlaygroundContext,
 } from '@/lib/mcp-playground'
-import { buildClientSnippets, buildRestSnippets } from './api-docs-snippets'
-import { ApiDocsCreateKeyDrawer } from './api-docs-create-key-drawer'
-import { ApiDocsPlaygroundDrawer } from './api-docs-playground-drawer'
+import { buildClientSnippets, buildRestSnippets, type ClientHostOs } from './api-docs-snippets'
 import type { McpToolLogEntry, Project, ProjectApiKeySummary } from '@/lib/types'
+
+const ApiDocsCreateKeyDrawer = dynamic(
+  () => import('./api-docs-create-key-drawer').then((m) => m.ApiDocsCreateKeyDrawer),
+  { ssr: false },
+)
+
+const ApiDocsPlaygroundDrawer = dynamic(
+  () => import('./api-docs-playground-drawer').then((m) => m.ApiDocsPlaygroundDrawer),
+  { ssr: false },
+)
 
 export function ApiDocs({
   project,
@@ -77,6 +88,7 @@ export function ApiDocs({
 
   // Active workspace tab
   const [activeTab, setActiveTab] = React.useState<'keys' | 'clients' | 'rest' | 'logs'>('keys')
+  const [clientOs, setClientOs] = React.useState<ClientHostOs>('mac')
 
   // Live MCP Playground state
   const [showPlayground, setShowPlayground] = React.useState(false)
@@ -106,12 +118,20 @@ export function ApiDocs({
     return () => publishConsoleActiveApiKey(null)
   }, [projectKey, revealedKey])
 
+  const keysAbortRef = React.useRef<AbortController | null>(null)
+  const keysSeqRef = React.useRef(0)
+
   const fetchKeysAndLogs = React.useCallback(async () => {
+    keysAbortRef.current?.abort()
+    const controller = new AbortController()
+    keysAbortRef.current = controller
+    const seq = ++keysSeqRef.current
     setLoadingKeys(true)
     try {
-      const res = await fetch(`/api/projects/${project.id}/api-keys`)
-      if (!res.ok) return
+      const res = await fetch(`/api/projects/${project.id}/api-keys`, { signal: controller.signal })
+      if (seq !== keysSeqRef.current || !res.ok) return undefined
       const data = await res.json()
+      if (seq !== keysSeqRef.current) return undefined
       setKeys(Array.isArray(data.keys) ? data.keys : [])
       setLogs(Array.isArray(data.mcp_logs) ? data.mcp_logs : [])
       if (data.playground_context && typeof data.playground_context === 'object') {
@@ -124,8 +144,13 @@ export function ApiDocs({
         return nextCtx
       }
       return undefined
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return undefined
+      return undefined
     } finally {
-      setLoadingKeys(false)
+      if (seq === keysSeqRef.current) {
+        setLoadingKeys(false)
+      }
     }
   }, [project.id])
 
@@ -138,7 +163,13 @@ export function ApiDocs({
   }, [])
 
   React.useEffect(() => {
+    setRevealedKey(null)
+    setToolOutput(null)
+    setConfirmRevokeId(null)
     void fetchKeysAndLogs()
+    return () => {
+      keysAbortRef.current?.abort()
+    }
   }, [fetchKeysAndLogs])
 
   const remoteMcpUrl = `${origin}/api/mcp`
@@ -281,7 +312,7 @@ export function ApiDocs({
   const activeKeys = keys.filter((k) => !k.revoked_at)
   const revokedKeys = keys.filter((k) => Boolean(k.revoked_at))
 
-  const clientSnippets = buildClientSnippets({ remoteMcpUrl, activeKeyToken, origin })
+  const clientSnippets = buildClientSnippets({ remoteMcpUrl, activeKeyToken, origin, os: clientOs })
   const restSnippets = buildRestSnippets({ origin, activeKeyToken })
 
   return (
@@ -289,7 +320,19 @@ export function ApiDocs({
       <PageHeader
         eyebrow={project.name}
         title="API & AI"
-        description="Connect Claude Code, ChatGPT, Antigravity, Cursor, or REST with scoped keys."
+        description="Control your entire feedback operation from Claude Code, ChatGPT, Antigravity, Cursor, Codex App (Mac/Win/Linux), or Claude Desktop."
+        meta={
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+            <span>{MCP_TOOLS.length} Remote MCP tools · Full read + write control</span>
+            <InfoTip
+              label="Explain Remote MCP & Scoped Keys"
+              title="Let your AI agent run the entire app"
+              description="Scoped fb_live_... keys connect your desktop or terminal coding agent directly to feedbacks.dev over Streamable HTTP. Your agent can triage bugs, customize forms, update your public board, inspect analytics, manage webhooks, and broadcast changelogs."
+              useCase="Create a Coding Agent key (or Full Admin key for form/board design), paste the snippet for macOS, Windows, or Linux, and prompt away."
+              agentPrompt="Connect to feedbacks-dev MCP, check our 30-day analytics, restyle our widget to ultra-minimal, and triage all open bug reports."
+            />
+          </span>
+        }
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => setShowPlayground(true)} className="gap-1.5">
@@ -384,25 +427,27 @@ export function ApiDocs({
       )}
 
       {/* Create Scoped Key Slide-Over Drawer */}
-      <ApiDocsCreateKeyDrawer
-        open={showCreateForm}
-        onClose={() => setShowCreateForm(false)}
-        projectName={project.name}
-        creating={creating}
-        newKeyName={newKeyName}
-        setNewKeyName={setNewKeyName}
-        newKeyDesc={newKeyDesc}
-        setNewKeyDesc={setNewKeyDesc}
-        selectedPreset={selectedPreset}
-        onSelectPreset={handleSelectPreset}
-        selectedScopes={selectedScopes}
-        onToggleScope={toggleScope}
-        rateLimit={rateLimit}
-        setRateLimit={setRateLimit}
-        expiresInDays={expiresInDays}
-        setExpiresInDays={setExpiresInDays}
-        onSubmit={handleCreateKey}
-      />
+      {showCreateForm ? (
+        <ApiDocsCreateKeyDrawer
+          open={showCreateForm}
+          onClose={() => setShowCreateForm(false)}
+          projectName={project.name}
+          creating={creating}
+          newKeyName={newKeyName}
+          setNewKeyName={setNewKeyName}
+          newKeyDesc={newKeyDesc}
+          setNewKeyDesc={setNewKeyDesc}
+          selectedPreset={selectedPreset}
+          onSelectPreset={handleSelectPreset}
+          selectedScopes={selectedScopes}
+          onToggleScope={toggleScope}
+          rateLimit={rateLimit}
+          setRateLimit={setRateLimit}
+          expiresInDays={expiresInDays}
+          setExpiresInDays={setExpiresInDays}
+          onSubmit={handleCreateKey}
+        />
+      ) : null}
 
       {/* Active Keys Table */}
       {activeTab === 'keys' && (
@@ -430,7 +475,7 @@ export function ApiDocs({
             <div className="px-5 py-8 text-center text-sm text-muted-foreground">Loading keys…</div>
           ) : activeKeys.length === 0 ? (
             <div className="flex flex-col items-center gap-3 border-t px-5 py-10 text-center">
-              <KeyRound className="h-8 w-8 text-muted-foreground/60" />
+              <AsciiEmptyArt variant="keys" />
               <div>
                 <p className="text-sm font-medium">No active scoped keys yet</p>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -576,15 +621,38 @@ export function ApiDocs({
       {/* Connect any AI Client or Chatbot */}
       {activeTab === 'clients' && (
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Bot className="h-4 w-4 text-lapis" />
-            Connect AI clients
-          </CardTitle>
-          <CardDescription>
-            Claude Code, ChatGPT, Antigravity, Cursor, and more.
-            {!hasLiveKeyVisible ? ' Create a scoped key first to auto-fill a live token.' : ''}
-          </CardDescription>
+        <CardHeader className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Bot className="h-4 w-4 text-lapis" />
+              Connect AI apps (macOS, Windows &amp; Linux)
+            </CardTitle>
+            <CardDescription>
+              Claude Code, ChatGPT, Antigravity, Cursor, Codex App, Claude Desktop, VS Code, and support bots.
+              {!hasLiveKeyVisible ? ' Create a scoped key first to auto-fill a live token.' : ''}
+            </CardDescription>
+          </div>
+          <div className="inline-flex shrink-0 items-center border border-border bg-surface-raised p-0.5" role="group" aria-label="Operating system">
+            {([
+              ['mac', 'macOS'],
+              ['windows', 'Windows'],
+              ['linux', 'Linux'],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={clientOs === id}
+                onClick={() => setClientOs(id)}
+                className={`px-2.5 py-1 font-mono text-[11px] font-medium transition-colors ${
+                  clientOs === id
+                    ? 'bg-lapis text-white'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           {activeKeys.length === 0 && !hasLiveKeyVisible ? (
@@ -606,14 +674,46 @@ export function ApiDocs({
                   size="sm"
                   variant="outline"
                   className="h-7 px-2.5 text-xs"
-                  onClick={() => openPresetKeyDrawer('chatbot', 'Support Chatbot')}
+                  onClick={() => openPresetKeyDrawer('full', 'Full App Control')}
                 >
-                  Support Bot key
+                  Full App Control key
                 </Button>
               </div>
             </div>
           ) : null}
           <CodeSnippet tabs={clientSnippets} maxHeightClassName="max-h-96" />
+
+          <div className="grid gap-2.5 border-t border-border pt-4 sm:grid-cols-3">
+            {[
+              [
+                'Triage & Fix Bugs',
+                'Pull top MRR bug signals with console/HTTP traces via feedbacks-dev MCP and propose a PR.',
+              ],
+              [
+                'Design Forms & Boards',
+                'Use configure_feedback_form and configure_public_board on feedbacks-dev MCP to switch our form to ultra-minimal and set a Notion-style art or emoji board cover.',
+              ],
+              [
+                'Ship & Broadcast Updates',
+                'Draft a release note from closed bugs, publish it via publish_release_note, and preview subscriber emails via broadcast_release_note.',
+              ],
+            ].map(([title, prompt]) => (
+              <div key={title} className="flex flex-col justify-between gap-2 border border-border bg-surface-soft/55 p-3">
+                <div>
+                  <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] text-lapis">{title}</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">&ldquo;{prompt}&rdquo;</p>
+                </div>
+                <CopyButton
+                  value={prompt}
+                  label="Copy prompt"
+                  copiedLabel="Copied"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 self-start text-[11px]"
+                />
+              </div>
+            ))}
+          </div>
         </CardContent>
       </Card>
       )}
@@ -637,27 +737,29 @@ export function ApiDocs({
       )}
 
       {/* Live Interactive MCP Playground Slide-Over Drawer */}
-      <ApiDocsPlaygroundDrawer
-        open={showPlayground}
-        onClose={() => setShowPlayground(false)}
-        projectId={project.id}
-        projectName={project.name}
-        activeKeys={activeKeys}
-        playgroundContext={playgroundContext}
-        selectedTool={selectedTool}
-        setSelectedTool={setSelectedTool}
-        playgroundKeyId={playgroundKeyId}
-        setPlaygroundKeyId={setPlaygroundKeyId}
-        toolArgs={toolArgs}
-        setToolArgs={setToolArgs}
-        selectedTargetId={selectedTargetId}
-        setSelectedTargetId={setSelectedTargetId}
-        runningTool={runningTool}
-        toolOutput={toolOutput}
-        setToolOutput={setToolOutput}
-        onRunPlayground={() => void handleRunPlayground()}
-        onRefreshContext={fetchKeysAndLogs}
-      />
+      {showPlayground ? (
+        <ApiDocsPlaygroundDrawer
+          open={showPlayground}
+          onClose={() => setShowPlayground(false)}
+          projectId={project.id}
+          projectName={project.name}
+          activeKeys={activeKeys}
+          playgroundContext={playgroundContext}
+          selectedTool={selectedTool}
+          setSelectedTool={setSelectedTool}
+          playgroundKeyId={playgroundKeyId}
+          setPlaygroundKeyId={setPlaygroundKeyId}
+          toolArgs={toolArgs}
+          setToolArgs={setToolArgs}
+          selectedTargetId={selectedTargetId}
+          setSelectedTargetId={setSelectedTargetId}
+          runningTool={runningTool}
+          toolOutput={toolOutput}
+          setToolOutput={setToolOutput}
+          onRunPlayground={() => void handleRunPlayground()}
+          onRefreshContext={fetchKeysAndLogs}
+        />
+      ) : null}
 
       {/* Recent MCP Audit Log */}
       {activeTab === 'logs' && (
@@ -676,9 +778,12 @@ export function ApiDocs({
         </CardHeader>
         <CardContent className="p-0">
           {logs.length === 0 ? (
-            <p className="border-t px-5 py-6 text-sm text-muted-foreground">
-              No MCP calls recorded yet. Run a tool in the Playground or connect an AI client to see live traces here.
-            </p>
+            <div className="flex flex-col items-center gap-3 border-t px-5 py-8 text-center">
+              <AsciiEmptyArt variant="terminal" />
+              <p className="max-w-md text-xs leading-5 text-muted-foreground">
+                No MCP calls recorded yet. Run a tool in the Playground or connect an AI client to see live traces here.
+              </p>
+            </div>
           ) : (
             <div className="divide-y border-t">
               {logs.slice(0, 12).map((log) => (

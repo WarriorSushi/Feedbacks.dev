@@ -4,20 +4,39 @@ export interface ApiSnippetTab {
   code: string
 }
 
+export type ClientHostOs = 'mac' | 'windows' | 'linux'
+
 export function buildClientSnippets({
   remoteMcpUrl,
   activeKeyToken,
   origin,
+  os = 'mac',
 }: {
   remoteMcpUrl: string
   activeKeyToken: string
   origin: string
+  os?: ClientHostOs
 }): ApiSnippetTab[] {
+  const codexConfigPath =
+    os === 'windows'
+      ? '%USERPROFILE%\\.codex\\config.toml'
+      : '~/.codex/config.toml'
+  const claudeDesktopPath =
+    os === 'windows'
+      ? '%APPDATA%\\Claude\\claude_desktop_config.json'
+      : os === 'linux'
+        ? '~/.config/Claude/claude_desktop_config.json'
+        : '~/Library/Application Support/Claude/claude_desktop_config.json'
+  const cursorPath =
+    os === 'windows'
+      ? '.cursor\\mcp.json (or %USERPROFILE%\\.cursor\\mcp.json)'
+      : '.cursor/mcp.json (or ~/.cursor/mcp.json)'
+
   return [
     {
       label: 'Claude Code',
       language: 'bash',
-      code: `# Zero-install Remote Streamable HTTP MCP (recommended)
+      code: `# Zero-install Remote Streamable HTTP MCP (macOS, Windows PowerShell/WSL, Linux)
 claude mcp add --transport http feedbacks ${remoteMcpUrl} \\
   --header "Authorization: Bearer ${activeKeyToken}"`,
     },
@@ -30,10 +49,10 @@ ${remoteMcpUrl}
 Authentication Header:
 Authorization: Bearer ${activeKeyToken}
 
-Suggested prompts:
-- "Check known issues for CSV export failures before replying to the user"
-- "What are our top 5 revenue-impacting feature requests this month?"
-- "Generate an agent fix packet for the highest-priority open bug"`,
+Suggested full-app prompts (36 tools):
+- "Show my 30-day MRR-at-risk analytics and top bug-prone URLs"
+- "Switch my feedback widget to the ultra-minimal style with compact density"
+- "Generate an agent fix packet for the #1 open bug and mark it planned"`,
     },
     {
       label: 'Antigravity',
@@ -53,7 +72,7 @@ Suggested prompts:
     {
       label: 'Cursor',
       language: 'json',
-      code: `// .cursor/mcp.json
+      code: `// ${cursorPath}
 {
   "mcpServers": {
     "feedbacks": {
@@ -61,6 +80,36 @@ Suggested prompts:
       "headers": {
         "Authorization": "Bearer ${activeKeyToken}"
       }
+    }
+  }
+}`,
+    },
+    {
+      label: 'Codex App',
+      language: 'toml',
+      code: `# OpenAI Codex App & Codex CLI (${os === 'windows' ? 'Windows' : os === 'linux' ? 'Linux' : 'macOS'})
+# Save in: ${codexConfigPath}
+[mcp_servers.feedbacks]
+url = "${remoteMcpUrl}"
+http_headers = { Authorization = "Bearer ${activeKeyToken}" }`,
+    },
+    {
+      label: 'Claude Desktop',
+      language: 'json',
+      code: `// Claude Desktop App (${os === 'windows' ? 'Windows' : os === 'linux' ? 'Linux' : 'macOS'})
+// Option A: Settings -> Integrations -> Add Custom Connector -> URL: ${remoteMcpUrl}
+// Option B: Save in ${claudeDesktopPath}
+{
+  "mcpServers": {
+    "feedbacks": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "${remoteMcpUrl}",
+        "--header",
+        "Authorization: Bearer ${activeKeyToken}"
+      ]
     }
   }
 }`,
@@ -80,14 +129,6 @@ Suggested prompts:
     }
   }
 }`,
-    },
-    {
-      label: 'Codex CLI',
-      language: 'toml',
-      code: `# ~/.codex/config.toml
-[mcp_servers.feedbacks]
-url = "${remoteMcpUrl}"
-http_headers = { Authorization = "Bearer ${activeKeyToken}" }`,
     },
     {
       label: 'Support Bot',

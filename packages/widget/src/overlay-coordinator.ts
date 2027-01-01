@@ -29,3 +29,11 @@ export function releaseUpdatesOwner(k: string, o: object): void {
   const u = s().u
   if (u.get(k) === o) u.delete(k)
 }
+export function trapTab(e: KeyboardEvent, root: HTMLElement, sel = ':is(button,a[href],textarea,input,select,[tabindex]):not([disabled],[tabindex="-1"])'): void {
+  if (e.key !== 'Tab') return
+  const f = root.querySelectorAll<HTMLElement>(sel)
+  if (!f.length) return
+  const first = f[0], last = f[f.length - 1]
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+}

@@ -28,22 +28,29 @@ export function LandingHeroDemo({ installSnippet }: { installSnippet: string }) 
   const [active, setActive] = React.useState(0)
   const [paused, setPaused] = React.useState(false)
   const [reduceMotion, setReduceMotion] = React.useState(false)
+  const [pageVisible, setPageVisible] = React.useState(true)
 
   React.useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
     const update = () => setReduceMotion(media.matches)
+    const onVis = () => setPageVisible(document.visibilityState === 'visible')
     update()
+    onVis()
     media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      media.removeEventListener('change', update)
+      document.removeEventListener('visibilitychange', onVis)
+    }
   }, [])
 
   React.useEffect(() => {
-    if (paused || reduceMotion) return
+    if (paused || reduceMotion || !pageVisible) return
     const timer = window.setTimeout(() => {
       setActive((current) => (current + 1) % scenes.length)
     }, AUTO_ADVANCE_MS)
     return () => window.clearTimeout(timer)
-  }, [active, paused, reduceMotion])
+  }, [active, paused, reduceMotion, pageVisible])
 
   const chooseScene = (index: number) => {
     setActive(index)
@@ -112,9 +119,9 @@ export function LandingHeroDemo({ installSnippet }: { installSnippet: string }) 
 
 function SceneLabel({ step, children }: { step: string; children: React.ReactNode }) {
   return (
-    <div className="absolute left-4 top-4 z-20 sm:left-6 sm:top-6">
+    <div className="relative z-10 mb-1">
       <p className="text-[9px] font-semibold uppercase tracking-[0.15em] text-lime-300">{step}</p>
-      <p className="mt-1.5 max-w-[260px] text-sm font-semibold leading-5 text-zinc-100 sm:text-base">{children}</p>
+      <p className="mt-1 max-w-[340px] text-sm font-semibold leading-5 text-zinc-100 sm:text-base">{children}</p>
     </div>
   )
 }

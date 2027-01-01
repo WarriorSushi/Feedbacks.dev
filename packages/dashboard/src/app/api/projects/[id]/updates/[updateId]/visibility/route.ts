@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
 import { readJsonBody } from '@/lib/api-request'
 import { getProductUpdateEntitlements } from '@/lib/product-update-entitlements'
+import { OWNER_PRODUCT_UPDATE_COLUMNS } from '@/lib/product-update-service'
 import {
   editConflictResponse,
   formatVersionEtag,
@@ -29,7 +30,7 @@ export async function POST(
 
   const { data: existing, error: existingError } = await auth.admin
     .from('product_updates')
-    .select('*')
+    .select(OWNER_PRODUCT_UPDATE_COLUMNS)
     .eq('project_id', id)
     .eq('id', updateId)
     .maybeSingle()

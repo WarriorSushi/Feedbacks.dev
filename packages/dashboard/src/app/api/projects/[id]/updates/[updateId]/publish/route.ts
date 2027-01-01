@@ -1,8 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { sanitizeProductUpdateInput } from '@feedbacks/shared'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
 import { getProductUpdateEntitlements } from '@/lib/product-update-entitlements'
+import { OWNER_PRODUCT_UPDATE_COLUMNS } from '@/lib/product-update-service'
 import { recordActivationMilestone } from '@/lib/activation-milestones'
+import { broadcastPublishedReleaseNote } from '@/lib/changelog-broadcast'
 import { readJsonBody } from '@/lib/api-request'
 import {
   editConflictResponse,
@@ -16,7 +18,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const bodyResult = await readJsonBody(request, { allowEmpty: true })
   if (!bodyResult.ok) return bodyResult.response
   const body: unknown = bodyResult.data
-  const { data: update } = await auth.admin.from('product_updates').select('*').eq('project_id', id).eq('id', updateId).maybeSingle()
+  const { data: update } = await auth.admin.from('product_updates').select(OWNER_PRODUCT_UPDATE_COLUMNS).eq('project_id', id).eq('id', updateId).maybeSingle()
   if (!update) return NextResponse.json({ error: 'Update not found.' }, { status: 404, headers })
   const expectedVersion = parseMutationVersion(request.headers)
   if (!expectedVersion) return NextResponse.json(
@@ -27,7 +29,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     editConflictResponse(update.updated_at),
     { status: 409, headers: { ...headers, ETag: formatVersionEtag(update.updated_at) } },
   )
-  const validation = sanitizeProductUpdateInput({ ...update, ...(body && typeof body === 'object' ? body : {}) }, { requirePublishFields: true })
+  const validation = sanitizeProductUpdateInput({
+    versionLabel: update.version_label,
+    title: update.title,
+    summary: update.summary,
+    highlights: update.highlights,
+    ctaLabel: update.cta_label,
+    ctaUrl: update.cta_url,
+    ctas: update.ctas,
+    ...(typeof update.published_at === 'string' ? { publishedAt: update.published_at } : {}),
+    ...(typeof update.expires_at === 'string' ? { expiresAt: update.expires_at } : {}),
+    ...(typeof update.image_alt_text === 'string' ? { imageAltText: update.image_alt_text } : {}),
+    ...(body && typeof body === 'object' ? body : {}),
+  }, { requirePublishFields: true })
   if (Object.keys(validation.errors).length) return NextResponse.json({ errors: validation.errors }, { status: 400, headers })
   const entitlements = await getProductUpdateEntitlements(auth.user.id)
   const { data, error } = await auth.admin.rpc('publish_product_update', {
@@ -44,6 +58,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     })
   }
   if (error || !data) return NextResponse.json({ error: error?.message?.includes('limit') ? 'Live update limit reached.' : 'Unable to publish update.' }, { status: 403, headers })
-  void recordActivationMilestone({ projectId: id, userId: auth.user.id, eventName: 'updates_first_published', admin: auth.admin })
-  return NextResponse.json({ update: data }, { headers: { ...headers, ETag: formatVersionEtag(data.updated_at) } })
+  const notifySubscribers = Boolean(body && typeof body === 'object' && (body as { notifySubscribers?: unknown }).notifySubscribers === true)
+  after(async () => {
+    await recordActivationMilestone({ projectId: id, userId: auth.user.id, eventName: 'updates_first_published', admin: auth.admin })
+    if (notifySubscribers) {
+      await broadcastPublishedReleaseNote({
+        admin: auth.admin,
+        projectId: id,
+        projectName: auth.project.name,
+        ownerUserId: auth.user.id,
+        updateId,
+      })
+    }
+  })
+  return NextResponse.json({ update: data, broadcastScheduled: notifySubscribers }, { headers: { ...headers, ETag: formatVersionEtag(data.updated_at) } })
 }

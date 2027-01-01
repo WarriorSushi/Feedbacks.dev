@@ -29,7 +29,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 
 export const metadata: Metadata = {
   title: 'Add a Feedback Widget to Next.js (App Router Guide)',
-  description: 'Install an 18.9 KB Flight-Recorder feedback widget once in the Next.js App Router root layout, identify customer MRR, and connect 28-tool Remote MCP.',
+  description: 'Install a <20 KB Flight-Recorder feedback widget once in the Next.js App Router root layout, identify customer MRR, and connect 36-tool Remote MCP.',
   alternates: { canonical: canonicalPath },
   openGraph: {
     type: 'article',
@@ -173,7 +173,7 @@ export default function NextjsFeedbackWidgetPage() {
         <div className="mx-auto max-w-5xl px-5 sm:px-6">
           <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
             <div><h2 className="text-3xl font-semibold tracking-[-0.04em]">Need another framework?</h2><p className="mt-4 max-w-2xl leading-7 text-muted-foreground">The framework documentation also covers React, Vue, WordPress, static HTML, shared templates, and tag managers.</p></div>
-            <div className="flex flex-wrap gap-3"><Button asChild><Link href="/docs/install/frameworks" prefetch={false}>Read framework docs</Link></Button><Button asChild variant="outline"><Link href="/feedback-widget">Explore the widget</Link></Button><Button asChild variant="outline"><Link href="/docs/api/mcp" prefetch={false}>Remote MCP (28 tools)</Link></Button><Button asChild variant="outline"><Link href="/pricing">Pricing</Link></Button><Button asChild variant="outline"><Link href="/canny-alternative">Compare alternatives</Link></Button></div>
+            <div className="flex flex-wrap gap-3"><Button asChild><Link href="/docs/install/frameworks" prefetch={false}>Read framework docs</Link></Button><Button asChild variant="outline"><Link href="/feedback-widget">Explore the widget</Link></Button><Button asChild variant="outline"><Link href="/docs/api/mcp" prefetch={false}>Remote MCP (36 tools)</Link></Button><Button asChild variant="outline"><Link href="/pricing">Pricing</Link></Button><Button asChild variant="outline"><Link href="/canny-alternative">Compare alternatives</Link></Button></div>
           </div>
         </div>
       </section>

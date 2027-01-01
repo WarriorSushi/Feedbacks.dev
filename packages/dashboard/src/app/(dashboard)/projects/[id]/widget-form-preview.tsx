@@ -170,16 +170,78 @@ function PreviewForm({
   viewState?: PreviewViewState
   onCloseSuccess?: () => void
 }) {
-  const primary = colorOrDefault(config.primaryColor, '#6366f1')
+  const primary = colorOrDefault(config.primaryColor, '#346BCB')
   const title = config.formTitle || 'Send Feedback'
   const placeholder = config.messagePlaceholder || "What's on your mind?"
   const emailLabel = config.emailLabel || (config.requireEmail ? 'Email *' : 'Email (optional)')
   const preset = config.stylePreset || 'rounded'
-  const isDark = preset === 'dark'
-  const isSharp = preset === 'sharp' || preset === 'dark'
-  const cardRadius = isSharp ? '0px' : preset === 'minimal' ? '6px' : '12px'
-  const fieldRadius = isSharp ? '0px' : preset === 'minimal' ? '4px' : '8px'
-  const cardBorderColor = isDark ? 'rgba(255,255,255,0.18)' : preset === 'sharp' ? '#1E1E1E' : '#E5E7EB'
+  const isUltraMinimal = preset === 'ultra-minimal'
+  const isTerminal = preset === 'terminal'
+  const isGlass = preset === 'glass'
+  const isEditorial = preset === 'editorial'
+  const defaultSurfaceHex =
+    preset === 'dark'
+      ? '#262B38'
+      : isTerminal
+        ? '#1C2026'
+        : isEditorial
+          ? '#F4F3EC'
+          : '#FAF9F5'
+  const customBg =
+    config.backgroundColor && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(config.backgroundColor)
+      ? config.backgroundColor
+      : null
+  const resolvedSurfaceHex = customBg || defaultSurfaceHex
+  const isDark = !isLightHex(resolvedSurfaceHex)
+  const defaultRadiusNum =
+    preset === 'sharp' || preset === 'dark' || isTerminal
+      ? 0
+      : isEditorial
+        ? 1
+        : isUltraMinimal
+          ? 2
+          : preset === 'minimal'
+            ? 6
+            : isGlass
+              ? 16
+              : 12
+  const radiusNum =
+    typeof config.borderRadiusPx === 'number'
+      ? Math.max(0, Math.min(28, Math.round(config.borderRadiusPx)))
+      : defaultRadiusNum
+  const isSharp = radiusNum === 0
+  const cardRadius = `${radiusNum}px`
+  const fieldRadius = `${Math.max(0, Math.round(radiusNum * 0.65))}px`
+  const cardBorderColor = isTerminal && !customBg
+    ? 'rgba(56,189,248,0.32)'
+    : isDark
+      ? 'rgba(250,249,245,0.18)'
+      : preset === 'sharp'
+        ? '#1E1E1E'
+        : isEditorial
+          ? '#D6D3C7'
+          : isUltraMinimal
+            ? '#E6E5DF'
+            : '#E5E7EB'
+  const fontFamilyStyle = (() => {
+    const fs = config.fontStyle || (isTerminal ? 'mono' : isEditorial ? 'serif' : 'inherit')
+    if (fs === 'mono') return 'ui-monospace, SFMono-Regular, Menlo, monospace'
+    if (fs === 'serif') return "Georgia, 'Times New Roman', serif"
+    if (fs === 'sans') return 'system-ui, -apple-system, sans-serif'
+    return undefined
+  })()
+  const density = config.density || (isUltraMinimal ? 'compact' : 'default')
+  const padClass = compact || density === 'compact'
+    ? 'p-3.5'
+    : density === 'spacious'
+      ? 'p-6'
+      : 'p-5'
+  const cardShadow =
+    preset === 'sharp'
+      ? '4px 4px 0 #1E1E1E'
+      : preset === 'minimal' || isUltraMinimal
+        ? '0 4px 16px rgba(0,0,0,0.06)'
+        : '0 14px 36px rgba(0,0,0,0.12)'
   const submitFg = isLightHex(primary) ? '#111827' : '#FAF9F5'
   const submitBorder = getPrimaryButtonBorder(primary, isDark)
   const accentText = getAccessibleAccentText(primary, isDark)
@@ -190,13 +252,16 @@ function PreviewForm({
       <div
         className={cn(
           'border text-center transition-all',
-          isDark ? 'bg-[#262B38] text-[#F5F4EE]' : 'bg-[#FAF9F5] text-zinc-950',
+          isDark ? 'text-[#F5F4EE]' : 'text-zinc-950',
+          isGlass && !customBg && 'backdrop-blur-md',
           compact ? 'px-5 py-8' : 'px-6 py-10',
         )}
         style={{
+          backgroundColor: isGlass && !customBg ? 'rgba(250,249,245,0.84)' : resolvedSurfaceHex,
           borderRadius: cardRadius,
           borderColor: cardBorderColor,
-          boxShadow: preset === 'minimal' ? '0 2px 10px rgba(0,0,0,0.06)' : '0 12px 32px rgba(0,0,0,0.12)',
+          boxShadow: cardShadow,
+          fontFamily: fontFamilyStyle,
         }}
       >
         <div
@@ -233,23 +298,28 @@ function PreviewForm({
     <div
       className={cn(
         'border transition-all',
-        isDark ? 'bg-[#262B38] text-[#F5F4EE]' : 'bg-[#FAF9F5] text-zinc-950',
-        compact ? 'p-4' : 'p-5',
+        isDark ? 'text-[#F5F4EE]' : 'text-zinc-950',
+        isGlass && !customBg && 'backdrop-blur-md',
+        padClass,
       )}
       style={{
+        backgroundColor: isGlass && !customBg ? 'rgba(250,249,245,0.84)' : resolvedSurfaceHex,
         borderRadius: cardRadius,
         borderColor: cardBorderColor,
-        boxShadow: preset === 'minimal' ? '0 2px 10px rgba(0,0,0,0.06)' : '0 14px 36px rgba(0,0,0,0.12)',
+        boxShadow: cardShadow,
+        fontFamily: fontFamilyStyle,
       }}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
-          <PreviewHeaderArt config={config} isDark={isDark} />
+          {!isUltraMinimal && <PreviewHeaderArt config={config} isDark={isDark} />}
           <div className="min-w-0">
             <p className="text-[15px] font-bold tracking-tight">{title}</p>
-            <p className={cn('mt-0.5 text-xs leading-5', isDark ? 'text-zinc-300' : 'text-zinc-500')}>
-              {config.formSubtitle || 'Help us improve by sharing your thoughts'}
-            </p>
+            {!isUltraMinimal && (
+              <p className={cn('mt-0.5 text-xs leading-5', isDark ? 'text-zinc-300' : 'text-zinc-500')}>
+                {config.formSubtitle || 'Help us improve by sharing your thoughts'}
+              </p>
+            )}
           </div>
         </div>
         {isModal ? (
@@ -489,7 +559,7 @@ export function WidgetFormPreview({
     if (controlledViewState === undefined) setInternalViewState('form')
   }, [controlledViewState, mode])
 
-  const launcherIsDark = config.stylePreset === 'dark' || backdrop === 'dark'
+  const launcherIsDark = config.stylePreset === 'dark' || config.stylePreset === 'terminal' || backdrop === 'dark'
   const launcherAccentText = getAccessibleAccentText(primary, launcherIsDark)
   const launcherSoftBg = getSoftAccentBg(primary, launcherIsDark)
   const launcherBorder = getPrimaryButtonBorder(primary, launcherIsDark)

@@ -16,6 +16,8 @@ const CORS_HEADERS = {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const VALID_STATUSES: FeedbackStatus[] = ['new', 'reviewed', 'planned', 'in_progress', 'closed']
 const VALID_PRIORITIES: FeedbackPriority[] = ['low', 'medium', 'high', 'critical']
+const SAFE_V1_FEEDBACK_COLUMNS =
+  'id, project_id, message, email, url, user_agent, type, rating, priority, status, tags, screenshot_url, attachments, metadata, is_archived, is_public, vote_count, agent_name, agent_session_id, structured_data, telemetry, customer_mrr_cents, customer_plan, customer_company, signal_id, resolved_at, read_at, created_at, updated_at'
 
 function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: CORS_HEADERS })
@@ -47,7 +49,7 @@ export async function GET(
 
     const admin = await createAdminSupabase()
     const [{ data: feedback }, { data: notes }] = await Promise.all([
-      admin.from('feedback').select('*').eq('id', id).eq('project_id', auth.project.id).maybeSingle(),
+      admin.from('feedback').select(SAFE_V1_FEEDBACK_COLUMNS).eq('id', id).eq('project_id', auth.project.id).maybeSingle(),
       admin
         .from('feedback_notes')
         .select('id, content, is_public, created_at')
@@ -104,7 +106,14 @@ export async function PATCH(
     }
     if (body.tags !== undefined) {
       if (!Array.isArray(body.tags)) return jsonError('tags must be an array', 400)
-      updates.tags = Array.from(new Set(body.tags.map((t) => String(t).trim()).filter(Boolean))).slice(0, 10)
+      const normalizedTags = Array.from(
+        new Set(
+          body.tags
+            .map((t) => String(t).trim().toLowerCase())
+            .filter((t) => /^[a-z0-9][a-z0-9-]{0,31}$/.test(t)),
+        ),
+      ).slice(0, 10)
+      updates.tags = normalizedTags
     }
     if (body.is_archived !== undefined) {
       if (typeof body.is_archived !== 'boolean') return jsonError('is_archived must be a boolean', 400)
@@ -117,6 +126,9 @@ export async function PATCH(
     }
 
     const noteText = typeof body.note === 'string' ? body.note.trim().slice(0, 2000) : ''
+    if (noteText && body.is_public_reply === true && !auth.scopes.includes('board:write')) {
+      return jsonError('Missing board:write scope for public reply', 403)
+    }
     if (Object.keys(updates).length === 1 && !noteText) {
       return jsonError('No valid fields to update', 400)
     }
@@ -127,7 +139,7 @@ export async function PATCH(
       .update(updates)
       .eq('id', id)
       .eq('project_id', auth.project.id)
-      .select()
+      .select(SAFE_V1_FEEDBACK_COLUMNS)
       .maybeSingle()
 
     if (error || !data) return jsonError('Feedback not found', 404)

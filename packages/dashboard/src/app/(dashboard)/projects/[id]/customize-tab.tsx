@@ -22,7 +22,6 @@ import {
   type WidgetButtonIcon,
   type WidgetButtonStyle,
   type WidgetCustomField,
-  type WidgetCustomFieldType,
   type WidgetHeaderArt,
   type WidgetStylePreset,
 } from '@feedbacks/shared'
@@ -45,11 +44,9 @@ import {
   MousePointerClick,
   Palette,
   Pipette,
-  Plus,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
-  Trash2,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import {
@@ -70,6 +67,7 @@ import {
 import { CustomizeTemplatesTab } from './customize-tab-templates'
 import { CustomizePreviewPane } from './customize-tab-preview-pane'
 import { CustomizePlacementSection } from './customize-tab-placement'
+import { CustomizeCustomFieldsBody } from './customize-tab-custom-fields'
 import { mutationVersionHeaders } from '@/lib/optimistic-concurrency'
 import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
 import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-errors'
@@ -79,6 +77,8 @@ import {
   subscribeApplyFormTemplate,
 } from '@/lib/console-context-bridge'
 import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
+import { InfoTip } from '@/components/ui/info-tip'
+import { CopyButton } from '@/components/copy-button'
 
 interface CustomizeTabProps {
   project: Project
@@ -254,7 +254,13 @@ export function CustomizeTab({
     }
 
     try {
-      const parsed = buildWidgetEditorConfig(previewProjectKey, JSON.parse(raw) as WidgetConfig, { appOrigin })
+      const rawObj = JSON.parse(raw) as (WidgetConfig & { __draftVersion?: string; config?: WidgetConfig })
+      if (rawObj.__draftVersion && project.updated_at && rawObj.__draftVersion !== project.updated_at) {
+        window.sessionStorage.removeItem(storageKey)
+        return
+      }
+      const candidate = rawObj.config && typeof rawObj.config === 'object' ? rawObj.config : rawObj
+      const parsed = buildWidgetEditorConfig(previewProjectKey, candidate, { appOrigin })
       if (fingerprintConfig(parsed) !== fingerprintConfig(savedConfig)) {
         setConfig(parsed)
         setDraftRestored(true)
@@ -266,7 +272,7 @@ export function CustomizeTab({
     } finally {
       setDraftHydrated(true)
     }
-  }, [appOrigin, fingerprintConfig, previewProjectKey, savedConfig, storageKey])
+  }, [appOrigin, fingerprintConfig, previewProjectKey, project.updated_at, savedConfig, storageKey])
 
   const savedFingerprint = React.useMemo(
     () => fingerprintConfig(savedConfig),
@@ -310,11 +316,14 @@ export function CustomizeTab({
     if (typeof window === 'undefined' || !draftHydrated) return
 
     if (hasUnsavedChanges) {
-      window.sessionStorage.setItem(storageKey, JSON.stringify(config))
+      window.sessionStorage.setItem(
+        storageKey,
+        JSON.stringify({ __draftVersion: projectVersion, config }),
+      )
     } else {
       window.sessionStorage.removeItem(storageKey)
     }
-  }, [config, draftHydrated, hasUnsavedChanges, storageKey])
+  }, [config, draftHydrated, hasUnsavedChanges, projectVersion, storageKey])
 
   React.useEffect(() => {
     if (!lastSavedAt) return
@@ -352,8 +361,8 @@ export function CustomizeTab({
       projectId: project.id,
       projectName: project.name,
       templateId: config.templateId || null,
-      stylePreset: config.stylePreset || 'sharp',
-      headerArt: config.headerArt || 'none',
+      stylePreset: config.stylePreset || 'rounded',
+      headerArt: config.headerArt || 'rocket',
       customFields: config.customFields || [],
     })
   }, [config.customFields, config.headerArt, config.stylePreset, config.templateId, project.id, project.name])
@@ -369,7 +378,7 @@ export function CustomizeTab({
     })
   }, [applyFormTemplate])
 
-  const activeCaptchaProvider = (config.captchaProvider || 'turnstile') === 'hcaptcha' ? 'hcaptcha' : 'turnstile'
+  const activeCaptchaProvider = (config.captchaProvider || 'hcaptcha') === 'turnstile' ? 'turnstile' : 'hcaptcha'
   const activeCaptchaSiteKey = activeCaptchaProvider === 'hcaptcha'
     ? (config.hcaptchaSiteKey || '').trim()
     : (config.turnstileSiteKey || '').trim()
@@ -649,7 +658,7 @@ export function CustomizeTab({
   ]
 
   return (
-    <div className="space-y-4">
+    <div className={hasUnsavedChanges ? 'space-y-4 pb-24' : 'space-y-4'}>
       <UnsavedChangesGuard
         isDirty={hasUnsavedChanges}
         saving={saving}
@@ -661,6 +670,13 @@ export function CustomizeTab({
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <h1 className="text-lg font-semibold tracking-tight text-foreground">Form Designer</h1>
+          <InfoTip
+            label="Explain Form Designer"
+            title="Design once, sync remotely without redeploying"
+            description="Every placement mode, 8 surface styles (including Ultra Minimal), custom fields, radius, font, and trigger shortcut syncs over the air to your installed 20 KB widget."
+            useCase="Prefer prompting? Your AI agent (Codex App, Claude Desktop, Claude Code, Cursor, Antigravity) can inspect or redesign this form via the configure_feedback_form MCP tool."
+            agentPrompt="Use configure_feedback_form on feedbacks-dev MCP to switch our feedback form to the ultra-minimal style with compact density and a Shift+F keyboard shortcut."
+          />
           <Badge variant={hasUnsavedChanges ? 'default' : 'secondary'} className="h-5 px-1.5 font-mono text-[10px]">
             {hasUnsavedChanges ? 'Unsaved' : 'Live'}
           </Badge>
@@ -867,20 +883,54 @@ export function CustomizeTab({
                   </div>
                 </section>
 
-                {/* Zone 2: Visual Surface Style */}
+                {/* Zone 2: Visual Surface Style (8 Presets incl. Ultra Minimal) */}
                 <section className="overflow-hidden border border-border border-l-[3px] border-l-teal bg-surface-soft/50">
-                  <header className="flex items-center gap-2.5 border-b border-border/70 bg-teal/10 px-4 py-2.5">
-                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-teal/15 text-teal">
-                      <Layers className="h-3.5 w-3.5" />
-                    </span>
-                    <div className="min-w-0">
-                      <h2 className="text-xs font-semibold text-foreground">Form surface style</h2>
-                      <p className="text-[11px] text-muted-foreground">Card corners, border contrast, and light/dark form tone.</p>
+                  <header className="flex items-center justify-between gap-2.5 border-b border-border/70 bg-teal/10 px-4 py-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-teal/15 text-teal">
+                        <Layers className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="text-xs font-semibold text-foreground">8 Form surface styles</h2>
+                        <p className="text-[11px] text-muted-foreground">From Classic Rounded and Ultra Minimal to Terminal Mono and Warm Editorial.</p>
+                      </div>
                     </div>
+                    <Badge variant="outline" className="font-mono text-[9.5px] uppercase">8 styles</Badge>
                   </header>
                   <div className="grid gap-2.5 p-4 sm:grid-cols-2">
                     {WIDGET_STYLE_PRESETS.map((preset) => {
                       const active = (config.stylePreset || 'rounded') === preset.id
+                      const isDarkPreset = preset.id === 'dark' || preset.id === 'terminal'
+                      const thumbRadius =
+                        preset.id === 'glass'
+                          ? '8px'
+                          : preset.id === 'rounded'
+                            ? '6px'
+                            : preset.id === 'minimal'
+                              ? '3px'
+                              : preset.id === 'ultra-minimal' || preset.id === 'editorial'
+                                ? '1px'
+                                : '0px'
+                      const thumbBg =
+                        preset.id === 'dark'
+                          ? '#262B38'
+                          : preset.id === 'terminal'
+                            ? '#1C2026'
+                            : preset.id === 'editorial'
+                              ? '#F4F3EC'
+                              : preset.id === 'glass'
+                                ? 'rgba(250,249,245,0.78)'
+                                : '#FAF9F5'
+                      const thumbBorder =
+                        preset.id === 'sharp'
+                          ? '1.5px solid #1E1E1E'
+                          : preset.id === 'terminal'
+                            ? '1px solid rgba(56,189,248,0.45)'
+                            : preset.id === 'dark'
+                              ? '1px solid #4A5265'
+                              : preset.id === 'editorial'
+                                ? '1px solid #D6D3C7'
+                                : '1px solid #CBD5E1'
                       return (
                         <button
                           key={preset.id}
@@ -894,7 +944,7 @@ export function CustomizeTab({
                           }`}
                         >
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span
                                 aria-hidden="true"
                                 className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
@@ -904,6 +954,11 @@ export function CustomizeTab({
                                 {active ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
                               </span>
                               <p className="text-xs font-semibold text-foreground">{preset.label}</p>
+                              {preset.id === 'ultra-minimal' && (
+                                <span className="border border-lapis/35 bg-lapis-soft px-1 font-mono text-[9px] font-semibold uppercase text-lapis">
+                                  New
+                                </span>
+                              )}
                             </div>
                             <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{preset.description}</p>
                           </div>
@@ -911,37 +966,202 @@ export function CustomizeTab({
                             aria-hidden="true"
                             className="mt-0.5 flex h-9 w-12 shrink-0 flex-col justify-between p-1.5"
                             style={{
-                              borderRadius: preset.id === 'rounded' ? '6px' : preset.id === 'minimal' ? '3px' : '0px',
-                              backgroundColor: preset.id === 'dark' ? '#262B38' : '#FAF9F5',
-                              border: preset.id === 'sharp' ? '1.5px solid #1E1E1E' : preset.id === 'dark' ? '1px solid #4A5265' : '1px solid #CBD5E1',
-                              boxShadow: preset.id === 'minimal' ? 'none' : preset.id === 'sharp' ? '2px 2px 0 #1E1E1E' : '0 2px 5px rgba(15,23,42,0.08)',
+                              borderRadius: thumbRadius,
+                              backgroundColor: thumbBg,
+                              border: thumbBorder,
+                              boxShadow:
+                                preset.id === 'minimal' || preset.id === 'ultra-minimal'
+                                  ? 'none'
+                                  : preset.id === 'sharp'
+                                    ? '2px 2px 0 #1E1E1E'
+                                    : '0 2px 5px rgba(15,23,42,0.08)',
                             }}
                           >
                             <span
                               className="h-1 w-6"
                               style={{
                                 borderRadius: preset.id === 'rounded' ? '2px' : '0px',
-                                backgroundColor: preset.id === 'dark' ? '#CBD5E1' : '#334155',
+                                backgroundColor: isDarkPreset ? '#CBD5E1' : '#334155',
                               }}
                             />
-                            <span
-                              className="h-1 w-full opacity-50"
-                              style={{
-                                borderRadius: preset.id === 'rounded' ? '2px' : '0px',
-                                backgroundColor: preset.id === 'dark' ? '#64748B' : '#94A3B8',
-                              }}
-                            />
+                            {preset.id !== 'ultra-minimal' && (
+                              <span
+                                className="h-1 w-full opacity-50"
+                                style={{
+                                  borderRadius: preset.id === 'rounded' ? '2px' : '0px',
+                                  backgroundColor: isDarkPreset ? '#64748B' : '#94A3B8',
+                                }}
+                              />
+                            )}
                             <span
                               className="ml-auto h-1.5 w-4"
                               style={{
                                 borderRadius: preset.id === 'rounded' ? '2px' : '0px',
-                                backgroundColor: '#3B76E1',
+                                backgroundColor: preset.id === 'terminal' ? '#38BDF8' : '#3B76E1',
                               }}
                             />
                           </span>
                         </button>
                       )
                     })}
+                  </div>
+                </section>
+
+                {/* Zone 2B: Heavy Geometry, Typography & Behavior Overrides */}
+                <section className="overflow-hidden border border-border border-l-[3px] border-l-live bg-surface-soft/50">
+                  <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-live/10 px-4 py-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-live/15 text-emerald-700 dark:text-live">
+                        <SlidersHorizontal className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="text-xs font-semibold text-foreground">Deep surface &amp; trigger tuning</h2>
+                        <p className="text-[11px] text-muted-foreground">Custom surface hex, exact corner radius, font stack, density, width, and hotkeys.</p>
+                      </div>
+                    </div>
+                    <CopyButton
+                      value="Use configure_feedback_form on feedbacks-dev MCP to customize my feedback form's stylePreset, borderRadiusPx, fontStyle, density, customFields, and openOnKey."
+                      label="Copy AI Form Prompt"
+                      copiedLabel="Prompt copied"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 font-mono text-[10.5px] text-lapis"
+                    />
+                  </header>
+                  <div className="grid gap-3.5 p-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="surface-bg-hex" className="text-xs">Surface background hex</Label>
+                        {config.backgroundColor ? (
+                          <button
+                            type="button"
+                            onClick={() => updateConfig('backgroundColor', undefined)}
+                            className="font-mono text-[10.5px] text-lapis hover:underline"
+                          >
+                            Reset to preset
+                          </button>
+                        ) : null}
+                      </div>
+                      <div className="flex gap-2">
+                        <label
+                          htmlFor="surface-bg-picker"
+                          className="relative inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 border border-border bg-background px-2 text-xs"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="h-4 w-4 border border-foreground/20"
+                            style={{ backgroundColor: /^#[0-9a-f]{6}$/i.test(config.backgroundColor || '') ? config.backgroundColor : '#FAF9F5' }}
+                          />
+                          <Pipette className="h-3 w-3 text-muted-foreground" />
+                          <input
+                            id="surface-bg-picker"
+                            type="color"
+                            aria-label="Pick form surface background color"
+                            value={/^#[0-9a-f]{6}$/i.test(config.backgroundColor || '') ? config.backgroundColor : '#FAF9F5'}
+                            onChange={(e) => updateConfig('backgroundColor', e.target.value)}
+                            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                          />
+                        </label>
+                        <Input
+                          id="surface-bg-hex"
+                          placeholder="Preset default (e.g. #FAF9F5)"
+                          value={config.backgroundColor || ''}
+                          onChange={(e) => updateConfig('backgroundColor', e.target.value || undefined)}
+                          className="h-9 font-mono text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="radius-slider" className="text-xs">
+                          Corner radius{' '}
+                          <span className="font-mono text-[11px] text-muted-foreground">
+                            ({typeof config.borderRadiusPx === 'number' ? `${config.borderRadiusPx}px` : 'preset'})
+                          </span>
+                        </Label>
+                        {typeof config.borderRadiusPx === 'number' ? (
+                          <button
+                            type="button"
+                            onClick={() => updateConfig('borderRadiusPx', undefined)}
+                            className="font-mono text-[10.5px] text-lapis hover:underline"
+                          >
+                            Use preset
+                          </button>
+                        ) : null}
+                      </div>
+                      <input
+                        id="radius-slider"
+                        type="range"
+                        min={0}
+                        max={28}
+                        step={1}
+                        value={typeof config.borderRadiusPx === 'number' ? config.borderRadiusPx : 12}
+                        onChange={(e) => updateConfig('borderRadiusPx', Number(e.target.value))}
+                        className="mt-2 h-2 w-full cursor-pointer accent-primary"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="font-style-select" className="text-xs">Typography family</Label>
+                      <CustomSelect
+                        id="font-style-select"
+                        ariaLabel="Form typography family"
+                        value={config.fontStyle || 'inherit'}
+                        onChange={(val) => updateConfig('fontStyle', val as WidgetConfig['fontStyle'])}
+                        triggerClassName="h-9 text-xs"
+                        options={[
+                          { value: 'inherit', label: 'Inherit host app font' },
+                          { value: 'sans', label: 'Clean UI Sans' },
+                          { value: 'mono', label: 'Developer Monospace' },
+                          { value: 'serif', label: 'Editorial Serif' },
+                        ]}
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="density-select" className="text-xs">Spacing density</Label>
+                      <CustomSelect
+                        id="density-select"
+                        ariaLabel="Form spacing density"
+                        value={config.density || 'default'}
+                        onChange={(val) => updateConfig('density', val as WidgetConfig['density'])}
+                        triggerClassName="h-9 text-xs"
+                        options={[
+                          { value: 'compact', label: 'Compact (tight & minimal)' },
+                          { value: 'default', label: 'Balanced (default)' },
+                          { value: 'spacious', label: 'Spacious (airy padding)' },
+                        ]}
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="modal-width-select" className="text-xs">Dialog width</Label>
+                      <CustomSelect
+                        id="modal-width-select"
+                        ariaLabel="Form dialog width"
+                        value={String(config.modalWidth || 440)}
+                        onChange={(val) => updateConfig('modalWidth', Number(val))}
+                        triggerClassName="h-9 text-xs"
+                        options={[
+                          { value: '380', label: 'Compact (380 px)' },
+                          { value: '440', label: 'Standard (440 px)' },
+                          { value: '500', label: 'Wide (500 px)' },
+                          { value: '560', label: 'Expanded (560 px)' },
+                        ]}
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="open-hotkey" className="text-xs">Keyboard shortcut (optional)</Label>
+                      <Input
+                        id="open-hotkey"
+                        placeholder="e.g. shift+f"
+                        value={config.openOnKey || ''}
+                        onChange={(e) => updateConfig('openOnKey', e.target.value || undefined)}
+                        className="h-9 font-mono text-xs"
+                      />
+                    </div>
                   </div>
                 </section>
 
@@ -1043,7 +1263,7 @@ export function CustomizeTab({
                       <VisualDropdown
                         id="header-art-picker"
                         label="Header artwork"
-                        value={(config.headerArt || 'none') as WidgetHeaderArt}
+                        value={(config.headerArt || 'rocket') as WidgetHeaderArt}
                         onChange={(next) => updateConfig('headerArt', next)}
                         columns={2}
                         options={WIDGET_HEADER_ART_OPTIONS.map((art) => ({
@@ -1276,131 +1496,14 @@ export function CustomizeTab({
                         <span className="hidden group-open:inline">Hide</span>
                       </span>
                     </summary>
-                    <div className="space-y-3 border-t border-border/70 p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs text-muted-foreground">
-                          Responses appear in Inbox, Signals, and MCP Fix Packets.
-                        </p>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={addCustomField}
-                          disabled={(config.customFields?.length || 0) >= 3}
-                          className="gap-1.5"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                          Add field
-                    </Button>
-                  </div>
-
-                  {(config.customFields || []).length > 0 ? (
-                    <div className="space-y-3">
-                      {(config.customFields || []).map((field, index) => (
-                        <div
-                          key={customFieldKeys[index] || `cf-fallback-${index}`}
-                          className="space-y-3 border border-border bg-surface-raised/50 p-3.5"
-                        >
-                          <div className="grid gap-3 sm:grid-cols-[1fr_130px_auto]">
-                            <Input
-                              aria-label={`Custom field ${index + 1} label`}
-                              value={field.label}
-                              onChange={(e) => {
-                                const label = e.target.value
-                                const nextId = label
-                                  .toLowerCase()
-                                  .replace(/[^a-z0-9]+/g, '_')
-                                  .replace(/^_|_$/g, '')
-                                  .slice(0, 28) || `field_${index + 1}`
-                                updateCustomField(index, { label, id: nextId })
-                              }}
-                              placeholder="Field label"
-                            />
-                            <select
-                              aria-label={`Custom field ${index + 1} type`}
-                              className="h-10 border border-border bg-background px-2.5 text-xs"
-                              value={field.type}
-                              onChange={(e) => {
-                                const nextType = e.target.value as WidgetCustomFieldType
-                                updateCustomField(index, {
-                                  type: nextType,
-                                  options: nextType === 'select' ? (field.options?.length ? field.options : ['Option A', 'Option B']) : undefined,
-                                })
-                              }}
-                            >
-                              <option value="text">Text input</option>
-                              <option value="select">Dropdown</option>
-                              <option value="checkbox">Checkbox</option>
-                            </select>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => removeCustomField(index)}
-                              aria-label={`Remove field ${field.label}`}
-                              className="text-muted-foreground hover:text-destructive"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                          {field.type === 'select' ? (
-                            <Input
-                              aria-label={`Custom field ${index + 1} options`}
-                              defaultValue={(field.options || []).join(', ')}
-                              key={`${customFieldKeys[index] || field.id}-opts`}
-                              onBlur={(e) => {
-                                const parsed = e.target.value
-                                  .split(',')
-                                  .map((s) => s.trim())
-                                  .filter(Boolean)
-                                  .slice(0, 8)
-                                updateCustomField(index, {
-                                  options: parsed.length > 0 ? parsed : ['Option A', 'Option B'],
-                                })
-                              }}
-                              onChange={(e) => {
-                                const raw = e.target.value
-                                // Only push parsed options live when the user isn't mid-comma/space typing.
-                                if (!/[,\s]$/.test(raw)) {
-                                  const parsed = raw
-                                    .split(',')
-                                    .map((s) => s.trim())
-                                    .filter(Boolean)
-                                    .slice(0, 8)
-                                  if (parsed.length > 0) updateCustomField(index, { options: parsed })
-                                }
-                              }}
-                              placeholder="Comma-separated options, e.g. Minor, Blocking, Urgent"
-                              className="text-xs"
-                            />
-                          ) : field.type === 'text' ? (
-                            <Input
-                              aria-label={`Custom field ${index + 1} placeholder`}
-                              value={field.placeholder || ''}
-                              onChange={(e) => updateCustomField(index, { placeholder: e.target.value })}
-                              placeholder="Optional placeholder text"
-                              className="text-xs"
-                            />
-                          ) : null}
-                          <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(field.required)}
-                              onChange={(e) => updateCustomField(index, { required: e.target.checked })}
-                              className="h-3.5 w-3.5 border"
-                            />
-                            Required field
-                          </label>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="border border-dashed border-border bg-surface-soft px-3.5 py-3 text-xs text-muted-foreground">
-                      No custom fields yet. Click &quot;Add field&quot; or pick a template from the Templates tab.
-                    </p>
-                  )}
-                  </div>
-                </details>
+                    <CustomizeCustomFieldsBody
+                      customFields={config.customFields || []}
+                      customFieldKeys={customFieldKeys}
+                      onAddField={addCustomField}
+                      onUpdateField={updateCustomField}
+                      onRemoveField={removeCustomField}
+                    />
+                  </details>
                 </div>
               )
             })()}
@@ -1507,19 +1610,21 @@ export function CustomizeTab({
                         <div className="grid gap-4 sm:grid-cols-2">
                           <div className="space-y-1.5">
                             <Label htmlFor="captcha-provider">Provider</Label>
-                            <select
+                            <CustomSelect
                               id="captcha-provider"
-                              className="h-10 w-full border border-border bg-background px-3 text-sm"
+                              ariaLabel="Provider"
+                              size="lg"
                               value={activeCaptchaProvider}
-                              onChange={(e) => {
-                                updateConfig('captchaProvider', e.target.value)
+                              onChange={(next) => {
+                                updateConfig('captchaProvider', next)
                                 setCaptchaSecretDraft('')
                                 setCaptchaSecretError('')
                               }}
-                            >
-                              <option value="hcaptcha">hCaptcha (Managed available)</option>
-                              <option value="turnstile">Cloudflare Turnstile (BYO)</option>
-                            </select>
+                              options={[
+                                { value: 'hcaptcha', label: 'hCaptcha (Managed available)' },
+                                { value: 'turnstile', label: 'Cloudflare Turnstile (BYO)' },
+                              ]}
+                            />
                           </div>
                           <div className="space-y-1.5">
                             <Label htmlFor="captcha-site-key">

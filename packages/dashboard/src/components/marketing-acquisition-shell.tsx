@@ -11,7 +11,13 @@ const authHref = `${publicEnv.NEXT_PUBLIC_APP_ORIGIN}/auth`
 
 export function MarketingAcquisitionShell({ children }: { children: ReactNode }) {
   return (
-    <div className="marketing-shell min-h-screen bg-background text-foreground">
+    <div className="marketing-shell min-h-screen bg-surface-canvas text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border focus:border-border focus:bg-card focus:px-4 focus:py-2.5 focus:font-mono focus:text-xs focus:font-semibold focus:text-foreground focus:shadow-[var(--shadow-float)]"
+      >
+        Skip to main content
+      </a>
       <header className="landing-header sticky top-0 z-50 border-b">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 sm:px-6">
           <Link href="/" className="shrink-0 font-semibold transition-opacity hover:opacity-80">
@@ -23,25 +29,25 @@ export function MarketingAcquisitionShell({ children }: { children: ReactNode })
             <Button asChild variant="ghost" size="sm"><Link href="/#pricing-calculator">Flat pricing</Link></Button>
             <Button asChild variant="ghost" size="sm"><Link href="/docs" prefetch={false}>Docs</Link></Button>
           </nav>
-          <div className="flex items-center gap-1 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <ThemeToggle landing />
             <details className="relative lg:hidden">
-              <summary className="cursor-pointer list-none px-2 py-2 text-sm font-medium hover:bg-accent">Menu</summary>
-              <nav className="absolute right-0 top-11 z-50 grid min-w-52 gap-1 border border-border bg-popover p-2 shadow-[var(--shadow-float)]" aria-label="Mobile acquisition pages">
-                <Link className="px-3 py-2 text-sm hover:bg-accent" href="/feedback-widget">Feedback widget</Link>
-                <Link className="px-3 py-2 text-sm hover:bg-accent" href="/feedback-widget/nextjs">Next.js guide</Link>
-                <Link className="px-3 py-2 text-sm hover:bg-accent" href="/#pricing-calculator">Flat pricing</Link>
-                <Link className="px-3 py-2 text-sm hover:bg-accent" href="/docs" prefetch={false}>Docs</Link>
-                <Link className="px-3 py-2 text-sm hover:bg-accent" href={authHref}>Sign in</Link>
+              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center px-3 py-2 text-sm font-medium hover:bg-accent">Menu</summary>
+              <nav className="absolute right-0 top-12 z-50 grid min-w-52 gap-1 border border-border bg-popover p-2 shadow-[var(--shadow-float)]" aria-label="Mobile acquisition pages">
+                <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href="/feedback-widget">Feedback widget</Link>
+                <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href="/feedback-widget/nextjs">Next.js guide</Link>
+                <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href="/#pricing-calculator">Flat pricing</Link>
+                <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href="/docs" prefetch={false}>Docs</Link>
+                <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href={authHref}>Sign in</Link>
               </nav>
             </details>
             <Button asChild variant="ghost" size="sm" className="hidden lg:inline-flex"><Link href={authHref}>Sign in</Link></Button>
-            <Button asChild size="sm" className="gap-1.5"><Link href={authHref}>Start free <ArrowRight className="hidden h-3.5 w-3.5 sm:block" /></Link></Button>
+            <Button asChild size="sm" className="min-h-10 gap-1.5 sm:min-h-9"><Link href={authHref}>Start free <ArrowRight className="hidden h-3.5 w-3.5 sm:block" /></Link></Button>
           </div>
         </div>
       </header>
 
-      <main>{children}</main>
+      <main id="main-content">{children}</main>
 
       <footer className="border-t px-5 py-8 sm:px-6">
         <div className="mx-auto grid max-w-7xl gap-6 md:grid-cols-[1fr_auto_1fr] md:items-center">

@@ -35,4 +35,4 @@ Always pass `FEEDBACKS_API_KEY` through `env` rather than `--api-key` CLI argume
 
 ## Capabilities
 
-Exposes all **28 Remote MCP tools** (plus local `list_projects`, `verify_widget_install`, `submit_test_feedback`, `submit_feedback`, `update_feedback_status`, and `get_project_stats`).
+Exposes all **36 Remote MCP tools** (plus local `list_projects`, `verify_widget_install`, `submit_test_feedback`, `submit_feedback`, `update_feedback_status`, and `get_project_stats`).

@@ -1,6 +1,13 @@
 import type { Metadata } from 'next'
 import { Sidebar } from '@/components/sidebar'
-import { createAdminSupabase, createServerSupabase } from '@/lib/supabase-server'
+import { getCurrentUserBillingSummary } from '@/lib/billing'
+import {
+  deriveEarlyAdopterStatus,
+  getEarlyAdopterMembershipForUser,
+  isEarlyAdopterFeedbackOpen,
+  isEarlyAdopterProgrammeActive,
+} from '@/lib/early-adopter'
+import { createAdminSupabase, createServerSupabase, getOwnedProjects, getRequestUser } from '@/lib/supabase-server'
 
 export const metadata: Metadata = {
   title: 'Feature Board',
@@ -24,23 +31,19 @@ async function PublicBoardShell({
   children: React.ReactNode
   params: Promise<{ slug: string }>
 }) {
-  const [{ slug }, supabase, admin] = await Promise.all([
+  const [{ slug }, supabase, admin, user] = await Promise.all([
     params,
     createServerSupabase(),
     createAdminSupabase(),
+    getRequestUser(),
   ])
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
 
   if (user) {
-    const [{ data: projects }, { data: boardSettings }, { data: currentBoard }] =
+    const [projects, billingSummary, earlyAdopterMembership, { data: boardSettings }, { data: currentBoard }] =
       await Promise.all([
-        supabase
-          .from('projects')
-          .select('id, name, settings')
-          .eq('owner_user_id', user.id)
-          .order('created_at', { ascending: false }),
+        getOwnedProjects(user.id),
+        getCurrentUserBillingSummary(),
+        getEarlyAdopterMembershipForUser(user.id),
         supabase
           .from('public_board_settings')
           .select('project_id, slug, enabled')
@@ -53,12 +56,27 @@ async function PublicBoardShell({
           .maybeSingle(),
       ])
 
-    const ownedProjects = (projects as Array<{ id: string; name: string; settings: { icon?: string } }>) || []
+    const ownedProjects = projects.map((project) => ({
+      id: project.id,
+      name: project.name,
+      settings: (project.settings || {}) as { icon?: string },
+    }))
     const ownsCurrentProject = ownedProjects.some((project) => project.id === currentBoard?.project_id)
     const boardSlugs: Record<string, string> = {}
     boardSettings?.forEach((board: { project_id: string; slug: string }) => {
       boardSlugs[board.project_id] = board.slug
     })
+
+    const effectiveEarlyAdopter = earlyAdopterMembership
+      ? { ...earlyAdopterMembership, status: deriveEarlyAdopterStatus(earlyAdopterMembership) }
+      : null
+    const planUsage = billingSummary
+      ? {
+          planLabel: billingSummary.entitlements.label,
+          feedbackThisMonth: billingSummary.usage.feedbackThisMonth,
+          feedbackMonthlyLimit: billingSummary.entitlements.feedbackMonthlyLimit,
+        }
+      : null
 
     return (
       <div className="flex h-dvh flex-col bg-background md:flex-row">
@@ -70,8 +88,23 @@ async function PublicBoardShell({
           projects={ownedProjects}
           currentProjectId={ownsCurrentProject ? currentBoard?.project_id : undefined}
           boardSlugs={boardSlugs}
+          billingAccount={billingSummary?.account ?? null}
+          planUsage={planUsage}
+          earlyAdopterProgrammeActive={isEarlyAdopterProgrammeActive(effectiveEarlyAdopter)}
+          earlyAdopterProgramme={
+            effectiveEarlyAdopter
+              ? {
+                  status: effectiveEarlyAdopter.status,
+                  proMonthsEarned: effectiveEarlyAdopter.pro_months_earned,
+                  feedbackOpensAt: effectiveEarlyAdopter.feedback_opens_at,
+                  graceEndsAt: effectiveEarlyAdopter.grace_ends_at,
+                  programmeEndsAt: effectiveEarlyAdopter.programme_ends_at,
+                  feedbackOpen: isEarlyAdopterFeedbackOpen(effectiveEarlyAdopter),
+                }
+              : null
+          }
         />
-        <main className="min-h-0 flex-1 overflow-y-auto bg-muted/35 pb-[env(safe-area-inset-bottom,0px)] dark:bg-background">
+        <main className="min-h-0 flex-1 overflow-y-auto bg-surface-canvas pb-[env(safe-area-inset-bottom,0px)]">
           {children}
         </main>
       </div>
@@ -79,7 +112,7 @@ async function PublicBoardShell({
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white dark:from-gray-950 dark:to-gray-900">
+    <div className="min-h-screen bg-surface-canvas text-foreground">
       <main>{children}</main>
     </div>
   )

@@ -17,7 +17,7 @@ const canonicalPath = '/pricing'
 export const metadata: Metadata = {
   title: 'Pricing: $0 Free Forever, $19/mo Flat Pro',
   description:
-    'Simple flat pricing with unlimited tracked voters on every plan. Free includes 2 projects, 500 feedbacks/mo, and 28 MCP tools; Pro is $19/mo flat with unlimited projects and feedbacks.',
+    'Simple flat pricing with unlimited tracked voters on every plan. Free includes 2 projects, 500 feedbacks/mo, and 36 MCP tools; Pro is $19/mo flat with unlimited projects, 365-day analytics, and subscriber changelog emails.',
   alternates: { canonical: canonicalPath },
   openGraph: {
     type: 'website',
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     siteName: 'feedbacks.dev',
     title: 'feedbacks.dev Pricing: $0 Free Forever, $19/mo Flat Pro',
     description:
-      'Unlimited tracked voters on every plan. Start free with 2 projects, 500 feedbacks/mo, AI Signals, and 28 Remote MCP tools. Upgrade to Pro for $19/mo flat.',
+      'Unlimited tracked voters on every plan. Start free with 2 projects, 500 feedbacks/mo, AI Signals, and 36 Remote MCP tools. Upgrade to Pro for $19/mo flat.',
     images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'feedbacks.dev pricing' }],
   },
   twitter: {
@@ -44,7 +44,9 @@ const COMPARISON_ROWS: Array<{ feature: string; free: string; pro: string }> = [
   { feature: 'Tracked voters / commenters', free: 'Unlimited', pro: 'Unlimited' },
   { feature: 'Feedbacks history retention', free: 'Full history', pro: 'Full history' },
   { feature: '18.9 KB Flight-Recorder widget + 12 templates', free: 'Included', pro: 'Included' },
-  { feature: '28-tool Hosted Remote MCP & REST API v1', free: 'Included', pro: 'Included' },
+  { feature: '36-tool Hosted Remote MCP & REST API v1', free: 'Included', pro: 'Included' },
+  { feature: 'Product Analytics & MRR insights', free: '7-day overview', pro: '365-day MRR, URL heatmaps & CTR' },
+  { feature: 'Changelog subscriber email broadcasts', free: 'In-app & public board', pro: 'Unlimited subscriber emails' },
   { feature: 'AI Signals & 1-click Agent Fix Packets', free: 'Included', pro: 'Included' },
   { feature: 'Public voting boards & duplicate deflection', free: 'Included', pro: 'Included' },
   { feature: 'Outbound webhook endpoints', free: String(freePlan.webhookEndpointLimit), pro: 'Unlimited' },
@@ -60,7 +62,7 @@ const PRICING_FAQ = [
     'No. Both Free ($0/mo) and Pro ($19/mo flat) include unlimited tracked voters, unlimited commenters, and no annual lock-in.',
   ],
   [
-    'Are the 28 Remote MCP tools included on the Free plan?',
+    'Are the 36 Remote MCP tools included on the Free plan?',
     'Yes. Both Free and Pro include the full Streamable HTTP Remote MCP server at https://app.feedbacks.dev/api/mcp with scoped fb_live_ keys, AI Signals, and Agent Fix Packets.',
   ],
   [
@@ -135,7 +137,7 @@ export default function PricingPage() {
                 {[
                   `${freePlan.projectLimit} projects and ${freePlan.feedbackMonthlyLimit} feedbacks / month`,
                   'Full feedbacks history & unlimited tracked voters',
-                  '28-tool Remote MCP server & REST API v1',
+                  '36-tool Remote MCP server & REST API v1',
                   `${freePlan.webhookEndpointLimit} active webhook endpoint (${freePlan.webhookDeliveryLogLimit} logs)`,
                   `${freePlan.productUpdateActiveLimit} active What's New updates`,
                 ].map((item) => (

@@ -321,9 +321,22 @@ export function Terminal({
 
   useEffect(() => {
     if (!inView || phase !== 'idle') return
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const staticLines: Array<{ type: 'command' | 'output'; content: string }> = []
+      commands.forEach((cmd, idx) => {
+        staticLines.push({ type: 'command', content: cmd })
+        for (const out of outputs[idx] || []) {
+          staticLines.push({ type: 'output', content: out })
+        }
+      })
+      setLines(staticLines)
+      setCurrentText('')
+      setPhase('done')
+      return
+    }
     const t = setTimeout(() => setPhase('typing'), initialDelay)
     return () => clearTimeout(t)
-  }, [inView, phase, initialDelay]);
+  }, [inView, phase, initialDelay, commands, outputs]);
 
   useEffect(() => {
     if (phase !== 'typing') return
@@ -402,7 +415,15 @@ export function Terminal({
   }, [phase, delayBetweenCommands]);
 
   useEffect(() => {
-    const interval = setInterval(() => setCursorVisible((v) => !v), 530)
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setCursorVisible(true)
+      return
+    }
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setCursorVisible((v) => !v)
+      }
+    }, 530)
     return () => clearInterval(interval)
   }, [])
 

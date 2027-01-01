@@ -142,7 +142,11 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
   const activeTicker = TICKER_ITEMS[tickerIdx]
 
   React.useEffect(() => {
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const motionMedia = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let reducedMotion = motionMedia.matches
+    let pageVisible = document.visibilityState === 'visible'
+    let heroInView = true
+    let flowInView = false
     let isDark = document.documentElement.classList.contains('dark')
     let elapsed = 2.0
     let lastTs = 0
@@ -235,7 +239,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       ctx.fillText('TURBULENT FEEDBACKS ->', 8, 16)
       ctx.textAlign = 'right'
       ctx.fillStyle = pal.green
-      ctx.fillText(w < 400 ? 'CALM SIGNAL' : 'CALM SIGNAL (AGENT RESOLVED)', w - 8, 16)
+      ctx.fillText(w < 440 ? 'CALM SIGNAL' : 'CALM SIGNAL (AGENT RESOLVED)', w - 8, 16)
       ctx.textAlign = 'center'
 
       const laneRows = CALM_LANES.map((lane) => Math.round(lane.rowRatio * Math.max(1, rows - 1)))
@@ -371,7 +375,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         const cy = 34 + laneRows[laneIdx] * cellH
         const col = pal[lane.tone]
         for (const chip of laneChips[laneIdx]) {
-          const fadeIn = Math.max(0, Math.min(1, (chip.chipX + chip.boxW - beamRightPx) / 24))
+          const fadeIn = Math.max(0, Math.min(1, (chip.chipX - beamRightPx + 14) / 22))
           const fadeOut = Math.max(0, Math.min(1, (w - 28 - chip.chipX) / 32))
           const alpha = Math.min(fadeIn, fadeOut)
           if (alpha <= 0.01) continue
@@ -651,15 +655,29 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
 
     // Auto-cycle live ticker every 3.8s
     const tickerInterval = window.setInterval(() => {
-      if (reducedMotion || document.visibilityState !== 'visible') return
+      if (reducedMotion || !pageVisible || !heroInView) return
       setTickerIdx((prev) => (prev + 1) % TICKER_ITEMS.length)
     }, 3800)
 
+    const shouldRunLoop = () => !reducedMotion && pageVisible && (heroInView || flowInView)
+
+    const stopTick = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId)
+        rafId = 0
+      }
+      lastTs = 0
+    }
+
     const tick = (ts: number) => {
+      if (!shouldRunLoop()) {
+        stopTick()
+        return
+      }
       if (!lastTs) lastTs = ts
       const dt = Math.min(0.05, (ts - lastTs) / 1000)
       lastTs = ts
-      if (!reducedMotion) {
+      if (heroInView) {
         const lerpM = Math.min(1, dt * 8)
         heroMouse.x += (heroMouse.tx - heroMouse.x) * lerpM
         heroMouse.y += (heroMouse.ty - heroMouse.y) * lerpM
@@ -667,21 +685,65 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         heroMouse.strength += (targetS - heroMouse.strength) * Math.min(1, dt * 6)
         elapsed += dt
         drawHero()
+      }
 
-        const diff = flowTargetProgress - flowCurrentProgress
-        if (Math.abs(diff) > 0.0005) {
-          const maxStep = (diff > 0 ? 0.16 : 0.38) * dt
-          const easeStep = diff * Math.min(1, dt * 3.2)
-          const step = diff > 0 ? Math.min(easeStep, maxStep) : Math.max(easeStep, -maxStep)
-          flowCurrentProgress += step
-          if (Math.abs(flowTargetProgress - flowCurrentProgress) <= 0.0005) {
-            flowCurrentProgress = flowTargetProgress
-          }
-          renderFlowProgress(flowCurrentProgress)
+      const diff = flowTargetProgress - flowCurrentProgress
+      if (Math.abs(diff) > 0.0005) {
+        const maxStep = (diff > 0 ? 0.16 : 0.38) * dt
+        const easeStep = diff * Math.min(1, dt * 3.2)
+        const step = diff > 0 ? Math.min(easeStep, maxStep) : Math.max(easeStep, -maxStep)
+        flowCurrentProgress += step
+        if (Math.abs(flowTargetProgress - flowCurrentProgress) <= 0.0005) {
+          flowCurrentProgress = flowTargetProgress
         }
+        renderFlowProgress(flowCurrentProgress)
       }
       rafId = window.requestAnimationFrame(tick)
     }
+
+    const syncTick = () => {
+      if (shouldRunLoop()) {
+        if (!rafId) {
+          lastTs = 0
+          rafId = window.requestAnimationFrame(tick)
+        }
+      } else {
+        stopTick()
+        drawHero()
+        if (reducedMotion) {
+          flowCurrentProgress = 1
+          flowTargetProgress = 1
+          renderFlowProgress(1)
+        }
+      }
+    }
+
+    const onVisibilityChange = () => {
+      pageVisible = document.visibilityState === 'visible'
+      syncTick()
+    }
+
+    const onMotionChange = () => {
+      reducedMotion = motionMedia.matches
+      syncTick()
+    }
+
+    const io = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.target === heroShellRef.current) heroInView = entry.isIntersecting
+              if (entry.target === flowWrapRef.current) flowInView = entry.isIntersecting
+            }
+            syncTick()
+          },
+          { threshold: 0.01 },
+        )
+      : null
+    if (io && heroShellRef.current) io.observe(heroShellRef.current)
+    if (io && flowWrapRef.current) io.observe(flowWrapRef.current)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    motionMedia.addEventListener('change', onMotionChange)
 
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onResize)
@@ -732,10 +794,10 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       tickerRaf = window.requestAnimationFrame(step)
     }
     window.addEventListener('lp-ticker-sync', onTickerSync)
-    rafId = window.requestAnimationFrame(tick)
+    syncTick()
 
     return () => {
-      if (rafId) window.cancelAnimationFrame(rafId)
+      stopTick()
       if (tickerRaf) window.cancelAnimationFrame(tickerRaf)
       window.clearTimeout(wordTimeout)
       window.clearTimeout(settleTimer)
@@ -744,8 +806,11 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onResize)
       window.removeEventListener('lp-ticker-sync', onTickerSync)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      motionMedia.removeEventListener('change', onMotionChange)
+      io?.disconnect()
       themeObserver.disconnect()
-      if (heroCanvas && !reducedMotion) {
+      if (heroCanvas) {
         heroCanvas.removeEventListener('mousemove', onMouseMove)
         heroCanvas.removeEventListener('mouseleave', onMouseLeave)
       }
@@ -770,7 +835,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         />
 
         <section className="lp-hero-textured px-4 pb-11 pt-10 sm:px-8 sm:pb-16 sm:pt-16">
-          <div className="relative z-[2] mx-auto grid max-w-[1180px] grid-cols-1 items-center gap-8 text-left lg:grid-cols-[minmax(0,0.92fr)_minmax(360px,1.08fr)] lg:gap-7">
+          <div className="relative z-[2] mx-auto grid max-w-[1180px] grid-cols-1 items-center gap-8 text-left lg:grid-cols-[minmax(0,0.94fr)_minmax(0,1.06fr)] lg:gap-7">
             <div className="min-w-0">
               <div className="mb-4 inline-flex max-w-full items-center gap-1.5 border-[1.5px] border-[#9E2449] bg-[#F386A1]/15 px-2.5 py-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.025em] text-[#9E2449] dark:border-[#F79BB2] dark:text-[#F79BB2] sm:gap-2 sm:text-[10.5px] sm:tracking-[0.05em]">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
@@ -778,7 +843,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
               </div>
 
               <h1 className="lp-hero-h1 font-display text-foreground">
-                <span className="flex flex-wrap items-baseline gap-[0.24em] sm:flex-nowrap sm:whitespace-nowrap">
+                <span className="flex flex-wrap items-baseline gap-[0.24em] xl:flex-nowrap xl:whitespace-nowrap">
                   <span>Turn</span>
                   <span className="lp-rotator-wrap">
                     <span className="lp-rotator-sizer" aria-hidden="true">
@@ -793,7 +858,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
               </h1>
 
               <p className="mt-4 max-w-[490px] text-[15px] leading-relaxed text-muted-foreground sm:text-[17px]">
-                A 18.9 KB gzip Flight-Recorder feedbacks widget, MRR-ranked AI Signals, public voting boards, and a 28-tool Hosted Remote MCP server for $0 Free or $19/mo flat.
+                An 18.9 KB gzip Flight-Recorder feedbacks widget, MRR-ranked AI Signals, public voting boards, and a 36-tool Hosted Remote MCP server for $0 Free or $19/mo flat.
               </p>
 
               <div ref={heroCtasRef} className="mt-7 flex flex-wrap items-center gap-4">
@@ -989,7 +1054,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
           <div className="lp-flow-stage-row lp-flow-row-center">
             <div className="lp-flow-sketch-note pos-left" data-for-threshold="0.44" aria-hidden="true">
               <span>
-                1 hosted URL, 28 tools
+                1 hosted URL, 36 tools
                 <br />
                 zero local npm glue
               </span>
@@ -1005,7 +1070,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
                 <span className="lp-fnode-dot" />
               </div>
               <pre className="lp-fnode-ascii relative z-[1]">{`POST https://app.feedbacks.dev/api/mcp
-scoped keys · 28 tools · live fix specs`}</pre>
+scoped keys · 36 tools · live fix specs`}</pre>
             </article>
 
             <div className="lp-flow-sketch-note pos-right" data-for-threshold="0.44" aria-hidden="true">
@@ -1025,7 +1090,7 @@ scoped keys · 28 tools · live fix specs`}</pre>
           <div className="lp-flow-stage-row lp-flow-row-3">
             <article className="lp-fnode accent-purple" data-threshold="0.69" data-exit="0.77">
               <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Claude Code, ChatGPT &amp; Antigravity</span>
+                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Claude Code, ChatGPT, Antigravity &amp; Cursor</span>
                 <span className="lp-fnode-dot" />
               </div>
               <pre className="lp-fnode-ascii relative z-[1]">{`- return rows.join("\\n")

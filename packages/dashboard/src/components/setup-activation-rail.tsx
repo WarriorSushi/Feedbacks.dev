@@ -39,7 +39,8 @@ export function SetupActivationRail({
   }, [storageKey])
 
   const feedbackDone = hasFeedback || localFeedbackSent
-  const allComplete = embedConnected && feedbackDone && hasConnectedLoop
+  const embedDone = embedConnected || feedbackDone
+  const allComplete = embedDone && feedbackDone && hasConnectedLoop
 
   if (dismissed || allComplete) return null
 
@@ -54,8 +55,8 @@ export function SetupActivationRail({
     {
       id: 'install',
       label: 'Install embed',
-      desc: embedConnected ? 'Embed ping detected' : 'Copy snippet once',
-      done: embedConnected,
+      desc: embedConnected ? 'Embed ping detected' : feedbackDone ? 'Active via feedback' : 'Copy snippet once',
+      done: embedDone,
       href: `/projects/${encodeURIComponent(projectId)}/install`,
     },
     {
@@ -154,7 +155,7 @@ export function SetupActivationRail({
         {steps.map((step, index) => {
           const isNext = nextStep?.id === step.id
           return (
-            <li key={step.id}>
+            <li key={step.id} className="min-w-0">
               <Link
                 href={step.href}
                 className={cn(

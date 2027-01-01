@@ -88,6 +88,7 @@ function DocsNavigation({ activeSlug, mobile = false }: { activeSlug: string; mo
                 href={page.slug === 'overview' ? '/docs' : `/docs/${page.slug}`}
                 className={cn(
                   '-ml-px block rounded-r-md border-l-2 px-3 py-1.5 text-sm transition-colors',
+                  mobile && 'flex min-h-11 items-center py-2.5',
                   page.slug === activeSlug
                     ? 'border-lapis bg-lapis-soft/70 font-semibold text-lapis'
                     : 'border-transparent text-muted-foreground hover:border-border hover:bg-surface-raised/70 hover:text-foreground',
@@ -195,6 +196,12 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
 
   return (
     <div className="docs-shell min-h-screen bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border focus:border-border focus:bg-card focus:px-4 focus:py-2.5 focus:font-mono focus:text-xs focus:font-semibold focus:text-foreground focus:shadow-[var(--shadow-float)]"
+      >
+        Skip to main content
+      </a>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(docsJsonLd).replace(/</g, '\\u003c') }}
@@ -218,15 +225,15 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
       </header>
 
       <div className="mx-auto max-w-[1480px] px-4 sm:px-6">
-        <details className="border-b py-3 lg:hidden">
-          <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-sm font-semibold"><Menu className="h-4 w-4" />Browse documentation</summary>
+        <details className="border-b py-2 lg:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold"><Menu className="h-4 w-4" />Browse documentation</summary>
           <DocsNavigation activeSlug={page.slug} mobile />
         </details>
 
         <div className="grid lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,820px)_220px] xl:gap-12">
           <aside className="hidden border-r pr-5 lg:block"><div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto py-8"><DocsNavigation activeSlug={page.slug} /></div></aside>
 
-          <main className="docs-content min-w-0 py-8 lg:px-8 xl:px-0 xl:py-12">
+          <main id="main-content" className="docs-content min-w-0 py-8 lg:px-8 xl:px-0 xl:py-12">
             <div className="relative min-h-28 pr-0 sm:pr-36">
               <MascotSpotlight src={getDocsMascot(page.slug)} className="absolute -right-2 -top-8 hidden h-36 w-36 sm:block" sizes="144px" />
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">{page.category}</p>

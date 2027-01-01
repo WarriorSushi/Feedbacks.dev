@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
+import { OWNER_PRODUCT_UPDATE_COLUMNS } from '@/lib/product-update-service'
 import { editConflictResponse, formatVersionEtag, parseMutationVersion } from '@/lib/optimistic-concurrency'
 const headers = { 'Cache-Control': 'no-store' }
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string; updateId: string }> }) {
@@ -9,7 +10,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const expectedVersion = parseMutationVersion(request.headers)
   if (!expectedVersion) return NextResponse.json({ code: 'PRECONDITION_REQUIRED', error: 'Reload this update before archiving it.' }, { status: 428, headers: { ...headers, ETag: formatVersionEtag(existing.updated_at) } })
   if (expectedVersion !== existing.updated_at) return NextResponse.json(editConflictResponse(existing.updated_at), { status: 409, headers: { ...headers, ETag: formatVersionEtag(existing.updated_at) } })
-  const { data, error } = await auth.admin.from('product_updates').update({ status: 'archived', updated_at: new Date().toISOString() }).eq('project_id', id).eq('id', updateId).eq('updated_at', expectedVersion).select('*').maybeSingle()
+  const { data, error } = await auth.admin.from('product_updates').update({ status: 'archived', updated_at: new Date().toISOString() }).eq('project_id', id).eq('id', updateId).eq('updated_at', expectedVersion).select(OWNER_PRODUCT_UPDATE_COLUMNS).maybeSingle()
   if (error) return NextResponse.json({ error: 'Unable to archive update.' }, { status: 500, headers })
   if (!data) return NextResponse.json(editConflictResponse(existing.updated_at), { status: 409, headers })
   return NextResponse.json({ update: data }, { headers: { ...headers, ETag: formatVersionEtag(data.updated_at) } })

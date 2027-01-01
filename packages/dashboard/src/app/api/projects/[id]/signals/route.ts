@@ -14,6 +14,8 @@ const VALID_SIGNAL_STATUSES = new Set(['open', 'planned', 'in_progress', 'shippe
 const VALID_PRIORITIES = new Set<FeedbackPriority>(['low', 'medium', 'high', 'critical'])
 const VALID_ISSUE_PROVIDERS = new Set(['github', 'linear'])
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const FEEDBACK_SIGNAL_COLUMNS =
+  'id, project_id, title, summary, category, status, priority, feedback_count, vote_count, total_mrr_cents, impact_score, keywords, external_issue_provider, external_issue_id, external_issue_url, shipped_at, created_at, updated_at'
 
 function sanitizeHttpUrl(value: unknown): string | null | undefined {
   if (value === undefined) return undefined
@@ -128,7 +130,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
         .limit(300),
       admin
         .from('feedback_signals')
-        .select('*')
+        .select(FEEDBACK_SIGNAL_COLUMNS)
         .eq('project_id', project.id)
         .order('impact_score', { ascending: false })
         .limit(60),
@@ -244,18 +246,20 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         { status: 429, headers: { 'Retry-After': '60' } },
       )
     }
-    const { data: feedbackRows } = await admin
-      .from('feedback')
-      .select('*')
-      .eq('project_id', project.id)
-      .eq('is_archived', false)
-      .neq('status', 'closed')
-      .order('created_at', { ascending: false })
-      .limit(300)
+    const [{ data: feedbackRows }, probe] = await Promise.all([
+      admin
+        .from('feedback')
+        .select('id, message, type, priority, status, is_archived, vote_count, customer_mrr_cents, metadata, signal_id, created_at')
+        .eq('project_id', project.id)
+        .eq('is_archived', false)
+        .neq('status', 'closed')
+        .order('created_at', { ascending: false })
+        .limit(300),
+      // Preserve signals that are shipped or manually linked/triaged (never wipe external issue links).
+      admin.from('feedback_signals').select('id, status, external_issue_id').eq('project_id', project.id),
+    ])
 
-    const allItems = (feedbackRows || []) as Feedback[]
-    // Preserve signals that are shipped or manually linked/triaged (never wipe external issue links).
-    const probe = await admin.from('feedback_signals').select('id, status, external_issue_id').eq('project_id', project.id)
+    const allItems = (feedbackRows || []) as unknown as Feedback[]
     const protectedSignalIds = new Set<string>()
     const replaceableSignalIds: string[] = []
     if (!probe.error && probe.data) {
@@ -273,7 +277,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     const clusters = await enhanceClustersWithAi(baseClusters)
 
     const now = new Date().toISOString()
-    const createdSignals: FeedbackSignal[] = []
+    let createdCount = 0
 
     if (!probe.error) {
       if (replaceableSignalIds.length > 0) {
@@ -284,44 +288,49 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           .in('id', replaceableSignalIds)
       }
 
-      for (const cluster of clusters) {
-        const { data: inserted } = await admin
-          .from('feedback_signals')
-          .insert({
-            project_id: project.id,
-            title: cluster.title,
-            summary: cluster.summary,
-            category: cluster.category,
-            status: 'open',
-            priority: cluster.priority,
-            feedback_count: cluster.feedbackCount,
-            vote_count: cluster.voteCount,
-            total_mrr_cents: cluster.totalMrrCents,
-            impact_score: cluster.impactScore,
-            keywords: cluster.keywords,
-            created_at: now,
-            updated_at: now,
-          })
-          .select('*')
-          .single()
+      if (clusters.length > 0) {
+        const rowsToInsert = clusters.map((cluster) => ({
+          project_id: project.id,
+          title: cluster.title,
+          summary: cluster.summary,
+          category: cluster.category,
+          status: 'open' as const,
+          priority: cluster.priority,
+          feedback_count: cluster.feedbackCount,
+          vote_count: cluster.voteCount,
+          total_mrr_cents: cluster.totalMrrCents,
+          impact_score: cluster.impactScore,
+          keywords: cluster.keywords,
+          created_at: now,
+          updated_at: now,
+        }))
 
-        if (inserted) {
-          createdSignals.push(inserted as FeedbackSignal)
-          if (cluster.itemIds.length > 0) {
-            await admin
-              .from('feedback')
-              .update({ signal_id: inserted.id })
-              .in('id', cluster.itemIds)
-              .eq('project_id', project.id)
-          }
+        const { data: insertedRows } = await admin
+          .from('feedback_signals')
+          .insert(rowsToInsert)
+          .select('id')
+
+        if (insertedRows && insertedRows.length > 0) {
+          createdCount = insertedRows.length
+          await Promise.all(
+            insertedRows.map((inserted, idx) => {
+              const itemIds = clusters[idx]?.itemIds || []
+              if (itemIds.length === 0) return Promise.resolve()
+              return admin
+                .from('feedback')
+                .update({ signal_id: inserted.id })
+                .in('id', itemIds)
+                .eq('project_id', project.id)
+            }),
+          )
         }
       }
     }
 
     return NextResponse.json({
       synthesized: true,
-      persisted: createdSignals.length > 0,
-      count: createdSignals.length || clusters.length,
+      persisted: createdCount > 0,
+      count: createdCount || clusters.length,
     })
   } catch {
     return NextResponse.json({ error: 'Failed to synthesize signals' }, { status: 500 })
@@ -391,8 +400,8 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         return NextResponse.json({ error: 'Valid distinct source and target signal IDs are required' }, { status: 400 })
       }
       const [{ data: sourceSig }, { data: targetSig }] = await Promise.all([
-        admin.from('feedback_signals').select('*').eq('id', sourceId).eq('project_id', project.id).maybeSingle(),
-        admin.from('feedback_signals').select('*').eq('id', targetId).eq('project_id', project.id).maybeSingle(),
+        admin.from('feedback_signals').select('id, feedback_count, priority').eq('id', sourceId).eq('project_id', project.id).maybeSingle(),
+        admin.from('feedback_signals').select('id, feedback_count, priority').eq('id', targetId).eq('project_id', project.id).maybeSingle(),
       ])
       if (!sourceSig || !targetSig) {
         return NextResponse.json({ error: 'One or both signals were not found' }, { status: 404 })
@@ -456,24 +465,28 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       if (sanitizedIssueId !== undefined) updates.external_issue_id = sanitizedIssueId
       if (sanitizedIssueUrl !== undefined) updates.external_issue_url = sanitizedIssueUrl
 
-      const { data: sig } = await admin
+      const { data: existingSig } = await admin
         .from('feedback_signals')
-        .update(updates)
+        .select('id, title, feedback_count, vote_count, total_mrr_cents, priority')
         .eq('id', body.signal_id)
         .eq('project_id', project.id)
-        .select('*')
         .maybeSingle()
 
-      if (sig) {
-        updatedTitle = (sig as FeedbackSignal).title
-        const nextImpact = computeImpactScore({
-          feedbackCount: sig.feedback_count || 1,
-          voteCount: sig.vote_count || 0,
-          totalMrrCents: sig.total_mrr_cents || 0,
-          priority: (sig.priority || 'medium') as FeedbackPriority,
+      if (existingSig) {
+        updatedTitle = existingSig.title
+        const nextPriority = (body.priority || existingSig.priority || 'medium') as FeedbackPriority
+        updates.impact_score = computeImpactScore({
+          feedbackCount: existingSig.feedback_count || 1,
+          voteCount: existingSig.vote_count || 0,
+          totalMrrCents: existingSig.total_mrr_cents || 0,
+          priority: nextPriority,
           lastActivityIso: now,
         })
-        await admin.from('feedback_signals').update({ impact_score: nextImpact }).eq('id', sig.id)
+        await admin
+          .from('feedback_signals')
+          .update(updates)
+          .eq('id', body.signal_id)
+          .eq('project_id', project.id)
       }
     }
 

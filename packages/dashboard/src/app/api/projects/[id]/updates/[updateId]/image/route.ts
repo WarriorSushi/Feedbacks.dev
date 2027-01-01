@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
-import { publicImageUrl } from '@/lib/product-update-service'
+import { OWNER_PRODUCT_UPDATE_COLUMNS, publicImageUrl } from '@/lib/product-update-service'
 import { readRequestBodyWithLimit, RequestBodyTooLargeError } from '@/lib/request-body-limit'
 import { validateAndSanitizeFeedbackImage } from '@/lib/feedback-media-validation'
 import { editConflictResponse, formatVersionEtag, parseMutationVersion } from '@/lib/optimistic-concurrency'
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         : 'The image could not be uploaded. Your draft is safe; check your connection and try the file again.',
     }, { status: 500, headers })
   }
-  const { data, error } = await auth.admin.from('product_updates').update({ image_path: path, updated_at: new Date().toISOString() }).eq('project_id', id).eq('id', updateId).eq('updated_at', expectedVersion).select('*').maybeSingle()
+  const { data, error } = await auth.admin.from('product_updates').update({ image_path: path, updated_at: new Date().toISOString() }).eq('project_id', id).eq('id', updateId).eq('updated_at', expectedVersion).select(OWNER_PRODUCT_UPDATE_COLUMNS).maybeSingle()
   if (error) {
     console.error('Unable to attach product update image', error)
     await auth.admin.storage.from('product_update_images').remove([path])

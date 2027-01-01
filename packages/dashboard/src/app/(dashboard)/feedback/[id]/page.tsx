@@ -94,6 +94,9 @@ function readScreenshotCaptureDiagnostic(metadata: Record<string, unknown> | nul
   }
 }
 
+const FEEDBACK_DETAIL_COLUMNS =
+  'id, project_id, message, email, url, user_agent, type, rating, priority, status, tags, screenshot_url, screenshot_path, attachments, metadata, is_archived, is_public, vote_count, agent_name, agent_session_id, structured_data, telemetry, customer_mrr_cents, customer_plan, customer_company, signal_id, resolved_at, read_at, created_at, updated_at, projects(id, name)'
+
 export default async function FeedbackDetailPage({
   params,
   searchParams,
@@ -101,31 +104,49 @@ export default async function FeedbackDetailPage({
   params: Promise<{ id: string }>
   searchParams: Promise<{ returnTo?: string }>
 }) {
-  const { id } = await params
-  const requestedReturnTo = sanitizeRedirectPath((await searchParams).returnTo, '/feedback')
+  const [{ id }, resolvedSearchParams, supabase] = await Promise.all([
+    params,
+    searchParams,
+    createServerSupabase(),
+  ])
+  const requestedReturnTo = sanitizeRedirectPath(resolvedSearchParams.returnTo, '/feedback')
   const inboxHref = requestedReturnTo === '/feedback' || requestedReturnTo.startsWith('/feedback?')
     ? requestedReturnTo
     : '/feedback'
-  const supabase = await createServerSupabase()
-  const billingSummary = await getCurrentUserBillingSummary()
+
+  const [billingSummary, { data: notes }, { data: activity }] = await Promise.all([
+    getCurrentUserBillingSummary(),
+    supabase
+      .from('feedback_notes')
+      .select('id, feedback_id, user_id, content, is_public, created_at')
+      .eq('feedback_id', id)
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('feedback_activity')
+      .select('id,event_type,from_value,to_value,created_at')
+      .eq('feedback_id', id)
+      .neq('event_type', 'created')
+      .order('created_at', { ascending: true })
+      .limit(50),
+  ])
   const historyCutoff = billingSummary ? getHistoryCutoff(billingSummary) : null
 
   const { data: feedback } = await (historyCutoff
       ? supabase
         .from('feedback')
-        .select('*, projects(id, name)')
+        .select(FEEDBACK_DETAIL_COLUMNS)
         .eq('id', id)
         .gte('created_at', historyCutoff)
         .single()
       : supabase
         .from('feedback')
-        .select('*, projects(id, name)')
+        .select(FEEDBACK_DETAIL_COLUMNS)
         .eq('id', id)
         .single())
 
   if (!feedback) notFound()
 
-  const fb = feedback as Feedback
+  const fb = feedback as unknown as Feedback
   const browserSummary = fb.user_agent ? summarizeUserAgent(fb.user_agent) : null
   const screenshotCaptureDiagnostic = readScreenshotCaptureDiagnostic(fb.metadata)
   const resolvedTelemetry = fb.telemetry || sanitizeTelemetryPayload(fb.metadata?.telemetry)
@@ -140,26 +161,12 @@ export default async function FeedbackDetailPage({
     projectName: fb.projects?.name || 'Project',
     items: [{ ...fb, telemetry: resolvedTelemetry, customer_mrr_cents: customerMrrCents, customer_plan: customerPlan, customer_company: customerCompany }],
   })
-  const [{ data: notes }, { data: activity }, { data: recentProjectFeedback }] = await Promise.all([
-    supabase
-      .from('feedback_notes')
-      .select('*')
-      .eq('feedback_id', id)
-      .order('created_at', { ascending: true }),
-    supabase
-      .from('feedback_activity')
-      .select('id,event_type,from_value,to_value,created_at')
-      .eq('feedback_id', id)
-      .neq('event_type', 'created')
-      .order('created_at', { ascending: true })
-      .limit(50),
-    supabase
-      .from('feedback')
-      .select('tags')
-      .eq('project_id', fb.project_id)
-      .order('created_at', { ascending: false })
-      .limit(200),
-  ])
+  const { data: recentProjectFeedback } = await supabase
+    .from('feedback')
+    .select('tags')
+    .eq('project_id', fb.project_id)
+    .order('created_at', { ascending: false })
+    .limit(200)
   const suggestedTags = [
     ...new Set(
       (recentProjectFeedback || [])

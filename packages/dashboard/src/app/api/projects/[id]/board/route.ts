@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getUserEntitlementsOnly } from '@/lib/billing'
 import { sanitizeCustomBoardCss } from '@/lib/board-custom-css'
 import { readJsonBody } from '@/lib/api-request'
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase-server'
 import {
+  BOARD_SETTINGS_FULL_COLUMNS,
   boardBrandingToColumns,
   normalizeBoardAnnouncementId,
   parseBoardBranding,
@@ -74,7 +76,7 @@ async function loadBoardSettings(projectId: string) {
   const admin = await createAdminSupabase()
   const { data: board } = await admin
     .from('public_board_settings')
-    .select('*')
+    .select(BOARD_SETTINGS_FULL_COLUMNS)
     .eq('project_id', projectId)
     .maybeSingle()
 
@@ -106,11 +108,11 @@ async function loadBoardSettings(projectId: string) {
       .limit(20),
     admin
       .from('board_follows')
-      .select('*', { count: 'exact', head: true })
+      .select('id', { count: 'exact', head: true })
       .eq('board_id', board.id),
     admin
       .from('feedback_watches')
-      .select('*', { count: 'exact', head: true })
+      .select('id', { count: 'exact', head: true })
       .eq('board_id', board.id),
   ])
 
@@ -265,6 +267,19 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         { status: 400 },
       )
     }
+    if (customCss) {
+      const { entitlements } = await getUserEntitlementsOnly(user.id)
+      if (!entitlements.customBranding) {
+        return NextResponse.json(
+          {
+            code: 'feature_not_in_plan',
+            error: 'Custom board CSS requires Pro. Cover banners, brand logos, and accent colors work on all plans.',
+            fieldErrors: { custom_css: ['Upgrade to Pro to apply custom CSS rules.'] },
+          },
+          { status: 403 },
+        )
+      }
+    }
     const showTypes = sanitizeShowTypes(body.show_types)
     const profile = sanitizeBoardBranding(
       brandingInput as Parameters<typeof sanitizeBoardBranding>[0],
@@ -356,27 +371,38 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       }
     }
 
-    await admin.from('board_announcements').delete().eq('board_id', boardId)
-
     if (announcements.length > 0) {
-      const { error } = await admin.from('board_announcements').insert(
-        announcements.map((announcement, index) => ({
-          id: normalizeBoardAnnouncementId(announcement.id) || crypto.randomUUID(),
-          board_id: boardId,
-          project_id: id,
-          title: announcement.title,
-          body: announcement.body,
-          href: announcement.href || null,
-          sort_order: index,
-          published_at: normalizeAnnouncementPublishedAt(announcement.publishedAt),
-          created_by: user.id,
-        })),
-      )
+      const announcementRows = announcements.map((announcement, index) => ({
+        id: normalizeBoardAnnouncementId(announcement.id) || crypto.randomUUID(),
+        board_id: boardId,
+        project_id: id,
+        title: announcement.title,
+        body: announcement.body,
+        href: announcement.href || null,
+        sort_order: index,
+        published_at: normalizeAnnouncementPublishedAt(announcement.publishedAt),
+        created_by: user.id,
+      }))
+      const { error } = await admin.from('board_announcements').upsert(announcementRows, { onConflict: 'id' })
 
       if (error) {
         console.error('[board] Failed to save board announcements:', error.message)
         return NextResponse.json({ error: 'Failed to save board announcements' }, { status: 500 })
       }
+
+      const retainedIds = new Set(announcementRows.map((row) => row.id))
+      const { data: existingAnnouncements } = await admin
+        .from('board_announcements')
+        .select('id')
+        .eq('board_id', boardId)
+      const staleIds = (existingAnnouncements || [])
+        .map((row) => row.id)
+        .filter((existingId) => !retainedIds.has(existingId))
+      if (staleIds.length > 0) {
+        await admin.from('board_announcements').delete().eq('board_id', boardId).in('id', staleIds)
+      }
+    } else {
+      await admin.from('board_announcements').delete().eq('board_id', boardId)
     }
 
     return NextResponse.json(await loadBoardSettings(id))

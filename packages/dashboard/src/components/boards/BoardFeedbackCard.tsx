@@ -1,6 +1,7 @@
 'use client'
 
 import { ArrowUp, MessageSquareQuote, ShieldAlert } from 'lucide-react'
+import { CustomSelect } from '@/components/ui/custom-select'
 import { cn } from '@/lib/utils'
 import {
   typeConfig,
@@ -31,16 +32,15 @@ function UpvoteButton({
       disabled={loading}
       aria-pressed={voted}
       className={cn(
-        'flex w-14 shrink-0 cursor-pointer flex-col items-center justify-center border border-border px-2 py-2.5 text-sm transition-all active:scale-[0.96] sm:w-[60px]',
+        'flex h-12 w-12 shrink-0 cursor-pointer flex-col items-center justify-center border text-xs transition-all active:scale-[0.96]',
         voted
-          ? 'bg-flamingo text-ink shadow-[2px_2px_0_#1E1E1E]'
-          : 'bg-background text-foreground hover:border-lapis/60 hover:bg-lapis-soft/45',
+          ? 'border-lapis bg-lapis text-white'
+          : 'border-border bg-surface-raised/65 text-foreground hover:border-lapis/60 hover:bg-lapis-soft/45',
         loading && 'cursor-not-allowed opacity-60',
       )}
     >
-      <ArrowUp className="h-4 w-4" />
-      <span className="mt-1 font-display text-base font-bold tabular-nums">{count}</span>
-      <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.06em] opacity-75">votes</span>
+      <ArrowUp className="h-3.5 w-3.5" />
+      <span className="mt-0.5 font-display text-sm font-bold leading-none tabular-nums">{count}</span>
     </button>
   )
 }
@@ -54,6 +54,7 @@ interface BoardFeedbackCardProps {
   voting: boolean
   canModerate: boolean
   canWatchUpdates: boolean
+  density?: 'compact' | 'comfortable'
   replyDraft: string
   busy: boolean
   actionError?: string | null
@@ -76,6 +77,7 @@ export function BoardFeedbackCard({
   voting,
   canModerate,
   canWatchUpdates,
+  density = 'compact',
   replyDraft,
   busy,
   actionError,
@@ -91,117 +93,121 @@ export function BoardFeedbackCard({
   const type = item.type ? typeConfig[item.type] : null
   const status = statusConfig[item.status] || statusConfig.new
   const details = getFullDescription(item.message)
+  const preview = getDescription(item.message)
   const replyCount = comments.length
   const threadLabel =
     replyCount > 0
-      ? `View ${replyCount === 1 ? 'team reply' : 'team replies'}`
-      : 'View request'
+      ? `${replyCount} ${replyCount === 1 ? 'reply' : 'replies'}`
+      : details
+        ? 'Details'
+        : canModerate
+          ? 'Moderate'
+          : 'Open'
 
   return (
     <article
       id={`feedback-${item.id}`}
       className={cn(
-        'border-b border-border/35 py-5 transition-colors last:border-b-0',
-        isExpanded ? 'bg-surface-soft px-3' : 'hover:bg-surface-raised/50',
+        'border border-border bg-card shadow-[var(--shadow-card)] transition-colors',
+        density === 'comfortable' ? 'px-4 py-4' : 'px-3.5 py-2.5 sm:px-4 sm:py-3',
+        isExpanded ? 'border-lapis/55' : 'hover:border-lapis/40',
       )}
     >
-      <div className="flex items-start gap-4">
+      <div className="flex items-start gap-3">
         <UpvoteButton count={item.vote_count} voted={voted} onClick={onVote} loading={voting} />
 
         <div className="min-w-0 flex-1">
-          <button type="button" onClick={onToggle} className="w-full text-left">
-            <h3 className="font-display text-lg font-bold leading-snug tracking-[-0.02em] text-foreground">
-              {getTitle(item.message)}
-            </h3>
-            {!isExpanded && getDescription(item.message) && (
-              <p className="mt-1.5 max-w-3xl text-sm leading-6 text-muted-foreground">
-                {getDescription(item.message)}
-              </p>
-            )}
-          </button>
-
-          <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-2 font-mono text-[11px] text-muted-foreground">
-            {type && (
-              <span
-                className={cn(
-                  'inline-flex border px-2 py-0.5 font-semibold uppercase tracking-[0.04em]',
-                  type.tone,
-                )}
-              >
-                {type.label}
-              </span>
-            )}
-            <span
-              className={cn(
-                'inline-flex border px-2 py-0.5 font-semibold uppercase tracking-[0.04em]',
-                status.tone,
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <button type="button" onClick={onToggle} className="min-w-0 flex-1 text-left">
+              <h3 className="font-display text-[15px] font-semibold leading-snug tracking-[-0.015em] text-foreground hover:text-lapis">
+                {getTitle(item.message)}
+              </h3>
+              {!isExpanded && preview && (
+                <p className="mt-0.5 line-clamp-1 max-w-3xl text-xs leading-5 text-muted-foreground">
+                  {preview}
+                </p>
               )}
-            >
-              {status.label}
-            </span>
-            {replyCount > 0 && (
-              <span className="inline-flex items-center gap-1 font-semibold text-foreground">
-                <MessageSquareQuote className="h-3.5 w-3.5" />
-                {replyCount} {replyCount === 1 ? 'team reply' : 'team replies'}
+            </button>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5 font-mono text-[10px]">
+              {type && (
+                <span className={cn('inline-flex border px-1.5 py-0.5 font-semibold uppercase tracking-[0.04em]', type.tone)}>
+                  {type.label}
+                </span>
+              )}
+              <span className={cn('inline-flex border px-1.5 py-0.5 font-semibold uppercase tracking-[0.04em]', status.tone)}>
+                {status.label}
               </span>
-            )}
-            <span>{relativeTime(item.created_at)}</span>
+            </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-4 font-mono text-xs">
-            <button
-              type="button"
-              onClick={onToggle}
-              className="font-semibold text-muted-foreground transition-colors hover:text-foreground hover:underline"
-            >
-              {isExpanded ? 'Collapse thread' : threadLabel}
-            </button>
-            <button
-              type="button"
-              onClick={onOpenReport}
-              className="inline-flex items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <ShieldAlert className="h-3.5 w-3.5" />
-              Report post
-            </button>
-            {canWatchUpdates && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-3">
+              <span>{relativeTime(item.created_at)}</span>
+              {replyCount > 0 && (
+                <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+                  <MessageSquareQuote className="h-3 w-3 text-lapis" />
+                  {replyCount} {replyCount === 1 ? 'team reply' : 'team replies'}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={onToggleWatch}
-                className={cn(
-                  'font-semibold transition-colors',
-                  watched ? 'text-live' : 'text-muted-foreground hover:text-foreground',
-                )}
+                onClick={onToggle}
+                className="font-semibold text-muted-foreground transition-colors hover:text-foreground hover:underline"
               >
-                {watched ? 'Watching' : 'Watch updates'}
+                {isExpanded ? 'Collapse' : threadLabel}
               </button>
-            )}
+              {canWatchUpdates && (
+                <button
+                  type="button"
+                  onClick={onToggleWatch}
+                  className={cn(
+                    'font-semibold transition-colors',
+                    watched ? 'text-live' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {watched ? 'Watching' : 'Watch'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenReport}
+                aria-label="Report post"
+                className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <ShieldAlert className="h-3 w-3" />
+                <span className="hidden sm:inline">Report</span>
+              </button>
+            </div>
           </div>
 
           {isExpanded && (
-            <div className="mt-4 space-y-4 border-t border-border/35 pt-4">
+            <div className="mt-3 space-y-3 border-t border-border/70 pt-3">
               {details && (
-                <p className="whitespace-pre-wrap text-sm leading-7 text-foreground/85">
+                <p className="whitespace-pre-wrap text-sm leading-6 text-foreground/90">
                   {details}
                 </p>
               )}
 
               {comments.length > 0 && (
-                <div className="space-y-3">
+                <div className="space-y-2">
                   {comments.map((comment) => (
                     <div
                       key={comment.id}
-                      className="border border-border bg-card px-4 py-4 shadow-[2px_2px_0_oklch(var(--border))]"
+                      className="border border-border bg-surface-raised/70 px-3.5 py-2.5"
                     >
                       <div className="flex items-center justify-between gap-3 font-mono">
-                        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-foreground">
-                          Team reply
+                        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-lapis">
+                          Official team reply
                         </p>
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-[10.5px] text-muted-foreground">
                           {relativeTime(comment.created_at)}
                         </span>
                       </div>
-                      <p className="mt-2.5 whitespace-pre-wrap text-sm leading-7 text-foreground/85">
+                      <p className="mt-1.5 whitespace-pre-wrap text-xs leading-5 text-foreground/90">
                         {comment.content}
                       </p>
                     </div>
@@ -210,20 +216,19 @@ export function BoardFeedbackCard({
               )}
 
               {canModerate && (
-                <div className="space-y-3 border border-border bg-card px-4 py-4">
+                <div className="space-y-2.5 border border-border bg-surface-soft/70 p-3">
                   <div className="flex flex-wrap items-center gap-3">
-                    <select
-                      aria-label="Update status"
+                    <CustomSelect
+                      ariaLabel="Update status"
+                      mono
+                      className="w-auto min-w-[152px]"
                       value={item.status}
-                      onChange={(event) => onStatusChange(event.target.value)}
-                      className="h-9 rounded-none border border-border bg-background px-3 font-mono text-xs"
-                    >
-                      {Object.entries(statusConfig).map(([value, config]) => (
-                        <option key={value} value={value}>
-                          {config.label}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={onStatusChange}
+                      options={Object.entries(statusConfig).map(([val, cfg]) => ({
+                        value: val,
+                        label: cfg.label,
+                      }))}
+                    />
                     <button
                       type="button"
                       onClick={onHide}
@@ -237,8 +242,8 @@ export function BoardFeedbackCard({
                     value={replyDraft}
                     onChange={(event) => onReplyDraftChange(event.target.value)}
                     aria-label="Public reply"
-                    rows={3}
-                    className="min-h-[112px] w-full rounded-none border border-border bg-background px-3 py-2.5 text-sm"
+                    rows={2}
+                    className="min-h-[84px] w-full border border-border bg-surface-overlay px-3 py-2 text-xs"
                     placeholder="Share a public update or clarify the plan."
                     aria-invalid={Boolean(actionError)}
                   />
@@ -248,8 +253,8 @@ export function BoardFeedbackCard({
                     onClick={onReplySubmit}
                     disabled={busy || replyDraft.trim().length === 0}
                     className={cn(
-                      'border border-border bg-primary px-4 py-2 font-mono text-xs font-bold uppercase tracking-[0.06em] text-primary-foreground transition hover:bg-flamingo hover:text-ink',
-                      (busy || replyDraft.trim().length === 0) && 'cursor-not-allowed opacity-60',
+                      'border border-lapis bg-lapis px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.05em] text-white transition hover:opacity-95',
+                      (busy || replyDraft.trim().length === 0) && 'cursor-not-allowed opacity-50',
                     )}
                   >
                     {busy ? 'Saving...' : 'Post public reply'}

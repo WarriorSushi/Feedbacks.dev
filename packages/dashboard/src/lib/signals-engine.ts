@@ -308,7 +308,7 @@ export function formatCustomFieldLabel(key: string): string {
 
 /**
  * Generates an executable engineering fix packet for AI coding agents
- * (Claude Code, Cursor, Codex, Devin) from a feedback item or signal cluster.
+ * (Claude Code, ChatGPT, Antigravity, Cursor) from a feedback item or signal cluster.
  */
 export function buildAgentFixPacket(input: {
   projectName: string

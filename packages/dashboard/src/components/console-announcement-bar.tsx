@@ -53,10 +53,10 @@ export function ConsoleAnnouncementBar({ projectId }: { projectId?: string }) {
         <span className="inline-flex items-center gap-1.5 font-medium">
           <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-live" />
           <span className="border border-lapis/35 bg-lapis-soft px-1.5 py-px font-mono text-[9.5px] font-semibold uppercase tracking-wide text-lapis">New</span>
-          Remote MCP (28 tools), Form Studio &amp; Mobile iOS/Android SDKs are live.
+          Remote MCP (36 tools), 8 Form Styles &amp; Notion-Style Public Boards are live.
         </span>
         <span className="hidden text-muted-foreground sm:inline">
-          Test live tool calls in the Playground or connect Claude Code, ChatGPT, Antigravity &amp; more.
+          Control your entire app from Claude Code, ChatGPT, Antigravity, Cursor, Codex App &amp; Claude Desktop.
         </span>
         <Link
           href={mcpHref}

@@ -35,7 +35,7 @@ export function Toaster() {
             <button
               type="button"
               onClick={() => dismiss(t.id)}
-              className="-mr-0.5 -mt-0.5 rounded p-0.5 opacity-55 transition-opacity hover:opacity-100"
+              className="-mr-1.5 -mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded opacity-65 transition-opacity hover:bg-foreground/10 hover:opacity-100"
               aria-label="Dismiss notification"
             >
               <X className="h-3.5 w-3.5" />

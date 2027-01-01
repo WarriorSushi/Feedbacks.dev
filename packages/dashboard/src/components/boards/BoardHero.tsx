@@ -1,14 +1,28 @@
 'use client'
 
+import * as React from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ArrowUpRight, Bell, BellOff, ExternalLink, Loader2, MessageSquarePlus } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Bell,
+  BellOff,
+  Check,
+  ExternalLink,
+  Loader2,
+  Mail,
+  MessageSquarePlus,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import type { BoardInfo } from './board-types'
+import { BoardBrandMark, BoardCoverBanner } from './BoardCoverBanner'
 
 interface BoardHeroProps {
   board: BoardInfo
   feedbackCount: number
   totalVotes: number
+  changelogCount?: number
   canModerate: boolean
   followed: boolean
   followLoading: boolean
@@ -31,6 +45,7 @@ export function BoardHero({
   board,
   feedbackCount,
   totalVotes,
+  changelogCount = 0,
   canModerate,
   followed,
   followLoading,
@@ -39,132 +54,228 @@ export function BoardHero({
   onSubmitClick,
   onToggleFollow,
 }: BoardHeroProps) {
-  const displayTitle =
-    board.displayName || board.branding.heroTitle || board.title || 'Public feedback board'
-  const heroDescription =
+  const brandName =
+    board.displayName || board.branding.displayName || board.title || 'Public Board'
+  const heroSubtitle =
+    board.branding.tagline ||
     board.branding.heroDescription ||
     board.description ||
-    'Share an idea or bug. Vote for things you want. See what the team says next.'
+    'Vote on requests, share ideas, and track shipped releases.'
   const categories = board.branding.categories?.slice(0, 4) || []
   const websiteHost = getWebsiteHost(board.branding.websiteUrl)
-  const submissionLabel = board.allow_submissions ? 'Anyone can post' : 'Read only'
   const allBoardsHref = viewerSignedIn ? '/dashboard/boards' : '/boards'
+  const hasCover = board.branding.coverType !== 'none'
+
+  const [subscribeOpen, setSubscribeOpen] = React.useState(false)
+  const [subEmail, setSubEmail] = React.useState('')
+  const [subBusy, setSubBusy] = React.useState(false)
+  const [subDone, setSubDone] = React.useState(false)
+  const [subError, setSubError] = React.useState<string | null>(null)
+
+  const handleEmailSubscribe = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const clean = subEmail.trim()
+    if (!clean) return
+    setSubBusy(true)
+    setSubError(null)
+    try {
+      const res = await fetch(`/api/boards/${encodeURIComponent(board.slug)}/subscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: clean }),
+      })
+      const payload = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setSubError(payload.error || 'Could not subscribe right now.')
+        return
+      }
+      setSubDone(true)
+      setSubEmail('')
+    } catch {
+      setSubError('Network error. Check your connection and try again.')
+    } finally {
+      setSubBusy(false)
+    }
+  }
 
   return (
-    <section className="relative overflow-hidden border-b-[1.2px] border-border bg-background">
-      {/* V3 Flamingo top rail */}
-      <div className="v3-flamingo-desktop border-b-[1.2px] border-ink px-4 py-2 text-ink sm:px-6">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 font-mono text-[11px] font-semibold uppercase tracking-[0.08em]">
-          <div className="flex items-center gap-2.5">
+    <section className="border-b border-border bg-card shadow-[var(--shadow-card)]">
+      {/* Slim breadcrumb bar */}
+      <div className="border-b border-border bg-surface-raised/75 px-4 py-1.5 sm:px-6">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-2">
             <Link
               href={allBoardsHref}
               prefetch={false}
-              className="inline-flex items-center gap-1.5 hover:underline"
+              className="inline-flex items-center gap-1 font-medium text-foreground/80 transition-colors hover:text-lapis"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-3 w-3" />
               All boards
             </Link>
-            <span className="opacity-50">/</span>
-            <span>{board.branding.heroEyebrow || 'Public board'}</span>
+            <span className="opacity-45">/</span>
+            <span className="uppercase tracking-[0.06em]">{board.branding.heroEyebrow || 'Public roadmap'}</span>
           </div>
-          {canModerate && (
-            <Link
-              href={`/projects/${projectId}?tab=board`}
-              className="inline-flex items-center gap-1 border border-ink bg-paper px-2 py-0.5 text-[10px] font-bold text-ink hover:bg-ink hover:text-paper"
-            >
-              Manage
-              <ArrowUpRight className="h-3 w-3" />
-            </Link>
-          )}
+          <div className="flex items-center gap-3">
+            {board.branding.websiteUrl && websiteHost && (
+              <a
+                href={board.branding.websiteUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-medium text-foreground/80 transition-colors hover:text-lapis"
+              >
+                {websiteHost}
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+            {canModerate && (
+              <Link
+                href={`/projects/${projectId}/board`}
+                className="inline-flex items-center gap-1 border border-border bg-card px-2 py-0.5 text-[10px] font-semibold uppercase text-foreground transition-colors hover:border-lapis hover:text-lapis"
+              >
+                Customize board
+                <ArrowUpRight className="h-3 w-3" />
+              </Link>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="relative mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-11">
-        <div className="min-w-0">
-          <div className="mb-5 flex h-12 w-12 items-center justify-center border-[1.2px] border-border bg-flamingo text-xl font-bold text-ink shadow-[3px_3px_0_#1E1E1E]" aria-hidden="true">
-            {board.branding.logoEmoji || displayTitle.slice(0, 1).toUpperCase()}
-          </div>
-          <h1 className="max-w-3xl font-display text-3xl font-bold leading-[0.98] tracking-[-0.04em] text-foreground sm:text-5xl">
-            {displayTitle}
-          </h1>
-          <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">
-            {heroDescription}
-          </p>
+      {/* Notion-style cover artwork */}
+      {hasCover && <BoardCoverBanner branding={board.branding} />}
 
-          <div className="mt-5 flex flex-wrap items-center gap-3 font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
-            <span className="border border-border bg-card px-2.5 py-1 text-foreground">
-              <strong className="font-bold">{feedbackCount}</strong> requests
-            </span>
-            <span className="border border-border bg-card px-2.5 py-1 text-foreground">
-              <strong className="font-bold">{totalVotes}</strong> votes
-            </span>
-            <span className="inline-flex items-center gap-1.5 border border-border/50 bg-surface-raised px-2.5 py-1 text-foreground">
-              <span className="h-1.5 w-1.5 bg-live" />
-              {submissionLabel}
-            </span>
-            {board.branding.tagline && <span>{board.branding.tagline}</span>}
-          </div>
-
-          {(categories.length > 0 || websiteHost) && (
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              {categories.map((category) => (
-                <span
-                  key={category}
-                  className="inline-flex border border-border/60 bg-surface-raised px-2 py-0.5 font-mono text-[11px] uppercase text-muted-foreground"
-                >
-                  {category}
+      {/* Compact, high-authority Brand Identity + Actions */}
+      <div className="mx-auto max-w-4xl px-4 pb-5 pt-4 sm:px-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3.5 sm:items-center">
+            <BoardBrandMark
+              branding={board.branding}
+              name={brandName}
+              size="lg"
+              className={hasCover ? '-mt-9 sm:-mt-11' : undefined}
+            />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="truncate font-display text-2xl font-bold leading-tight tracking-[-0.035em] text-foreground sm:text-3xl md:text-[2.15rem]">
+                  {brandName}
+                </h1>
+                <span className="inline-flex items-center gap-1.5 border border-border bg-surface-raised px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                  <span className="h-1.5 w-1.5 rounded-full bg-live" />
+                  {board.allow_submissions ? 'Open for ideas' : 'Roadmap'}
                 </span>
-              ))}
-              {board.branding.websiteUrl && websiteHost && (
-                <a
-                  href={board.branding.websiteUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground hover:underline"
-                >
-                  {websiteHost}
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              )}
+              </div>
+              <p className="mt-1 line-clamp-2 max-w-2xl text-sm leading-5 text-muted-foreground">
+                {heroSubtitle}
+              </p>
             </div>
-          )}
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {board.allow_submissions && (
+              <Button size="sm" onClick={onSubmitClick} className="h-9 gap-1.5 px-3.5 text-xs font-semibold">
+                <MessageSquarePlus className="h-3.5 w-3.5" />
+                Submit idea
+              </Button>
+            )}
+            {viewerSignedIn ? (
+              <Button
+                type="button"
+                size="sm"
+                variant={followed ? 'outline' : 'secondary'}
+                onClick={onToggleFollow}
+                disabled={followLoading}
+                className="h-9 gap-1.5 px-3 text-xs"
+              >
+                {followLoading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : followed ? (
+                  <BellOff className="h-3.5 w-3.5" />
+                ) : (
+                  <Bell className="h-3.5 w-3.5" />
+                )}
+                {followed ? 'Following' : 'Subscribe'}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                variant={subDone ? 'outline' : 'secondary'}
+                onClick={() => setSubscribeOpen((prev) => !prev)}
+                className="h-9 gap-1.5 px-3 text-xs"
+              >
+                {subDone ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Mail className="h-3.5 w-3.5" />}
+                {subDone ? 'Subscribed' : 'Subscribe'}
+              </Button>
+            )}
+          </div>
         </div>
 
-        {board.allow_submissions && (
-          <div className="mt-6 border border-border/40 bg-surface-raised px-4 py-3 font-mono text-[11px] leading-5 text-muted-foreground">
-            Posts are public and moderated by {displayTitle}. Do not include passwords, private customer data, or security reports.{' '}
-            <Link href="/privacy" className="font-semibold text-foreground underline underline-offset-4">
-              How data is handled
-            </Link>
-          </div>
+        {/* Zero-auth inline email subscribe strip */}
+        {subscribeOpen && !viewerSignedIn && (
+          <form
+            onSubmit={(e) => void handleEmailSubscribe(e)}
+            className="mt-3.5 flex flex-col gap-2 border border-border bg-surface-raised/80 p-3 sm:flex-row sm:items-center"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-foreground">
+                Get changelog &amp; shipped-feature updates from {brandName}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                No account required. Unsubscribe in 1 click any time.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                type="email"
+                required
+                value={subEmail}
+                onChange={(e) => setSubEmail(e.target.value)}
+                placeholder="you@company.com"
+                aria-label="Email address for changelog updates"
+                className="h-8 w-56 bg-card text-xs"
+              />
+              <Button type="submit" size="sm" disabled={subBusy} className="h-8 text-xs">
+                {subBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Notify me'}
+              </Button>
+            </div>
+            {subError ? <p role="alert" className="w-full text-xs text-destructive">{subError}</p> : null}
+          </form>
         )}
 
-        <div className="mt-6 flex flex-col gap-3 border-t border-border/30 pt-5 sm:flex-row sm:items-center">
-          {board.allow_submissions && (
-            <Button onClick={onSubmitClick} className="gap-2 font-mono text-xs uppercase tracking-[0.06em]">
-              Share an idea or bug
-              <MessageSquarePlus className="h-4 w-4" />
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant={followed ? 'outline' : 'secondary'}
-            onClick={onToggleFollow}
-            disabled={followLoading}
-            className="gap-2 font-mono text-xs uppercase tracking-[0.06em]"
-          >
-            {followLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : followed ? (
-              <BellOff className="h-4 w-4" />
-            ) : (
-              <Bell className="h-4 w-4" />
+        {/* Compact single-row metadata strip */}
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/65 pt-2.5 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+            <span>
+              <strong className="font-semibold text-foreground">{feedbackCount}</strong> requests
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              <strong className="font-semibold text-foreground">{totalVotes}</strong> votes
+            </span>
+            {changelogCount > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>
+                  <strong className="font-semibold text-foreground">{changelogCount}</strong> releases
+                </span>
+              </>
             )}
-            {followed ? 'Following' : 'Get board updates'}
-          </Button>
-          <p className="text-xs leading-5 text-muted-foreground sm:ml-2">
-            Vote for an idea if it is already here. Add a new one if it is not.
-          </p>
+            {categories.map((category) => (
+              <span
+                key={category}
+                className="border border-border/70 bg-surface-raised px-1.5 py-0.5 text-[10px] uppercase"
+              >
+                {category}
+              </span>
+            ))}
+          </div>
+          {board.allow_submissions && (
+            <span className="text-[11px] text-muted-foreground">
+              Public posts moderated by {brandName} ·{' '}
+              <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">
+                Privacy
+              </Link>
+            </span>
+          )}
         </div>
       </div>
     </section>

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase-server'
 import { isBoardPubliclyAccessible } from '@/lib/public-board'
 import { notifyPublicBoardSubscribersOfTeamReply } from '@/lib/notifications'
@@ -93,17 +93,19 @@ export async function POST(
     return NextResponse.json({ error: 'Failed to save comment' }, { status: 500 })
   }
 
-  void notifyPublicBoardSubscribersOfTeamReply({
-    board: {
-      id: board.id,
-      slug: board.slug,
-      title: board.title,
-      display_name: board.display_name,
-    },
-    feedback,
-    replyContent: content.trim(),
-    actorUserId: user.id,
-  })
+  after(() =>
+    notifyPublicBoardSubscribersOfTeamReply({
+      board: {
+        id: board.id,
+        slug: board.slug,
+        title: board.title,
+        display_name: board.display_name,
+      },
+      feedback,
+      replyContent: content.trim(),
+      actorUserId: user.id,
+    }),
+  )
 
   return NextResponse.json({ success: true, comment: note }, { status: 201 })
 }

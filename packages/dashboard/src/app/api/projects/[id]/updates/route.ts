@@ -1,8 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { sanitizeProductUpdateInput } from '@feedbacks/shared'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
 import { getProductUpdateEntitlements, getProductUpdateMetricsCutoff } from '@/lib/product-update-entitlements'
-import { mapProductUpdateSettings, publicImageUrl } from '@/lib/product-update-service'
+import {
+  OWNER_PRODUCT_UPDATE_COLUMNS,
+  OWNER_PRODUCT_UPDATE_SETTINGS_COLUMNS,
+  mapProductUpdateSettings,
+  publicImageUrl,
+} from '@/lib/product-update-service'
 import { recordActivationMilestone } from '@/lib/activation-milestones'
 import { readJsonBody } from '@/lib/api-request'
 
@@ -14,8 +19,8 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   if ('error' in auth) return auth.error
   const entitlements = await getProductUpdateEntitlements(auth.user.id)
   const [settingsResult, updatesResult, metricsResult] = await Promise.all([
-    auth.admin.from('product_update_settings').select('*').eq('project_id', id).maybeSingle(),
-    auth.admin.from('product_updates').select('*').eq('project_id', id).order('created_at', { ascending: false }),
+    auth.admin.from('product_update_settings').select(OWNER_PRODUCT_UPDATE_SETTINGS_COLUMNS).eq('project_id', id).maybeSingle(),
+    auth.admin.from('product_updates').select(OWNER_PRODUCT_UPDATE_COLUMNS).eq('project_id', id).order('created_at', { ascending: false }),
     auth.admin.from('product_update_metrics').select('update_id,event_type,count').eq('project_id', id).gte('metric_date', getProductUpdateMetricsCutoff(entitlements.productUpdateAnalyticsDays)),
   ])
   if (updatesResult.error || settingsResult.error || metricsResult.error) return NextResponse.json({ error: 'Unable to load Product Updates.' }, { status: 500, headers })
@@ -52,7 +57,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     cta_url: dataValue(parsed.data.ctas?.[0]?.url || parsed.data.ctaUrl),
     ctas: parsed.data.ctas || [],
     image_alt_text: dataValue(parsed.data.imageAltText),
-  }).select('*').single()
+  }).select(OWNER_PRODUCT_UPDATE_COLUMNS).single()
   if (error || !data) {
     console.error('Unable to create product update draft', error)
     return NextResponse.json({
@@ -60,7 +65,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       error: 'The draft could not be saved. Your text is still in the editor. Wait a moment, then try again; if it continues, reload the page and retry.',
     }, { status: 500, headers })
   }
-  void recordActivationMilestone({ projectId: id, userId: auth.user.id, eventName: 'updates_first_draft_created', admin: auth.admin })
+  after(() => recordActivationMilestone({ projectId: id, userId: auth.user.id, eventName: 'updates_first_draft_created', admin: auth.admin }))
   return NextResponse.json({ update: data }, { status: 201, headers })
 }
 

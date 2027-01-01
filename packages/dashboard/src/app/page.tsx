@@ -47,7 +47,7 @@ export const metadata: Metadata = {
 const FAQ_ITEMS = [
   [
     'How do chatbots and AI coding agents connect over MCP?',
-    'Generate a named, scoped key in your project Remote MCP Hub and point any MCP client to https://app.feedbacks.dev/api/mcp with Authorization: Bearer fb_live_.... All 28 Streamable HTTP MCP tools work with zero local npm package required.',
+    'Generate a named, scoped key in your project Remote MCP Hub and point any MCP client to https://app.feedbacks.dev/api/mcp with Authorization: Bearer fb_live_.... All 36 Streamable HTTP MCP tools work with zero local npm package required.',
   ],
   [
     'Will the Flight-Recorder widget slow down my app or leak secrets?',
@@ -59,7 +59,7 @@ const FAQ_ITEMS = [
   ],
   [
     'Can we keep GitHub Issues and Linear in sync?',
-    'Yes. Connect per-project GitHub Issues or Linear closed-loop webhooks to mark linked signals Shipped and draft What\'s New notes automatically, or query items directly via REST API v1 and the 28 Remote MCP tools.',
+    'Yes. Connect per-project GitHub Issues or Linear closed-loop webhooks to mark linked signals Shipped and draft What\'s New notes automatically, or query items directly via REST API v1 and the 36 Remote MCP tools.',
   ],
 ] as const
 
@@ -95,7 +95,7 @@ const landingGraphJsonLd = {
       url: SITE_ORIGIN,
       publisher: { '@id': `${SITE_ORIGIN}/#organization` },
       description:
-        'Agent-native feedbacks widget (18.9 KB gzip) with Flight-Recorder telemetry, 12 Form Studio templates, MRR-weighted AI Signals, public voting boards, changelogs, and a 28-tool Hosted Remote MCP server.',
+        'Agent-native feedbacks widget (<20 KB gzip) with Flight-Recorder telemetry, 8 surface styles, 12 Form Studio templates, MRR-weighted AI Signals, Notion-style public voting boards, changelogs, and a 36-tool Hosted Remote MCP server.',
       offers: [
         { '@type': 'Offer', name: 'Free', price: freePlan.monthlyPrice, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
         { '@type': 'Offer', name: 'Pro', price: proPlan.monthlyPrice, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
@@ -103,7 +103,7 @@ const landingGraphJsonLd = {
       featureList: [
         '18.9 KB gzip Flight-Recorder feedbacks widget (<20 KB CI budget)',
         '12 Form Studio templates, 4 style presets, 7 button styles, and up to 3 custom fields',
-        '28-tool Hosted Remote Streamable HTTP MCP server with scoped fb_live_ keys',
+        '36-tool Hosted Remote Streamable HTTP MCP server with scoped fb_live_ keys',
         'MRR-weighted AI signal clustering & live duplicate deflection',
         '1-click Agent Fix Packets for Claude Code, ChatGPT, Antigravity, Cursor & Codex',
         'Public voting boards & in-app What\'s New changelog from one script',
@@ -126,6 +126,12 @@ const landingGraphJsonLd = {
 export default function LandingPage() {
   return (
     <div className="min-h-screen overflow-x-clip bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border focus:border-border focus:bg-card focus:px-4 focus:py-2.5 focus:font-mono focus:text-xs focus:font-semibold focus:text-foreground focus:shadow-[var(--shadow-float)]"
+      >
+        Skip to main content
+      </a>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -179,7 +185,7 @@ export default function LandingPage() {
         </div>
       </LandingScrollHeader>
 
-      <main>
+      <main id="main-content">
         {/* Textured 2-Column A3 Hero + Off-White Outcome Ticker + Flamingo Velocity-Clamped Scroll Flowchart */}
         <LandingYcHero authHref={authHref} />
 
@@ -216,7 +222,7 @@ export default function LandingPage() {
                     'Full feedbacks history',
                     'Unlimited tracked voters',
                     '18.9 KB gzip Flight-Recorder widget + 12 templates',
-                    '28-tool Hosted Remote MCP + scoped keys',
+                    '36-tool Hosted Remote MCP + scoped keys',
                     'AI Signals, Agent Fix Packets & public board',
                     `${freePlan.webhookEndpointLimit} webhook endpoint (${freePlan.webhookDeliveryLogLimit} logs)`,
                     `${freePlan.productUpdateActiveLimit} active What's New updates (7-day stats)`,
@@ -248,7 +254,7 @@ export default function LandingPage() {
                     'Instant email alerts, daily digests & voter notifications',
                     'Custom branding & zero attribution badge',
                     "Unlimited What's New updates + scheduling & 90-day stats",
-                    'Everything in Free (28 MCP tools, Signals & Fix Packets)',
+                    'Everything in Free (36 MCP tools, Signals & Fix Packets)',
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-2">
                       <span className="font-mono font-bold text-[#047843]">+</span>

@@ -17,6 +17,8 @@ import { createHash } from 'node:crypto'
 import type { Feedback, FeedbackPriority, FeedbackStatus, FeedbackType } from '@/lib/types'
 import { MCP_SERVER_INFO } from './remote-mcp-spec'
 import {
+  PUBLIC_UPDATE_SETTINGS_COLUMNS,
+  SAFE_MCP_FEEDBACK_COLUMNS,
   VALID_FEEDBACK_STATUSES,
   VALID_FEEDBACK_TYPES,
   VALID_PRIORITIES,
@@ -56,9 +58,9 @@ export async function executeFeedbackMcpTool(
           { data: recentReleases },
         ] = await Promise.all([
           fetchProjectFeedback(projectId, 200),
-          admin.from('feedback').select('*', { count: 'exact', head: true }).eq('project_id', projectId).eq('is_archived', false),
-          admin.from('feedback').select('*', { count: 'exact', head: true }).eq('project_id', projectId).eq('is_archived', false).neq('status', 'closed'),
-          admin.from('feedback').select('*', { count: 'exact', head: true }).eq('project_id', projectId).eq('is_archived', false).is('read_at', null),
+          admin.from('feedback').select('id', { count: 'exact', head: true }).eq('project_id', projectId).eq('is_archived', false),
+          admin.from('feedback').select('id', { count: 'exact', head: true }).eq('project_id', projectId).eq('is_archived', false).neq('status', 'closed'),
+          admin.from('feedback').select('id', { count: 'exact', head: true }).eq('project_id', projectId).eq('is_archived', false).is('read_at', null),
           admin
             .from('product_updates')
             .select('id, title, summary, published_at')
@@ -113,7 +115,7 @@ export async function executeFeedbackMcpTool(
             .maybeSingle(),
           admin
             .from('product_update_settings')
-            .select('enabled, presentation_mode, position, launcher_label')
+            .select(PUBLIC_UPDATE_SETTINGS_COLUMNS)
             .eq('project_id', projectId)
             .maybeSingle(),
           getClosedLoopSecretStatuses(admin, projectId).catch(() => ({
@@ -473,11 +475,23 @@ export async function executeFeedbackMcpTool(
 
         const hasMore = rows.length > limit
         const pageRows = rows.slice(0, limit)
+        const compactRows = pageRows.map((row) => {
+          const { telemetry, ...rest } = row as Record<string, unknown> & {
+            telemetry?: { consoleErrors?: unknown[]; failedRequests?: unknown[] } | null
+          }
+          const consoleErrors = Array.isArray(telemetry?.consoleErrors) ? telemetry!.consoleErrors!.length : 0
+          const failedRequests = Array.isArray(telemetry?.failedRequests) ? telemetry!.failedRequests!.length : 0
+          return {
+            ...rest,
+            has_telemetry: Boolean(telemetry && (consoleErrors > 0 || failedRequests > 0)),
+            telemetry_error_count: consoleErrors + failedRequests,
+          }
+        })
         result = {
-          count: pageRows.length,
+          count: compactRows.length,
           has_more: hasMore,
           next_cursor: nextFeedbackCursor(pageRows as Array<{ id: string; created_at: string }>, hasMore),
-          items: pageRows,
+          items: compactRows,
         }
         break
       }
@@ -486,23 +500,30 @@ export async function executeFeedbackMcpTool(
         const feedbackId = assertUuid(String(rawArgs.feedback_id || ''), 'feedback_id')
 
         const [{ data: item }, { data: notes }] = await Promise.all([
-          admin.from('feedback').select('*').eq('id', feedbackId).eq('project_id', projectId).maybeSingle(),
+          admin.from('feedback').select(SAFE_MCP_FEEDBACK_COLUMNS).eq('id', feedbackId).eq('project_id', projectId).maybeSingle(),
           admin.from('feedback_notes').select('id, content, is_public, created_at').eq('feedback_id', feedbackId).order('created_at', { ascending: true }),
         ])
         if (!item) throw new Error('Feedback item not found in this project')
 
+        const cleanItem = { ...(item as Record<string, unknown>) }
+        if (cleanItem.telemetry && cleanItem.metadata && typeof cleanItem.metadata === 'object' && !Array.isArray(cleanItem.metadata)) {
+          const metaCopy = { ...(cleanItem.metadata as Record<string, unknown>) }
+          delete metaCopy.telemetry
+          cleanItem.metadata = metaCopy
+        }
+
         let linkedSignal: Record<string, unknown> | null = null
-        if ((item as Feedback).signal_id) {
+        if ((item as unknown as Feedback).signal_id) {
           const { data: sig } = await admin
             .from('feedback_signals')
             .select('id, title, status, priority, impact_score, external_issue_provider, external_issue_id, external_issue_url')
-            .eq('id', (item as Feedback).signal_id!)
+            .eq('id', (item as unknown as Feedback).signal_id!)
             .eq('project_id', projectId)
             .maybeSingle()
           linkedSignal = sig
         }
 
-        result = { feedback: item, notes: notes || [], signal: linkedSignal }
+        result = { feedback: cleanItem, notes: notes || [], signal: linkedSignal }
         break
       }
 
@@ -605,7 +626,13 @@ export async function executeFeedbackMcpTool(
         }
         if (rawArgs.tags !== undefined) {
           if (!Array.isArray(rawArgs.tags)) throw new Error('tags must be an array of strings')
-          updates.tags = Array.from(new Set(rawArgs.tags.map((t) => String(t).trim()).filter(Boolean))).slice(0, 10)
+          updates.tags = Array.from(
+            new Set(
+              rawArgs.tags
+                .map((t) => String(t).trim().toLowerCase())
+                .filter((t) => /^[a-z0-9][a-z0-9-]{0,31}$/.test(t)),
+            ),
+          ).slice(0, 10)
         }
 
         const noteText = typeof rawArgs.note === 'string' ? rawArgs.note.trim().slice(0, 2000) : ''

@@ -12,9 +12,11 @@ import {
   Trash2,
   Loader2,
 } from "lucide-react";
+import { AsciiEmptyArt } from "@/components/ui/ascii-art";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/workspace-shell";
+import { InfoTip } from "@/components/ui/info-tip";
 import {
   productUpdateStateLabel,
   type ProductUpdate,
@@ -56,6 +58,18 @@ export function ProductUpdatesOverview({
           eyebrow="Changelog"
           title="Updates for your users"
           description="Publish concise “What’s new” announcements directly inside your product through the existing shared embed."
+          meta={
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+              <span>Widget popup · Public Board Changelog · Subscriber email broadcasts</span>
+              <InfoTip
+                label="Explain Product Updates"
+                title="Close the loop where users actually see it"
+                description="Every published release note appears in your installed widget, updates your public board Changelog tab, and can email subscribed followers with 1-click unsubscribe."
+                useCase="Auto-draft a changelog from recently closed bugs or let your coding agent publish via publish_product_update."
+                agentPrompt="Use feedbacks-dev MCP to list closed feedback from this week and create a draft product update."
+              />
+            </span>
+          }
           action={
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={onSettings}>
@@ -76,27 +90,32 @@ export function ProductUpdatesOverview({
           }
         />
         <section className="border border-border bg-card p-6 shadow-[var(--shadow-card)] sm:p-8">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-lapis">
-            Zero extra scripts
-          </p>
-          <h2 className="mt-2 font-display text-xl font-medium tracking-[-0.02em] text-foreground">
-            Tell users what just improved
-          </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Start with a title and short summary, or auto-draft straight from your recently closed feedback items.
-            Publishing here updates your installed widget remotely with no snippet changes.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-2.5">
-            <Button onClick={onNew}>
-              <Plus className="mr-2 h-4 w-4" />
-              Create first release note
-            </Button>
-            {onDraftFromShipped ? (
-              <Button variant="outline" disabled={draftingFromShipped} onClick={onDraftFromShipped}>
-                {draftingFromShipped ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4 text-lapis" />}
-                Draft from shipped feedback
-              </Button>
-            ) : null}
+          <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+            <div>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-lapis">
+                Zero extra scripts
+              </p>
+              <h2 className="mt-2 font-display text-xl font-medium tracking-[-0.02em] text-foreground">
+                Tell users what just improved
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+                Start with a title and short summary, or auto-draft straight from your recently closed feedback items.
+                Publishing here updates your installed widget remotely with no snippet changes.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-2.5">
+                <Button onClick={onNew}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Create first release note
+                </Button>
+                {onDraftFromShipped ? (
+                  <Button variant="outline" disabled={draftingFromShipped} onClick={onDraftFromShipped}>
+                    {draftingFromShipped ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4 text-lapis" />}
+                    Draft from shipped feedback
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+            <AsciiEmptyArt variant="updates" className="shrink-0 self-start" />
           </div>
         </section>
       </div>
@@ -109,12 +128,24 @@ export function ProductUpdatesOverview({
         eyebrow="Changelog"
         title="Updates for your users"
         description="Publish concise “What’s new” messages through the connected embed."
-        meta={refreshing ? (
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            Syncing latest changes
+        meta={
+          <span className="inline-flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="font-mono text-[11px]">Widget popup · Public Board Changelog · Subscriber emails</span>
+            <InfoTip
+              label="Explain Product Updates"
+              title="One release note updates three surfaces"
+              description="Publishing here updates your embedded What's New card, adds an entry to your Public Board Changelog tab, and lets you broadcast an email to subscribed users."
+              useCase="Open any draft, click Send test email to me to preview the HTML, then publish with subscriber notifications checked."
+              agentPrompt="Use feedbacks-dev MCP to draft a release note from our shipped signals and preview subscriber count."
+            />
+            {refreshing ? (
+              <span className="inline-flex items-center gap-1.5" role="status">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Syncing latest changes
+              </span>
+            ) : null}
           </span>
-        ) : null}
+        }
         action={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={onSettings}>

@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
 import Link from 'next/link'
-import { createServerSupabase } from '@/lib/supabase-server'
+import { getOwnedProjects, getRequestUser } from '@/lib/supabase-server'
 import { CURRENT_PROJECT_COOKIE, getSelectedProject } from '@/lib/project-selection'
 import { SignalsClient } from './signals-client'
 import { Button } from '@/components/ui/button'
@@ -15,19 +15,12 @@ export default async function SignalsPage({
 }: {
   searchParams: Promise<{ project?: string }>
 }) {
-  const supabase = await createServerSupabase()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getRequestUser()
 
-  const [cookieStore, params, { data: projects }] = await Promise.all([
+  const [cookieStore, params, projects] = await Promise.all([
     cookies(),
     searchParams,
-    supabase
-      .from('projects')
-      .select('id, name, domain, settings')
-      .eq('owner_user_id', user!.id)
-      .order('created_at', { ascending: false }),
+    getOwnedProjects(user!.id),
   ])
 
   const selected = getSelectedProject(

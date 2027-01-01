@@ -48,9 +48,10 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const saved = await saveProjectCaptchaSecret(auth.admin, auth.project.id, provider, secret)
     return NextResponse.json({ provider, configured: true, lastFour: saved.lastFour })
   } catch (err) {
+    console.error('Failed to save project captcha secret', err)
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to save captcha secret key.' },
-      { status: 400 },
+      { error: 'Failed to save captcha secret key.' },
+      { status: 500 },
     )
   }
 }
@@ -66,6 +67,11 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: 'Provider must be "turnstile" or "hcaptcha".' }, { status: 400 })
   }
 
-  await deleteProjectCaptchaSecret(auth.admin, auth.project.id, bodyResult.data.provider)
-  return NextResponse.json({ provider: bodyResult.data.provider, configured: false, lastFour: null })
+  try {
+    await deleteProjectCaptchaSecret(auth.admin, auth.project.id, bodyResult.data.provider)
+    return NextResponse.json({ provider: bodyResult.data.provider, configured: false, lastFour: null })
+  } catch (err) {
+    console.error('Failed to delete project captcha secret', err)
+    return NextResponse.json({ error: 'Failed to delete captcha secret key.' }, { status: 500 })
+  }
 }

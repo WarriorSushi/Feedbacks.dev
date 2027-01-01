@@ -1,4 +1,15 @@
-export type WidgetStylePreset = 'sharp' | 'rounded' | 'minimal' | 'dark'
+export type WidgetStylePreset =
+  | 'rounded'
+  | 'ultra-minimal'
+  | 'sharp'
+  | 'minimal'
+  | 'dark'
+  | 'terminal'
+  | 'glass'
+  | 'editorial'
+
+export type WidgetFontStyle = 'inherit' | 'sans' | 'mono' | 'serif'
+export type WidgetDensity = 'compact' | 'default' | 'spacious'
 
 export type WidgetButtonStyle =
   | 'pill'
@@ -86,11 +97,37 @@ export const WIDGET_STYLE_PRESETS: ReadonlyArray<{
   id: WidgetStylePreset
   label: string
   description: string
+  badge?: string
 }> = [
-  { id: 'rounded', label: 'Classic Rounded', description: 'Balanced modern SaaS card with soft corners.' },
+  { id: 'rounded', label: 'Classic Rounded', description: 'Balanced modern SaaS card with soft corners.', badge: 'Default' },
+  { id: 'ultra-minimal', label: 'Ultra Minimal', description: 'Hairline whisper-quiet card with zero clutter and razor focus.', badge: 'New' },
   { id: 'sharp', label: 'TypeSafe Sharp', description: 'Crisp 0px architectural corners and strong ink framing.' },
   { id: 'minimal', label: 'Soft Minimal', description: 'Airy flat form that blends into clean editorial layouts.' },
-  { id: 'dark', label: 'High-Contrast Dark', description: 'Deep #1E1E1E surface with warm alabaster text.' },
+  { id: 'dark', label: 'High-Contrast Dark', description: 'Deep graphite-slate surface with warm alabaster text.' },
+  { id: 'terminal', label: 'Terminal Mono', description: 'Monospace developer CLI aesthetic with technical precision.', badge: 'Dev' },
+  { id: 'glass', label: 'Frosted Glass', description: 'Translucent backdrop-blur surface floating above your app.', badge: 'New' },
+  { id: 'editorial', label: 'Warm Editorial', description: 'Warm ivory paper and whisper ink borders inspired by feedbacks.dev.', badge: 'Signature' },
+]
+
+export const WIDGET_FONT_STYLES: ReadonlyArray<{
+  id: WidgetFontStyle
+  label: string
+  description: string
+}> = [
+  { id: 'inherit', label: 'Match host app', description: 'Inherits your site typography automatically.' },
+  { id: 'sans', label: 'Clean UI Sans', description: 'Crisp system geometric sans-serif.' },
+  { id: 'mono', label: 'Developer Mono', description: 'Technical monospace font across inputs and labels.' },
+  { id: 'serif', label: 'Editorial Serif', description: 'Warm book-grade serif for publishing and content apps.' },
+]
+
+export const WIDGET_DENSITY_OPTIONS: ReadonlyArray<{
+  id: WidgetDensity
+  label: string
+  description: string
+}> = [
+  { id: 'compact', label: 'Compact', description: 'Tight padding and condensed spacing to save screen space.' },
+  { id: 'default', label: 'Balanced', description: 'Standard comfortable spacing for web and mobile.' },
+  { id: 'spacious', label: 'Spacious', description: 'Generous breathing room for focused feedback modals.' },
 ]
 
 export const WIDGET_BUTTON_STYLES: ReadonlyArray<{

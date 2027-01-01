@@ -61,7 +61,7 @@ export function FeedbackTelemetryPanel({
       setTimeout(() => setCopied(false), 2000)
       toast({
         title: 'Agent Fix Spec copied',
-        description: 'Paste into Claude Code, Cursor, Codex, or Devin to fix with full context.',
+        description: 'Paste into Claude Code, ChatGPT, Antigravity, or Cursor to fix with full context.',
       })
     } catch {
       toast({
@@ -264,7 +264,7 @@ export function FeedbackTelemetryPanel({
           </div>
         ) : (
           <p className="font-mono text-xs text-muted-foreground">
-            No runtime errors or failed network calls were captured on this submission. You can still copy the Agent Fix Spec above for Claude Code, ChatGPT, or Antigravity.
+            No runtime errors or failed network calls were captured on this submission. You can still copy the Agent Fix Spec above for Claude Code, ChatGPT, Antigravity, or Cursor.
           </p>
         )}
       </div>

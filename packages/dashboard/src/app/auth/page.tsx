@@ -287,7 +287,7 @@ function AuthPageInner() {
     <main className="auth-shell relative min-h-screen overflow-hidden bg-background">
       <Link
         href={marketingHomeHref}
-        className="auth-back-home group absolute left-5 top-5 z-30 inline-flex h-8 items-center gap-1.5 border border-border bg-background px-3 font-mono text-xs text-foreground transition-colors hover:bg-surface-raised sm:left-8 sm:top-8 dark:border-white/20 dark:bg-[#16161A] dark:text-white dark:hover:border-white/40 lg:border-white/25 lg:bg-black/50 lg:text-white lg:backdrop-blur-md lg:hover:border-flamingo lg:hover:bg-black/70 lg:hover:text-flamingo"
+        className="auth-back-home group absolute left-4 top-4 z-30 inline-flex min-h-10 items-center gap-1.5 border border-border bg-background px-3 font-mono text-xs text-foreground transition-colors hover:bg-surface-raised sm:left-8 sm:top-8 sm:min-h-8 dark:border-white/20 dark:bg-[#16161A] dark:text-white dark:hover:border-white/40 lg:border-white/25 lg:bg-black/50 lg:text-white lg:backdrop-blur-md lg:hover:border-flamingo lg:hover:bg-black/70 lg:hover:text-flamingo"
       >
         <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" />
         Back to home
@@ -299,7 +299,7 @@ function AuthPageInner() {
           <div className="relative z-10 flex h-full items-end justify-between px-4 pb-3">
             <span className="inline-flex items-center gap-1.5 border border-white/20 bg-black/60 px-2.5 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] text-white backdrop-blur-sm">
               <span className="h-1.5 w-1.5 rounded-full bg-live" />
-              Live Signal Stream · 28 MCP Tools
+              Live Signal Stream · 36 MCP Tools
             </span>
           </div>
         </section>
@@ -526,7 +526,7 @@ function AuthPageInner() {
                           type="button"
                           onClick={() => setShowPasswordText((current) => !current)}
                           aria-label={showPasswordText ? 'Hide password' : 'Show password'}
-                          className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:text-foreground dark:text-zinc-400 dark:hover:text-white"
+                          className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:text-foreground dark:text-zinc-400 dark:hover:text-white"
                         >
                           {showPasswordText ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
@@ -540,7 +540,7 @@ function AuthPageInner() {
                   <Button
                     type="submit"
                     disabled={submitDisabled}
-                    className="h-11 w-full bg-[#111111] font-semibold text-white transition-all hover:bg-[#242429] disabled:bg-[#111111]/40 disabled:text-white/90 disabled:opacity-100 dark:bg-white dark:text-[#09090B] dark:hover:bg-zinc-200 dark:disabled:bg-white/25 dark:disabled:text-zinc-400"
+                    className="h-11 w-full bg-primary font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-45"
                   >
                     {loading ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />

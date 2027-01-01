@@ -256,11 +256,11 @@ export function CommandPalette({
       {
         id: 'toggle-copilot',
         group: 'Instant Actions',
-        label: 'Toggle AI Copilot Rail',
-        hint: 'Show or hide live context & prompts',
+        label: 'Toggle Agent Dock Rail',
+        hint: 'Show or hide live prompts, MCP configs & test ping',
         icon: Sparkles,
         shortcut: '⌘.',
-        keywords: 'copilot rail sidebar ai toggle right',
+        keywords: 'agent dock copilot rail sidebar ai toggle right',
         action: () => window.dispatchEvent(new CustomEvent('feedbacks:toggle-context-rail')),
       },
       {
@@ -288,16 +288,19 @@ export function CommandPalette({
     ]
 
     const navigation: CommandItem[] = [
-      { id: 'dashboard', group: 'Navigation', label: 'Home', hint: 'Metrics, setup checklist & recent activity', href: '/dashboard', icon: House, keywords: 'home dashboard overview' },
+      { id: 'dashboard', group: 'Navigation', label: 'Home', hint: 'Metrics, setup checklist & rotating ASCII signal stream', href: '/dashboard', icon: House, keywords: 'home dashboard overview' },
       { id: 'inbox', group: 'Navigation', label: 'Inbox', hint: 'Keyboard-first triage & Flight-Recorder telemetry', href: encodedProjectId ? `/feedback?projectId=${encodedProjectId}` : '/feedback', icon: Inbox, keywords: 'inbox feedback bugs ideas triage' },
       { id: 'signals', group: 'Navigation', label: 'AI Signals', hint: 'MRR-ranked clusters & Agent Fix Specs', href: '/signals', icon: Sparkles, keywords: 'signals clusters ai mrr agent fix spec' },
+      { id: 'analytics', group: 'Navigation', label: 'Product Analytics', hint: '7d-365d velocity, URL bug heatmaps, MRR & CSV/JSON export', href: encodedProjectId ? `/analytics?projectId=${encodedProjectId}` : '/analytics', icon: Sparkles, keywords: 'analytics stats charts trends export csv json mrr' },
+      { id: 'onboarding', group: 'Navigation', label: 'Personalized Setup (9 Steps)', hint: 'Tailor AI prompts, widget style & workspace', href: '/onboarding', icon: Sparkles, keywords: 'onboarding welcome setup quiz personalize' },
+      { id: 'tutorials', group: 'Navigation', label: 'Interactive Tutorials', hint: '7 real-product spotlight lessons', href: '/tutorials', icon: House, keywords: 'tutorials guides checklist learn' },
       ...(encodedProjectId
         ? [
             { id: 'form', group: 'Navigation' as const, label: 'Form Studio', hint: '12 templates, live preview, colors & custom fields', href: `/projects/${encodedProjectId}/feedback-form`, icon: ClipboardPenLine, keywords: 'form studio customize templates design preview' },
             { id: 'board', group: 'Navigation' as const, label: 'Public Board', hint: 'Roadmap & community voting settings', href: `/projects/${encodedProjectId}/board`, icon: Globe, keywords: 'board roadmap voting public' },
             { id: 'updates', group: 'Navigation' as const, label: 'Changelog', hint: 'Publish What’s New release notes', href: `/projects/${encodedProjectId}/release-notes`, icon: Megaphone, keywords: 'changelog updates release notes' },
             { id: 'install', group: 'Navigation' as const, label: 'Install & SDKs', hint: 'Embed snippet, Mobile SDKs & verify', href: `/projects/${encodedProjectId}/install`, icon: Code2, keywords: 'install snippet widget sdk' },
-            { id: 'mcp', group: 'Navigation' as const, label: 'Remote MCP & API', hint: '28 tools, scoped keys & live playground', href: `/projects/${encodedProjectId}/api`, icon: Bot, keywords: 'mcp api key chatbot claude cursor codex antigravity' },
+            { id: 'mcp', group: 'Navigation' as const, label: 'Remote MCP & API', hint: '36 tools, scoped keys & live playground', href: `/projects/${encodedProjectId}/api`, icon: Bot, keywords: 'mcp api key chatbot claude cursor codex antigravity' },
             { id: 'integrations', group: 'Navigation' as const, label: 'Integrations', hint: 'Slack, Discord, GitHub & Linear webhooks', href: `/projects/${encodedProjectId}/integrations`, icon: Webhook, keywords: 'webhooks slack discord github linear' },
             { id: 'project-settings', group: 'Navigation' as const, label: 'Project Settings', hint: 'Domain, keys & lifecycle', href: `/projects/${encodedProjectId}/settings`, icon: SlidersHorizontal, keywords: 'project settings' },
           ]
@@ -316,7 +319,7 @@ export function CommandPalette({
           { id: 'dl-domain', group: 'Settings & Deep Links', label: 'Domain & Allowed Origins', hint: 'Restrict widget origins to your production sites', href: `/projects/${encodedProjectId}/settings#origin-restriction`, icon: Globe, keywords: 'domain origin allowlist restriction cors' },
           { id: 'dl-delete', group: 'Settings & Deep Links', label: 'Delete Project (Danger Zone)', hint: 'Permanently delete project & feedback', href: `/projects/${encodedProjectId}/settings#delete-project`, icon: Trash2, keywords: 'delete remove danger zone archive' },
           { id: 'dl-new-key', group: 'Settings & Deep Links', label: 'Create Scoped MCP / API Key', hint: 'Issue least-privilege key for agents', href: `/projects/${encodedProjectId}/api?newKey=1`, icon: Bot, keywords: 'create api key mcp secret token new' },
-          { id: 'dl-playground', group: 'Settings & Deep Links', label: 'Open MCP Playground (28 tools)', hint: 'Test live Remote MCP tools in browser', href: `/projects/${encodedProjectId}/api?playground=1`, icon: Play, keywords: 'playground mcp test tool run' },
+          { id: 'dl-playground', group: 'Settings & Deep Links', label: 'Open MCP Playground (36 tools)', hint: 'Test live Remote MCP tools in browser', href: `/projects/${encodedProjectId}/api?playground=1`, icon: Play, keywords: 'playground mcp test tool run' },
           { id: 'dl-draft-note', group: 'Settings & Deep Links', label: 'Draft New Changelog Release Note', hint: 'Open composer for What’s New popup', href: `/projects/${encodedProjectId}/release-notes/new`, icon: Megaphone, keywords: 'draft new release note changelog update' },
         ]
       : []
@@ -375,7 +378,7 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-start justify-center bg-black/50 px-4 pt-[11vh] backdrop-blur-[1px]"
+      className="fixed inset-0 z-[95] flex items-start justify-center bg-black/50 px-4 pt-[11vh] backdrop-blur-[1px]"
       onClick={() => setOpen(false)}
       role="dialog"
       aria-modal="true"

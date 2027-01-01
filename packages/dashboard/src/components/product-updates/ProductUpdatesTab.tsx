@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -8,12 +9,14 @@ import {
   CalendarClock,
   ImagePlus,
   Loader2,
-  Plus,
+  Mail,
   RefreshCw,
   Settings2,
   Sparkles,
   Trash2,
 } from "lucide-react";
+import Link from "next/link";
+import { InfoTip } from "@/components/ui/info-tip";
 import { createClient } from "@/lib/supabase-browser";
 import {
   consumePendingChangelogDraft,
@@ -25,7 +28,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { dismissToast, toast } from "@/hooks/use-toast";
 import { UpdatesOnboarding } from "./UpdatesOnboarding";
-import { ProductUpdateImageEditor } from "./ProductUpdateImageEditor";
+import { ProductUpdateAdvancedDetails } from "./ProductUpdateAdvancedDetails";
+import { UnsavedChangesGuard } from "@/components/unsaved-changes-guard";
 import {
   MUTATION_VERSION_HEADER,
   mutationVersionHeaders,
@@ -33,8 +37,17 @@ import {
 } from "@/lib/optimistic-concurrency";
 import { ProductUpdatesOverview } from "./ProductUpdatesOverview";
 import { ProductUpdatesPreviewAside } from "./ProductUpdatesPreviewAside";
-import { ProductUpdatesSettings } from "./ProductUpdatesSettings";
 import { ProductUpdateVisibilityToggle } from "./ProductUpdateVisibilityToggle";
+
+const ProductUpdateImageEditor = dynamic(
+  () => import("./ProductUpdateImageEditor").then((m) => m.ProductUpdateImageEditor),
+  { ssr: false },
+);
+
+const ProductUpdatesSettings = dynamic(
+  () => import("./ProductUpdatesSettings").then((m) => m.ProductUpdatesSettings),
+  { ssr: false },
+);
 import {
   ProductUpdateField,
   ProductUpdatePrivateTestDialog,
@@ -124,6 +137,8 @@ export function ProductUpdatesTab({
   const selectedVersionRef = React.useRef<string | null>(null);
   const conflictToastIdRef = React.useRef<string | null>(null);
   const hasLoadedRef = React.useRef(false);
+  const loadAbortRef = React.useRef<AbortController | null>(null);
+  const loadSeqRef = React.useRef(0);
   const [modules, setModules] = React.useState<Modules | null>(null);
   const [embedStatus, setEmbedStatus] = React.useState<EmbedStatus | null>(
     null,
@@ -139,7 +154,77 @@ export function ProductUpdatesTab({
   const [deletedToOverview, setDeletedToOverview] = React.useState(false);
   const [deleteReview, setDeleteReview] = React.useState(false);
   const [removeImageReview, setRemoveImageReview] = React.useState(false);
+  const [audience, setAudience] = React.useState<{
+    subscriberCount: number;
+    alreadySent: boolean;
+    canBroadcast: boolean;
+    deliveryReady: boolean;
+  } | null>(null);
+  const [notifySubscribers, setNotifySubscribers] = React.useState(false);
+  const [sendingTestEmail, setSendingTestEmail] = React.useState(false);
   const selected = updates.find((update) => update.id === selectedId) || null;
+
+  React.useEffect(() => {
+    if (!selected?.id || view !== "composer") {
+      setAudience(null);
+      setNotifySubscribers(false);
+      return;
+    }
+    let cancelled = false;
+    void fetch(`/api/projects/${projectId}/updates/${selected.id}/audience`, {
+      cache: "no-store",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        const next = {
+          subscriberCount: Number(data.subscriberCount || 0),
+          alreadySent: Boolean(data.alreadySent),
+          canBroadcast: Boolean(data.canBroadcast),
+          deliveryReady: Boolean(data.deliveryReady),
+        };
+        setAudience(next);
+        setNotifySubscribers(
+          next.canBroadcast &&
+            next.deliveryReady &&
+            next.subscriberCount > 0 &&
+            !next.alreadySent,
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, selected?.id, view]);
+
+  async function sendTestEmailToMe() {
+    if (!selected) return;
+    setSendingTestEmail(true);
+    try {
+      const data = await request(
+        `/api/projects/${projectId}/updates/${selected.id}/test-email`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        },
+      );
+      toast({
+        title: "Test changelog email sent",
+        description: data?.sentTo
+          ? `Delivered a preview to ${data.sentTo}.`
+          : "Check your inbox for the preview release note.",
+      });
+    } catch (error) {
+      toast({
+        title: "Could not send test email",
+        description: error instanceof Error ? error.message : "Try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setSendingTestEmail(false);
+    }
+  }
 
   const mergeSavedUpdate = React.useCallback((saved: Partial<Update> & { id: string }) => {
     setUpdates((current) => {
@@ -163,21 +248,27 @@ export function ProductUpdatesTab({
   }, [view]);
 
   const load = React.useCallback(async ({ foreground = false }: { foreground?: boolean } = {}) => {
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
+    const seq = ++loadSeqRef.current;
     const showForeground = foreground || !hasLoadedRef.current;
     if (showForeground) setLoading(true);
     else setRefreshing(true);
     setLoadError(null);
     try {
       const [response, modulesResponse, statusResponse] = await Promise.all([
-        fetch(`/api/projects/${projectId}/updates`, { cache: "no-store" }),
-        fetch(`/api/projects/${projectId}/modules`, { cache: "no-store" }),
-        fetch(`/api/projects/${projectId}/embed-status`, { cache: "no-store" }),
+        fetch(`/api/projects/${projectId}/updates`, { cache: "no-store", signal: controller.signal }),
+        fetch(`/api/projects/${projectId}/modules`, { cache: "no-store", signal: controller.signal }),
+        fetch(`/api/projects/${projectId}/embed-status`, { cache: "no-store", signal: controller.signal }),
       ]);
+      if (seq !== loadSeqRef.current) return;
       const [data, moduleData, statusData] = await Promise.all([
         response.json(),
         modulesResponse.json(),
         statusResponse.json().catch(() => null),
       ]);
+      if (seq !== loadSeqRef.current) return;
       if (!response.ok)
         throw new Error(data.error || "Unable to load updates for users.");
       if (!modulesResponse.ok)
@@ -194,6 +285,8 @@ export function ProductUpdatesTab({
       );
       hasLoadedRef.current = true;
     } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (seq !== loadSeqRef.current) return;
       const message = error instanceof Error ? error.message : "Try again.";
       if (showForeground) setLoadError(message);
       toast({
@@ -206,13 +299,18 @@ export function ProductUpdatesTab({
         variant: "destructive",
       });
     } finally {
-      if (showForeground) setLoading(false);
-      else setRefreshing(false);
+      if (seq === loadSeqRef.current) {
+        if (showForeground) setLoading(false);
+        else setRefreshing(false);
+      }
     }
   }, [projectId]);
 
   React.useEffect(() => {
     void load({ foreground: true });
+    return () => {
+      loadAbortRef.current?.abort();
+    };
   }, [load]);
   React.useEffect(() => {
     void fetch(`/api/projects/${projectId}/activation`, {
@@ -590,6 +688,7 @@ export function ProductUpdatesTab({
             expiresAt: form.expiresAt
               ? new Date(form.expiresAt).toISOString()
               : undefined,
+            notifySubscribers: !scheduled && notifySubscribers,
           }),
         },
       );
@@ -597,9 +696,13 @@ export function ProductUpdatesTab({
         selectedVersionRef.current = data.update.updated_at;
         mergeSavedUpdate(data.update);
       }
+      const emailedCount = Number(data?.broadcast?.sent || 0);
       toast({
         title: scheduled ? "Update scheduled" : "Update published",
-        description: "It is usually visible in the widget within a minute.",
+        description:
+          emailedCount > 0
+            ? `Live in the widget, synced to your public changelog, and emailed to ${emailedCount} ${emailedCount === 1 ? "subscriber" : "subscribers"}.`
+            : "It is usually visible in the widget and public changelog within a minute.",
       });
       setPublishConfirmation(scheduled ? "scheduled" : "published");
       setPublishReview(null);
@@ -666,15 +769,15 @@ export function ProductUpdatesTab({
           : "It is hidden from customer embeds. Its content, metrics, and seen state are preserved.",
       });
     } catch (error) {
+      setUpdates((current) =>
+        current.map((item) =>
+          item.id === update.id
+            ? { ...item, is_enabled: previousEnabled }
+            : item,
+        ),
+      );
       const conflicted = selectedId === update.id && captureEditConflict(error);
       if (!conflicted) {
-        setUpdates((current) =>
-          current.map((item) =>
-            item.id === update.id
-              ? { ...item, is_enabled: previousEnabled }
-              : item,
-          ),
-        );
         toast({
           title: "Could not change release-note visibility",
           description: error instanceof Error ? error.message : "Try again.",
@@ -1140,8 +1243,32 @@ export function ProductUpdatesTab({
     ? Math.round(((selected?.metrics.dismissals || 0) / impressions) * 100)
     : 0;
 
+  const isComposerDirty =
+    view === "composer" &&
+    !publishConfirmation &&
+    !deletedToOverview &&
+    (selected
+      ? hasUnsavedEditorChanges()
+      : Boolean(form.title.trim() || form.summary.trim() || form.highlights.trim()));
+
   return (
     <div className={`space-y-6 ${editorConflict ? "pb-24" : ""}`}>
+      <UnsavedChangesGuard
+        isDirty={isComposerDirty}
+        saving={saving}
+        onSave={async () => {
+          await saveDraft();
+          return !hasUnsavedEditorChanges();
+        }}
+        onDiscard={() => {
+          if (savedFormRef.current) {
+            setForm(savedFormRef.current);
+          } else {
+            setForm(blankProductUpdateForm);
+          }
+          setFieldErrors({});
+        }}
+      />
       {editorConflict && selected ? (
         <section
           className="flex flex-col gap-4 rounded-md border border-destructive/40 bg-destructive/10 p-4 sm:flex-row sm:items-center sm:justify-between"
@@ -1169,12 +1296,20 @@ export function ProductUpdatesTab({
           <p className="text-xs font-semibold text-primary">
             Update shown to your users
           </p>
-          <h2 className="mt-1 text-xl font-semibold">
-            {selected ? "Edit release note" : "Create release note"}
-          </h2>
+          <div className="mt-1 flex items-center gap-2">
+            <h2 className="text-xl font-semibold">
+              {selected ? "Edit release note" : "Create release note"}
+            </h2>
+            <InfoTip
+              label="How changelog announcements work"
+              title="One release note, three channels"
+              description="Publishing a release note displays a persistent What's New card inside your installed widget, lists it on your Public Board Changelog tab, and optionally emails subscribed followers."
+              useCase="Vibe-coder workflow: ship a bug cluster in Signals, auto-draft the release note, send yourself a test email, and publish with 1 click."
+              agentPrompt="Draft and publish a product update summarizing the 3 bugs we closed today and email subscribed followers."
+            />
+          </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Keep the announcement concise. You can review it privately before
-            publishing.
+            Keep the announcement concise. You can review it privately or send yourself a test email before publishing.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -1439,114 +1574,25 @@ export function ProductUpdatesTab({
                 />
               </ProductUpdateField>
             </div>
-            <details ref={advancedRef} className="mt-5 rounded-md border p-4">
-              <summary className="cursor-pointer text-sm font-medium">
-                Advanced details
-              </summary>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <ProductUpdateField label="Version label" error={fieldErrors.versionLabel}>
-                  <Input
-                    aria-invalid={Boolean(fieldErrors.versionLabel)}
-                    value={form.versionLabel}
-                    maxLength={32}
-                    placeholder="v2.4"
-                    onChange={(event) =>
-                      updateForm("versionLabel", event.target.value)
-                    }
-                  />
-                </ProductUpdateField>
-                <ProductUpdateField label="Expires" error={fieldErrors.expiresAt}>
-                  <Input
-                    aria-invalid={Boolean(fieldErrors.expiresAt)}
-                    type="datetime-local"
-                    value={form.expiresAt}
-                    onChange={(event) =>
-                      updateForm("expiresAt", event.target.value)
-                    }
-                  />
-                </ProductUpdateField>
-              </div>
-              <div
-                data-field-error={fieldErrors.ctas || fieldErrors.cta ? "true" : undefined}
-                className={`mt-5 border-t pt-4 ${fieldErrors.ctas || fieldErrors.cta ? "rounded-md bg-destructive/10 p-3 ring-1 ring-destructive/70" : ""}`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-medium">Action buttons</p>
-                    <p className="text-xs text-muted-foreground">
-                      Add up to four links. The first is the primary action.
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={form.ctas.length >= 4}
-                    onClick={() =>
-                      setForm((current) => ({
-                        ...current,
-                        ctas: [...current.ctas, { label: "", url: "" }],
-                      }))
-                    }
-                  >
-                    <Plus className="mr-1.5 h-4 w-4" />
-                    Add button
-                  </Button>
-                </div>
-                <div className="mt-3 space-y-3">
-                  {form.ctas.map((cta, index) => (
-                    <div
-                      key={index}
-                      className="grid gap-3 rounded-md border bg-muted/20 p-3 sm:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)_auto]"
-                    >
-                      <ProductUpdateField label={`Button ${index + 1} label`}>
-                        <Input
-                          aria-invalid={Boolean(fieldErrors.ctas || fieldErrors.cta)}
-                          value={cta.label}
-                          maxLength={40}
-                          onChange={(event) =>
-                            updateCta(index, "label", event.target.value)
-                          }
-                        />
-                      </ProductUpdateField>
-                      <ProductUpdateField label={`Button ${index + 1} URL`}>
-                        <Input
-                          aria-invalid={Boolean(fieldErrors.ctas || fieldErrors.cta)}
-                          value={cta.url}
-                          maxLength={2048}
-                          placeholder="/new-feature or https://example.com"
-                          onChange={(event) =>
-                            updateCta(index, "url", event.target.value)
-                          }
-                        />
-                      </ProductUpdateField>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="self-end"
-                        aria-label={`Remove button ${index + 1}`}
-                        onClick={() =>
-                          setForm((current) => ({
-                            ...current,
-                            ctas: current.ctas.filter(
-                              (_, ctaIndex) => ctaIndex !== index,
-                            ),
-                          }))
-                        }
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-                {fieldErrors.ctas || fieldErrors.cta ? (
-                  <p className="mt-2 text-xs font-medium text-destructive" role="alert">
-                    {fieldErrors.ctas || fieldErrors.cta}
-                  </p>
-                ) : null}
-              </div>
-            </details>
+            <ProductUpdateAdvancedDetails
+              advancedRef={advancedRef}
+              form={form}
+              fieldErrors={fieldErrors}
+              onUpdateForm={updateForm}
+              onUpdateCta={updateCta}
+              onAddCta={() =>
+                setForm((current) => ({
+                  ...current,
+                  ctas: [...current.ctas, { label: "", url: "" }],
+                }))
+              }
+              onRemoveCta={(index) =>
+                setForm((current) => ({
+                  ...current,
+                  ctas: current.ctas.filter((_, ctaIndex) => ctaIndex !== index),
+                }))
+              }
+            />
             <div className="mt-5 flex flex-wrap gap-2">
               <Button
                 onClick={() => void saveDraft()}
@@ -1565,6 +1611,20 @@ export function ProductUpdatesTab({
                   disabled={saving || Boolean(editorConflict)}
                 >
                   Test
+                </Button>
+              )}
+              {selected && (
+                <Button
+                  variant="outline"
+                  onClick={() => void sendTestEmailToMe()}
+                  disabled={saving || sendingTestEmail || Boolean(editorConflict)}
+                >
+                  {sendingTestEmail ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Mail className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  Send test email to me
                 </Button>
               )}
               {selected?.status === "draft" && (
@@ -1604,6 +1664,56 @@ export function ProductUpdatesTab({
                       People who see it will keep that seen state even if you edit or
                       temporarily turn off the release note later.
                     </p>
+                    {publishReview === "now" && audience ? (
+                      <div className="mt-3 border border-border bg-card px-3.5 py-2.5 text-xs">
+                        {audience.canBroadcast ? (
+                          <label className="flex cursor-pointer items-start gap-2.5">
+                            <input
+                              type="checkbox"
+                              className="mt-0.5 h-4 w-4 accent-primary"
+                              checked={notifySubscribers}
+                              disabled={
+                                audience.subscriberCount === 0 ||
+                                audience.alreadySent ||
+                                !audience.deliveryReady
+                              }
+                              onChange={(event) =>
+                                setNotifySubscribers(event.target.checked)
+                              }
+                            />
+                            <span>
+                              <span className="font-semibold text-foreground">
+                                {audience.alreadySent
+                                  ? "Subscriber broadcast already sent for this update"
+                                  : `Also email ${audience.subscriberCount} ${audience.subscriberCount === 1 ? "subscriber" : "subscribers"} this changelog`}
+                              </span>
+                              <span className="mt-0.5 block text-muted-foreground">
+                                {!audience.deliveryReady
+                                  ? "Resend email delivery is not configured in this environment yet."
+                                  : audience.subscriberCount === 0
+                                    ? "Visitors who subscribe or watch requests on your Public Board appear here automatically."
+                                    : "Includes 1-click RFC 8058 unsubscribe headers and deduplicates watchers, voters, and board subscribers."}
+                              </span>
+                            </span>
+                          </label>
+                        ) : (
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-muted-foreground">
+                              <strong className="text-foreground">
+                                Subscriber email broadcasts ({audience.subscriberCount} {audience.subscriberCount === 1 ? "follower" : "followers"} waiting)
+                              </strong>{" "}
+                              are unlocked on Pro ($19/mo).
+                            </span>
+                            <Link
+                              href="/billing?intent=pro"
+                              className="font-mono text-[11px] font-semibold text-lapis hover:underline"
+                            >
+                              Unlock Pro -&gt;
+                            </Link>
+                          </div>
+                        )}
+                      </div>
+                    ) : null}
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Button
                         disabled={saving || Boolean(editorConflict)}

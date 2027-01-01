@@ -21,7 +21,8 @@ interface CustomSelectProps<T extends string = string> {
   leadingIcon?: React.ReactNode
   className?: string
   triggerClassName?: string
-  size?: 'sm' | 'md'
+  size?: 'sm' | 'md' | 'lg'
+  mono?: boolean
 }
 
 export function CustomSelect<T extends string = string>({
@@ -36,6 +37,7 @@ export function CustomSelect<T extends string = string>({
   className,
   triggerClassName,
   size = 'md',
+  mono = false,
 }: CustomSelectProps<T>) {
   const listboxId = React.useId()
   const triggerRef = React.useRef<HTMLButtonElement>(null)
@@ -55,7 +57,8 @@ export function CustomSelect<T extends string = string>({
     const estimatedHeight = Math.min(options.length * 36 + 8, 280)
     const spaceBelow = window.innerHeight - rect.bottom
     const openUpward = spaceBelow < estimatedHeight + 12 && rect.top > estimatedHeight + 12
-    const minWidth = Math.max(rect.width, 160)
+    const minWidth = Math.max(rect.width, 120)
+    const maxWidth = Math.max(rect.width, Math.min(440, window.innerWidth - 16))
     const maxLeft = Math.max(8, window.innerWidth - minWidth - 8)
     const left = Math.min(Math.max(8, rect.left), maxLeft)
 
@@ -63,8 +66,8 @@ export function CustomSelect<T extends string = string>({
       position: 'fixed',
       left,
       minWidth,
-      maxWidth: Math.min(340, window.innerWidth - 16),
-      zIndex: 100,
+      maxWidth,
+      zIndex: 110,
       ...(openUpward
         ? { bottom: window.innerHeight - rect.top + 4 }
         : { top: rect.bottom + 4 }),
@@ -82,26 +85,40 @@ export function CustomSelect<T extends string = string>({
       if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return
       setOpen(false)
     }
-    const handleScrollOrResize = () => setOpen(false)
-    const handleEscape = (event: KeyboardEvent) => {
+    const handleResize = () => setOpen(false)
+    const handleScroll = (event: Event) => {
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return
+      setOpen(false)
+    }
+    const handleKeyDownGlobal = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
+        event.stopPropagation()
+        event.stopImmediatePropagation()
         setOpen(false)
         triggerRef.current?.focus()
+      } else if (event.key === 'Tab') {
+        setOpen(false)
       }
     }
 
     document.addEventListener('mousedown', handlePointerDown)
-    document.addEventListener('keydown', handleEscape)
-    window.addEventListener('resize', handleScrollOrResize)
-    window.addEventListener('scroll', handleScrollOrResize, true)
+    document.addEventListener('keydown', handleKeyDownGlobal, true)
+    window.addEventListener('resize', handleResize)
+    window.addEventListener('scroll', handleScroll, true)
     return () => {
       document.removeEventListener('mousedown', handlePointerDown)
-      document.removeEventListener('keydown', handleEscape)
-      window.removeEventListener('resize', handleScrollOrResize)
-      window.removeEventListener('scroll', handleScrollOrResize, true)
+      document.removeEventListener('keydown', handleKeyDownGlobal, true)
+      window.removeEventListener('resize', handleResize)
+      window.removeEventListener('scroll', handleScroll, true)
     }
   }, [open, options, updateMenuPosition, value])
+
+  React.useEffect(() => {
+    if (!open) return
+    const activeEl = menuRef.current?.querySelector<HTMLElement>(`[data-option-index="${highlightedIndex}"]`)
+    activeEl?.scrollIntoView({ block: 'nearest' })
+  }, [highlightedIndex, open])
 
   const commitIndex = (index: number) => {
     const next = options[index]
@@ -143,6 +160,8 @@ export function CustomSelect<T extends string = string>({
     }
   }
 
+  const activeOptionId = open && options[highlightedIndex] ? `${listboxId}-opt-${highlightedIndex}` : undefined
+
   return (
     <div className={cn('relative inline-flex w-full', className)}>
       <button
@@ -153,6 +172,7 @@ export function CustomSelect<T extends string = string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
+        aria-activedescendant={activeOptionId}
         aria-label={ariaLabel}
         disabled={disabled}
         onClick={() => {
@@ -160,8 +180,9 @@ export function CustomSelect<T extends string = string>({
         }}
         onKeyDown={handleKeyDown}
         className={cn(
-          'flex w-full items-center justify-between gap-2 rounded-md border border-border bg-background text-left text-foreground transition-colors hover:border-lapis/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
-          size === 'sm' ? 'h-8 px-2.5 text-xs' : 'h-9 px-3 text-sm',
+          'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-background text-left text-foreground transition-colors hover:border-lapis/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+          size === 'sm' ? 'h-8 px-2.5 text-xs' : size === 'lg' ? 'h-10 px-3 text-sm' : 'h-9 px-3 text-sm',
+          mono && 'font-mono text-xs',
           open && 'border-lapis ring-1 ring-lapis/25',
           triggerClassName,
         )}
@@ -194,14 +215,17 @@ export function CustomSelect<T extends string = string>({
                 const active = index === highlightedIndex
                 return (
                   <button
-                    key={option.value}
+                    key={option.value || `__empty_${index}`}
+                    id={`${listboxId}-opt-${index}`}
+                    data-option-index={index}
                     type="button"
                     role="option"
                     aria-selected={selected}
                     onMouseEnter={() => setHighlightedIndex(index)}
                     onClick={() => commitIndex(index)}
                     className={cn(
-                      'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors',
+                      'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors',
+                      mono && 'font-mono',
                       selected || active
                         ? 'bg-lapis-soft text-lapis'
                         : 'text-foreground hover:bg-surface-raised',

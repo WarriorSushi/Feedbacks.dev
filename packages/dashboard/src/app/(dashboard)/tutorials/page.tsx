@@ -4,6 +4,7 @@ import { createServerSupabase } from '@/lib/supabase-server'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { TutorialCenter } from './tutorial-center'
 
 export const metadata = { title: 'Setup Checklist' }
 
@@ -31,7 +32,7 @@ export default async function TutorialsPage() {
         .maybeSingle()
     : { data: null }
 
-  const [{ data: installation }, { count: feedbackCount }, { count: triagedCount }] = project
+  const [{ data: installation }, { count: feedbackCount }, { count: triagedCount }, { data: userSettings }] = project
     ? await Promise.all([
         supabase
           .from('project_embed_installations')
@@ -49,8 +50,16 @@ export default async function TutorialsPage() {
           .eq('project_id', project.id)
           .eq('is_archived', false)
           .neq('status', 'new'),
+        user
+          ? supabase.from('user_settings').select('preferences').eq('user_id', user.id).maybeSingle()
+          : Promise.resolve({ data: null }),
       ])
-    : [{ data: null }, { count: 0 }, { count: 0 }]
+    : [{ data: null }, { count: 0 }, { count: 0 }, { data: null }]
+
+  const tutorialProgress =
+    userSettings?.preferences && typeof userSettings.preferences === 'object'
+      ? ((userSettings.preferences as { guidedTutorialProgress?: Record<string, { stepIndex: number; completedAt?: string; dismissedAt?: string }> }).guidedTutorialProgress || {})
+      : {}
 
   const projectId = project?.id
   const steps: ChecklistStep[] = [
@@ -65,7 +74,7 @@ export default async function TutorialsPage() {
     {
       title: 'Install the shared embed',
       description: 'Copy the visible publishable snippet into the app shell and load the page once.',
-      complete: Boolean(installation),
+      complete: Boolean(installation) || (feedbackCount || 0) > 0,
       href: projectId ? `/projects/${projectId}/install` : '/projects/new',
       action: 'Open install',
       icon: Code2,
@@ -149,6 +158,10 @@ export default async function TutorialsPage() {
           </div>
         </section>
       )}
+
+      <div className="pt-4">
+        <TutorialCenter defaultProjectId={projectId} initialProgress={tutorialProgress} />
+      </div>
     </div>
   )
 }

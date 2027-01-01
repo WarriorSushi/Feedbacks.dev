@@ -1,5 +1,17 @@
 import { PRODUCT_UPDATE_LIMITS, type ProductUpdateContent, type ProductUpdatePublicSettings } from '@feedbacks/shared'
 
+export const PUBLIC_PRODUCT_UPDATE_SETTINGS_COLUMNS =
+  'enabled, auto_show, display_delay_ms, theme, accent_color, include_paths, exclude_paths, show_powered_by'
+
+export const OWNER_PRODUCT_UPDATE_SETTINGS_COLUMNS =
+  'enabled, auto_show, display_delay_ms, theme, accent_color, include_paths, exclude_paths, show_powered_by, updated_at'
+
+export const PUBLIC_PRODUCT_UPDATE_COLUMNS =
+  'id, version_label, title, summary, highlights, image_path, image_alt_text, cta_label, cta_url, ctas, published_at, expires_at'
+
+export const OWNER_PRODUCT_UPDATE_COLUMNS =
+  'id, project_id, status, is_enabled, version_label, title, summary, highlights, cta_label, cta_url, ctas, image_path, image_alt_text, published_at, expires_at, created_at, updated_at'
+
 export const PRODUCT_UPDATE_DEFAULT_SETTINGS: ProductUpdatePublicSettings = {
   autoShow: true,
   displayDelayMs: 1500,

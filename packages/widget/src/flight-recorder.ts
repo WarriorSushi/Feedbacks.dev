@@ -6,47 +6,33 @@ import type {
   WidgetTelemetryPayload,
 } from '@feedbacks/shared';
 
-const MAX_ERRORS = 12;
-const MAX_REQUESTS = 10;
-const MAX_BREADCRUMBS = 10;
-
 interface FlightRecorderState {
-  installed: boolean;
-  consoleErrors: WidgetConsoleErrorEntry[];
-  failedRequests: WidgetFailedRequestEntry[];
-  breadcrumbs: WidgetBreadcrumbEntry[];
-  customer: FeedbacksIdentifyPayload | null;
-  appVersion?: string;
+  _fb_i: boolean;
+  _fb_e: WidgetConsoleErrorEntry[];
+  _fb_r: WidgetFailedRequestEntry[];
+  _fb_b: WidgetBreadcrumbEntry[];
+  _fb_c: FeedbacksIdentifyPayload | null;
+  _fb_v?: string;
 }
 
-const STATE_KEY = '__fbFR__';
-
-function getState(): FlightRecorderState {
-  const win = window as unknown as Record<string, FlightRecorderState | undefined>;
-  if (!win[STATE_KEY]) {
-    win[STATE_KEY] = {
-      installed: false,
-      consoleErrors: [],
-      failedRequests: [],
-      breadcrumbs: [],
-      customer: null,
-    };
-  }
-  return win[STATE_KEY]!;
-}
-
+const hasWin = typeof window !== 'undefined';
 const d = () => new Date().toISOString();
 
-function pushRing<T>(arr: T[], item: T, max: number): void {
+function getState(): FlightRecorderState {
+  const w = window as unknown as { __fbFR__?: FlightRecorderState };
+  return (w.__fbFR__ ||= { _fb_i: false, _fb_e: [], _fb_r: [], _fb_b: [], _fb_c: null });
+}
+
+function pushRing<T>(arr: T[], item: T, max = 10): void {
   arr.push(item);
   if (arr.length > max) arr.splice(0, arr.length - max);
 }
 
 function safePath(raw: string): string {
   try {
-    return new URL(raw, window.location.href).pathname.slice(0, 180);
+    return new URL(raw, location.href).pathname.slice(0, 180);
   } catch {
-    return raw.split('?')[0].split('#')[0].slice(0, 180);
+    return raw.split(/[?#]/)[0].slice(0, 180);
   }
 }
 
@@ -72,63 +58,55 @@ function scrubSecrets(msg: string): string {
 
 function isWidgetEndpoint(url: string): boolean {
   try {
-    const parsed = new URL(url, window.location.href);
-    const p = parsed.pathname;
-    if (p.startsWith('/api/widget/') || p === '/widget/capture.mjs') return true;
-    return p === '/api/feedback' && /(^|\.)feedbacks\.dev$|^localhost$|^127\.0\.0\.1$/i.test(parsed.hostname);
+    const parsed = new URL(url, location.href), p = parsed.pathname;
+    return p.startsWith('/api/widget/') || p === '/widget/capture.mjs'
+      || (p === '/api/feedback' && /(^|\.)feedbacks\.dev$|^localhost$|^127\.0\.0\.1$/i.test(parsed.hostname));
   } catch {
-    return url.includes('/api/widget/') || url.includes('/widget/capture.mjs');
+    return /\/api\/widget\/|\/widget\/capture\.mjs/.test(url);
   }
 }
 
 export function installFlightRecorder(appVersion?: string): void {
-  if (typeof window === 'undefined') return;
+  if (!hasWin) return;
   const state = getState();
-  if (appVersion) state.appVersion = appVersion.slice(0, 64);
-  if (state.installed) return;
-  state.installed = true;
+  if (appVersion) state._fb_v = appVersion.slice(0, 64);
+  if (state._fb_i) return;
+  state._fb_i = true;
 
   const pushErr = (level: 'error' | 'unhandledrejection', msg: string, source?: string) => {
     const clean = scrubSecrets(msg);
     if (clean && !clean.includes('[feedbacks.dev]')) {
-      pushRing(state.consoleErrors, { level, message: clean, ...(source ? { source } : {}), timestamp: d() }, MAX_ERRORS);
+      pushRing(state._fb_e, { level, message: clean, ...(source ? { source } : {}), timestamp: d() }, 12);
     }
   };
   const pushReq = (method: string, url: string, status: number, started: number) => {
     if (!isWidgetEndpoint(url)) {
-      pushRing(state.failedRequests, { method: method.slice(0, 10), path: safePath(url), status, durationMs: Date.now() - started, timestamp: d() }, MAX_REQUESTS);
+      pushRing(state._fb_r, { method: method.slice(0, 10), path: safePath(url), status, durationMs: Date.now() - started, timestamp: d() });
     }
   };
   const pushNav = () => {
-    const path = safePath(window.location.href);
-    const last = state.breadcrumbs[state.breadcrumbs.length - 1];
-    if (last && last.type === 'navigation' && last.label === path) return;
-    pushRing(state.breadcrumbs, { type: 'navigation', label: path, timestamp: d() }, MAX_BREADCRUMBS);
+    const path = safePath(location.href), last = state._fb_b[state._fb_b.length - 1];
+    if (!last || last.type !== 'navigation' || last.label !== path) {
+      pushRing(state._fb_b, { type: 'navigation', label: path, timestamp: d() });
+    }
   };
 
-  // 1) Console error hook (non-intrusive, secret-scrubbed, bounded shallow serialization)
   const origError = console.error;
   console.error = (...args: unknown[]) => {
-    try {
-      const msg = args.slice(0, 5).map(safeSerializeArg).join(' ').slice(0, 320);
-      pushErr('error', msg);
-    } catch { /* ignore */ }
+    try { pushErr('error', args.slice(0, 5).map(safeSerializeArg).join(' ').slice(0, 320)); } catch { /* ignore */ }
     return origError.apply(console, args);
   };
 
-  // 2) Uncaught runtime errors & unhandled rejections
-  window.addEventListener('error', (e: ErrorEvent) => {
+  addEventListener('error', (e: ErrorEvent) => {
     pushErr('error', e.message || e.error?.message || 'Script error', e.filename ? safePath(e.filename) : undefined);
   });
-
-  window.addEventListener('unhandledrejection', (e: PromiseRejectionEvent) => {
+  addEventListener('unhandledrejection', (e: PromiseRejectionEvent) => {
     const r = e.reason;
     pushErr('unhandledrejection', r instanceof Error ? r.message : String(r || 'Unhandled rejection'));
   });
 
-  // 3) Failed fetch ring buffer (status >= 400 or network error; pathname only, no query/headers/body)
-  if (typeof window.fetch === 'function') {
-    const origFetch = window.fetch.bind(window);
+  if (typeof fetch === 'function') {
+    const origFetch = fetch.bind(window);
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       const m = (init?.method || (typeof input !== 'string' && !(input instanceof URL) ? input.method : 'GET') || 'GET').toUpperCase();
@@ -138,14 +116,12 @@ export function installFlightRecorder(appVersion?: string): void {
         if (res.status >= 400) pushReq(m, u, res.status, s);
         return res;
       } catch (err) {
-        const aborted = (err as { name?: string } | null)?.name === 'AbortError' || init?.signal?.aborted;
-        if (!aborted) pushReq(m, u, 0, s);
+        if ((err as { name?: string } | null)?.name !== 'AbortError' && !init?.signal?.aborted) pushReq(m, u, 0, s);
         throw err;
       }
     };
   }
 
-  // 4) Failed XMLHttpRequest (XHR) ring buffer (pathname only, never captures headers/tokens/bodies)
   if (typeof XMLHttpRequest !== 'undefined') {
     const proto = XMLHttpRequest.prototype, oO = proto.open, oS = proto.send;
     proto.open = function (m: string, u: string | URL, ...r: unknown[]) {
@@ -164,65 +140,51 @@ export function installFlightRecorder(appVersion?: string): void {
     };
   }
 
-  // 5) SPA route & interaction breadcrumbs
   if (typeof history !== 'undefined') {
     const wrap = (fn: History['pushState']) => function (this: History, ...a: Parameters<History['pushState']>) {
       const out = fn.apply(this, a);
       pushNav();
-      window.dispatchEvent(new Event('feedbacks:nav'));
+      dispatchEvent(new Event('feedbacks:nav'));
       return out;
     };
     history.pushState = wrap(history.pushState);
     history.replaceState = wrap(history.replaceState);
   }
-  window.addEventListener('popstate', pushNav);
+  addEventListener('popstate', pushNav);
 
   document.addEventListener('click', (e: MouseEvent) => {
     const t = e.target as HTMLElement | null;
     if (!t || t.closest('.fb-overlay,.fb-launcher,.fb-inline,.fb-update-overlay')) return;
     const el = t.closest('button,a,[role="button"]') as HTMLElement | null;
     const label = el && scrubSecrets((el.getAttribute('aria-label') || el.textContent || el.tagName).replace(/\s+/g, ' ').trim()).slice(0, 80);
-    if (el && label) pushRing(state.breadcrumbs, { type: 'click', label: `${el.tagName.toLowerCase()}: ${label}`, timestamp: d() }, MAX_BREADCRUMBS);
+    if (el && label) pushRing(state._fb_b, { type: 'click', label: `${el.tagName.toLowerCase()}: ${label}`, timestamp: d() });
   }, { capture: true, passive: true });
 
   pushNav();
 }
 
 export function identifyCustomer(payload: FeedbacksIdentifyPayload): void {
-  if (typeof window === 'undefined' || !payload || typeof payload !== 'object' || Array.isArray(payload)) return;
-  const state = getState();
-  const prev = state.customer;
-  const switched = prev && (
-    (payload.userId !== undefined && payload.userId !== prev.userId)
-    || (payload.email !== undefined && payload.email !== prev.email)
-  );
-  state.customer = switched ? { ...payload } : { ...prev, ...payload };
+  if (!hasWin || !payload || typeof payload !== 'object' || Array.isArray(payload)) return;
+  const state = getState(), prev = state._fb_c;
+  const switched = prev && ((payload.userId !== undefined && payload.userId !== prev.userId) || (payload.email !== undefined && payload.email !== prev.email));
+  state._fb_c = switched ? { ...payload } : { ...prev, ...payload };
 }
 
-export function clearCustomerIdentity(): void {
-  if (typeof window === 'undefined') return;
-  getState().customer = null;
-}
-
-export function getIdentifiedCustomer(): FeedbacksIdentifyPayload | null {
-  if (typeof window === 'undefined') return null;
-  return getState().customer;
-}
-
+export function clearCustomerIdentity(): void { if (hasWin) getState()._fb_c = null; }
+export function getIdentifiedCustomer(): FeedbacksIdentifyPayload | null { return hasWin ? getState()._fb_c : null; }
 export function recordBreadcrumb(label: string): void {
-  if (typeof window === 'undefined' || !label) return;
-  pushRing(getState().breadcrumbs, { type: 'custom', label: label.slice(0, 120), timestamp: d() }, MAX_BREADCRUMBS);
+  if (hasWin && label) pushRing(getState()._fb_b, { type: 'custom', label: label.slice(0, 120), timestamp: d() });
 }
 
 export function snapshotTelemetry(): WidgetTelemetryPayload | undefined {
-  if (typeof window === 'undefined') return undefined;
+  if (!hasWin) return undefined;
   const s = getState();
   return {
-    ...(s.consoleErrors.length ? { consoleErrors: [...s.consoleErrors] } : {}),
-    ...(s.failedRequests.length ? { failedRequests: [...s.failedRequests] } : {}),
-    ...(s.breadcrumbs.length ? { breadcrumbs: [...s.breadcrumbs] } : {}),
-    viewport: { width: window.innerWidth, height: window.innerHeight },
-    ...(s.appVersion ? { appVersion: s.appVersion } : {}),
+    ...(s._fb_e.length ? { consoleErrors: [...s._fb_e] } : {}),
+    ...(s._fb_r.length ? { failedRequests: [...s._fb_r] } : {}),
+    ...(s._fb_b.length ? { breadcrumbs: [...s._fb_b] } : {}),
+    viewport: { width: innerWidth, height: innerHeight },
+    ...(s._fb_v ? { appVersion: s._fb_v } : {}),
     capturedAt: d(),
   };
 }

@@ -3,6 +3,8 @@ import type {
   WidgetButtonStyle,
   WidgetCustomField,
   WidgetCustomFieldType,
+  WidgetDensity,
+  WidgetFontStyle,
   WidgetHeaderArt,
   WidgetStylePreset,
 } from './form-templates'
@@ -67,6 +69,9 @@ export interface SavedWidgetConfig {
   buttonIcon?: WidgetButtonIcon
   headerArt?: WidgetHeaderArt
   headerArtUrl?: string
+  borderRadiusPx?: number
+  fontStyle?: WidgetFontStyle
+  density?: WidgetDensity
   customFields?: WidgetCustomField[]
 }
 
@@ -132,6 +137,15 @@ export interface WidgetDataAttributesInput {
   successDescription?: string
   openKey?: string
   openAfter?: string
+  templateId?: string
+  stylePreset?: string
+  buttonStyle?: string
+  buttonIcon?: string
+  headerArt?: string
+  headerArtUrl?: string
+  borderRadius?: string
+  fontStyle?: string
+  density?: string
 }
 
 export interface WidgetAttributePresence {
@@ -175,7 +189,9 @@ const MIME_TYPE_RE = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i
 const EMBED_MODES: readonly EmbedMode[] = ['modal', 'popover', 'drawer', 'sidebar-tab', 'inline', 'trigger']
 const POSITIONS: readonly WidgetPosition[] = ['bottom-right', 'bottom-left', 'top-right', 'top-left']
 const CAPTCHA_PROVIDERS: readonly CaptchaProvider[] = ['turnstile', 'hcaptcha']
-const STYLE_PRESETS: readonly WidgetStylePreset[] = ['sharp', 'rounded', 'minimal', 'dark']
+const STYLE_PRESETS: readonly WidgetStylePreset[] = ['rounded', 'ultra-minimal', 'sharp', 'minimal', 'dark', 'terminal', 'glass', 'editorial']
+const FONT_STYLES: readonly WidgetFontStyle[] = ['inherit', 'sans', 'mono', 'serif']
+const DENSITIES: readonly WidgetDensity[] = ['compact', 'default', 'spacious']
 const BUTTON_STYLES: readonly WidgetButtonStyle[] = ['pill', 'rounded', 'sharp', 'outline', 'soft', 'edge-tab', 'icon']
 const BUTTON_ICONS: readonly WidgetButtonIcon[] = ['none', 'chat', 'bug', 'spark', 'megaphone', 'heart', 'help', 'bolt', 'lightbulb']
 const HEADER_ARTS: readonly WidgetHeaderArt[] = ['none', 'terminal', 'bug-radar', 'spark', 'roadmap', 'megaphone', 'shield', 'rocket', 'heart', 'bolt', 'layers', 'compass', 'custom']
@@ -183,7 +199,7 @@ const CUSTOM_FIELD_TYPES: readonly WidgetCustomFieldType[] = ['text', 'select', 
 const REMOTE_CONFIG_CACHE_PREFIX = 'feedbacks:widget-config:'
 const FEEDBACK_MODULE_CACHE_PREFIX = 'feedbacks:feedback-enabled:'
 const PUBLIC_WIDGET_CONFIG_KEYS = new Set(
-  'configVersion apiUrl updatesApiUrl updatesEventsApiUrl embedMode position target buttonText primaryColor backgroundColor scale modalWidth debug requireEmail enableType enableRating enableScreenshot screenshotRequired enableAttachment attachmentMaxMB allowedAttachmentMimes requireCaptcha captchaProvider turnstileSiteKey hcaptchaSiteKey formTitle formSubtitle messageLabel messagePlaceholder emailLabel submitButtonText cancelButtonText successTitle successDescription showPoweredBy openOnKey openAfterMs templateId stylePreset buttonStyle buttonIcon headerArt headerArtUrl customFields'.split(' ') as Array<keyof PublicWidgetConfig>,
+  'configVersion apiUrl updatesApiUrl updatesEventsApiUrl embedMode position target buttonText primaryColor backgroundColor scale modalWidth debug requireEmail enableType enableRating enableScreenshot screenshotRequired enableAttachment attachmentMaxMB allowedAttachmentMimes requireCaptcha captchaProvider turnstileSiteKey hcaptchaSiteKey formTitle formSubtitle messageLabel messagePlaceholder emailLabel submitButtonText cancelButtonText successTitle successDescription showPoweredBy openOnKey openAfterMs templateId stylePreset buttonStyle buttonIcon headerArt headerArtUrl borderRadiusPx fontStyle density customFields'.split(' ') as Array<keyof PublicWidgetConfig>,
 )
 
 function sanitizeSuffix(projectKey: string): string {
@@ -220,12 +236,27 @@ function sanitizeText(value: unknown, maxLength: number): string | undefined {
 function sanitizeUrl(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   const trimmed = value.trim()
-  if (!trimmed) return undefined
+  if (!trimmed || trimmed.length > 500) return undefined
 
   try {
     const parsed = new URL(trimmed)
     if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || parsed.username || parsed.password) return undefined
     return stripTrailingSlash(parsed.toString())
+  } catch {
+    return undefined
+  }
+}
+
+function sanitizeImageAssetUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  if (!trimmed || trimmed.length > 500) return undefined
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.username || parsed.password) return undefined
+    const isLocalDev = parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    if (parsed.protocol !== 'https:' && !isLocalDev) return undefined
+    return parsed.toString()
   } catch {
     return undefined
   }
@@ -289,6 +320,14 @@ function normalizeButtonIcon(value?: string): WidgetButtonIcon | undefined {
 function normalizeHeaderArt(value?: string): WidgetHeaderArt | undefined {
   if (value === 'mascot') return 'none'
   return HEADER_ARTS.includes(value as WidgetHeaderArt) ? (value as WidgetHeaderArt) : undefined
+}
+
+function normalizeFontStyle(value?: string): WidgetFontStyle | undefined {
+  return FONT_STYLES.includes(value as WidgetFontStyle) ? (value as WidgetFontStyle) : undefined
+}
+
+function normalizeDensity(value?: string): WidgetDensity | undefined {
+  return DENSITIES.includes(value as WidgetDensity) ? (value as WidgetDensity) : undefined
 }
 
 function sanitizeCustomFields(value: unknown): WidgetCustomField[] | undefined {
@@ -386,7 +425,10 @@ export function sanitizeSavedWidgetConfig(
     buttonStyle: normalizeButtonStyle(input.buttonStyle),
     buttonIcon: normalizeButtonIcon(input.buttonIcon),
     headerArt: normalizeHeaderArt(input.headerArt),
-    headerArtUrl: sanitizeUrl(input.headerArtUrl),
+    headerArtUrl: sanitizeImageAssetUrl(input.headerArtUrl),
+    borderRadiusPx: clampNumber(input.borderRadiusPx, 0, 28, { round: true }),
+    fontStyle: normalizeFontStyle(input.fontStyle),
+    density: normalizeDensity(input.density),
     customFields: sanitizeCustomFields(input.customFields),
   }
 
@@ -430,6 +472,11 @@ export function mergeOwnerEditableWidgetConfig(
       delete nextConfig[key]
     }
   }
+
+  // Prevent stored remote config from hijacking customer widget transport endpoints.
+  delete nextConfig.apiUrl
+  delete nextConfig.updatesApiUrl
+  delete nextConfig.updatesEventsApiUrl
 
   return nextConfig
 }
@@ -729,6 +776,15 @@ export function parseWidgetDataAttributes(
       successDescription: input.successDescription || undefined,
       openOnKey: input.openKey || undefined,
       openAfterMs: readNumber(input.openAfter),
+      templateId: input.templateId || undefined,
+      stylePreset: input.stylePreset as WidgetStylePreset | undefined,
+      buttonStyle: input.buttonStyle as WidgetButtonStyle | undefined,
+      buttonIcon: input.buttonIcon as WidgetButtonIcon | undefined,
+      headerArt: input.headerArt as WidgetHeaderArt | undefined,
+      headerArtUrl: input.headerArtUrl || undefined,
+      borderRadiusPx: readNumber(input.borderRadius),
+      fontStyle: input.fontStyle as WidgetFontStyle | undefined,
+      density: input.density as WidgetDensity | undefined,
     },
     { projectKey: input.project },
   )
@@ -788,6 +844,15 @@ export function getWidgetScriptAttributes(config: WidgetConfig): WidgetScriptAtt
   if (config.successDescription) attributes.push({ name: 'data-success-description', value: config.successDescription })
   if (config.openOnKey) attributes.push({ name: 'data-open-key', value: config.openOnKey })
   if (typeof config.openAfterMs === 'number') attributes.push({ name: 'data-open-after', value: String(config.openAfterMs) })
+  if (config.templateId) attributes.push({ name: 'data-template-id', value: config.templateId })
+  if (config.stylePreset && config.stylePreset !== 'rounded') attributes.push({ name: 'data-style-preset', value: config.stylePreset })
+  if (config.buttonStyle && config.buttonStyle !== 'pill') attributes.push({ name: 'data-button-style', value: config.buttonStyle })
+  if (config.buttonIcon && config.buttonIcon !== 'chat') attributes.push({ name: 'data-button-icon', value: config.buttonIcon })
+  if (config.headerArt && config.headerArt !== 'rocket') attributes.push({ name: 'data-header-art', value: config.headerArt })
+  if (config.headerArt === 'custom' && config.headerArtUrl) attributes.push({ name: 'data-header-art-url', value: config.headerArtUrl })
+  if (typeof config.borderRadiusPx === 'number') attributes.push({ name: 'data-border-radius', value: String(config.borderRadiusPx) })
+  if (config.fontStyle && config.fontStyle !== 'inherit') attributes.push({ name: 'data-font-style', value: config.fontStyle })
+  if (config.density && config.density !== 'default') attributes.push({ name: 'data-density', value: config.density })
 
   return attributes.filter((attribute) => typeof attribute.value === 'string' && attribute.value.length > 0)
 }

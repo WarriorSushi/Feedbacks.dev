@@ -1,6 +1,7 @@
 'use client'
 
 import { ArrowUpDown, Search } from 'lucide-react'
+import { CustomSelect } from '@/components/ui/custom-select'
 import { cn } from '@/lib/utils'
 import { typeConfig, type FilterType, type SortMode } from './board-types'
 
@@ -24,7 +25,7 @@ export function BoardFilters({
   onSearchChange,
 }: BoardFiltersProps) {
   const filterTabs: Array<{ value: FilterType; label: string }> = [
-    { value: 'all', label: 'All requests' },
+    { value: 'all', label: 'All' },
     ...showTypes.map((type) => ({
       value: type as FilterType,
       label: typeConfig[type]?.label || type,
@@ -32,55 +33,52 @@ export function BoardFilters({
   ]
 
   return (
-    <section className="border-b border-border pb-4">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            Ideas and bugs
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {filterTabs.map((tab) => (
-              <button
-                key={tab.value}
-                type="button"
-                onClick={() => onFilterChange(tab.value)}
-                className={cn(
-                  'border px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors',
-                  filter === tab.value
-                    ? 'border-border bg-flamingo text-ink shadow-[2px_2px_0_#1E1E1E]'
-                    : 'border-border/50 bg-background text-muted-foreground hover:border-border hover:text-foreground',
-                )}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+    <section className="border border-border bg-card p-2.5 shadow-[var(--shadow-card)] sm:px-3.5">
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-1">
+          {filterTabs.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              onClick={() => onFilterChange(tab.value)}
+              className={cn(
+                'border px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors',
+                filter === tab.value
+                  ? 'border-lapis bg-lapis text-white'
+                  : 'border-border/60 bg-surface-raised/65 text-muted-foreground hover:border-border hover:text-foreground',
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="relative min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative min-w-[200px] flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
               value={search}
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Search requests..."
               aria-label="Search board requests"
-              className="h-10 w-full rounded-none border border-border bg-background pl-9 pr-3 font-mono text-xs text-foreground placeholder:text-muted-foreground"
+              className="h-8 w-full border border-border bg-surface-overlay pl-8 pr-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             />
           </div>
-          <div className="relative min-w-[168px]">
-            <ArrowUpDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <select
-              aria-label="Sort board requests"
+          <div className="min-w-[154px]">
+            <CustomSelect<SortMode>
+              ariaLabel="Sort board requests"
+              mono
+              triggerClassName="h-8 text-xs"
+              leadingIcon={<ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />}
               value={sort}
-              onChange={(event) => onSortChange(event.target.value as SortMode)}
-              className="h-10 w-full rounded-none border border-border bg-background py-2 pl-9 pr-3 font-mono text-xs leading-normal text-foreground"
-            >
-              <option value="votes">Most voted</option>
-              <option value="newest">Newest</option>
-              <option value="status">By status</option>
-            </select>
+              onChange={onSortChange}
+              options={[
+                { value: 'votes', label: 'Most voted' },
+                { value: 'newest', label: 'Newest' },
+                { value: 'status', label: 'By status' },
+              ]}
+            />
           </div>
         </div>
       </div>

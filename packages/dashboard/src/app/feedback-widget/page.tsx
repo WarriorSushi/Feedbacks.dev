@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowRight, Check, Code2, Image as ImageIcon, MonitorSmartphone, Route, ShieldCheck } from 'lucide-react'
-import { generateInstallSnippets } from '@feedbacks/shared'
+import { WIDGET_STYLE_PRESETS, generateInstallSnippets } from '@feedbacks/shared'
 import { Button } from '@/components/ui/button'
 import { LandingHeroDemo } from '@/components/landing-hero-demo'
 import { MarketingAcquisitionShell, MarketingCodeBlock, MarketingFinalCta } from '@/components/marketing-acquisition-shell'
@@ -17,7 +17,7 @@ const installSnippet = generateInstallSnippets({
 
 export const metadata: Metadata = {
   title: 'Feedback Widget for SaaS & Web Apps (<20KB Gzip)',
-  description: 'Embed an 18.9 KB gzip Flight-Recorder feedback widget capturing console errors, failed HTTP traces, screenshots, customer MRR, and 28-tool Remote MCP.',
+  description: 'Embed a <20 KB gzip Flight-Recorder feedback widget with 8 surface styles (including Ultra Minimal), console/HTTP telemetry, customer MRR, and 36-tool Remote MCP.',
   alternates: { canonical: canonicalPath },
   openGraph: {
     type: 'website',
@@ -39,7 +39,7 @@ const faq = [
   ['What does the Flight-Recorder feedback widget capture?', 'The widget attaches sanitized page URL (origin and path), viewport, user agent, up to 12 secret-scrubbed console errors/rejections, up to 10 failed HTTP traces, up to 10 navigation/click breadcrumbs, optional Feedbacks.identify() customer MRR, and optional user-triggered screenshots.'],
   ['Will it slow down my application?', 'The production widget is 18.9 KB gzip (19,305 bytes) under a strict CI-enforced 20 KB budget, loads asynchronously, and lazy-loads screenshot rendering only when clicked.'],
   ['Do I need to redeploy after changing the form?', 'No. All 12 Form Studio templates, placement, fields, labels, colors, screenshots, attachments, and What\'s New Product Updates are saved remotely. The installed snippet stays stable.'],
-  ['Can the browser project key read my inbox?', 'No. The publishable fb_pub_ key is accepted only by public browser/mobile submission surfaces and rejected by private REST API v1 and 28-tool Remote MCP endpoints.'],
+  ['Can the browser project key read my inbox?', 'No. The publishable fb_pub_ key is accepted only by public browser/mobile submission surfaces and rejected by private REST API v1 and 36-tool Remote MCP endpoints.'],
   ['Can I use my own feedback button?', 'Yes. Choose the custom trigger mode and connect your existing button with the supported data attribute or selector.'],
 ]
 
@@ -136,12 +136,104 @@ export default function FeedbackWidgetPage() {
               <Button asChild><Link href="/feedback-widget/nextjs">Next.js installation <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
               <Button asChild variant="outline"><Link href="/docs/install/frameworks" prefetch={false}>All frameworks</Link></Button>
               <Button asChild variant="outline"><Link href="/docs/install/mobile" prefetch={false}>Mobile helpers</Link></Button>
-              <Button asChild variant="outline"><Link href="/docs/api/mcp" prefetch={false}>28-tool Remote MCP</Link></Button>
+              <Button asChild variant="outline"><Link href="/docs/api/mcp" prefetch={false}>36-tool Remote MCP</Link></Button>
               <Button asChild variant="outline"><Link href="/pricing">Pricing ($0 / $19)</Link></Button>
               <Button asChild variant="outline"><Link href="/canny-alternative">Compare alternatives</Link></Button>
             </div>
           </div>
           <MarketingCodeBlock label="Website embed" code={installSnippet} />
+        </div>
+      </section>
+
+      <section className="landing-section border-b py-16 sm:py-24">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-primary">8 Live Surface Styles + Full Agent Control</p>
+              <h2 className="mt-2 max-w-2xl text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">
+                From Ultra Minimal to Terminal Mono. Tuned by you or your AI agent.
+              </h2>
+            </div>
+            <p className="max-w-md text-sm leading-6 text-muted-foreground">
+              Override corner radius (0-28px), font stack, surface hex, custom fields, and keyboard triggers remotely - or tell Codex, Claude, or Cursor to restyle it via MCP.
+            </p>
+          </div>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {WIDGET_STYLE_PRESETS.map((preset) => {
+              const dark = preset.id === 'dark' || preset.id === 'terminal'
+              const radius =
+                preset.id === 'glass'
+                  ? '14px'
+                  : preset.id === 'rounded'
+                    ? '10px'
+                    : preset.id === 'minimal'
+                      ? '6px'
+                      : preset.id === 'ultra-minimal' || preset.id === 'editorial'
+                        ? '2px'
+                        : '0px'
+              const bg =
+                preset.id === 'dark'
+                  ? '#262B38'
+                  : preset.id === 'terminal'
+                    ? '#1C2026'
+                    : preset.id === 'editorial'
+                      ? '#F4F3EC'
+                      : '#FAF9F5'
+              return (
+                <article key={preset.id} className="flex flex-col justify-between border border-border bg-card p-4 shadow-[var(--shadow-card)]">
+                  <div
+                    className="mb-4 flex min-h-[126px] flex-col justify-between border p-3.5"
+                    style={{
+                      backgroundColor: bg,
+                      borderRadius: radius,
+                      borderColor: preset.id === 'sharp' ? '#1E1E1E' : preset.id === 'terminal' ? 'rgba(56,189,248,0.4)' : dark ? 'rgba(250,249,245,0.18)' : '#D6D3C7',
+                      boxShadow: preset.id === 'sharp' ? '3px 3px 0 #1E1E1E' : 'none',
+                      color: dark ? '#F5F4EE' : '#18181B',
+                      fontFamily: preset.id === 'terminal' ? 'ui-monospace, monospace' : preset.id === 'editorial' ? 'Georgia, serif' : undefined,
+                    }}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold">{preset.id === 'ultra-minimal' ? 'Quick note' : 'Send Feedback'}</span>
+                        <span className="font-mono text-[10px] opacity-55">&times;</span>
+                      </div>
+                      {preset.id !== 'ultra-minimal' && (
+                        <p className="mt-0.5 text-[10.5px] opacity-65">What can we improve?</p>
+                      )}
+                    </div>
+                    <div
+                      className="mt-2.5 border px-2 py-1.5 text-[10.5px] opacity-70"
+                      style={{
+                        borderRadius: radius,
+                        borderColor: dark ? 'rgba(250,249,245,0.16)' : '#E5E4DC',
+                      }}
+                    >
+                      Type your thought...
+                    </div>
+                    <div className="mt-2.5 flex justify-end">
+                      <span
+                        className="px-2.5 py-1 text-[10px] font-semibold"
+                        style={{
+                          borderRadius: radius,
+                          backgroundColor: preset.id === 'terminal' ? '#0284C7' : '#346BCB',
+                          color: '#FAF9F5',
+                        }}
+                      >
+                        Send
+                      </span>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold">{preset.label}</h3>
+                      <code className="font-mono text-[10px] text-muted-foreground">{preset.id}</code>
+                    </div>
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">{preset.description}</p>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
         </div>
       </section>
 

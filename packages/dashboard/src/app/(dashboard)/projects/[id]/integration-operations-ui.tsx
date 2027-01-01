@@ -1,8 +1,10 @@
 "use client";
 
 import { Loader2, Mail, RefreshCw, Webhook as WebhookIcon } from "lucide-react";
+import { AsciiEmptyArt } from "@/components/ui/ascii-art";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { Input } from "@/components/ui/input";
 import {
   getEmailDeliveryPresentation,
@@ -55,46 +57,51 @@ export function IntegrationEndpointRulesEditor({
     });
   };
 
+  const deliveryId = `endpoint-delivery-${endpoint.id}`;
+  const formatId = `endpoint-format-${endpoint.id}`;
+
   return (
     <div className="space-y-3 rounded-lg border bg-muted/10 p-3">
       <div className="grid gap-3 md:grid-cols-4">
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">
+          <label htmlFor={deliveryId} className="text-xs font-medium text-muted-foreground">
             Delivery timing
           </label>
-          <select
-            aria-label="Delivery timing"
-            className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+          <CustomSelect<"immediate" | "digest">
+            id={deliveryId}
+            ariaLabel="Delivery timing"
             value={endpoint.delivery || "immediate"}
-            onChange={(event) =>
+            onChange={(delivery) =>
               onChange({
                 ...endpoint,
-                delivery: event.target.value as "immediate" | "digest",
+                delivery,
               })
             }
-          >
-            <option value="immediate">Immediate</option>
-            <option value="digest">Daily digest</option>
-          </select>
+            options={[
+              { value: "immediate", label: "Immediate" },
+              { value: "digest", label: "Daily digest" },
+            ]}
+          />
         </div>
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">
+          <label htmlFor={formatId} className="text-xs font-medium text-muted-foreground">
             Payload format
           </label>
-          <select
-            aria-label="Payload format"
-            className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+          <CustomSelect<"full" | "compact">
+            id={formatId}
+            ariaLabel="Payload format"
             value={endpoint.format || "full"}
-            onChange={(event) =>
+            onChange={(format) =>
               onChange({
                 ...endpoint,
-                format: event.target.value as "compact" | "full",
+                format,
               })
             }
-          >
-            <option value="full">Full payload</option>
-            <option value="compact">Compact payload</option>
-          </select>
+            options={[
+              { value: "full", label: "Full payload" },
+              { value: "compact", label: "Compact payload" },
+            ]}
+          />
         </div>
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-muted-foreground">
@@ -183,9 +190,12 @@ export function IntegrationDeliveryHistory({
 
   if (history.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed bg-muted/10 p-4 text-sm text-muted-foreground">
-        Email activity for your account and webhook deliveries for this project
-        will appear here.
+      <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed bg-muted/10 p-6 text-center text-sm text-muted-foreground">
+        <AsciiEmptyArt variant="webhooks" />
+        <p className="max-w-md text-xs leading-5">
+          Email activity for your account and webhook deliveries for this project
+          will appear here.
+        </p>
       </div>
     );
   }

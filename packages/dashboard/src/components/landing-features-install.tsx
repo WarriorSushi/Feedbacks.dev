@@ -4,7 +4,7 @@ import * as React from 'react'
 
 type StageTab = 'context' | 'revenue' | 'mcp' | 'changelog'
 type StackTab = 'nextjs' | 'html' | 'identify' | 'rn' | 'flutter'
-type McpTab = 'claude' | 'chatgpt' | 'antigravity' | 'cursor'
+type McpTab = 'claude' | 'chatgpt' | 'antigravity' | 'cursor' | 'codex' | 'claude_desktop'
 
 const RANKS = [
   {
@@ -42,13 +42,13 @@ const PINGS = [
 const MOAT_CARDS = [
   {
     eyebrow: 'Remote MCP Hub',
-    title: '28 Streamable HTTP MCP tools with scoped multi-keys',
-    body: 'Issue least-privilege keys for Support Chatbots (check known issues and upvote duplicates), Claude Code, ChatGPT, Antigravity, or Cursor (pull bug telemetry and fix packets), and Analytics Bots with a live browser playground.',
+    title: '36 Streamable HTTP MCP tools with scoped multi-keys',
+    body: 'Control your entire workspace from Claude Code, ChatGPT, Antigravity, Cursor, Codex App (Mac/Win/Linux), Claude Desktop, or Support Bots: triage bugs, design forms, update public boards, read analytics, and broadcast changelogs.',
   },
   {
     eyebrow: 'Form Studio + Mobile Helpers',
-    title: '12 templates plus mobile SDK helpers and <20KB web widget',
-    body: 'Includes 12 Form Studio templates and zero-dependency Mobile SDK helpers (React Native, Flutter, SwiftUI, Jetpack Compose). Every report attaches console errors, failed HTTP calls, breadcrumbs, and customer MRR.',
+    title: '8 surface styles (incl. Ultra Minimal), 12 templates & <20KB widget',
+    body: 'Includes 8 visual surface styles, deep radius/font/density controls, 12 Form Studio templates, and Mobile SDK helpers (React Native, Flutter, SwiftUI, Jetpack Compose) with Flight-Recorder telemetry.',
   },
   {
     eyebrow: 'Revenue Signal Engine',
@@ -58,7 +58,7 @@ const MOAT_CARDS = [
   {
     eyebrow: 'Closed-Loop Shipping',
     title: 'Agent Fix Spec → Linear/GitHub → Auto Changelog',
-    body: "Hand any cluster straight to Claude Code, ChatGPT, or Antigravity in one click. When Linear or GitHub closes the issue, feedbacks.dev drafts the What's New release note and notifies voters.",
+    body: "Hand any cluster straight to Claude Code, ChatGPT, Antigravity, or Cursor in one click. When Linear or GitHub closes the issue, feedbacks.dev drafts the What's New release note and notifies voters.",
   },
   {
     eyebrow: 'Public Board + Deflection',
@@ -99,9 +99,11 @@ export function LandingFeaturesInstall({
 
   const mcpSnippets: Record<McpTab, string> = {
     claude: `claude mcp add --transport http feedbacks \\\n  ${appOrigin}/api/mcp \\\n  --header "Authorization: Bearer fb_live_YOUR_KEY"`,
-    chatgpt: `Remote MCP URL: ${appOrigin}/api/mcp\nHeader: Authorization: Bearer fb_live_YOUR_KEY\n\nPrompt: "Summarize our top 5 MRR bugs and draft a fix plan"`,
+    chatgpt: `Remote MCP URL: ${appOrigin}/api/mcp\nHeader: Authorization: Bearer fb_live_YOUR_KEY\n\nPrompt: "Summarize our top 5 MRR bugs and switch our widget to ultra-minimal"`,
     antigravity: `// mcp_config.json\n{\n  "mcpServers": {\n    "feedbacks": {\n      "serverUrl": "${appOrigin}/api/mcp",\n      "headers": { "Authorization": "Bearer fb_live_YOUR_KEY" }\n    }\n  }\n}`,
     cursor: `// .cursor/mcp.json\n{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${appOrigin}/api/mcp",\n      "headers": { "Authorization": "Bearer fb_live_YOUR_KEY" }\n    }\n  }\n}`,
+    codex: `# Codex App & CLI (~/.codex/config.toml or %USERPROFILE%\\.codex\\config.toml)\n[mcp_servers.feedbacks]\nurl = "${appOrigin}/api/mcp"\nhttp_headers = { Authorization = "Bearer fb_live_YOUR_KEY" }`,
+    claude_desktop: `// claude_desktop_config.json (macOS / Windows / Linux)\n{\n  "mcpServers": {\n    "feedbacks": {\n      "command": "npx",\n      "args": ["-y", "mcp-remote", "${appOrigin}/api/mcp", "--header", "Authorization: Bearer fb_live_YOUR_KEY"]\n    }\n  }\n}`,
   }
 
   const copyCode = async (target: 'widget' | 'mcp', text: string) => {
@@ -239,7 +241,7 @@ export function LandingFeaturesInstall({
                     Stream feedbacks straight into AI editors.
                   </h3>
                   <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                    Connect Claude Code, ChatGPT, Antigravity, Cursor, or support bots to one hosted endpoint with 28 scoped tools and revocable keys.
+                    Connect Claude Code, ChatGPT, Antigravity, Cursor, Codex App, Claude Desktop, or support bots to one hosted endpoint with 36 scoped tools and revocable keys.
                   </p>
                   <div className="mt-5">
                     <button
@@ -271,7 +273,7 @@ export function LandingFeaturesInstall({
                     <text x="53" y="104" textAnchor="middle" fill="#1A1A1A" fontFamily="monospace" fontSize="11" fontWeight="700">ChatGPT</text>
                     <rect x="164" y="38" width="92" height="56" fill="#1A1A1A" stroke="#1A1A1A" strokeWidth="1.5" />
                     <text x="210" y="64" textAnchor="middle" fill="#FAF9F5" fontFamily="monospace" fontSize="11" fontWeight="700">/api/mcp</text>
-                    <text x="210" y="80" textAnchor="middle" fill="#F386A1" fontFamily="monospace" fontSize="9.5" fontWeight="700">28 TOOLS</text>
+                    <text x="210" y="80" textAnchor="middle" fill="#F386A1" fontFamily="monospace" fontSize="9.5" fontWeight="700">36 TOOLS</text>
                     <rect x="320" y="14" width="94" height="36" fill="#FAF9F5" stroke="#1A1A1A" strokeWidth="1.5" />
                     <text x="367" y="36" textAnchor="middle" fill="#1A1A1A" fontFamily="monospace" fontSize="11" fontWeight="700">Antigravity</text>
                     <rect x="320" y="82" width="94" height="36" fill="#FAF9F5" stroke="#1A1A1A" strokeWidth="1.5" />
@@ -429,6 +431,8 @@ export function LandingFeaturesInstall({
                     ['chatgpt', 'ChatGPT'],
                     ['antigravity', 'Antigravity'],
                     ['cursor', 'Cursor'],
+                    ['codex', 'Codex App'],
+                    ['claude_desktop', 'Claude Desktop'],
                   ] as const
                 ).map(([key, label]) => {
                   const active = mcpTab === key

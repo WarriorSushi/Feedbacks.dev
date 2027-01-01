@@ -41,7 +41,7 @@ function buildContentSecurityPolicy(nonce: string): string {
     "form-action 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${dogfoodOrigin} ${turnstileOrigin} ${hcaptchaOrigin} ${hcaptchaScriptOrigin} ${trackingScriptSources}${developmentScriptSource}`.trim(),
     `style-src 'self' 'unsafe-inline' ${hcaptchaOrigin}`.trim(),
-    `img-src 'self' data: blob: ${supabaseOrigin} ${trackingConnectSources}`.trim(),
+    `img-src 'self' data: blob: https: ${supabaseOrigin} ${trackingConnectSources}`.trim(),
     "font-src 'self' data:",
     `connect-src 'self' ${appOrigin} ${dogfoodOrigin} ${supabaseOrigin} ${supabaseWsOrigin} ${dodoOrigin} ${turnstileOrigin} ${hcaptchaOrigin} ${trackingConnectSources}`.trim(),
     "worker-src 'self' blob:",
