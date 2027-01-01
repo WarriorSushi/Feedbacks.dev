@@ -36,6 +36,7 @@ ssh "${HOST}" "cd ${REMOTE_DIR} && \
     docker logs --tail 60 feedbacks-web >&2 || true; \
     exit 1; \
   fi && \
+  docker restart feedbacks-cron >/dev/null && \
   echo '=== Live KVM Health (commit ${DEPLOY_SHA}) ===' && \
   curl -s http://127.0.0.1:3100/api/mcp && echo '' && \
   CRON_SECRET_VAL=\$(grep '^CRON_SECRET=' .env.production | head -n 1 | cut -d= -f2- | tr -d '\"' | tr -d \"'\") && \

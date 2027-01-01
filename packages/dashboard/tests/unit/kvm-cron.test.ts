@@ -112,6 +112,9 @@ test('Docker, compose, and health endpoint satisfy production hardening checks',
   assert.match(healthRoute, /kvm-docker/)
   assert.match(healthRoute, /getWidgetBootstrapCacheStats\(\)/)
   assert.match(healthRoute, /getInMemoryRateLimitStats\(\)/)
+  assert.match(healthRoute, /\.eq\('job_name',/)
+  assert.match(healthRoute, /\.limit\(1\)/)
+  assert.doesNotMatch(healthRoute, /from\('cron_runs'\)[\s\S]*?\.limit\(20\)/)
 })
 
 test('cron runner fires alert webhook when daily retries exhaust or every-minute job fails 5 times', async () => {

@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString()
   const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString()
   const [
-    cronResult,
+    cronResults,
     backlogResult,
     oldestResult,
     failedResult,
@@ -33,11 +33,17 @@ export async function GET(request: NextRequest) {
     deletionFailureResult,
     publicBoardResult,
   ] = await Promise.all([
-    admin
-      .from('cron_runs')
-      .select('job_name, status, started_at, finished_at')
-      .order('started_at', { ascending: false })
-      .limit(20),
+    Promise.all(
+      ['webhook_jobs', 'notification_digests', 'e2e_cleanup', 'account_deletions'].map((jobName) =>
+        admin
+          .from('cron_runs')
+          .select('job_name, status, started_at, finished_at')
+          .eq('job_name', jobName)
+          .order('started_at', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ),
+    ),
     admin
       .from('webhook_jobs')
       .select('id', { count: 'exact', head: true })
@@ -97,7 +103,7 @@ export async function GET(request: NextRequest) {
   ])
 
   const databaseError = [
-    cronResult,
+    ...cronResults,
     backlogResult,
     oldestResult,
     failedResult,
@@ -120,7 +126,10 @@ export async function GET(request: NextRequest) {
     )
   }
 
-  const cron = evaluateCronHealth(cronResult.data || [])
+  const cronRows = cronResults
+    .map((result) => result.data)
+    .filter((row): row is NonNullable<typeof row> => Boolean(row))
+  const cron = evaluateCronHealth(cronRows)
   const queueBacklog = backlogResult.count || 0
   const failedLast24Hours = failedResult.count || 0
   const deliveredLast24Hours = deliveredResult.count || 0
