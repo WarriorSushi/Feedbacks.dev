@@ -72,33 +72,55 @@ type FlowLinkDef = {
   s: number
   e: number
   pow: number
+  midRatio?: number
 }
 
 const FLOW_LINKS: FlowLinkDef[] = [
-  { from: 0, to: 1, color: '#1E40AF', s: 0.06, e: 0.19, pow: 0.88 },
-  { from: 0, to: 2, color: '#1A1A1A', s: 0.07, e: 0.22, pow: 1.0 },
-  { from: 0, to: 3, color: '#065F5B', s: 0.09, e: 0.25, pow: 1.18 },
-  { from: 1, to: 4, color: '#1E40AF', s: 0.28, e: 0.44, pow: 1.05 },
-  { from: 2, to: 4, color: '#1A1A1A', s: 0.31, e: 0.45, pow: 0.88 },
-  { from: 3, to: 4, color: '#065F5B', s: 0.34, e: 0.48, pow: 1.2 },
-  { from: 4, to: 5, color: '#4C1D95', s: 0.56, e: 0.69, pow: 0.86 },
-  { from: 4, to: 6, color: '#1E40AF', s: 0.58, e: 0.72, pow: 1.02 },
-  { from: 4, to: 7, color: '#065F5B', s: 0.60, e: 0.75, pow: 1.22 },
-  { from: 5, to: 8, color: '#046C3A', s: 0.77, e: 0.91, pow: 0.92 },
-  { from: 6, to: 8, color: '#046C3A', s: 0.80, e: 0.94, pow: 1.0 },
-  { from: 7, to: 8, color: '#046C3A', s: 0.83, e: 0.97, pow: 1.15 },
+  // Stage 1 (0,1,2) -> Stage 2 (3,4,5)
+  { from: 0, to: 3, color: '#1E40AF', s: 0.04, e: 0.15, pow: 0.90, midRatio: 0.36 },
+  { from: 1, to: 3, color: '#B45309', s: 0.05, e: 0.15, pow: 1.02, midRatio: 0.56 },
+  { from: 0, to: 4, color: '#1A1A1A', s: 0.06, e: 0.18, pow: 0.95, midRatio: 0.46 },
+  { from: 1, to: 4, color: '#B45309', s: 0.07, e: 0.18, pow: 1.08, midRatio: 0.64 },
+  { from: 2, to: 4, color: '#065F5B', s: 0.08, e: 0.18, pow: 1.00, midRatio: 0.36 },
+  { from: 2, to: 5, color: '#065F5B', s: 0.09, e: 0.21, pow: 1.12, midRatio: 0.56 },
+  // Stage 2 (3,4,5) -> Stage 3 (6,7)
+  { from: 3, to: 6, color: '#1E40AF', s: 0.23, e: 0.34, pow: 0.92, midRatio: 0.42 },
+  { from: 4, to: 6, color: '#1A1A1A', s: 0.25, e: 0.34, pow: 1.00, midRatio: 0.58 },
+  { from: 4, to: 7, color: '#B45309', s: 0.26, e: 0.37, pow: 1.05, midRatio: 0.42 },
+  { from: 5, to: 7, color: '#065F5B', s: 0.28, e: 0.37, pow: 1.14, midRatio: 0.58 },
+  // Stage 3 (6,7) -> Stage 4 (8: MCP Hub)
+  { from: 6, to: 8, color: '#4C1D95', s: 0.39, e: 0.50, pow: 0.94, midRatio: 0.45 },
+  { from: 7, to: 8, color: '#4C1D95', s: 0.41, e: 0.50, pow: 1.08, midRatio: 0.55 },
+  // Stage 4 (8) -> Stage 5 (9,10,11)
+  { from: 8, to: 9, color: '#4C1D95', s: 0.53, e: 0.63, pow: 0.88, midRatio: 0.40 },
+  { from: 8, to: 10, color: '#1E40AF', s: 0.55, e: 0.66, pow: 1.00, midRatio: 0.52 },
+  { from: 8, to: 11, color: '#065F5B', s: 0.57, e: 0.69, pow: 1.14, midRatio: 0.64 },
+  // Stage 5 (9,10,11) -> Stage 6 (12,13)
+  { from: 9, to: 12, color: '#1A1A1A', s: 0.70, e: 0.79, pow: 0.92, midRatio: 0.42 },
+  { from: 10, to: 12, color: '#1E40AF', s: 0.72, e: 0.79, pow: 1.00, midRatio: 0.58 },
+  { from: 10, to: 13, color: '#065F5B', s: 0.73, e: 0.82, pow: 1.04, midRatio: 0.42 },
+  { from: 11, to: 13, color: '#065F5B', s: 0.75, e: 0.82, pow: 1.14, midRatio: 0.58 },
+  // Stage 6 (12,13) -> Stage 7 (14: Shipped & Notified)
+  { from: 12, to: 14, color: '#046C3A', s: 0.84, e: 0.92, pow: 0.94, midRatio: 0.45 },
+  { from: 13, to: 14, color: '#046C3A', s: 0.86, e: 0.92, pow: 1.08, midRatio: 0.55 },
 ]
 
 const FLOW_NODE_COLORS = [
-  '#1A1A1A',
-  '#1E40AF',
-  '#1A1A1A',
-  '#065F5B',
-  '#7C3AED',
-  '#7C3AED',
-  '#1E40AF',
-  '#065F5B',
-  '#046C3A',
+  '#1A1A1A', // 0: Web Widget + Mobile SDKs
+  '#B45309', // 1: Zero-Install Capture Links
+  '#065F5B', // 2: Slack /feedbacks & Importer
+  '#1E40AF', // 3: Flight Recorder + PII Blur
+  '#1A1A1A', // 4: Stripe / Dodo Auto-MRR
+  '#065F5B', // 5: Public Board + JWT SSO
+  '#1E40AF', // 6: AI Triage Inbox & Fix Packets
+  '#B45309', // 7: 365-Day Revenue Analytics
+  '#7C3AED', // 8: Hosted Remote MCP Hub
+  '#7C3AED', // 9: Claude Code, ChatGPT, Antigravity & Cursor
+  '#1E40AF', // 10: GitHub, Linear & Jira Auto-Ship
+  '#065F5B', // 11: Slack, Discord & Support Bots
+  '#1A1A1A', // 12: Form Studio & Live Widget Sync
+  '#065F5B', // 13: In-App What's New Drawer
+  '#046C3A', // 14: Shipped & Every Voter Notified
 ]
 
 const HERO_GUSTS = Array.from({ length: 26 }, (_, gi) => ({
@@ -119,8 +141,8 @@ function centerTop(el: HTMLElement, base: DOMRect) {
   return { x: r.left - base.left + r.width / 2, y: r.top - base.top }
 }
 
-function orthoPath(a: { x: number; y: number }, b: { x: number; y: number }): string {
-  const midY = Math.round((a.y + b.y) / 2)
+function orthoPath(a: { x: number; y: number }, b: { x: number; y: number }, midRatio = 0.5): string {
+  const midY = Math.round(a.y + (b.y - a.y) * midRatio)
   return `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} L ${a.x.toFixed(1)} ${midY} L ${b.x.toFixed(1)} ${midY} L ${b.x.toFixed(1)} ${b.y.toFixed(1)}`
 }
 
@@ -522,10 +544,11 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
     const flowMobileFill = flowMobileFillRef.current
     const flowNodes = flowWrap ? Array.from(flowWrap.querySelectorAll<HTMLElement>('.lp-fnode')) : []
     const flowNotes = flowWrap ? Array.from(flowWrap.querySelectorAll<HTMLElement>('.lp-flow-sketch-note')) : []
-    const flowNodeLitState = flowNodes.map((_, idx) => idx === 0)
+    const flowNodeLitState = flowNodes.map((_, idx) => idx <= 2)
     const flowNodeHitCoords: Record<number, { x: number; y: number }> = {}
     let flowPathMeta: Array<{
       fg: SVGPathElement
+      tip: SVGPathElement
       dot: SVGCircleElement
       len: number
       s: number
@@ -554,6 +577,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         const rawLocal = Math.max(0, Math.min(1, (progress - m.s) / Math.max(0.01, m.e - m.s)))
         const local = Math.pow(rawLocal, m.pow)
         m.fg.style.strokeDashoffset = (m.len * (1 - local)).toFixed(1)
+        m.tip.style.opacity = local >= 0.96 ? '1' : '0'
         if (local > 0.02 && local < 0.99) {
           const pt = m.fg.getPointAtLength(m.len * local)
           m.dot.setAttribute('cx', pt.x.toFixed(1))
@@ -567,7 +591,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       flowNodes.forEach((node, idx) => {
         const th = Number.parseFloat(node.getAttribute('data-threshold') || '0')
         const ex = Number.parseFloat(node.getAttribute('data-exit') || '1.01')
-        const nowLit = idx === 0 ? true : progress >= th
+        const nowLit = idx <= 2 ? true : progress >= th
         const wasLit = flowNodeLitState[idx]
 
         if (nowLit && !wasLit) {
@@ -603,7 +627,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
     }
 
     const buildFlowSvg = () => {
-      if (!flowWrap || !flowSvg || flowNodes.length < 9) return
+      if (!flowWrap || !flowSvg || flowNodes.length < 15) return
       const base = flowWrap.getBoundingClientRect()
       if (base.width <= 0 || base.height <= 0) return
       flowSvg.setAttribute('viewBox', `0 0 ${base.width} ${base.height}`)
@@ -615,7 +639,9 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       })
 
       for (const lk of FLOW_LINKS) {
-        const d = orthoPath(centerBottom(flowNodes[lk.from], base), centerTop(flowNodes[lk.to], base))
+        const startPt = centerBottom(flowNodes[lk.from], base)
+        const endPt = centerTop(flowNodes[lk.to], base)
+        const d = orthoPath(startPt, endPt, lk.midRatio ?? 0.5)
         const bg = document.createElementNS(SVG_NS, 'path')
         bg.setAttribute('d', d)
         bg.setAttribute('class', 'lp-flow-bg-path')
@@ -631,26 +657,54 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         fg.style.strokeDasharray = `${len} ${len}`
         fg.style.strokeDashoffset = String(len)
 
+        const tip = document.createElementNS(SVG_NS, 'path')
+        tip.setAttribute(
+          'd',
+          `M ${(endPt.x - 5).toFixed(1)} ${(endPt.y - 8).toFixed(1)} L ${endPt.x.toFixed(1)} ${(endPt.y - 1).toFixed(1)} L ${(endPt.x + 5).toFixed(1)} ${(endPt.y - 8).toFixed(1)}`,
+        )
+        tip.setAttribute('fill', 'none')
+        tip.setAttribute('stroke', lk.color)
+        tip.setAttribute('stroke-width', '2.6')
+        tip.setAttribute('stroke-linecap', 'square')
+        tip.setAttribute('stroke-linejoin', 'miter')
+        tip.style.opacity = '0'
+        tip.style.transition = 'opacity 180ms ease'
+        flowSvg.appendChild(tip)
+
         const dot = document.createElementNS(SVG_NS, 'circle')
         dot.setAttribute('r', '4.8')
         dot.setAttribute('class', 'lp-flow-frontier-dot')
         dot.style.opacity = '0'
         flowSvg.appendChild(dot)
 
-        flowPathMeta.push({ fg, dot, len, s: lk.s, e: lk.e, pow: lk.pow })
+        flowPathMeta.push({ fg, tip, dot, len, s: lk.s, e: lk.e, pow: lk.pow })
       }
 
       if (base.width > 980) {
-        const rootR = flowNodes[0].getBoundingClientRect()
-        const b3R = flowNodes[3].getBoundingClientRect()
-        const endR = flowNodes[8].getBoundingClientRect()
-        const marginX = Math.min(base.width - 10, Math.max(endR.right, b3R.right) - base.left + 20)
-        const loopD = `M ${(endR.right - base.left).toFixed(1)} ${(endR.top - base.top + endR.height / 2).toFixed(1)} L ${marginX.toFixed(1)} ${(endR.top - base.top + endR.height / 2).toFixed(1)} L ${marginX.toFixed(1)} ${(rootR.top - base.top + rootR.height / 2).toFixed(1)} L ${(rootR.right - base.left).toFixed(1)} ${(rootR.top - base.top + rootR.height / 2).toFixed(1)}`
+        const entryR = flowNodes[2].getBoundingClientRect()
+        const endR = flowNodes[14].getBoundingClientRect()
+        const rightEdge = Math.max(entryR.right, endR.right) - base.left
+        const marginX = Math.min(base.width - 8, rightEdge + 22)
+        const endY = endR.top - base.top + endR.height / 2
+        const entryY = entryR.top - base.top + entryR.height / 2
+        const entryX = entryR.right - base.left
+        const loopD = `M ${(endR.right - base.left).toFixed(1)} ${endY.toFixed(1)} L ${marginX.toFixed(1)} ${endY.toFixed(1)} L ${marginX.toFixed(1)} ${entryY.toFixed(1)} L ${entryX.toFixed(1)} ${entryY.toFixed(1)}`
         const loopPath = document.createElementNS(SVG_NS, 'path')
         loopPath.setAttribute('d', loopD)
         loopPath.setAttribute('class', 'lp-flow-bg-path lp-flow-dash')
         loopPath.setAttribute('stroke', '#046C3A')
         flowSvg.appendChild(loopPath)
+
+        const loopTip = document.createElementNS(SVG_NS, 'path')
+        loopTip.setAttribute(
+          'd',
+          `M ${(entryX + 7).toFixed(1)} ${(entryY - 5).toFixed(1)} L ${(entryX + 1).toFixed(1)} ${entryY.toFixed(1)} L ${(entryX + 7).toFixed(1)} ${(entryY + 5).toFixed(1)}`,
+        )
+        loopTip.setAttribute('fill', 'none')
+        loopTip.setAttribute('stroke', '#046C3A')
+        loopTip.setAttribute('stroke-width', '2.6')
+        loopTip.setAttribute('stroke-linecap', 'square')
+        flowSvg.appendChild(loopTip)
       }
 
       updateFlowScroll()
@@ -736,7 +790,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
 
       const diff = flowTargetProgress - flowCurrentProgress
       if (Math.abs(diff) > 0.0005) {
-        const maxStep = (diff > 0 ? 0.16 : 0.38) * dt
+        const maxStep = (diff > 0 ? 0.22 : 0.46) * dt
         const easeStep = diff * Math.min(1, dt * 3.2)
         const step = diff > 0 ? Math.min(easeStep, maxStep) : Math.max(easeStep, -maxStep)
         flowCurrentProgress += step
@@ -987,8 +1041,38 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         </section>
       </div>
 
-      {/* SIGNATURE FLAMINGO PINK VELOCITY-CLAMPED SCROLL FLOWCHART */}
+      {/* SIGNATURE FLAMINGO PINK 7-STAGE, 15-CARD SIGNAL ARCHITECTURE FLOWCHART */}
       <section id="scroll-flowchart" className="v3-flamingo-desktop lp-flow-sec">
+        <div className="mx-auto mb-14 max-w-[1060px] text-center sm:mb-20">
+          <p className="inline-flex items-center gap-2 border-[1.5px] border-[#1A1A1A] bg-[#FAF9F5] px-3 py-1 font-mono text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#1A1A1A] shadow-[3px_3px_0_#1A1A1A]">
+            The Complete Signal Architecture
+          </p>
+          <h2 className="mt-4 font-display text-[clamp(2rem,4.4vw,3.35rem)] font-bold leading-[1.0] tracking-[-0.045em] text-[#1A1A1A]">
+            From raw user chaos to shipped release notes.
+          </h2>
+          <p className="mx-auto mt-3 max-w-[680px] text-[15px] leading-relaxed text-[#1A1A1A]/85 sm:text-[16px]">
+            Scroll to trace how every bug report, vote, capture link, and Slack command flows through feedbacks.dev into your coding agent and back to paying customers.
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2 font-mono text-[10.5px] font-bold uppercase tracking-[0.04em] text-[#1A1A1A]">
+            {[
+              ['#1A1A1A', 'Capture'],
+              ['#1E40AF', 'Enrich'],
+              ['#B45309', 'Intelligence'],
+              ['#4C1D95', 'Remote MCP'],
+              ['#065F5B', 'Automate'],
+              ['#046C3A', 'Closed Loop'],
+            ].map(([color, label]) => (
+              <span
+                key={label}
+                className="inline-flex items-center gap-1.5 border-[1.5px] border-[#1A1A1A] bg-[#FAF9F5]/95 px-2.5 py-1"
+              >
+                <span className="h-2 w-2 shrink-0 border border-[#1A1A1A]" style={{ backgroundColor: color }} aria-hidden="true" />
+                {label}
+              </span>
+            ))}
+          </div>
+        </div>
+
         <div ref={flowWrapRef} id="flowCanvasWrap" className="relative mx-auto max-w-[1060px]">
           <div className="lp-flow-mobile-spine" aria-hidden="true">
             <div ref={flowMobileFillRef} className="lp-flow-mobile-spine-fill" />
@@ -1001,47 +1085,78 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             className="lp-flow-svg pointer-events-none absolute inset-0 z-[1] h-full w-full overflow-visible"
           />
 
-          {/* Stage 1: Root Trigger (Normal / Lit by Default) */}
-          <div className="lp-flow-stage-row lp-flow-row-center">
-            <div className="lp-flow-sketch-note pos-left is-visible" data-for-threshold="0" aria-hidden="true">
+          {/* Stage 1: Multi-Channel Capture (Nodes 0, 1, 2 - all lit by default) */}
+          <div className="lp-flow-stage-row lp-flow-row-3">
+            <div className="lp-flow-sketch-note pos-top-left is-visible" data-for-threshold="0" aria-hidden="true">
               <span>
                 ~20 KB gzipped
                 <br />
                 2 lines, zero bloat
               </span>
-              <svg width="58" height="28" viewBox="0 0 46 22" fill="none">
-                <path d="M2 14 C14 7, 29 10, 42 12" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
-                <path d="M36 7 L43 12 L36 16" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              <svg width="44" height="34" viewBox="0 0 34 28" fill="none">
+                <path d="M6 2 C8 12, 16 18, 26 24" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M20 24 L27 25 L24 18" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </div>
 
             <article className="lp-fnode accent-pink is-lit" data-threshold="0" data-exit="0.06">
-              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-[14.5px] font-bold tracking-[-0.02em]">User clicks widget or Capture Link</span>
-                <span className="lp-fnode-dot" />
+              <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Web Widget + Mobile SDKs</span>
+                  <span className="lp-fnode-tag mt-1">~20 KB · Web/RN/Flutter</span>
+                </div>
+                <span className="lp-fnode-dot mt-1" />
               </div>
-              <pre className="lp-fnode-ascii relative z-[1]">{`┌─ app.yoursite.com/billing ────────┐
-│  Export failed again...           │
-│  [ ? Report ]  or  /report/link   │
-└───────────────────────────────────┘`}</pre>
+              <pre className="lp-fnode-ascii relative z-[1]">{`┌─ app.yoursite.com/billing ──┐
+│ Export failed again...      │
+│ [ ? Report ]  RN · Flutter  │
+└─────────────────────────────┘`}</pre>
             </article>
 
-            <div className="lp-flow-sketch-note pos-right is-visible" data-for-threshold="0" aria-hidden="true">
-              <svg width="58" height="28" viewBox="0 0 46 22" fill="none">
-                <path d="M44 13 C31 7, 17 11, 4 12" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
-                <path d="M10 7 L3 12 L10 16" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+            <article className="lp-fnode accent-amber is-lit" data-threshold="0" data-exit="0.07">
+              <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Zero-Install Capture Links</span>
+                  <span className="lp-fnode-tag mt-1">/report/&lt;token&gt;</span>
+                </div>
+                <span className="lp-fnode-dot mt-1" />
+              </div>
+              <pre className="lp-fnode-ascii relative z-[1]">{`┌─ Support Email / Discord ───┐
+│ app.feedbacks.dev/report/k9 │
+│ Screen clip + bug in 1 link │
+└─────────────────────────────┘`}</pre>
+            </article>
+
+            <article className="lp-fnode accent-teal is-lit" data-threshold="0" data-exit="0.08">
+              <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Slack /feedbacks &amp; Importer</span>
+                  <span className="lp-fnode-tag mt-1">Canny · GitHub · CSV</span>
+                </div>
+                <span className="lp-fnode-dot mt-1" />
+              </div>
+              <pre className="lp-fnode-ascii relative z-[1]">{`┌─ #customer-bugs + Import ───┐
+│ /feedbacks export timed out │
+│ 1-click Canny / GitHub sync │
+└─────────────────────────────┘`}</pre>
+            </article>
+
+            <div className="lp-flow-sketch-note pos-top-right is-visible" data-for-threshold="0" aria-hidden="true">
               <span>
-                no SDK bloat,
+                capture in-app, via link,
                 <br />
-                zero 45-min setup calls
+                or straight from Slack
               </span>
+              <svg width="44" height="34" viewBox="0 0 34 28" fill="none">
+                <path d="M28 2 C26 12, 18 18, 8 24" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M14 24 L7 25 L10 18" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </div>
           </div>
 
-          {/* Stage 2: 3-Way Branch Out */}
+          {/* Stage 2: Auto-Enrich & Cluster (Nodes 3, 4, 5) */}
           <div className="lp-flow-stage-row lp-flow-row-3">
-            <div className="lp-flow-sketch-note pos-top-left" data-for-threshold="0.19" aria-hidden="true">
+            <div className="lp-flow-sketch-note pos-top-left" data-for-threshold="0.15" aria-hidden="true">
               <span>
                 no more &quot;can you
                 <br />
@@ -1053,42 +1168,53 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
               </svg>
             </div>
 
-            <article className="lp-fnode accent-blue" data-threshold="0.19" data-exit="0.28">
-              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Flight Recorder + PII Blur</span>
-                <span className="lp-fnode-dot" />
+            <article className="lp-fnode accent-blue" data-threshold="0.15" data-exit="0.24">
+              <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Flight Recorder + PII Blur</span>
+                  <span className="lp-fnode-tag mt-1">Lazy capture.mjs</span>
+                </div>
+                <span className="lp-fnode-dot mt-1" />
               </div>
-              <pre className="lp-fnode-ascii relative z-[1]">{`├─ console.err  rows.map
-├─ POST /export -> 504
-└─ screenshot   PII blurred`}</pre>
+              <pre className="lp-fnode-ascii relative z-[1]">{`├─ console.err  rows.map()
+├─ POST /export -> HTTP 504
+├─ breadcrumbs  3 user steps
+└─ screenshot   box + PII blur`}</pre>
             </article>
 
-            <article className="lp-fnode accent-pink" data-threshold="0.22" data-exit="0.31">
-              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Revenue Signals + Auto-MRR</span>
-                <span className="lp-fnode-dot" />
+            <article className="lp-fnode accent-pink" data-threshold="0.18" data-exit="0.27">
+              <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Stripe / Dodo Auto-MRR</span>
+                  <span className="lp-fnode-tag mt-1">Verified Revenue</span>
+                </div>
+                <span className="lp-fnode-dot mt-1" />
               </div>
               <pre className="lp-fnode-ascii relative z-[1]">{`#1 SSO Login    [██████] $11.2k
 #2 CSV Timeout  [████░░]  $6.8k
-#3 Hook Retry   [██░░░░]  $2.9k`}</pre>
+#3 Hook Retry   [██░░░░]  $2.9k
+14 duplicate reports -> 1 Signal`}</pre>
             </article>
 
-            <article className="lp-fnode accent-teal" data-threshold="0.25" data-exit="0.34">
-              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Public Board + JWT SSO</span>
-                <span className="lp-fnode-dot" />
+            <article className="lp-fnode accent-teal" data-threshold="0.21" data-exit="0.30">
+              <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Public Board + JWT SSO</span>
+                  <span className="lp-fnode-tag mt-1">Public · Private</span>
+                </div>
+                <span className="lp-fnode-dot mt-1" />
               </div>
-              <pre className="lp-fnode-ascii relative z-[1]">{`┌─ Similar + JWT SSO ───┐
-│ +1 Me too (14 votes)  │
-│ 1-click Canny import  │
-└───────────────────────┘`}</pre>
+              <pre className="lp-fnode-ascii relative z-[1]">{`┌─ Similar + JWT SSO ─────────┐
+│ +1 Me too (14 voters free)  │
+│ Public · Password · JWT     │
+└─────────────────────────────┘`}</pre>
             </article>
 
-            <div className="lp-flow-sketch-note pos-top-right" data-for-threshold="0.25" aria-hidden="true">
+            <div className="lp-flow-sketch-note pos-top-right" data-for-threshold="0.21" aria-hidden="true">
               <span>
                 unlimited voters free
                 <br />
-                flat pricing, zero per-voter fees
+                zero per-voter tax
               </span>
               <svg width="44" height="34" viewBox="0 0 34 28" fill="none">
                 <path d="M28 2 C26 12, 18 18, 8 24" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
@@ -1097,9 +1223,63 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             </div>
           </div>
 
-          {/* Stage 3: Central MCP Hub */}
+          {/* Stage 3: Triage & Revenue Intelligence (Nodes 6, 7) */}
+          <div className="lp-flow-stage-row lp-flow-row-2">
+            <div className="lp-flow-sketch-note pos-top-left" data-for-threshold="0.34" aria-hidden="true">
+              <span>
+                JWTs &amp; tokens scrubbed
+                <br />
+                before leaving browser
+              </span>
+              <svg width="44" height="34" viewBox="0 0 34 28" fill="none">
+                <path d="M6 2 C8 12, 16 18, 26 24" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M20 24 L27 25 L24 18" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+
+            <article className="lp-fnode accent-blue" data-threshold="0.34" data-exit="0.43">
+              <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">AI Triage Inbox &amp; Fix Packets</span>
+                  <span className="lp-fnode-tag mt-1">1-Click Prompt</span>
+                </div>
+                <span className="lp-fnode-dot mt-1" />
+              </div>
+              <pre className="lp-fnode-ascii relative z-[1]">{`[CRITICAL · $6.8k MRR · Acme]
+├─ stack + 504 trace scrubbed
+├─ JWT-verified customer MRR
+└─ Copy Claude / Cursor Prompt`}</pre>
+            </article>
+
+            <article className="lp-fnode accent-amber" data-threshold="0.37" data-exit="0.46">
+              <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">365-Day Revenue Analytics</span>
+                  <span className="lp-fnode-tag mt-1">Heatmaps · CTR</span>
+                </div>
+                <span className="lp-fnode-dot mt-1" />
+              </div>
+              <pre className="lp-fnode-ascii relative z-[1]">{`/billing/export  ████████ 42%
+/checkout/coupon ████░░░░ 21%
+avg triage: 4.2h   CTR: 18.4%`}</pre>
+            </article>
+
+            <div className="lp-flow-sketch-note pos-top-right" data-for-threshold="0.37" aria-hidden="true">
+              <span>
+                see exact URLs
+                <br />
+                costing you MRR
+              </span>
+              <svg width="44" height="34" viewBox="0 0 34 28" fill="none">
+                <path d="M28 2 C26 12, 18 18, 8 24" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M14 24 L7 25 L10 18" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+          </div>
+
+          {/* Stage 4: Central Command Hub (Node 8) */}
           <div className="lp-flow-stage-row lp-flow-row-center">
-            <div className="lp-flow-sketch-note pos-left" data-for-threshold="0.44" aria-hidden="true">
+            <div className="lp-flow-sketch-note pos-left" data-for-threshold="0.50" aria-hidden="true">
               <span>
                 1 hosted URL, 36 tools
                 <br />
@@ -1111,16 +1291,20 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
               </svg>
             </div>
 
-            <article className="lp-fnode lp-fnode-hub accent-purple" data-threshold="0.44" data-exit="0.56">
-              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-[14.5px] font-bold tracking-[-0.02em] text-white">Remote MCP Hub (OAuth 2.1)</span>
-                <span className="lp-fnode-dot" />
+            <article className="lp-fnode lp-fnode-hub accent-purple" data-threshold="0.50" data-exit="0.60">
+              <div className="relative z-[1] mb-2 flex items-start justify-between gap-2 text-left">
+                <div className="min-w-0">
+                  <span className="block text-[14.5px] font-bold leading-tight tracking-[-0.02em] text-white">Hosted Remote MCP Hub</span>
+                  <span className="lp-fnode-tag mt-1">OAuth 2.1 · 36 Tools</span>
+                </div>
+                <span className="lp-fnode-dot mt-1" />
               </div>
               <pre className="lp-fnode-ascii relative z-[1]">{`POST https://app.feedbacks.dev/api/mcp
-OAuth 2.1 · scoped keys · 36 tools · fix specs`}</pre>
+OAuth 2.1 1-click · SHA-256 fb_live_ keys
+triage · forms · boards · analytics · ship`}</pre>
             </article>
 
-            <div className="lp-flow-sketch-note pos-right" data-for-threshold="0.44" aria-hidden="true">
+            <div className="lp-flow-sketch-note pos-right" data-for-threshold="0.50" aria-hidden="true">
               <svg width="58" height="28" viewBox="0 0 46 22" fill="none">
                 <path d="M44 12 C31 8, 17 12, 4 11" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
                 <path d="M10 6 L3 11 L10 16" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -1133,42 +1317,106 @@ OAuth 2.1 · scoped keys · 36 tools · fix specs`}</pre>
             </div>
           </div>
 
-          {/* Stage 4: Re-Branch to Workflows */}
+          {/* Stage 5: Execute Across Your Stack (Nodes 9, 10, 11) */}
           <div className="lp-flow-stage-row lp-flow-row-3">
-            <article className="lp-fnode accent-purple" data-threshold="0.69" data-exit="0.77">
-              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Claude Code, ChatGPT, Antigravity &amp; Cursor</span>
-                <span className="lp-fnode-dot" />
+            <article className="lp-fnode accent-purple" data-threshold="0.63" data-exit="0.72">
+              <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Claude Code, ChatGPT, Antigravity &amp; Cursor</span>
+                  <span className="lp-fnode-tag mt-1">Direct MCP Fix</span>
+                </div>
+                <span className="lp-fnode-dot mt-1" />
               </div>
-              <pre className="lp-fnode-ascii relative z-[1]">{`- return rows.join("\\n")
+              <pre className="lp-fnode-ascii relative z-[1]">{`> get_agent_fix_packet(sig_42)
+- return rows.join("\\n")
 + return streamChunks(500)
-// fix spec applied`}</pre>
+// PR #419 opened in 38s`}</pre>
             </article>
 
-            <article className="lp-fnode accent-blue" data-threshold="0.72" data-exit="0.80">
-              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-[14.5px] font-bold tracking-[-0.02em]">GitHub, Linear &amp; Jira Sync</span>
-                <span className="lp-fnode-dot" />
+            <article className="lp-fnode accent-blue" data-threshold="0.66" data-exit="0.75">
+              <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">GitHub, Linear &amp; Jira Auto-Ship</span>
+                  <span className="lp-fnode-tag mt-1">Two-Way Sync</span>
+                </div>
+                <span className="lp-fnode-dot mt-1" />
               </div>
               <pre className="lp-fnode-ascii relative z-[1]">{`[ENG-419] Export Timeout
-status:   In Progress
-sync:     auto-ship webhook`}</pre>
+sync:   GitHub · Linear · Jira
+merged: PR #419 -> auto-ship!`}</pre>
             </article>
 
-            <article className="lp-fnode accent-teal" data-threshold="0.75" data-exit="0.83">
-              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Slack /feedbacks &amp; Support Bots</span>
-                <span className="lp-fnode-dot" />
+            <article className="lp-fnode accent-teal" data-threshold="0.69" data-exit="0.78">
+              <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Slack, Discord &amp; Support Bots</span>
+                  <span className="lp-fnode-tag mt-1">Alerts + Digests</span>
+                </div>
+                <span className="lp-fnode-dot mt-1" />
               </div>
-              <pre className="lp-fnode-ascii relative z-[1]">{`/feedbacks · #triage alert
-Acme ($2.4k/mo) hit 504
+              <pre className="lp-fnode-ascii relative z-[1]">{`#triage · Acme ($2.4k/mo)
+HTTP 504 on /api/export
 link: /feedback/fb_91a`}</pre>
             </article>
           </div>
 
-          {/* Stage 5: Final Convergence Closed Loop */}
+          {/* Stage 6: Remote Control & In-App Updates (Nodes 12, 13) */}
+          <div className="lp-flow-stage-row lp-flow-row-2">
+            <div className="lp-flow-sketch-note pos-top-left" data-for-threshold="0.79" aria-hidden="true">
+              <span>
+                restyle forms remotely
+                <br />
+                zero app redeploy
+              </span>
+              <svg width="44" height="34" viewBox="0 0 34 28" fill="none">
+                <path d="M6 2 C8 12, 16 18, 26 24" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M20 24 L27 25 L24 18" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+
+            <article className="lp-fnode accent-pink" data-threshold="0.79" data-exit="0.88">
+              <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Form Studio &amp; Live Widget Sync</span>
+                  <span className="lp-fnode-tag mt-1">3 Presets · 12 Tmpl</span>
+                </div>
+                <span className="lp-fnode-dot mt-1" />
+              </div>
+              <pre className="lp-fnode-ascii relative z-[1]">{`presets: Minimal · Bug · Ideas
+styles:  8 surfaces · 12 tmpl
+sync:    updated live via CDN`}</pre>
+            </article>
+
+            <article className="lp-fnode accent-teal" data-threshold="0.82" data-exit="0.90">
+              <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">In-App What&apos;s New Drawer</span>
+                  <span className="lp-fnode-tag mt-1">Changelog Widget</span>
+                </div>
+                <span className="lp-fnode-dot mt-1" />
+              </div>
+              <pre className="lp-fnode-ascii relative z-[1]">{`┌─ What's New · v2.4.1 ───────┐
+│ [NEW] Fast streaming CSV    │
+│ Zero extra script install   │
+└─────────────────────────────┘`}</pre>
+            </article>
+
+            <div className="lp-flow-sketch-note pos-top-right" data-for-threshold="0.82" aria-hidden="true">
+              <span>
+                in-app What&apos;s New
+                <br />
+                on the same 1 script
+              </span>
+              <svg width="44" height="34" viewBox="0 0 34 28" fill="none">
+                <path d="M28 2 C26 12, 18 18, 8 24" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M14 24 L7 25 L10 18" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+          </div>
+
+          {/* Stage 7: Final Convergence Closed Loop (Node 14) */}
           <div className="lp-flow-stage-row lp-flow-row-center">
-            <div className="lp-flow-sketch-note pos-left" data-for-threshold="0.91" aria-hidden="true">
+            <div className="lp-flow-sketch-note pos-left" data-for-threshold="0.92" aria-hidden="true">
               <span>
                 voters notified auto
                 <br />
@@ -1180,26 +1428,30 @@ link: /feedback/fb_91a`}</pre>
               </svg>
             </div>
 
-            <article className="lp-fnode accent-green" data-threshold="0.91" data-exit="1.01">
-              <div className="relative z-[1] mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-[14.5px] font-bold tracking-[-0.02em]">Shipped &amp; Notified</span>
-                <span className="lp-fnode-dot" />
+            <article className="lp-fnode accent-green" data-threshold="0.92" data-exit="1.01">
+              <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[14.5px] font-bold leading-tight tracking-[-0.02em]">Shipped &amp; Every Voter Notified</span>
+                  <span className="lp-fnode-tag mt-1">Closed Loop</span>
+                </div>
+                <span className="lp-fnode-dot mt-1" />
               </div>
               <pre className="lp-fnode-ascii relative z-[1]">{`┌─ WHAT'S NEW · v2.4.1 PUBLISHED ───┐
 │ Large CSV exports fixed.          │
-│ 14 affected users notified live.  │
+│ 14 voters emailed automatically.  │
+│ Public board moved -> Shipped.    │
 └───────────────────────────────────┘`}</pre>
             </article>
 
-            <div className="lp-flow-sketch-note pos-right" data-for-threshold="0.91" aria-hidden="true">
+            <div className="lp-flow-sketch-note pos-right" data-for-threshold="0.92" aria-hidden="true">
               <svg width="58" height="28" viewBox="0 0 46 22" fill="none">
                 <path d="M44 13 C30 8, 17 13, 4 12" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" />
                 <path d="M10 7 L3 12 L10 16" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               <span>
-                $19/mo flat forever
+                $19/mo flat ($15 annual)
                 <br />
-                no per-voter tax
+                zero per-voter tax
               </span>
             </div>
           </div>
