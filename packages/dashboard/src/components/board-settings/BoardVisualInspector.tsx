@@ -794,6 +794,20 @@ export function BoardVisualInspector({
                   maxLength={90}
                   className="h-9 text-xs"
                 />
+                {settings.branding.coverText?.trim() ? (
+                  <div className="flex items-center justify-between gap-2 pt-0.5 font-mono text-[10.5px] text-muted-foreground">
+                    <span>
+                      Grab &amp; drag text on banner (X {settings.branding.coverTextX ?? 50}% · Y {settings.branding.coverTextY ?? 50}%)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onBrandingChange({ coverTextX: 50, coverTextY: 50 })}
+                      className="shrink-0 font-semibold text-lapis hover:underline"
+                    >
+                      Center
+                    </button>
+                  </div>
+                ) : null}
               </div>
             )}
           </div>

@@ -17,7 +17,7 @@ import { getPublicBoardCaptchaConfiguration } from '@/lib/captcha'
 
 interface PageProps {
   params: Promise<{ slug: string }>
-  searchParams?: Promise<{ page?: string }>
+  searchParams?: Promise<{ page?: string; tab?: string }>
 }
 
 const PUBLIC_FEEDBACK_PAGE_SIZE = 30
@@ -62,13 +62,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       title,
       description,
       siteName: 'feedbacks.dev',
-      images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: title }],
+      images: [{ url: `/p/${slug}/opengraph-image`, width: 1200, height: 630, alt: title }],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      images: ['/opengraph-image'],
+      images: [`/p/${slug}/opengraph-image`],
     },
   }
 }
@@ -267,6 +267,7 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
         initialWatchedIds={initialWatchedIds}
         recommendations={recommendations}
         captchaConfig={captchaConfig}
+        initialTab={query?.tab === 'changelog' ? 'changelog' : 'requests'}
       />
     </>
   )

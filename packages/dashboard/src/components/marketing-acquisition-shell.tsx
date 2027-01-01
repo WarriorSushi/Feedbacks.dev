@@ -25,8 +25,8 @@ export function MarketingAcquisitionShell({ children }: { children: ReactNode })
           </Link>
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Acquisition pages">
             <Button asChild variant="ghost" size="sm"><Link href="/feedback-widget">Feedback widget</Link></Button>
-            <Button asChild variant="ghost" size="sm"><Link href="/feedback-widget/nextjs">Next.js guide</Link></Button>
-            <Button asChild variant="ghost" size="sm"><Link href="/#pricing-calculator">Flat pricing</Link></Button>
+            <Button asChild variant="ghost" size="sm"><Link href="/boards">Boards</Link></Button>
+            <Button asChild variant="ghost" size="sm"><Link href="/pricing">Pricing</Link></Button>
             <Button asChild variant="ghost" size="sm"><Link href="/docs" prefetch={false}>Docs</Link></Button>
           </nav>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -35,8 +35,8 @@ export function MarketingAcquisitionShell({ children }: { children: ReactNode })
               <summary className="inline-flex min-h-11 cursor-pointer list-none items-center px-3 py-2 text-sm font-medium hover:bg-accent">Menu</summary>
               <nav className="absolute right-0 top-12 z-50 grid min-w-52 gap-1 border border-border bg-popover p-2 shadow-[var(--shadow-float)]" aria-label="Mobile acquisition pages">
                 <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href="/feedback-widget">Feedback widget</Link>
-                <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href="/feedback-widget/nextjs">Next.js guide</Link>
-                <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href="/#pricing-calculator">Flat pricing</Link>
+                <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href="/boards">Boards</Link>
+                <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href="/pricing">Pricing</Link>
                 <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href="/docs" prefetch={false}>Docs</Link>
                 <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href={authHref}>Sign in</Link>
               </nav>
@@ -55,7 +55,8 @@ export function MarketingAcquisitionShell({ children }: { children: ReactNode })
           <nav className="flex flex-wrap gap-x-5 gap-y-2 font-mono text-xs text-muted-foreground" aria-label="Footer">
             <Link href="/feedback-widget" className="hover:text-foreground">Widget</Link>
             <Link href="/feedback-widget/nextjs" className="hover:text-foreground">Next.js</Link>
-            <Link href="/#pricing-calculator" className="hover:text-foreground">Pricing</Link>
+            <Link href="/boards" className="hover:text-foreground">Boards</Link>
+            <Link href="/pricing" className="hover:text-foreground">Pricing</Link>
             <Link href="/docs" prefetch={false} className="hover:text-foreground">Docs</Link>
             <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
             <PrivacyChoicesButton />

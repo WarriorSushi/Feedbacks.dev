@@ -43,7 +43,7 @@ export async function BoardDirectorySurface({
           dashboard ? 'py-7' : 'py-8 sm:py-12',
         )}>
           <div>
-            <div className="mb-5 hidden h-12 w-12 items-center justify-center rounded-xl border bg-background/80 text-primary shadow-sm sm:flex">
+            <div className="mb-5 hidden h-12 w-12 items-center justify-center border border-border bg-card text-primary shadow-[var(--shadow-card)] sm:flex">
               <Compass className="h-5 w-5" />
             </div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">

@@ -525,6 +525,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
           }}
           onQuickAddAnnouncement={addAnnouncement}
           onRepositionCover={(posY) => updateBranding({ coverPositionY: posY })}
+          onMoveHeadline={(x, y) => updateBranding({ coverTextX: x, coverTextY: y })}
         />
 
         <BoardVisualInspector

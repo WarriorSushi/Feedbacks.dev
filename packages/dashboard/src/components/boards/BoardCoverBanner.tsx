@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { GripHorizontal } from 'lucide-react'
 import {
   BOARD_COVER_PRESETS,
   DEFAULT_BOARD_COVER_PRESET,
@@ -17,19 +18,159 @@ function isLightHexColor(hex: string): boolean {
   return 0.299 * r + 0.587 * g + 0.114 * b > 165
 }
 
+function CoverHeadlineOverlay({
+  text,
+  posX,
+  posY,
+  lightSurface,
+  scrim,
+  onMove,
+}: {
+  text?: string
+  posX?: number
+  posY?: number
+  lightSurface: boolean
+  scrim?: boolean
+  onMove?: (x: number, y: number) => void
+}) {
+  const containerRef = React.useRef<HTMLDivElement>(null)
+  const [dragging, setDragging] = React.useState(false)
+  const dragOriginRef = React.useRef<{
+    startClientX: number
+    startClientY: number
+    startX: number
+    startY: number
+    width: number
+    height: number
+  } | null>(null)
+
+  if (!text) return null
+
+  const x = typeof posX === 'number' ? Math.max(8, Math.min(92, Math.round(posX))) : 50
+  const y = typeof posY === 'number' ? Math.max(18, Math.min(82, Math.round(posY))) : 50
+  const interactive = Boolean(onMove)
+
+  return (
+    <div
+      ref={containerRef}
+      className={cn(
+        'pointer-events-none absolute inset-0 z-20',
+        scrim && 'bg-black/25',
+      )}
+    >
+      <div
+        role={interactive ? 'slider' : undefined}
+        aria-label={interactive ? 'Drag banner headline to reposition' : undefined}
+        aria-valuetext={interactive ? `Horizontal ${x}%, Vertical ${y}%` : undefined}
+        tabIndex={interactive ? 0 : undefined}
+        onClick={interactive ? (e) => e.stopPropagation() : undefined}
+        onKeyDown={
+          interactive && onMove
+            ? (e) => {
+                if (e.key === 'ArrowLeft') { e.preventDefault(); onMove(Math.max(8, x - 3), y) }
+                else if (e.key === 'ArrowRight') { e.preventDefault(); onMove(Math.min(92, x + 3), y) }
+                else if (e.key === 'ArrowUp') { e.preventDefault(); onMove(x, Math.max(18, y - 4)) }
+                else if (e.key === 'ArrowDown') { e.preventDefault(); onMove(x, Math.min(82, y + 4)) }
+              }
+            : undefined
+        }
+        onPointerDown={
+          interactive && onMove
+            ? (e) => {
+                e.stopPropagation()
+                e.preventDefault()
+                const rect = containerRef.current?.getBoundingClientRect()
+                if (!rect || rect.width <= 0 || rect.height <= 0) return
+                e.currentTarget.setPointerCapture(e.pointerId)
+                dragOriginRef.current = {
+                  startClientX: e.clientX,
+                  startClientY: e.clientY,
+                  startX: x,
+                  startY: y,
+                  width: rect.width,
+                  height: rect.height,
+                }
+                setDragging(true)
+              }
+            : undefined
+        }
+        onPointerMove={
+          interactive && onMove
+            ? (e) => {
+                if (!dragOriginRef.current) return
+                const { startClientX, startClientY, startX, startY, width, height } = dragOriginRef.current
+                const nextX = Math.max(8, Math.min(92, Math.round(startX + ((e.clientX - startClientX) / width) * 100)))
+                const nextY = Math.max(18, Math.min(82, Math.round(startY + ((e.clientY - startClientY) / height) * 100)))
+                onMove(nextX, nextY)
+              }
+            : undefined
+        }
+        onPointerUp={
+          interactive
+            ? (e) => {
+                if (dragOriginRef.current) {
+                  dragOriginRef.current = null
+                  setDragging(false)
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId)
+                  }
+                }
+              }
+            : undefined
+        }
+        onPointerCancel={() => {
+          dragOriginRef.current = null
+          setDragging(false)
+        }}
+        style={{
+          left: `${x}%`,
+          top: `${y}%`,
+          transform: 'translate(-50%, -50%)',
+        }}
+        className={cn(
+          'group/headline absolute max-w-[86%] select-none px-2.5 py-1 transition-shadow',
+          interactive &&
+            'pointer-events-auto touch-none cursor-grab border border-dashed border-transparent hover:border-white/75 hover:bg-black/25 active:cursor-grabbing focus-visible:border-lapis focus-visible:outline-none',
+          dragging && 'border-lapis bg-black/45 shadow-lg',
+        )}
+      >
+        {interactive ? (
+          <span
+            className={cn(
+              'pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap border border-white/20 bg-[#171B22]/90 px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-[#FAF9F5] transition-opacity',
+              dragging ? 'opacity-100' : 'opacity-0 group-hover/headline:opacity-100',
+            )}
+          >
+            <GripHorizontal className="mr-1 inline h-2.5 w-2.5 align-middle" />
+            {dragging ? `X ${x}% · Y ${y}%` : 'Grab & move'}
+          </span>
+        ) : null}
+        <p
+          className={cn(
+            'truncate font-display text-lg font-bold tracking-[-0.02em] sm:text-2xl',
+            !lightSurface && 'drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)]',
+          )}
+          style={{ color: lightSurface ? '#18181B' : '#FAF9F5' }}
+        >
+          {text}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 function EmojiPatternSurface({
   emoji,
   bg,
   isMini,
-  overlayText,
+  dimmed,
 }: {
   emoji: string
   bg: string
   isMini: boolean
-  overlayText?: string
+  dimmed?: boolean
 }) {
   const glyph = (emoji || '🚀').trim().slice(0, 4)
-  const light = bg.startsWith('#') ? isLightHexColor(bg) : true
   const cols = isMini ? 9 : 14
   const rows = isMini ? 2 : 3
 
@@ -48,7 +189,7 @@ function EmojiPatternSurface({
             className="flex items-center justify-around whitespace-nowrap"
             style={{
               transform: rowIdx % 2 === 1 ? 'translateX(18px)' : undefined,
-              opacity: overlayText ? 0.24 : 0.42,
+              opacity: dimmed ? 0.24 : 0.42,
               fontSize: isMini ? '12px' : '22px',
             }}
           >
@@ -66,16 +207,6 @@ function EmojiPatternSurface({
           </div>
         ))}
       </div>
-      {overlayText ? (
-        <div className="relative z-10 mx-auto w-full max-w-4xl px-5 sm:px-8">
-          <p
-            className="truncate font-display text-lg font-bold tracking-[-0.02em] sm:text-2xl"
-            style={{ color: light ? '#18181B' : '#FAF9F5' }}
-          >
-            {overlayText}
-          </p>
-        </div>
-      ) : null}
     </div>
   )
 }
@@ -85,11 +216,13 @@ export function BoardCoverBanner({
   presetOverride,
   height = 'default',
   className,
+  onMoveHeadline,
 }: {
   branding: BoardBranding
   presetOverride?: string
   height?: 'default' | 'mini'
   className?: string
+  onMoveHeadline?: (x: number, y: number) => void
 }) {
   const [imgFailed, setImgFailed] = React.useState(false)
   const coverType = presetOverride ? 'preset' : (branding.coverType || 'preset')
@@ -117,27 +250,35 @@ export function BoardCoverBanner({
           className="h-full w-full select-none object-cover"
           draggable={false}
         />
-        {overlayText ? (
-          <div className="absolute inset-0 flex items-center bg-black/35 px-6">
-            <div className="mx-auto w-full max-w-4xl">
-              <p className="max-w-3xl truncate font-display text-lg font-bold tracking-tight text-[#FAF9F5] drop-shadow sm:text-2xl">
-                {overlayText}
-              </p>
-            </div>
-          </div>
-        ) : null}
+        <CoverHeadlineOverlay
+          text={overlayText}
+          posX={branding.coverTextX}
+          posY={branding.coverTextY}
+          lightSurface={false}
+          scrim
+          onMove={onMoveHeadline}
+        />
       </div>
     )
   }
 
   if (coverType === 'emoji') {
+    const emojiBg = branding.coverColor || '#EAF0FA'
+    const light = emojiBg.startsWith('#') ? isLightHexColor(emojiBg) : true
     return (
       <div className={cn('relative w-full overflow-hidden border-b border-border', sizeClass, className)}>
         <EmojiPatternSurface
           emoji={branding.coverEmoji || '🚀'}
-          bg={branding.coverColor || '#EAF0FA'}
+          bg={emojiBg}
           isMini={isMini}
-          overlayText={overlayText}
+          dimmed={Boolean(overlayText)}
+        />
+        <CoverHeadlineOverlay
+          text={overlayText}
+          posX={branding.coverTextX}
+          posY={branding.coverTextY}
+          lightSurface={light}
+          onMove={onMoveHeadline}
         />
       </div>
     )
@@ -149,7 +290,7 @@ export function BoardCoverBanner({
 
     return (
       <div
-        className={cn('relative flex w-full items-center overflow-hidden border-b border-border px-5 sm:px-8', sizeClass, className)}
+        className={cn('relative w-full overflow-hidden border-b border-border', sizeClass, className)}
         style={{
           backgroundColor: bg,
           backgroundImage: isLight
@@ -158,28 +299,33 @@ export function BoardCoverBanner({
           backgroundSize: '14px 14px',
         }}
       >
-        {overlayText ? (
-          <div className="mx-auto w-full max-w-4xl">
-            <p
-              className="truncate font-display text-lg font-bold tracking-[-0.02em] sm:text-2xl"
-              style={{ color: isLight ? '#18181B' : '#FAF9F5' }}
-            >
-              {overlayText}
-            </p>
-          </div>
-        ) : null}
+        <CoverHeadlineOverlay
+          text={overlayText}
+          posX={branding.coverTextX}
+          posY={branding.coverTextY}
+          lightSurface={isLight}
+          onMove={onMoveHeadline}
+        />
       </div>
     )
   }
 
   if (preset.kind === 'emoji') {
+    const light = preset.previewBg.startsWith('#') ? isLightHexColor(preset.previewBg) : true
     return (
       <div className={cn('relative w-full overflow-hidden border-b border-border', sizeClass, className)}>
         <EmojiPatternSurface
           emoji={preset.emoji || '🚀'}
           bg={preset.previewBg}
           isMini={isMini}
-          overlayText={overlayText}
+          dimmed={Boolean(overlayText)}
+        />
+        <CoverHeadlineOverlay
+          text={overlayText}
+          posX={branding.coverTextX}
+          posY={branding.coverTextY}
+          lightSurface={light}
+          onMove={onMoveHeadline}
         />
       </div>
     )
@@ -198,7 +344,7 @@ export function BoardCoverBanner({
       preset.id === 'color-blush-silk'
     return (
       <div
-        className={cn('relative flex w-full items-center overflow-hidden border-b border-border px-5 sm:px-8', sizeClass, className)}
+        className={cn('relative w-full overflow-hidden border-b border-border', sizeClass, className)}
         style={
           isGradient
             ? { background: preset.previewBg }
@@ -211,16 +357,13 @@ export function BoardCoverBanner({
               }
         }
       >
-        {overlayText ? (
-          <div className="mx-auto w-full max-w-4xl">
-            <p
-              className="truncate font-display text-lg font-bold tracking-[-0.02em] sm:text-2xl"
-              style={{ color: lightWash ? '#18181B' : '#FAF9F5' }}
-            >
-              {overlayText}
-            </p>
-          </div>
-        ) : null}
+        <CoverHeadlineOverlay
+          text={overlayText}
+          posX={branding.coverTextX}
+          posY={branding.coverTextY}
+          lightSurface={lightWash}
+          onMove={onMoveHeadline}
+        />
       </div>
     )
   }
@@ -254,15 +397,14 @@ export function BoardCoverBanner({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-black/10"
       />
-      {overlayText ? (
-        <div className="absolute inset-0 flex items-center bg-black/30 px-6">
-          <div className="mx-auto w-full max-w-4xl">
-            <p className="truncate font-display text-lg font-bold tracking-tight text-[#FAF9F5] drop-shadow sm:text-2xl">
-              {overlayText}
-            </p>
-          </div>
-        </div>
-      ) : null}
+      <CoverHeadlineOverlay
+        text={overlayText}
+        posX={branding.coverTextX}
+        posY={branding.coverTextY}
+        lightSurface={false}
+        scrim
+        onMove={onMoveHeadline}
+      />
     </div>
   )
 }

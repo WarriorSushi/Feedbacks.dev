@@ -177,7 +177,7 @@ function CollectScene() {
           <span className="rounded bg-rose-50 px-1.5 py-1 text-[8px] font-bold text-rose-700">BUG</span>
         </div>
         <div className="p-4">
-          <div className="min-h-[58px] border border-zinc-300 bg-white px-3 py-2 text-[10px] leading-4 text-zinc-700">Export keeps spinning after I choose the last 90 days.</div>
+          <div className="min-h-[58px] border border-zinc-300 bg-[#FCFCFA] px-3 py-2 text-[10px] leading-4 text-zinc-700">Export keeps spinning after I choose the last 90 days.</div>
           <div className="mt-3 flex items-center justify-between">
             <span className="inline-flex items-center gap-1 text-[9px] text-zinc-500"><Paperclip className="h-3 w-3" />Screenshot</span>
             <span className="inline-flex items-center gap-1.5 bg-zinc-900 px-3 py-2 text-[9px] font-bold text-white"><Send className="h-3 w-3" />Send</span>

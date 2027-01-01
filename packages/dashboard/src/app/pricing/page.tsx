@@ -122,7 +122,7 @@ export default function PricingPage() {
             $0 Free forever. ${proPlan.monthlyPrice}/mo Pro flat.
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-            Every plan includes unlimited tracked voters, the 18.9 KB gzip Flight-Recorder widget, 12 Form Studio templates, AI Signals, Agent Fix Packets, and all 28 Hosted Remote MCP tools.
+            Every plan includes unlimited tracked voters, the 18.9 KB gzip Flight-Recorder widget, 12 Form Studio templates, AI Signals, Agent Fix Packets, and all 36 Hosted Remote MCP tools.
           </p>
 
           <div className="mt-10 grid gap-6 md:grid-cols-2">

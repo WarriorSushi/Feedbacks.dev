@@ -119,6 +119,8 @@ export interface BoardBranding {
   coverEmoji?: string
   coverColor?: string
   coverText?: string
+  coverTextX?: number
+  coverTextY?: number
   coverImageUrl?: string
   coverPositionY?: number
   cardDensity?: BoardCardDensity
@@ -270,6 +272,12 @@ function sanitizeCoverPositionY(value: unknown): number | undefined {
   return Math.max(0, Math.min(100, Math.round(num)))
 }
 
+function sanitizeCoverCoord(value: unknown, min: number, max: number): number | undefined {
+  const num = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN
+  if (!Number.isFinite(num)) return undefined
+  return Math.max(min, Math.min(max, Math.round(num)))
+}
+
 function sanitizeBoardAnnouncement(
   input: Record<string, unknown>,
   index: number,
@@ -315,6 +323,8 @@ function parseLegacyBranding(input: Record<string, unknown> | undefined): BoardB
     coverEmoji: sanitizeString(input.coverEmoji ?? input.cover_emoji, 16),
     coverColor: sanitizeColor(input.coverColor ?? input.cover_color),
     coverText: sanitizeString(input.coverText ?? input.cover_text, 90),
+    coverTextX: sanitizeCoverCoord(input.coverTextX ?? input.cover_text_x, 8, 92),
+    coverTextY: sanitizeCoverCoord(input.coverTextY ?? input.cover_text_y, 18, 82),
     coverImageUrl: sanitizeHttpsAssetUrl(input.coverImageUrl ?? input.cover_image_url),
     coverPositionY: sanitizeCoverPositionY(input.coverPositionY ?? input.cover_position_y),
     cardDensity: sanitizeCardDensity(input.cardDensity ?? input.card_density),
@@ -356,6 +366,8 @@ export function sanitizeBoardBranding(input: BoardBrandingInput | null | undefin
     coverEmoji: sanitizeString(input.coverEmoji, 16),
     coverColor: sanitizeColor(input.coverColor),
     coverText: sanitizeString(input.coverText, 90),
+    coverTextX: sanitizeCoverCoord(input.coverTextX, 8, 92),
+    coverTextY: sanitizeCoverCoord(input.coverTextY, 18, 82),
     coverImageUrl: sanitizeHttpsAssetUrl(input.coverImageUrl),
     coverPositionY: sanitizeCoverPositionY(input.coverPositionY),
     cardDensity: sanitizeCardDensity(input.cardDensity),
@@ -406,6 +418,8 @@ export function parseBoardBranding(
     coverEmoji: (record as Record<string, unknown>).coverEmoji ?? legacy.coverEmoji,
     coverColor: (record as Record<string, unknown>).coverColor ?? legacy.coverColor,
     coverText: (record as Record<string, unknown>).coverText ?? legacy.coverText,
+    coverTextX: (record as Record<string, unknown>).coverTextX ?? legacy.coverTextX,
+    coverTextY: (record as Record<string, unknown>).coverTextY ?? legacy.coverTextY,
     coverImageUrl: (record as Record<string, unknown>).coverImageUrl ?? legacy.coverImageUrl,
     coverPositionY: (record as Record<string, unknown>).coverPositionY ?? legacy.coverPositionY,
     cardDensity: (record as Record<string, unknown>).cardDensity ?? legacy.cardDensity,
@@ -462,6 +476,8 @@ export function serializeBoardBranding(
   if (sanitized.coverEmoji) next.coverEmoji = sanitized.coverEmoji
   if (sanitized.coverColor) next.coverColor = sanitized.coverColor
   if (sanitized.coverText) next.coverText = sanitized.coverText
+  if (typeof sanitized.coverTextX === 'number') next.coverTextX = sanitized.coverTextX
+  if (typeof sanitized.coverTextY === 'number') next.coverTextY = sanitized.coverTextY
   if (sanitized.coverImageUrl) next.coverImageUrl = sanitized.coverImageUrl
   if (typeof sanitized.coverPositionY === 'number') next.coverPositionY = sanitized.coverPositionY
   if (sanitized.cardDensity) next.cardDensity = sanitized.cardDensity
@@ -512,4 +528,4 @@ export function isBoardListedInDirectory(
   const branding = parseBoardBranding(input)
   return (branding.visibility || 'public') === 'public' && branding.directoryOptIn !== false
 }
-import { normalizeBoardCategories } from './board-categories'
+import { normalizeBoardCategories } from './board-categories.ts'

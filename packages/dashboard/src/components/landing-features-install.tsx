@@ -223,7 +223,7 @@ export function LandingFeaturesInstall({
                           <span className="truncate">{r.title}</span>
                           <span className="shrink-0">{r.mrr}</span>
                         </div>
-                        <div className="h-2.5 w-full border border-[#1A1A1A]/20 bg-white">
+                        <div className="h-2.5 w-full border border-[#1A1A1A]/20 bg-[#FCFCFA] dark:bg-surface-inset">
                           <div className="h-full" style={{ width: `${r.pct}%`, background: r.color }} />
                         </div>
                         <div className="whitespace-normal text-[11px] font-medium opacity-80">{r.note}</div>

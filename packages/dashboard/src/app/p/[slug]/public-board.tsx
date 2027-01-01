@@ -41,6 +41,7 @@ export function PublicBoard({
   totalFeedback,
   pagination,
   captchaConfig = null,
+  initialTab = 'requests',
 }: {
   board: BoardInfo
   initialFeedback: FeedbackItem[]
@@ -55,8 +56,13 @@ export function PublicBoard({
   totalFeedback: number
   pagination: { currentPage: number; pageCount: number }
   captchaConfig?: { provider: 'turnstile' | 'hcaptcha'; siteKey: string } | null
+  initialTab?: 'requests' | 'changelog'
 }) {
-  const [boardTab, setBoardTab] = React.useState<'requests' | 'changelog'>('requests')
+  const [boardTab, setBoardTab] = React.useState<'requests' | 'changelog'>(
+    initialTab === 'changelog' && (board.branding.showChangelogTab !== false && (initialUpdates.length > 0 || canModerate))
+      ? 'changelog'
+      : 'requests',
+  )
   const [feedback, setFeedback] = React.useState(initialFeedback)
   const [comments, setComments] = React.useState(initialComments)
   const [filter, setFilter] = React.useState<FilterType>('all')
@@ -529,7 +535,7 @@ export function PublicBoard({
                           href={note.ctaUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex h-8 items-center border border-lapis bg-lapis px-3 text-xs font-semibold text-white hover:opacity-95"
+                          className="inline-flex h-8 items-center border border-lapis bg-lapis px-3 text-xs font-semibold text-[#FAF9F5] hover:opacity-95"
                         >
                           {note.ctaLabel}
                         </a>
@@ -668,7 +674,7 @@ export function PublicBoard({
             </section>
           )}
 
-          <BoardFooter canModerate={canModerate} projectId={board.projectId} hidePoweredBy={board.hidePoweredBy} />
+          <BoardFooter canModerate={canModerate} projectId={board.projectId} slug={board.slug} hidePoweredBy={board.hidePoweredBy} />
         </div>
       </div>
 

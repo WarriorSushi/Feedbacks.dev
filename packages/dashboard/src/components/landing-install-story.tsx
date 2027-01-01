@@ -165,7 +165,7 @@ function TestScene() {
       </div>
       <div className="landing-product-feedback-form">
         <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3"><span className="text-[11px] font-bold text-zinc-900">Report a problem</span><span className="rounded bg-rose-50 px-2 py-1 text-[8px] font-bold text-rose-700">BUG</span></div>
-        <div className="p-4"><p className="landing-product-typed-copy min-h-[68px] border border-zinc-300 bg-white p-3 text-[10px] leading-4 text-zinc-700">Export keeps spinning after I choose the last 90 days.</p><div className="mt-3 flex justify-end"><span className="bg-zinc-900 px-4 py-2 text-[9px] font-bold text-white">Send feedback</span></div></div>
+        <div className="p-4"><p className="landing-product-typed-copy min-h-[68px] border border-zinc-300 bg-[#FCFCFA] p-3 text-[10px] leading-4 text-zinc-700">Export keeps spinning after I choose the last 90 days.</p><div className="mt-3 flex justify-end"><span className="bg-zinc-900 px-4 py-2 text-[9px] font-bold text-[#FAF9F5]">Send feedback</span></div></div>
       </div>
       <div className="landing-product-toast landing-product-toast-received"><Inbox className="h-4 w-4 text-lime-300" /><span><strong className="block text-[11px] text-white">Feedback received</strong><span className="text-[9px] text-zinc-500">Page and browser attached</span></span></div>
     </div>

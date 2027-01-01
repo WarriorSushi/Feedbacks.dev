@@ -44,7 +44,7 @@ export function BoardFilters({
               className={cn(
                 'border px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors',
                 filter === tab.value
-                  ? 'border-lapis bg-lapis text-white'
+                  ? 'border-lapis bg-lapis text-[#FAF9F5]'
                   : 'border-border/60 bg-surface-raised/65 text-muted-foreground hover:border-border hover:text-foreground',
               )}
             >

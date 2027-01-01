@@ -176,11 +176,11 @@ export function BoardHero({
               branding={board.branding}
               name={brandName}
               size="lg"
-              className={hasCover ? '-mt-9 sm:-mt-11' : undefined}
+              className={hasCover ? 'relative z-10 -mt-9 sm:-mt-11' : undefined}
             />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate font-display text-2xl font-bold leading-tight tracking-[-0.035em] text-foreground sm:text-3xl md:text-[2.15rem]">
+                <h1 className="break-words font-display text-2xl font-bold leading-tight tracking-[-0.035em] text-foreground sm:text-3xl md:text-[2.15rem]">
                   {brandName}
                 </h1>
                 <span className="inline-flex items-center gap-1.5 border border-border bg-surface-raised px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
@@ -261,7 +261,7 @@ export function BoardHero({
                 onChange={(e) => setSubEmail(e.target.value)}
                 placeholder="you@company.com"
                 aria-label="Email address for changelog updates"
-                className="h-8 w-56 bg-card text-xs"
+                className="h-8 w-full bg-card text-xs sm:w-56"
               />
               <Button type="submit" size="sm" disabled={subBusy} className="h-8 text-xs">
                 {subBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Notify me'}

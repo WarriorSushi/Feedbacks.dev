@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BrandWordmark } from '@/components/brand-wordmark'
+import { ThemeToggle } from '@/components/theme-toggle'
 import { publicEnv } from '@/lib/public-env'
 import { SITE_ORIGIN } from '@/lib/site'
 import { BoardDirectorySurface } from './board-directory-surface'
@@ -68,11 +69,23 @@ export default async function BoardsPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(boardsJsonLd).replace(/</g, '\\u003c') }}
       />
       <header className="landing-header sticky top-0 z-40">
-        <div className="mx-auto flex h-12 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="font-bold transition-opacity active:opacity-70">
+        <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link href="/" className="shrink-0 font-bold transition-opacity active:opacity-70">
             <BrandWordmark className="text-base" priority />
           </Link>
-          <nav className="flex items-center gap-2" aria-label="Public boards navigation">
+          <nav className="hidden items-center gap-1 md:flex" aria-label="Primary links">
+            <Link href="/pricing" className="px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+              Pricing
+            </Link>
+            <Link href="/feedback-widget" className="px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+              Widget
+            </Link>
+            <Link href="/docs" prefetch={false} className="px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+              Docs
+            </Link>
+          </nav>
+          <nav className="flex shrink-0 items-center gap-2" aria-label="Public boards navigation">
+            <ThemeToggle landing />
             <Link href={authHref}>
               <Button variant="ghost" size="sm" className="hidden sm:inline-flex">
                 Sign in

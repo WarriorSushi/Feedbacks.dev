@@ -152,7 +152,13 @@ export class ProductUpdatesController {
       ctas.forEach((c) => act.append(this._fb_cta(u, c, manual)))
       m.append(act)
     }
-    if (this._fb_res?.settings.showPoweredBy) m.append(this._fb_el('p', 'Powered by feedbacks.dev', 'fb-update-powered'))
+    if (this._fb_res?.settings.showPoweredBy) {
+      const p = this._fb_el('p', 'Powered by ', 'fb-update-powered')
+      const a = this._fb_el('a', 'feedbacks.dev') as HTMLAnchorElement
+      a.href = 'https://www.feedbacks.dev/?utm_source=updates&utm_medium=powered_by'
+      a.target = '_blank'; a.rel = 'noopener noreferrer'
+      p.append(a); m.append(p)
+    }
 
     ov.append(m)
     this._fb_dlg = ov

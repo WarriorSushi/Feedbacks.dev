@@ -103,6 +103,7 @@ export function BoardVisualCanvas({
   onQuickAddCover,
   onQuickAddAnnouncement,
   onRepositionCover,
+  onMoveHeadline,
 }: {
   settings: BoardBuilderPreviewState
   boardUrl: string
@@ -111,6 +112,7 @@ export function BoardVisualCanvas({
   onQuickAddCover: () => void
   onQuickAddAnnouncement: () => void
   onRepositionCover?: (posY: number) => void
+  onMoveHeadline?: (x: number, y: number) => void
 }) {
   const [viewport, setViewport] = React.useState<'desktop' | 'mobile'>('desktop')
   const [themeMode, setThemeMode] = React.useState<'light' | 'dark'>('light')
@@ -353,7 +355,10 @@ export function BoardVisualCanvas({
               )}
             >
               {!repositioning ? zoneBadge('cover', 'Cover artwork', ImageIcon) : null}
-              <BoardCoverBanner branding={settings.branding} />
+              <BoardCoverBanner
+                branding={settings.branding}
+                onMoveHeadline={repositioning ? undefined : onMoveHeadline}
+              />
 
               {coverSupportsReposition && onRepositionCover ? (
                 repositioning ? (
@@ -389,7 +394,10 @@ export function BoardVisualCanvas({
                 ) : (
                   <div
                     className={cn(
-                      'pointer-events-none absolute inset-0 z-20 flex items-center justify-center transition-opacity',
+                      'pointer-events-none absolute z-30 flex transition-opacity',
+                      settings.branding.coverText?.trim()
+                        ? 'bottom-2.5 right-2.5'
+                        : 'inset-0 items-center justify-center',
                       activeSection === 'cover' ? 'opacity-100' : 'opacity-0 group-hover/zone:opacity-100',
                     )}
                   >

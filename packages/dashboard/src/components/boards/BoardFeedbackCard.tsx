@@ -34,7 +34,7 @@ function UpvoteButton({
       className={cn(
         'flex h-12 w-12 shrink-0 cursor-pointer flex-col items-center justify-center border text-xs transition-all active:scale-[0.96]',
         voted
-          ? 'border-lapis bg-lapis text-white'
+          ? 'border-lapis bg-lapis text-[#FAF9F5]'
           : 'border-border bg-surface-raised/65 text-foreground hover:border-lapis/60 hover:bg-lapis-soft/45',
         loading && 'cursor-not-allowed opacity-60',
       )}
@@ -253,7 +253,7 @@ export function BoardFeedbackCard({
                     onClick={onReplySubmit}
                     disabled={busy || replyDraft.trim().length === 0}
                     className={cn(
-                      'border border-lapis bg-lapis px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.05em] text-white transition hover:opacity-95',
+                      'border border-lapis bg-lapis px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.05em] text-[#FAF9F5] transition hover:opacity-95',
                       (busy || replyDraft.trim().length === 0) && 'cursor-not-allowed opacity-50',
                     )}
                   >

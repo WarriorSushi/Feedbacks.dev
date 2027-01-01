@@ -167,7 +167,7 @@ export async function POST(request: NextRequest) {
         await admin.from('projects').delete().eq('id', data.id)
         return NextResponse.json({ error: 'Failed to create a private API key' }, { status: 500 })
       }
-      // Upgrade the newly minted default key to full scopes so all 28 MCP tools work out of the box.
+      // Upgrade the newly minted default key to full scopes so all 36 MCP tools work out of the box.
       await admin
         .from('project_api_keys')
         .update({

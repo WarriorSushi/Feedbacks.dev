@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from 'next/navigation'
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Code2, Clock, ExternalLink, Info, Menu, Smartphone, Sparkles, Terminal, TriangleAlert } from 'lucide-react'
 import { BrandWordmark } from '@/components/brand-wordmark'
 import { MascotSpotlight } from '@/components/mascot-spotlight'
+import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { DOCS_CATEGORIES, DOCS_PAGES, DOCS_REVISION, getDocsPage, type DocsBlock } from '@/lib/docs-content'
@@ -28,7 +29,7 @@ const QUICKSTART_PATHS = [
   {
     href: '/docs/api/mcp',
     title: 'Remote MCP & AI Agents',
-    description: 'Connect Claude Code, ChatGPT, Antigravity, or Cursor to all 28 hosted MCP tools.',
+    description: 'Connect Claude Code, ChatGPT, Antigravity, or Cursor to all 36 hosted MCP tools.',
     icon: Sparkles,
   },
   {
@@ -87,7 +88,7 @@ function DocsNavigation({ activeSlug, mobile = false }: { activeSlug: string; mo
                 key={page.slug}
                 href={page.slug === 'overview' ? '/docs' : `/docs/${page.slug}`}
                 className={cn(
-                  '-ml-px block rounded-r-md border-l-2 px-3 py-1.5 text-sm transition-colors',
+                  '-ml-px block border-l-2 px-3 py-1.5 text-sm transition-colors',
                   mobile && 'flex min-h-11 items-center py-2.5',
                   page.slug === activeSlug
                     ? 'border-lapis bg-lapis-soft/70 font-semibold text-lapis'
@@ -211,7 +212,7 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
           <Link href="/" className="shrink-0"><BrandWordmark className="text-lg" priority /></Link>
           <span className="hidden h-5 w-px bg-border sm:block" />
           <Link href="/docs" className="hidden shrink-0 items-center gap-2 text-sm font-semibold sm:inline-flex"><BookOpen className="h-4 w-4" />Documentation</Link>
-          <div className="ml-auto flex min-w-0 flex-1 justify-end lg:justify-center">
+          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 lg:justify-center">
             <DocsSearch pages={DOCS_PAGES.map((docsPage) => ({
               slug: docsPage.slug,
               title: docsPage.title,
@@ -220,6 +221,7 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
               searchText: JSON.stringify(docsPage.blocks),
             }))} />
           </div>
+          <ThemeToggle landing />
           <Button asChild variant="outline" size="sm" className="hidden shrink-0 sm:inline-flex"><a href={dashboardHref}>Dashboard <ExternalLink className="ml-1.5 h-3.5 w-3.5" /></a></Button>
         </div>
       </header>
@@ -253,10 +255,10 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
                     <Link
                       key={item.href}
                       href={item.href}
-                      className="group rounded-lg border border-border bg-card p-4 transition-all hover:border-lapis/60 hover:bg-lapis-soft/25"
+                      className="group border border-border bg-card p-4 transition-all hover:border-lapis/60 hover:bg-lapis-soft/25"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface-raised text-lapis">
+                        <span className="flex h-8 w-8 items-center justify-center border border-border bg-surface-raised text-lapis">
                           <Icon className="h-4 w-4" />
                         </span>
                         <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-lapis" />
@@ -273,8 +275,8 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
             <DocsHelpful slug={page.slug} />
 
             <nav aria-label="Adjacent documentation" className="mt-8 grid gap-3 border-t border-border pt-6 sm:grid-cols-2">
-              {previous ? <Link href={previous.slug === 'overview' ? '/docs' : `/docs/${previous.slug}`} className="group rounded-lg border border-border bg-card p-4 transition-colors hover:border-lapis/60 hover:bg-lapis-soft/25"><span className="flex items-center gap-1 font-mono text-[11px] uppercase text-muted-foreground group-hover:text-lapis"><ArrowLeft className="h-3.5 w-3.5" />Previous</span><span className="mt-1 block text-sm font-semibold">{previous.title}</span></Link> : <span />}
-              {next && <Link href={`/docs/${next.slug}`} className="group rounded-lg border border-border bg-card p-4 text-right transition-colors hover:border-lapis/60 hover:bg-lapis-soft/25"><span className="flex items-center justify-end gap-1 font-mono text-[11px] uppercase text-muted-foreground group-hover:text-lapis">Next<ArrowRight className="h-3.5 w-3.5" /></span><span className="mt-1 block text-sm font-semibold">{next.title}</span></Link>}
+              {previous ? <Link href={previous.slug === 'overview' ? '/docs' : `/docs/${previous.slug}`} className="group border border-border bg-card p-4 transition-colors hover:border-lapis/60 hover:bg-lapis-soft/25"><span className="flex items-center gap-1 font-mono text-[11px] uppercase text-muted-foreground group-hover:text-lapis"><ArrowLeft className="h-3.5 w-3.5" />Previous</span><span className="mt-1 block text-sm font-semibold">{previous.title}</span></Link> : <span />}
+              {next && <Link href={`/docs/${next.slug}`} className="group border border-border bg-card p-4 text-right transition-colors hover:border-lapis/60 hover:bg-lapis-soft/25"><span className="flex items-center justify-end gap-1 font-mono text-[11px] uppercase text-muted-foreground group-hover:text-lapis">Next<ArrowRight className="h-3.5 w-3.5" /></span><span className="mt-1 block text-sm font-semibold">{next.title}</span></Link>}
             </nav>
           </main>
 
