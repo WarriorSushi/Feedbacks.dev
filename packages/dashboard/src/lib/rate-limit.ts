@@ -4,10 +4,11 @@ import {
   buildRateLimitKey,
   checkInMemoryRateLimitCore,
   clearInMemoryRateLimits,
+  getInMemoryRateLimitStats,
   resolveRateLimitIdentity,
 } from './rate-limit-core.ts'
 
-export { buildRateLimitKey, clearInMemoryRateLimits, resolveRateLimitIdentity }
+export { buildRateLimitKey, clearInMemoryRateLimits, getInMemoryRateLimitStats, resolveRateLimitIdentity }
 
 interface RateLimitRpcResult {
   allowed?: unknown

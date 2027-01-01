@@ -13,7 +13,76 @@ const STOP_WORDS = new Set([
   'need', 'want', 'make', 'does', 'dont', 'cant', 'wont', 'very', 'more', 'some', 'been',
   'were', 'they', 'them', 'also', 'only', 'than', 'then', 'after', 'before', 'while',
   'still', 'page', 'app', 'site', 'user', 'users', 'feature', 'issue', 'thing', 'stuff',
+  'really', 'think', 'works', 'working', 'getting', 'trying', 'unable', 'thanks', 'thank',
+  'hello', 'maybe', 'actually', 'something', 'anything', 'everything', 'someone', 'everyone',
+  'always', 'never', 'every', 'other', 'being', 'having', 'doing', 'using', 'tried',
 ])
+
+const KEYWORD_SYNONYMS: Record<string, string> = {
+  'sign-in': 'login',
+  signin: 'login',
+  logon: 'login',
+  authenticate: 'login',
+  authentication: 'login',
+  auth: 'login',
+  sso: 'login',
+  oauth: 'login',
+  crashes: 'crash',
+  crashed: 'crash',
+  crashing: 'crash',
+  freeze: 'crash',
+  freezing: 'crash',
+  froze: 'crash',
+  hang: 'crash',
+  hanging: 'crash',
+  unresponsive: 'crash',
+  lag: 'slow',
+  laggy: 'slow',
+  sluggish: 'slow',
+  latency: 'slow',
+  timeouts: 'timeout',
+  timed: 'timeout',
+  download: 'export',
+  downloading: 'export',
+  downloaded: 'export',
+  invoice: 'billing',
+  invoices: 'billing',
+  charge: 'billing',
+  charges: 'billing',
+  payment: 'billing',
+  payments: 'billing',
+  iphone: 'mobile',
+  android: 'mobile',
+  ios: 'mobile',
+  'dark-mode': 'theme',
+  darkmode: 'theme',
+}
+
+export function normalizeKeyword(raw: string): string {
+  const lowered = raw.toLowerCase().trim().replace(/[^a-z0-9-]/g, '').replace(/^-+|-+$/g, '')
+  if (!lowered) return ''
+  if (KEYWORD_SYNONYMS[lowered]) return KEYWORD_SYNONYMS[lowered]
+
+  const compact = lowered.replace(/-/g, '')
+  if (KEYWORD_SYNONYMS[compact]) return KEYWORD_SYNONYMS[compact]
+
+  let stemmed = compact
+  if (stemmed.length > 5 && stemmed.endsWith('ies')) {
+    stemmed = `${stemmed.slice(0, -3)}y`
+  } else if (stemmed.length > 5 && stemmed.endsWith('ing')) {
+    stemmed = stemmed.slice(0, -3)
+  } else if (stemmed.length > 5 && stemmed.endsWith('ied')) {
+    stemmed = `${stemmed.slice(0, -3)}y`
+  } else if (stemmed.length > 4 && stemmed.endsWith('ed')) {
+    stemmed = stemmed.slice(0, -2)
+  } else if (stemmed.length > 4 && stemmed.endsWith('es')) {
+    stemmed = stemmed.slice(0, -2)
+  } else if (stemmed.length > 4 && stemmed.endsWith('s') && !stemmed.endsWith('ss')) {
+    stemmed = stemmed.slice(0, -1)
+  }
+
+  return KEYWORD_SYNONYMS[stemmed] || stemmed
+}
 
 const PRIORITY_WEIGHT: Record<FeedbackPriority, number> = {
   low: 0.75,
@@ -23,7 +92,7 @@ const PRIORITY_WEIGHT: Record<FeedbackPriority, number> = {
 }
 
 export function extractKeywords(text: string, maxKeywords = 8): string[] {
-  const normalized = text
+  const rawTokens = text
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, ' ')
     .split(/\s+/)
@@ -31,7 +100,9 @@ export function extractKeywords(text: string, maxKeywords = 8): string[] {
     .filter((token) => token.length >= 3 && !STOP_WORDS.has(token))
 
   const freq = new Map<string, number>()
-  for (const token of normalized) {
+  for (const rawToken of rawTokens) {
+    const token = normalizeKeyword(rawToken)
+    if (token.length < 3 || STOP_WORDS.has(token)) continue
     freq.set(token, (freq.get(token) || 0) + 1)
   }
 
@@ -81,16 +152,60 @@ export function computeTextSimilarity(a: string, b: string): number {
     trigramDice = (2 * triHit) / (triA.size + triB.size)
   }
 
-  // Reward substring containment for short titles vs longer bug reports
+  // Reward substring containment only when both sides carry enough signal (prevents generic words like "broken" or "button" from falsely merging unrelated reports)
   const normA = a.toLowerCase().trim()
   const normB = b.toLowerCase().trim()
   const containment =
-    normA.length >= 6 && normB.length >= 6 && (normA.includes(normB) || normB.includes(normA))
+    normA.length >= 8
+    && normB.length >= 8
+    && Math.min(tokensA.size, tokensB.size) >= 2
+    && (normA.includes(normB) || normB.includes(normA))
       ? 0.35
       : 0
 
   const blended = Math.max(tokenJaccard, tokenJaccard * 0.65 + trigramDice * 0.55) + containment
   return Math.min(1, Number(blended.toFixed(4)))
+}
+
+function jaccardSets(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0
+  let intersection = 0
+  for (const token of a) {
+    if (b.has(token)) intersection += 1
+  }
+  const union = a.size + b.size - intersection
+  return union > 0 ? intersection / union : 0
+}
+
+export function findBestMatchingSignal<
+  T extends { id: string; title: string; summary?: string | null; keywords?: string[] | null },
+>(
+  message: string,
+  signals: T[],
+  threshold = 0.34,
+): { signal: T; score: number } | null {
+  const messageKeywords = new Set(extractKeywords(message, 24))
+  let best: { signal: T; score: number } | null = null
+
+  for (const signal of signals) {
+    const titleScore = computeTextSimilarity(message, signal.title || '')
+    const summaryScore = signal.summary ? computeTextSimilarity(message, signal.summary) * 0.85 : 0
+    const normalizedSigKeywords = new Set(
+      (signal.keywords || [])
+        .map((kw) => normalizeKeyword(kw))
+        .filter((kw) => kw.length >= 3 && !STOP_WORDS.has(kw)),
+    )
+    const keywordScore = normalizedSigKeywords.size > 0
+      ? jaccardSets(messageKeywords, normalizedSigKeywords) * 0.95
+      : 0
+
+    const score = Math.max(titleScore, summaryScore, keywordScore)
+    if (score >= threshold && (!best || score > best.score)) {
+      best = { signal, score: Number(score.toFixed(4)) }
+    }
+  }
+
+  return best
 }
 
 /**
@@ -548,8 +663,11 @@ export function clusterFeedbackDeterministic(items: Feedback[]): Array<{
     let bestCluster: (typeof clusters)[number] | null = null
     let bestScore = 0
 
+    const itemKeywords = new Set(extractKeywords(item.message, 12))
     for (const cluster of clusters) {
-      const score = computeTextSimilarity(item.message, cluster.seedText)
+      const seedScore = computeTextSimilarity(item.message, cluster.seedText)
+      const keywordScore = jaccardSets(itemKeywords, cluster.keywords) * 0.95
+      const score = Math.max(seedScore, keywordScore)
       if (score >= 0.24 && score > bestScore) {
         bestScore = score
         bestCluster = cluster
@@ -558,12 +676,12 @@ export function clusterFeedbackDeterministic(items: Feedback[]): Array<{
 
     if (bestCluster) {
       bestCluster.items.push(item)
-      for (const kw of extractKeywords(item.message, 6)) bestCluster.keywords.add(kw)
+      for (const kw of itemKeywords) bestCluster.keywords.add(kw)
     } else {
       clusters.push({
         seedText: item.message,
         items: [item],
-        keywords: new Set(extractKeywords(item.message, 6)),
+        keywords: itemKeywords,
       })
     }
   }

@@ -48,10 +48,13 @@ for (const [network, prefix] of [
   ['::1', 128],
   ['::ffff:0:0', 96],
   ['64:ff9b::', 96],
+  ['64:ff9b:1::', 48],
   ['100::', 64],
   ['2001:db8::', 32],
+  ['2002::', 16],
   ['fc00::', 7],
   ['fe80::', 10],
+  ['fec0::', 10],
   ['ff00::', 8],
 ] as const) {
   blockedIpv6Addresses.addSubnet(network, prefix, 'ipv6')
@@ -113,6 +116,25 @@ export async function resolvePublicWebhookTarget(
   return { url, address: selected.address, family: selected.family }
 }
 
+export function createPinnedLookup(target: Pick<ResolvedWebhookTarget, 'address' | 'family'>) {
+  return (
+    _hostname: string,
+    options: { all?: boolean } | number | undefined,
+    callback: (
+      err: NodeJS.ErrnoException | null,
+      address: string | Array<{ address: string; family: number }>,
+      family?: number,
+    ) => void,
+  ) => {
+    const wantsAll = typeof options === 'object' && options !== null && options.all === true
+    if (wantsAll) {
+      callback(null, [{ address: target.address, family: target.family }])
+      return
+    }
+    callback(null, target.address, target.family)
+  }
+}
+
 export async function postPublicWebhookJson({
   url,
   body,
@@ -144,9 +166,8 @@ export async function postPublicWebhookJson({
           'Content-Length': String(Buffer.byteLength(body)),
           ...headers,
         },
-        lookup: (_hostname, _options, callback) => {
-          callback(null, target.address, target.family)
-        },
+        lookup: createPinnedLookup(target),
+        ...({ autoSelectFamily: false } as Record<string, unknown>),
       },
       (response) => {
         const chunks: Buffer[] = []

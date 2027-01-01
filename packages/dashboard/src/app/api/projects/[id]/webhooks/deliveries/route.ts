@@ -44,7 +44,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     const { project, admin, summary, user } = result as Exclude<typeof result, { error: NextResponse }>
     const normalized = toSafeWebhookConfig(normalizeWebhookConfig(project.webhooks))
     const logLimit = getWebhookDeliveryLogQueryLimit(summary?.entitlements)
-    const [webhookResult, emailResult] = await Promise.all([
+    const [webhookResult, emailResult, deadLetterResult] = await Promise.all([
       admin
         .from('webhook_deliveries')
         .select('id, endpoint_id, event, kind, url, status, status_code, response_body, attempt, created_at')
@@ -59,6 +59,13 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
             .order('occurred_at', { ascending: false })
             .limit(logLimit)
         : Promise.resolve({ data: [], error: null }),
+      admin
+        .from('webhook_jobs')
+        .select('id, kind, endpoint_id, endpoint_url, event, attempt, max_attempts, last_error, updated_at')
+        .eq('project_id', id)
+        .eq('status', 'failed')
+        .order('updated_at', { ascending: false })
+        .limit(25),
     ])
 
     if (webhookResult.error || emailResult.error) {
@@ -70,11 +77,16 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
       url: redactWebhookDestination(delivery.url),
       payload: null,
     }))
+    const deadLetterJobs = (deadLetterResult.error ? [] : deadLetterResult.data || []).map((job) => ({
+      ...job,
+      endpoint_url: redactWebhookDestination(job.endpoint_url),
+    }))
     const health = listWebhookEndpointStates(normalized, recentDeliveries)
 
     return NextResponse.json({
       deliveries: recentDeliveries,
       emailDeliveries: emailResult.data || [],
+      deadLetterJobs,
       health,
     })
   } catch {

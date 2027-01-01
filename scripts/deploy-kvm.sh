@@ -31,7 +31,7 @@ ssh "${HOST}" "cd ${REMOTE_DIR} && \
   CRON_SECRET_VAL=\$(grep '^CRON_SECRET=' .env.production | head -n 1 | cut -d= -f2- | tr -d '\"' | tr -d \"'\") && \
   if [ -n \"\${CRON_SECRET_VAL}\" ]; then \
     HEALTH_STATUS=\$(curl -sS -o /tmp/fb-health.json -w '%{http_code}' -H \"Authorization: Bearer \${CRON_SECRET_VAL}\" http://127.0.0.1:3100/api/internal/health || echo '000') && \
-    HEALTH_FLAG=\$(node -e \"try{const d=JSON.parse(require('fs').readFileSync('/tmp/fb-health.json','utf8'));console.log(String(d.healthy))}catch{console.log('unknown')}\" 2>/dev/null || echo 'unknown') && \
+    HEALTH_FLAG=\$(grep -o '\"healthy\":[^,}]*' /tmp/fb-health.json | head -n 1 | cut -d: -f2 || echo 'unknown') && \
     rm -f /tmp/fb-health.json && \
     echo \"Internal health: HTTP \${HEALTH_STATUS} healthy=\${HEALTH_FLAG}\"; \
   fi && \

@@ -6,6 +6,7 @@ import {
   clearWidgetBootstrapCache,
   getCachedWidgetBootstrap,
   getWidgetBootstrapCacheSize,
+  getWidgetBootstrapCacheStats,
   invalidateWidgetBootstrapCache,
   markInstallHeartbeatRecorded,
   setCachedWidgetBootstrap,
@@ -82,6 +83,13 @@ test('widget bootstrap cache invalidates by projectId, projectKey, or ownerUserI
   assert.equal(removedOwner, 1)
   assert.equal(getCachedWidgetBootstrap('pub_p2', 1_500), null)
   assert.equal(getCachedWidgetBootstrap('pub_p3', 1_500)?.etag, '"e3"')
+
+  const stats = getWidgetBootstrapCacheStats()
+  assert.equal(stats.hits, 3)
+  assert.equal(stats.misses, 3)
+  assert.equal(stats.invalidations, 3)
+  assert.equal(stats.hitRate, 0.5)
+  assert.equal(stats.size, 1)
 })
 
 test('install heartbeat throttle suppresses repeated DB heartbeats within 15 minutes', () => {

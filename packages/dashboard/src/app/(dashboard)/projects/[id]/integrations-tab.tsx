@@ -165,6 +165,8 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
   const [savedConfig, setSavedConfig] = React.useState<WebhookConfig>(initialConfig)
   const [deliveries, setDeliveries] = React.useState<WebhookDeliveryLog[]>([])
   const [emailDeliveries, setEmailDeliveries] = React.useState<EmailDeliveryLog[]>([])
+  const [deadLetterJobs, setDeadLetterJobs] = React.useState<Array<{ id: string; kind: string; endpoint_url: string; event: string; attempt: number; max_attempts: number; last_error: string | null; updated_at: string }>>([])
+  const [replayingDeadLetter, setReplayingDeadLetter] = React.useState(false)
   const [health, setHealth] = React.useState<WebhookEndpointState[]>(() =>
     listWebhookEndpointStates(normalizeWebhookConfig(project.webhooks)),
   )
@@ -242,6 +244,7 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
         if (locked.locked) {
           setDeliveries([])
           setEmailDeliveries([])
+          setDeadLetterJobs([])
           setHealth([])
           return
         }
@@ -250,6 +253,7 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
       setFeatureLocked(false)
       setDeliveries(data.deliveries || [])
       setEmailDeliveries(data.emailDeliveries || [])
+      setDeadLetterJobs(data.deadLetterJobs || [])
       setHealth(data.health || [])
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return
@@ -479,6 +483,38 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
       })
     } finally {
       setResendingId(null)
+    }
+  }
+
+  const handleReplayDeadLetter = async () => {
+    setReplayingDeadLetter(true)
+    try {
+      const response = await fetch(`/api/projects/${project.id}/webhooks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'replay-dead-letter' }),
+      })
+      if (!response.ok) {
+        const locked = await handleLockedResponse(response, 'Failed to replay failed jobs')
+        if (locked.locked) {
+          toast({ title: 'Webhooks are on Pro', description: locked.message })
+          return
+        }
+      }
+      const data = (await response.json()) as { replayed?: number; succeeded?: number; failed?: number }
+      toast({
+        title: `Replayed ${data.replayed ?? 0} failed job(s)`,
+        description: `${data.succeeded ?? 0} succeeded, ${data.failed ?? 0} failed.`,
+      })
+      await loadOperations()
+    } catch (error) {
+      toast({
+        title: 'Bulk replay failed',
+        description: error instanceof Error ? error.message : 'Failed jobs could not be replayed',
+        variant: 'destructive',
+      })
+    } finally {
+      setReplayingDeadLetter(false)
     }
   }
 
@@ -977,6 +1013,31 @@ export function IntegrationsTab({ project, initialBillingSummary }: Integrations
             </Button>
           </div>
           <CardContent className="p-5">
+            {deadLetterJobs.length > 0 && (
+              <div
+                role="alert"
+                className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-foreground"
+              >
+                <div className="space-y-0.5">
+                  <p className="font-semibold">
+                    {deadLetterJobs.length} exhausted webhook {deadLetterJobs.length === 1 ? 'job' : 'jobs'} in dead-letter queue
+                  </p>
+                  <p className="text-muted-foreground">
+                    These jobs stopped retrying after reaching max attempts. Replay them after the destination recovers.
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleReplayDeadLetter()}
+                  disabled={replayingDeadLetter}
+                  className="h-8 gap-1.5 text-xs"
+                >
+                  {replayingDeadLetter ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                  Replay failed jobs ({deadLetterJobs.length})
+                </Button>
+              </div>
+            )}
             <IntegrationDeliveryHistory
               deliveries={filteredDeliveries}
               emailDeliveries={filteredEmailDeliveries}

@@ -76,12 +76,42 @@ export function hashEmailRecipient(email: string) {
   return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
 }
 
-export function isSuppressingResendEvent(type: ResendDeliveryEvent["type"]) {
-  return (
-    type === "email.bounced" ||
-    type === "email.complained" ||
-    type === "email.suppressed"
-  );
+export function isSuppressingResendEvent(
+  input: ResendDeliveryEvent | ResendDeliveryEvent["type"],
+): boolean {
+  if (typeof input === "string") {
+    return (
+      input === "email.bounced" ||
+      input === "email.complained" ||
+      input === "email.suppressed"
+    );
+  }
+
+  if (input.type === "email.complained" || input.type === "email.suppressed") {
+    return true;
+  }
+
+  if (input.type === "email.bounced") {
+    const bounceType = input.data.bounce?.type?.trim().toLowerCase();
+    // Soft/transient or undetermined bounces must not permanently suppress the recipient.
+    if (bounceType === "transient" || bounceType === "undetermined") {
+      return false;
+    }
+    return true;
+  }
+
+  return false;
+}
+
+export function shouldSuppressEmail(
+  suppression: { reason?: string | null } | null | undefined,
+  category: "service" | "optional" = "optional",
+): boolean {
+  if (!suppression) return false;
+  if (category === "service" && suppression.reason === "user_unsubscribed") {
+    return false;
+  }
+  return true;
 }
 
 export function parseResendDeliveryEvent(value: unknown): ResendDeliveryEvent | null {

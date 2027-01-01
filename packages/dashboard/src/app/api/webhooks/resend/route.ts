@@ -78,7 +78,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not record event" }, { status: 500 });
   }
 
-  if (isSuppressingResendEvent(event.type) && recipientHashes.length > 0) {
+  if (isSuppressingResendEvent(event) && recipientHashes.length > 0) {
     const { error: suppressionError } = await admin.from("email_suppressions").upsert(
       recipientHashes.map((recipientHash) => ({
         recipient_hash: recipientHash,

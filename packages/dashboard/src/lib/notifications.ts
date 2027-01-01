@@ -4,7 +4,7 @@ import { createAdminSupabase } from '@/lib/supabase-server'
 export { escapeEmailHtml } from './notification-html'
 import { escapeEmailHtml, renderBrandedEmail } from './notification-html'
 import type { Feedback, NotificationSettings, Project } from '@/lib/types'
-import { hashEmailRecipient } from './resend-webhooks'
+import { hashEmailRecipient, shouldSuppressEmail } from './resend-webhooks'
 import { classifyResendFailure } from './email-delivery-capability'
 import { canUserReceiveEmailAlerts } from './billing'
 import {
@@ -21,6 +21,7 @@ interface EmailPayload {
   html: string
   text: string
   unsubscribeUrl?: string
+  category?: 'service' | 'optional'
 }
 
 function getUnsubscribeSecret(): string {
@@ -69,16 +70,17 @@ export async function sendResendEmail(payload: EmailPayload) {
   const admin = await createAdminSupabase()
   const { data: suppression, error: suppressionError } = await admin
     .from('email_suppressions')
-    .select('recipient_hash')
+    .select('recipient_hash, reason')
     .eq('recipient_hash', hashEmailRecipient(payload.to))
     .maybeSingle()
   if (suppressionError) {
     throw new Error(`Could not check email suppression: ${suppressionError.message}`)
   }
-  if (suppression) return false
+  if (shouldSuppressEmail(suppression, payload.category || 'optional')) return false
 
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
+    signal: AbortSignal.timeout(10_000),
     headers: {
       Authorization: `Bearer ${env.RESEND_API_KEY}`,
       'Content-Type': 'application/json',
@@ -251,6 +253,7 @@ export async function notifyUserOfBillingFailure(input: {
 
     await sendResendEmail({
       to: recipient,
+      category: 'service',
       subject: '[feedbacks.dev] Billing needs attention',
       text: `${reason}\n\nOpen Billing in feedbacks.dev to update your subscription.`,
       html: `
@@ -303,6 +306,7 @@ export async function notifyUserOfDowngradeGrace(input: {
     const billingUrl = `${env.NEXT_PUBLIC_APP_ORIGIN}/billing`
     await sendResendEmail({
       to: recipient,
+      category: 'service',
       subject: `[feedbacks.dev] ${message.subject}`,
       text: `${message.heading}\n\n${message.body}\n\n${message.action}\n\nReview billing: ${billingUrl}`,
       html: `
@@ -335,6 +339,7 @@ export async function notifyEarlyAdopterWelcome(input: { email: string }) {
   try {
     return await sendResendEmail({
       to: input.email,
+      category: 'service',
       subject: '[feedbacks.dev] Your Early Adopter place is ready to claim',
       text: `Your Early Adopter Programme claim is ready.\n\nSign in with this email and complete every step of the guided onboarding. When you finish, one of the remaining 100 places is confirmed and Pro activates automatically. Email submission alone does not consume a programme place.\n\nStart guided onboarding: ${onboardingUrl}`,
       html: `
@@ -409,6 +414,7 @@ export async function notifyEarlyAdopterLifecycle(input: {
   try {
     return await sendResendEmail({
       to: input.email,
+      category: 'service',
       subject: `[feedbacks.dev] ${message.subject}`,
       text: `${message.heading}\n\n${message.body}\n\n${message.action}: ${programmeUrl}`,
       html: `

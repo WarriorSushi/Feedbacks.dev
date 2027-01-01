@@ -102,7 +102,8 @@ export async function runSmokeChecks({
     if (gzipBytes > MAX_WIDGET_GZIP_BYTES) {
       throw new Error(`widget/latest.js gzip ${gzipBytes} exceeds ${MAX_WIDGET_GZIP_BYTES} byte budget`)
     }
-    return `200 raw=${bytes.byteLength}B gzip=${gzipBytes}B`
+    const cfStatus = res.headers.get('cf-cache-status')
+    return `200 raw=${bytes.byteLength}B gzip=${gzipBytes}B${cfStatus ? ` cf=${cfStatus}` : ''}`
   })
 
   await runCheck('boards-ssr', async () => {

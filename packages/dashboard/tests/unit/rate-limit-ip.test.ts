@@ -5,6 +5,7 @@ import {
   buildRateLimitKey,
   checkInMemoryRateLimitCore as checkInMemoryRateLimit,
   clearInMemoryRateLimits,
+  getInMemoryRateLimitStats,
   resolveRateLimitIdentity,
 } from '../../src/lib/rate-limit-core.ts'
 
@@ -69,6 +70,11 @@ test('spoofed x-vercel-forwarded-for cannot bypass rate limits when cf-connectin
   const r4 = checkInMemoryRateLimit(reqC, 'widget-bootstrap-read', 2, 60, 'fb_pub_test', { now: 62_000, env })
   assert.equal(r4.allowed, true)
   assert.equal(r4.remaining, 1)
+
+  const stats = getInMemoryRateLimitStats()
+  assert.equal(stats.allowed, 3)
+  assert.equal(stats.blocked, 1)
+  assert.equal(stats.buckets, 1)
 })
 
 test('x-vercel-forwarded-for is ignored outside Vercel and honored only when VERCEL === 1', () => {

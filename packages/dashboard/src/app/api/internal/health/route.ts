@@ -3,6 +3,8 @@ import { createAdminSupabase } from '@/lib/supabase-server'
 import { areRequiredCronsHealthy, evaluateCronHealth } from '@/lib/operational-health'
 import { getRequestId, logOperationalEvent } from '@/lib/operational-logging'
 import { verifyBearerSecret } from '@/lib/secret-auth'
+import { getWidgetBootstrapCacheStats } from '@/lib/widget-bootstrap-cache'
+import { getInMemoryRateLimitStats } from '@/lib/rate-limit'
 
 function isAuthorized(request: NextRequest): boolean {
   return verifyBearerSecret(request.headers.get('authorization'), process.env.CRON_SECRET)
@@ -169,6 +171,12 @@ export async function GET(request: NextRequest) {
       publishedBoards: publicBoardResult.count || 0,
       runtime: process.env.VERCEL === '1' ? 'vercel' : 'kvm-docker',
       performance: process.env.VERCEL === '1' ? 'Vercel Speed Insights' : 'Self-hosted KVM (Cloudflare Tunnel)',
+    },
+    cache: {
+      widgetBootstrap: getWidgetBootstrapCacheStats(),
+    },
+    rateLimit: {
+      inMemory: getInMemoryRateLimitStats(),
     },
     installation: !activationAvailable
       ? { available: false }

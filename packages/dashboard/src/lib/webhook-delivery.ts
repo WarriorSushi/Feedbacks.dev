@@ -274,18 +274,24 @@ async function deliverSingle(
     created_at: new Date().toISOString(),
   })
 
-  // Auto-disable after 3 consecutive failures
+  // Auto-disable only after sustained failure: 6 consecutive failed deliveries spanning at least 10 minutes
   if (status === 'failed') {
     const { data: failures } = await admin
       .from('webhook_deliveries')
-      .select('status')
+      .select('status, created_at')
       .eq('project_id', projectId)
       .eq('kind', type)
       .eq('endpoint_id', endpoint.id)
       .order('created_at', { ascending: false })
-      .limit(3)
+      .limit(6)
 
-    if (failures && failures.length >= 3 && failures.every(f => f.status === 'failed')) {
+    const shouldDisable = Boolean(
+      failures
+      && failures.length >= 6
+      && failures.every((f) => f.status === 'failed')
+      && (new Date(failures[0].created_at).getTime() - new Date(failures[failures.length - 1].created_at).getTime()) >= 10 * 60 * 1000,
+    )
+    if (shouldDisable) {
       const { data: project } = await admin
         .from('projects')
         .select('webhooks, owner_user_id, name')
@@ -338,9 +344,23 @@ function parseQueuedPayload(value: unknown): QueuedWebhookPayload {
   }
 }
 
-function nextAttemptAt(attempt: number): string {
-  const delayMs = Math.min(10 * 60 * 1000, 1000 * Math.pow(2, Math.max(0, attempt - 1)))
-  return new Date(Date.now() + delayMs).toISOString()
+const WEBHOOK_RETRY_BASE_MS = [30_000, 120_000, 600_000]
+const WEBHOOK_RETRY_CAP_MS = 900_000
+
+export function nextAttemptAt(
+  attempt: number,
+  options?: { now?: number; random?: () => number },
+): string {
+  const index = Math.max(0, attempt - 1)
+  const baseMs = Math.min(
+    WEBHOOK_RETRY_CAP_MS,
+    WEBHOOK_RETRY_BASE_MS[index] ?? WEBHOOK_RETRY_CAP_MS,
+  )
+  const rand = options?.random ? options.random() : Math.random()
+  const jitterFactor = 0.75 + rand * 0.5
+  const delayMs = Math.round(baseMs * jitterFactor)
+  const now = options?.now ?? Date.now()
+  return new Date(now + delayMs).toISOString()
 }
 
 async function requeueStaleWebhookJobs(
@@ -853,4 +873,51 @@ export async function resendWebhookDelivery(
   }
 
   return { deliveryId: result.deliveryId, status: result.status }
+}
+
+export async function replayFailedWebhookJobs(
+  projectId: string,
+  options?: { limit?: number },
+): Promise<{ replayed: number; succeeded: number; failed: number }> {
+  const limit = Math.max(1, Math.min(50, options?.limit ?? 25))
+  const admin = await createAdminSupabase()
+  const { data: failedJobs, error: selectError } = await admin
+    .from('webhook_jobs')
+    .select('id')
+    .eq('project_id', projectId)
+    .eq('status', 'failed')
+    .order('updated_at', { ascending: false })
+    .limit(limit)
+
+  if (selectError) {
+    throw new Error(selectError.message)
+  }
+  const jobIds = (failedJobs || []).map((row) => row.id as string)
+  if (jobIds.length === 0) {
+    return { replayed: 0, succeeded: 0, failed: 0 }
+  }
+
+  const now = new Date().toISOString()
+  const { error: resetError } = await admin
+    .from('webhook_jobs')
+    .update({
+      status: 'pending',
+      attempt: 0,
+      next_attempt_at: now,
+      last_error: null,
+      locked_at: null,
+      updated_at: now,
+    })
+    .eq('project_id', projectId)
+    .in('id', jobIds)
+    .eq('status', 'failed')
+
+  if (resetError) {
+    throw new Error(resetError.message)
+  }
+
+  const results = await processWebhookJobs({ jobIds, projectId, limit: jobIds.length })
+  const succeeded = results.filter((r) => r.status === 'success').length
+  const failed = results.filter((r) => r.status === 'failed').length
+  return { replayed: jobIds.length, succeeded, failed }
 }

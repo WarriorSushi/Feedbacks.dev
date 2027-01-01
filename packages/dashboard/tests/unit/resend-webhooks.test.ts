@@ -69,3 +69,57 @@ test("Resend event parsing bounds recipients and hashes addresses consistently",
     null,
   );
 });
+
+test("transient soft bounces do not permanently suppress while hard bounces and complaints do", async () => {
+  const { isSuppressingResendEvent, shouldSuppressEmail } = await loadModule();
+
+  assert.equal(
+    isSuppressingResendEvent({
+      type: "email.bounced",
+      created_at: "2027-01-01T00:00:00.000Z",
+      data: { bounce: { type: "Transient", subType: "MailboxFull" } },
+    }),
+    false,
+  );
+  assert.equal(
+    isSuppressingResendEvent({
+      type: "email.bounced",
+      created_at: "2027-01-01T00:00:00.000Z",
+      data: { bounce: { type: "Undetermined" } },
+    }),
+    false,
+  );
+  assert.equal(
+    isSuppressingResendEvent({
+      type: "email.bounced",
+      created_at: "2027-01-01T00:00:00.000Z",
+      data: { bounce: { type: "Permanent", subType: "General" } },
+    }),
+    true,
+  );
+  assert.equal(isSuppressingResendEvent("email.complained"), true);
+  assert.equal(isSuppressingResendEvent("email.suppressed"), true);
+
+  assert.equal(shouldSuppressEmail(null, "optional"), false);
+  assert.equal(shouldSuppressEmail({ reason: "user_unsubscribed" }, "optional"), true);
+  assert.equal(shouldSuppressEmail({ reason: "user_unsubscribed" }, "service"), false);
+  assert.equal(shouldSuppressEmail({ reason: "email.bounced" }, "service"), true);
+  assert.equal(shouldSuppressEmail({ reason: "email.complained" }, "service"), true);
+});
+
+test("Resend webhook route and sender apply bounce classification, service category, and timeout", async () => {
+  const fs = await import("node:fs/promises");
+  const webhookSrc = await fs.readFile(
+    new URL("../../src/app/api/webhooks/resend/route.ts", import.meta.url),
+    "utf8",
+  );
+  const notificationsSrc = await fs.readFile(
+    new URL("../../src/lib/notifications.ts", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(webhookSrc, /isSuppressingResendEvent\(event\)/);
+  assert.match(notificationsSrc, /AbortSignal\.timeout\(10_000\)/);
+  assert.match(notificationsSrc, /shouldSuppressEmail\(suppression,\s*payload\.category \|\| 'optional'\)/);
+  assert.ok((notificationsSrc.match(/category:\s*'service'/g) || []).length >= 4);
+});

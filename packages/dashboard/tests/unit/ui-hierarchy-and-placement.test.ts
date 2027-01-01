@@ -26,6 +26,16 @@ test('animated placement preview renders inside an anchored callout bubble and c
   assert.match(motionPreview, /Replay/)
   assert.match(motionPreview, /prefers-reduced-motion:\s*reduce/)
   assert.match(motionPreview, /backdrop === 'dark'/)
+  assert.match(motionPreview, /data-placement-cursor="true"/)
+  assert.match(motionPreview, /data-placement-scrim="true"/)
+  assert.match(
+    motionPreview,
+    /hasBackdropOverlay\s*=\s*[\s\S]*mode === 'modal' \|\| mode === 'drawer' \|\| mode === 'sidebar-tab' \|\| mode === 'trigger'/,
+  )
+  assert.match(motionPreview, /formIsDark\s*\?\s*'border-\[#404754\] bg-\[#2D333F\] text-\[#F5F4EE\]'/)
+  const configuredBgMatches = motionPreview.match(/style=\{configuredBg \? \{ backgroundColor: configuredBg \} : undefined\}/g) ?? []
+  assert.ok(configuredBgMatches.length >= 3, 'Expected MiniFormSurface, drawer, and sidebar-tab to respect configuredBg')
+  assert.doesNotMatch(motionPreview, /placement-cursor-tap/)
 })
 
 test('Form Designer exposes one-click Light/Dark and custom form background controls for all style presets', () => {

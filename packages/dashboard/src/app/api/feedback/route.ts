@@ -20,7 +20,12 @@ import { insertFeedbackWithAtomicQuota } from '@/lib/atomic-quota-writes'
 import { verifyCaptchaToken } from '@/lib/captcha'
 import { getProjectCaptchaSecret } from '@/lib/integration-secrets'
 import { HOSTED_VERIFICATION_SUBMISSION_CONTEXT } from '@feedbacks/shared'
-import { sanitizeCustomerIdentify, sanitizeTelemetryPayload } from '@/lib/signals-engine'
+import {
+  computeImpactScore,
+  findBestMatchingSignal,
+  sanitizeCustomerIdentify,
+  sanitizeTelemetryPayload,
+} from '@/lib/signals-engine'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -699,6 +704,71 @@ export async function POST(request: NextRequest) {
         created_at: feedbackRow.created_at,
       },
     ))
+
+    // Best-effort auto-link new submissions into an active persisted signal cluster so Signals stays fresh without manual re-synthesis.
+    after(async () => {
+      try {
+        const { data: activeSignals } = await admin
+          .from('feedback_signals')
+          .select('id, title, summary, keywords, feedback_count, vote_count, total_mrr_cents, priority')
+          .eq('project_id', project.id)
+          .in('status', ['open', 'planned', 'in_progress'])
+          .order('impact_score', { ascending: false })
+          .limit(60)
+
+        if (!activeSignals || activeSignals.length === 0) return
+
+        const match = findBestMatchingSignal(
+          feedbackRow.message,
+          activeSignals as Array<{
+            id: string
+            title: string
+            summary?: string | null
+            keywords?: string[] | null
+            feedback_count: number | null
+            vote_count: number | null
+            total_mrr_cents: number | null
+            priority: FeedbackPriority | null
+          }>,
+          0.34,
+        )
+        if (!match) return
+
+        const { data: linkedRow } = await admin
+          .from('feedback')
+          .update({ signal_id: match.signal.id, updated_at: new Date().toISOString() })
+          .eq('id', feedbackId)
+          .eq('project_id', project.id)
+          .is('signal_id', null)
+          .select('id')
+          .maybeSingle()
+
+        if (!linkedRow) return
+
+        const nextFeedbackCount = (match.signal.feedback_count || 0) + 1
+        const nextTotalMrrCents = (match.signal.total_mrr_cents || 0) + (customer?.mrrCents || 0)
+        const nextImpact = computeImpactScore({
+          feedbackCount: nextFeedbackCount,
+          voteCount: match.signal.vote_count || 0,
+          totalMrrCents: nextTotalMrrCents,
+          priority: match.signal.priority || 'medium',
+          lastActivityIso: feedbackRow.created_at,
+        })
+
+        await admin
+          .from('feedback_signals')
+          .update({
+            feedback_count: nextFeedbackCount,
+            total_mrr_cents: nextTotalMrrCents,
+            impact_score: nextImpact,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', match.signal.id)
+          .eq('project_id', project.id)
+      } catch {
+        // Best-effort auto-linking must never disrupt feedback ingestion
+      }
+    })
 
     return NextResponse.json(
       { success: true, id: feedbackId },

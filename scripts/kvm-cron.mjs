@@ -11,6 +11,7 @@ export const DEFAULT_JOBS = [
 
 const MAX_DAILY_RETRIES = 3
 const DAILY_RETRY_DELAY_MS = 5 * 60 * 1000
+const FREQUENT_FAILURE_ALERT_THRESHOLD = 5
 const SHUTDOWN_DRAIN_MS = 15_000
 
 export function msUntilNextUtcMinute(nowMs = Date.now()) {
@@ -35,6 +36,7 @@ function defaultLog(stream, entry) {
 export function createCronRunner({
   baseUrl,
   cronSecret,
+  alertWebhookUrl = process.env.CRON_ALERT_WEBHOOK_URL?.trim() || '',
   jobs = DEFAULT_JOBS,
   fetchImpl = fetch,
   log = defaultLog,
@@ -44,8 +46,44 @@ export function createCronRunner({
   const inFlight = new Map()
   const lastSucceededDate = new Map()
   const retryState = new Map()
+  const consecutiveFailures = new Map()
   let stopping = false
   let timer = null
+
+  async function sendFailureAlert(job, attempts, errorMessage) {
+    if (!alertWebhookUrl) return
+    const ts = new Date(now()).toISOString()
+    const summary = `[feedbacks.dev cron alert] Job "${job.name}" (${job.path}) failed after ${attempts} attempt(s): ${errorMessage}`
+    try {
+      const res = await fetchImpl(alertWebhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: summary,
+          content: summary,
+          event: 'cron.alert',
+          job: job.name,
+          path: job.path,
+          attempts,
+          error: errorMessage,
+          ts,
+        }),
+        signal: AbortSignal.timeout(8_000),
+      })
+      if (!res.ok) {
+        log('stderr', { level: 'error', event: 'cron.alert_failed', job: job.name, status: res.status })
+      } else {
+        log('stdout', { level: 'info', event: 'cron.alert_sent', job: job.name, attempts })
+      }
+    } catch (alertErr) {
+      log('stderr', {
+        level: 'error',
+        event: 'cron.alert_failed',
+        job: job.name,
+        error: alertErr instanceof Error ? alertErr.message : String(alertErr),
+      })
+    }
+  }
 
   function isDailyJobDue(job, currentMs, today, hhmm) {
     if (lastSucceededDate.get(job.name) === today) return false
@@ -83,6 +121,7 @@ export function createCronRunner({
           lastSucceededDate.set(job.name, today)
           retryState.delete(job.name)
         }
+        consecutiveFailures.delete(job.name)
         log('stdout', {
           level: 'info',
           event: 'cron.succeeded',
@@ -94,6 +133,8 @@ export function createCronRunner({
       } catch (error) {
         const durationMs = Math.max(0, now() - startedAt)
         const message = error instanceof Error ? error.message : String(error)
+        let shouldAlert = false
+        let alertAttempts = 1
         if (job.schedule !== 'every-minute') {
           const prev = retryState.get(job.name)
           const attempts = prev && prev.date === today ? prev.attempts + 1 : 1
@@ -102,6 +143,17 @@ export function createCronRunner({
             attempts,
             nextRetryAt: now() + DAILY_RETRY_DELAY_MS,
           })
+          if (attempts === MAX_DAILY_RETRIES) {
+            shouldAlert = true
+            alertAttempts = attempts
+          }
+        } else {
+          const streak = (consecutiveFailures.get(job.name) || 0) + 1
+          consecutiveFailures.set(job.name, streak)
+          if (streak === FREQUENT_FAILURE_ALERT_THRESHOLD) {
+            shouldAlert = true
+            alertAttempts = streak
+          }
         }
         log('stderr', {
           level: 'error',
@@ -111,6 +163,9 @@ export function createCronRunner({
           durationMs,
           error: message,
         })
+        if (shouldAlert) {
+          await sendFailureAlert(job, alertAttempts, message)
+        }
       } finally {
         inFlight.delete(job.name)
       }

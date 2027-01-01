@@ -110,4 +110,45 @@ test('Docker, compose, and health endpoint satisfy production hardening checks',
 
   assert.match(healthRoute, /process\.env\.VERCEL === '1'/)
   assert.match(healthRoute, /kvm-docker/)
+  assert.match(healthRoute, /getWidgetBootstrapCacheStats\(\)/)
+  assert.match(healthRoute, /getInMemoryRateLimitStats\(\)/)
+})
+
+test('cron runner fires alert webhook when daily retries exhaust or every-minute job fails 5 times', async () => {
+  const alerts: Array<Record<string, unknown>> = []
+  let fakeNow = Date.parse('2027-01-01T03:15:00.050Z')
+  const logs: Array<{ stream: string; entry: Record<string, unknown> }> = []
+
+  const runner = createCronRunner({
+    baseUrl: 'http://feedbacks-web:3000',
+    cronSecret: 'test-secret',
+    alertWebhookUrl: 'https://alerts.example.test/webhook',
+    jobs: [
+      { name: 'billing_lifecycle', path: '/api/cron/billing-lifecycle', schedule: '03:15', timeoutMs: 5_000 },
+      { name: 'webhook_jobs', path: '/api/cron/webhook-jobs', schedule: 'every-minute', timeoutMs: 5_000 },
+    ],
+    now: () => fakeNow,
+    log: (stream, entry) => logs.push({ stream, entry }),
+    fetchImpl: async (url, init) => {
+      if (String(url) === 'https://alerts.example.test/webhook') {
+        alerts.push(JSON.parse(String(init?.body || '{}')))
+        return new Response('ok', { status: 200 })
+      }
+      return new Response('fail', { status: 500 })
+    },
+  })
+
+  // Trigger 5 consecutive minutes so webhook_jobs hits streak=5 and billing_lifecycle runs attempt 1 (03:15) + attempt 2 (03:20)
+  for (let i = 0; i < 6; i += 1) {
+    await runner.tick(fakeNow)
+    fakeNow += 60_000
+  }
+  // 03:25 triggers billing_lifecycle attempt 3 (MAX_DAILY_RETRIES)
+  fakeNow = Date.parse('2027-01-01T03:26:00.050Z')
+  await runner.tick(fakeNow)
+
+  assert.equal(alerts.length, 2)
+  assert.ok(alerts.some((a) => a.job === 'webhook_jobs' && a.attempts === 5))
+  assert.ok(alerts.some((a) => a.job === 'billing_lifecycle' && a.attempts === 3))
+  assert.ok(logs.some((l) => l.entry.event === 'cron.alert_sent'))
 })

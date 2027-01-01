@@ -21,20 +21,28 @@ export interface CachedWidgetBootstrap {
 
 const bootstrapCache = new Map<string, CachedWidgetBootstrap>()
 const installHeartbeatAt = new Map<string, number>()
+let cacheHits = 0
+let cacheMisses = 0
+let cacheInvalidations = 0
 
 export function getCachedWidgetBootstrap(
   projectKey: string,
   now = Date.now(),
 ): CachedWidgetBootstrap | null {
   const entry = bootstrapCache.get(projectKey)
-  if (!entry) return null
+  if (!entry) {
+    cacheMisses += 1
+    return null
+  }
   if (entry.expiresAt <= now) {
     bootstrapCache.delete(projectKey)
+    cacheMisses += 1
     return null
   }
   // Refresh LRU recency
   bootstrapCache.delete(projectKey)
   bootstrapCache.set(projectKey, entry)
+  cacheHits += 1
   return entry
 }
 
@@ -87,11 +95,27 @@ export function invalidateWidgetBootstrapCache(target: {
       }
     }
   }
+  cacheInvalidations += removed
   return removed
 }
 
 export function clearWidgetBootstrapCache(): void {
   bootstrapCache.clear()
+  cacheHits = 0
+  cacheMisses = 0
+  cacheInvalidations = 0
+}
+
+export function getWidgetBootstrapCacheStats() {
+  const total = cacheHits + cacheMisses
+  return {
+    size: bootstrapCache.size,
+    hits: cacheHits,
+    misses: cacheMisses,
+    hitRate: total > 0 ? Number((cacheHits / total).toFixed(4)) : 0,
+    invalidations: cacheInvalidations,
+    heartbeatTracked: installHeartbeatAt.size,
+  }
 }
 
 export function getWidgetBootstrapCacheSize(): number {

@@ -26,14 +26,36 @@ test('webhook address validation blocks private, reserved, and loopback networks
     '192.168.1.2',
     '198.51.100.8',
     '::1',
+    '64:ff9b:1::1',
+    '2002:c000:0201::1',
     'fc00::1',
     'fe80::1',
+    'fec0::1',
   ]) {
     assert.equal(isPublicWebhookAddress(address), false, `${address} should be blocked`)
   }
 
   assert.equal(isPublicWebhookAddress('1.1.1.1'), true)
   assert.equal(isPublicWebhookAddress('2606:4700:4700::1111'), true)
+})
+
+test('createPinnedLookup supports both Node 22 all:true and single-address callbacks', async () => {
+  const { createPinnedLookup } = await loadWebhookHttp()
+  const lookup = createPinnedLookup({ address: '93.184.216.34', family: 4 })
+
+  let singleResult: unknown = null
+  lookup('hooks.example.com', {}, (err: unknown, address: unknown, family?: unknown) => {
+    assert.equal(err, null)
+    singleResult = { address, family }
+  })
+  assert.deepEqual(singleResult, { address: '93.184.216.34', family: 4 })
+
+  let allResult: unknown = null
+  lookup('hooks.example.com', { all: true }, (err: unknown, addresses: unknown) => {
+    assert.equal(err, null)
+    allResult = addresses
+  })
+  assert.deepEqual(allResult, [{ address: '93.184.216.34', family: 4 }])
 })
 
 test('webhook DNS validation fails closed when any answer is private', async () => {

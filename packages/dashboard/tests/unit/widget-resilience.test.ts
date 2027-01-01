@@ -46,7 +46,7 @@ test('widget preserves drafts, reuses idempotency key on retry, and renders one-
   assert.match(widgetSrc, /this\._fb_sid = null;\s*draftStorage\?\.removeItem\(draftKey\)/)
   assert.match(widgetSrc, /catch \(ex\)\s*\{\s*persistDraft\(\)/)
   assert.match(widgetSrc, /Draft saved\./)
-  assert.match(widgetSrc, /rb\.className = 'fb-retry-btn'/)
+  assert.match(widgetSrc, /mk\('button',\s*'fb-retry-btn'\)/)
   assert.match(widgetSrc, /rb\.textContent = 'Retry'/)
 })
 

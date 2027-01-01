@@ -4,6 +4,8 @@ import { extractClientIp } from './client-ip.ts'
 let warnedMissingRateLimitSecret = false
 const MAX_IN_MEMORY_RATE_LIMIT_ENTRIES = 10_000
 const inMemoryRateLimitBuckets = new Map<string, { count: number; resetAt: number }>()
+let inMemoryAllowed = 0
+let inMemoryBlocked = 0
 
 export function resolveRateLimitIdentity(
   request: Request,
@@ -61,6 +63,16 @@ function pruneInMemoryRateLimits(now: number): void {
 
 export function clearInMemoryRateLimits(): void {
   inMemoryRateLimitBuckets.clear()
+  inMemoryAllowed = 0
+  inMemoryBlocked = 0
+}
+
+export function getInMemoryRateLimitStats() {
+  return {
+    buckets: inMemoryRateLimitBuckets.size,
+    allowed: inMemoryAllowed,
+    blocked: inMemoryBlocked,
+  }
 }
 
 export function checkInMemoryRateLimitCore(
@@ -73,6 +85,7 @@ export function checkInMemoryRateLimitCore(
 ): { allowed: boolean; remaining: number } {
   const identity = resolveRateLimitIdentity(request, route, scope, options)
   if (!identity) {
+    inMemoryBlocked += 1
     return { allowed: false, remaining: 0 }
   }
 
@@ -86,13 +99,16 @@ export function checkInMemoryRateLimitCore(
       pruneInMemoryRateLimits(now)
     }
     inMemoryRateLimitBuckets.set(bucketKey, { count: 1, resetAt: now + windowMs })
+    inMemoryAllowed += 1
     return { allowed: true, remaining: Math.max(0, limit - 1) }
   }
 
   if (existing.count >= limit) {
+    inMemoryBlocked += 1
     return { allowed: false, remaining: 0 }
   }
 
   existing.count += 1
+  inMemoryAllowed += 1
   return { allowed: true, remaining: Math.max(0, limit - existing.count) }
 }

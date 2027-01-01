@@ -6,7 +6,41 @@ import type { EmbedMode, SavedWidgetConfig, WidgetPosition } from '@feedbacks/sh
 import { cn } from '@/lib/utils'
 import type { PreviewBackdrop } from './widget-form-preview'
 
-type MotionPhase = 'idle' | 'cue' | 'open'
+type MotionPhase = 'idle' | 'move' | 'click' | 'open'
+
+interface CursorCoords {
+  startX: string
+  startY: string
+  targetX: string
+  targetY: string
+}
+
+function cursorTarget(mode: EmbedMode, position: WidgetPosition): CursorCoords {
+  const isLeft = position.endsWith('left')
+  const isTop = position.startsWith('top')
+
+  if (mode === 'trigger') {
+    return { startX: '52%', startY: '58%', targetX: '87%', targetY: '8%' }
+  }
+  if (mode === 'sidebar-tab') {
+    return isLeft
+      ? { startX: '48%', startY: '54%', targetX: '3.5%', targetY: '57%' }
+      : { startX: '52%', startY: '54%', targetX: '96.5%', targetY: '57%' }
+  }
+  if (mode === 'inline') {
+    return { startX: '44%', startY: '36%', targetX: '56%', targetY: '70%' }
+  }
+  if (isTop && isLeft) {
+    return { startX: '54%', startY: '62%', targetX: '14%', targetY: '23%' }
+  }
+  if (isTop) {
+    return { startX: '46%', startY: '62%', targetX: '86%', targetY: '23%' }
+  }
+  if (isLeft) {
+    return { startX: '54%', startY: '48%', targetX: '14%', targetY: '87%' }
+  }
+  return { startX: '46%', startY: '48%', targetX: '86%', targetY: '87%' }
+}
 
 interface PlacementMotionPreviewProps {
   config: SavedWidgetConfig
@@ -62,17 +96,17 @@ function positionLabel(mode: EmbedMode, position: WidgetPosition): string {
 function behaviorCaption(mode: EmbedMode): string {
   switch (mode) {
     case 'popover':
-      return 'Springs up from the launcher without dimming the page.'
+      return 'Cursor clicks launcher; card springs up without dimming the page.'
     case 'drawer':
-      return 'Full-height panel glides smoothly in from the selected edge.'
+      return 'Screen dims and full-height panel glides in from the selected edge.'
     case 'sidebar-tab':
-      return 'Pinned vertical edge tab slides open into the feedback panel.'
+      return 'Screen dims as the pinned edge tab slides open into the panel.'
     case 'inline':
-      return 'Page scrolls to the embedded form inside your main column.'
+      return 'Embedded directly in your page column with no backdrop overlay.'
     case 'trigger':
-      return 'Highlights your app button and opens the dialog from it.'
+      return 'Cursor clicks your navbar button, screen dims, dialog opens.'
     default:
-      return 'Launcher pulses, page dims, centered modal scales into view.'
+      return 'Cursor clicks launcher, screen dims, centered modal scales in.'
   }
 }
 
@@ -123,16 +157,21 @@ export function PlacementMotionPreview({
       return
     }
     setPhase('idle')
-    const cueTimer = window.setTimeout(() => setPhase('cue'), 240)
-    const openTimer = window.setTimeout(() => setPhase('open'), 720)
+    const moveTimer = window.setTimeout(() => setPhase('move'), 160)
+    const clickTimer = window.setTimeout(() => setPhase('click'), 660)
+    const openTimer = window.setTimeout(() => setPhase('open'), 940)
     return () => {
-      window.clearTimeout(cueTimer)
+      window.clearTimeout(moveTimer)
+      window.clearTimeout(clickTimer)
       window.clearTimeout(openTimer)
     }
   }, [mode, position, replayKey, prefersReducedMotion])
 
   const isOpen = phase === 'open'
-  const isCue = phase === 'cue'
+  const isClick = phase === 'click'
+  const hasBackdropOverlay =
+    mode === 'modal' || mode === 'drawer' || mode === 'sidebar-tab' || mode === 'trigger'
+  const cursor = cursorTarget(mode, position)
 
   const handleToggle = () => {
     setPhase((current) => (current === 'open' ? 'idle' : 'open'))
@@ -254,7 +293,7 @@ export function PlacementMotionPreview({
         {/* Mock Browser & SaaS App Top Chrome */}
         <div
           className={cn(
-            'relative z-20 flex h-7 items-center gap-2 border-b px-2.5',
+            'relative z-10 flex h-7 items-center gap-2 border-b px-2.5',
             isDark
               ? 'border-[#353C4A] bg-[#272C37]'
               : 'border-[#DCDAD0] bg-[#FAF9F5]',
@@ -277,7 +316,7 @@ export function PlacementMotionPreview({
             <span className={cn('h-1.5 w-7 rounded-full', isDark ? 'bg-[#3C4353]' : 'bg-[#E2E0D7]')} />
             {mode === 'trigger' ? (
               <span className="relative inline-flex items-center">
-                {isCue ? (
+                {isClick ? (
                   <span
                     aria-hidden="true"
                     className="placement-pulse-ring pointer-events-none absolute -inset-1 rounded-[5px] border-2"
@@ -288,20 +327,14 @@ export function PlacementMotionPreview({
                   className="inline-flex h-4 items-center gap-1 rounded-[4px] border px-1.5 text-[8.5px] font-semibold transition-transform duration-200"
                   style={{
                     borderColor: primary,
-                    backgroundColor: isCue || isOpen ? primary : `${primary}1A`,
-                    color: isCue || isOpen ? primaryFg : primary,
-                    transform: isCue ? 'scale(0.95)' : 'scale(1)',
+                    backgroundColor: isClick || isOpen ? primary : `${primary}1A`,
+                    color: isClick || isOpen ? primaryFg : primary,
+                    transform: isClick ? 'scale(0.92)' : 'scale(1)',
                   }}
                 >
                   <MousePointerClick className="h-2.5 w-2.5" />
                   <span>{buttonText}</span>
                 </span>
-                {isCue ? (
-                  <span
-                    aria-hidden="true"
-                    className="placement-cursor-tap pointer-events-none absolute -bottom-1 -right-1 h-2.5 w-2.5 rounded-full border border-[#FAF9F5] bg-[#171923]"
-                  />
-                ) : null}
               </span>
             ) : (
               <span className={cn('h-1.5 w-5 rounded-full', isDark ? 'bg-[#3C4353]' : 'bg-[#E2E0D7]')} />
@@ -310,7 +343,7 @@ export function PlacementMotionPreview({
         </div>
 
         {/* Mock SaaS App Body */}
-        <div className="relative h-[calc(100%-28px)] overflow-hidden">
+        <div className="relative z-10 h-[calc(100%-28px)] overflow-hidden">
           <div className="flex h-full">
             {/* Mini App Sidebar Rail */}
             <div
@@ -392,28 +425,34 @@ export function PlacementMotionPreview({
               )}
             </div>
           </div>
+        </div>
 
+        {/* Unified Full-Screen Backdrop Overlay (modal, drawer, sidebar-tab, trigger) */}
+        <div
+          data-placement-scrim="true"
+          aria-hidden="true"
+          className={cn(
+            'pointer-events-none absolute inset-0 z-20 bg-[#171923]/42 backdrop-blur-[1.5px] transition-opacity duration-300 motion-reduce:transition-none',
+            hasBackdropOverlay && isOpen ? 'opacity-100' : 'opacity-0',
+          )}
+        />
+
+        {/* Floating Form & Launcher Layer */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 top-7 z-30 overflow-hidden">
           {/* MODE 1: Floating Modal (dims backdrop + scales centered dialog) */}
           {mode === 'modal' ? (
             <>
               <div
                 aria-hidden="true"
                 className={cn(
-                  'pointer-events-none absolute inset-0 z-10 bg-[#171923]/35 transition-opacity duration-300 motion-reduce:transition-none',
-                  isOpen ? 'opacity-100' : 'opacity-0',
-                )}
-              />
-              <div
-                aria-hidden="true"
-                className={cn(
-                  'pointer-events-none absolute left-1/2 top-1/2 z-20 w-[68%] max-w-[230px] -translate-x-1/2 -translate-y-1/2 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                  'pointer-events-none absolute left-1/2 top-1/2 w-[68%] max-w-[230px] -translate-x-1/2 -translate-y-1/2 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
                   isOpen ? 'scale-100 opacity-100' : 'scale-90 opacity-0',
                 )}
               >
                 <MiniFormSurface />
               </div>
-              <div className={cn('pointer-events-none absolute z-30', cornerClass)}>
-                {isCue ? (
+              <div className={cn('pointer-events-none absolute', cornerClass)}>
+                {isClick ? (
                   <span
                     aria-hidden="true"
                     className="placement-pulse-ring absolute -inset-1 rounded-full border-2"
@@ -425,7 +464,7 @@ export function PlacementMotionPreview({
                   style={{
                     backgroundColor: primary,
                     color: primaryFg,
-                    transform: isCue ? 'scale(0.92)' : 'scale(1)',
+                    transform: isClick ? 'scale(0.92)' : 'scale(1)',
                   }}
                 >
                   {buttonText}
@@ -441,7 +480,7 @@ export function PlacementMotionPreview({
                 aria-hidden="true"
                 style={{ transformOrigin: popoverOrigin }}
                 className={cn(
-                  'pointer-events-none absolute z-20 w-[56%] max-w-[198px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                  'pointer-events-none absolute w-[56%] max-w-[198px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
                   isLeft ? 'left-2.5' : 'right-2.5',
                   isTop ? 'top-9' : 'bottom-9',
                   isOpen
@@ -453,8 +492,8 @@ export function PlacementMotionPreview({
               >
                 <MiniFormSurface compact />
               </div>
-              <div className={cn('pointer-events-none absolute z-30', cornerClass)}>
-                {isCue ? (
+              <div className={cn('pointer-events-none absolute', cornerClass)}>
+                {isClick ? (
                   <span
                     aria-hidden="true"
                     className="placement-pulse-ring absolute -inset-1 rounded-full border-2"
@@ -466,7 +505,7 @@ export function PlacementMotionPreview({
                   style={{
                     backgroundColor: primary,
                     color: primaryFg,
-                    transform: isCue ? 'scale(0.92)' : 'scale(1)',
+                    transform: isClick ? 'scale(0.92)' : 'scale(1)',
                   }}
                 >
                   {buttonText}
@@ -481,15 +520,8 @@ export function PlacementMotionPreview({
               <div
                 aria-hidden="true"
                 className={cn(
-                  'pointer-events-none absolute inset-0 z-10 bg-[#171923]/20 transition-opacity duration-300 motion-reduce:transition-none',
-                  isOpen ? 'opacity-100' : 'opacity-0',
-                )}
-              />
-              <div
-                aria-hidden="true"
-                className={cn(
-                  'pointer-events-none absolute inset-y-0 z-20 flex w-[48%] flex-col border p-2.5 shadow-xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
-                  isDark
+                  'pointer-events-none absolute inset-y-0 flex w-[48%] flex-col border p-2.5 shadow-xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                  formIsDark
                     ? 'border-[#404754] bg-[#2D333F] text-[#F5F4EE]'
                     : 'border-[#D5D3C9] bg-[#FAF9F5] text-[#171923]',
                   isLeft ? 'left-0 border-l-0' : 'right-0 border-r-0',
@@ -499,18 +531,19 @@ export function PlacementMotionPreview({
                       ? '-translate-x-full'
                       : 'translate-x-full',
                 )}
+                style={configuredBg ? { backgroundColor: configuredBg } : undefined}
               >
                 <div className="flex items-center justify-between">
                   <span className="truncate text-[10px] font-semibold">{formTitle}</span>
-                  <span className={cn('text-[10px]', isDark ? 'text-zinc-400' : 'text-zinc-500')}>&times;</span>
+                  <span className={cn('text-[10px]', formIsDark ? 'text-zinc-400' : 'text-zinc-500')}>&times;</span>
                 </div>
                 <div
                   className={cn(
                     'mt-2 h-14 rounded-[5px] border',
-                    isDark ? 'border-[#3E4554] bg-[#1F232C]' : 'border-[#DFDDD4] bg-[#F1F0EA]',
+                    formIsDark ? 'border-[#3E4554] bg-[#1F232C]' : 'border-[#DFDDD4] bg-[#F1F0EA]',
                   )}
                 />
-                <div className={cn('mt-2 h-2.5 w-3/4 rounded-[3px]', isDark ? 'bg-[#3E4554]' : 'bg-[#E5E3DA]')} />
+                <div className={cn('mt-2 h-2.5 w-3/4 rounded-[3px]', formIsDark ? 'bg-[#3E4554]' : 'bg-[#E5E3DA]')} />
                 <span
                   className="mt-auto inline-flex h-5 w-full items-center justify-center rounded-[5px] text-[8.5px] font-semibold"
                   style={{ backgroundColor: primary, color: primaryFg }}
@@ -520,12 +553,12 @@ export function PlacementMotionPreview({
               </div>
               <div
                 className={cn(
-                  'pointer-events-none absolute z-10 transition-opacity duration-200',
+                  'pointer-events-none absolute transition-opacity duration-200',
                   cornerClass,
                   isOpen ? 'opacity-0' : 'opacity-100',
                 )}
               >
-                {isCue ? (
+                {isClick ? (
                   <span
                     aria-hidden="true"
                     className="placement-pulse-ring absolute -inset-1 rounded-full border-2"
@@ -533,8 +566,12 @@ export function PlacementMotionPreview({
                   />
                 ) : null}
                 <span
-                  className="inline-flex h-5 items-center rounded-full px-2.5 text-[8.5px] font-semibold shadow-sm"
-                  style={{ backgroundColor: primary, color: primaryFg }}
+                  className="inline-flex h-5 items-center rounded-full px-2.5 text-[8.5px] font-semibold shadow-sm transition-transform duration-200"
+                  style={{
+                    backgroundColor: primary,
+                    color: primaryFg,
+                    transform: isClick ? 'scale(0.92)' : 'scale(1)',
+                  }}
                 >
                   {buttonText}
                 </span>
@@ -547,7 +584,7 @@ export function PlacementMotionPreview({
             <div
               aria-hidden="true"
               className={cn(
-                'pointer-events-none absolute inset-y-0 z-20 flex w-[calc(46%+16px)] items-center transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                'pointer-events-none absolute inset-y-0 flex w-[calc(46%+16px)] items-center transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
                 isLeft ? 'left-0 flex-row' : 'right-0 flex-row-reverse',
               )}
               style={{
@@ -561,20 +598,21 @@ export function PlacementMotionPreview({
               <div
                 className={cn(
                   'flex h-full min-w-0 flex-1 flex-col border p-2.5 shadow-xl',
-                  isDark
+                  formIsDark
                     ? 'border-[#404754] bg-[#2D333F] text-[#F5F4EE]'
                     : 'border-[#D5D3C9] bg-[#FAF9F5] text-[#171923]',
                   isLeft ? 'border-l-0' : 'border-r-0',
                 )}
+                style={configuredBg ? { backgroundColor: configuredBg } : undefined}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="truncate text-[10px] font-semibold">{formTitle}</span>
-                  <span className={cn('text-[10px]', isDark ? 'text-zinc-400' : 'text-zinc-500')}>&times;</span>
+                  <span className={cn('text-[10px]', formIsDark ? 'text-zinc-400' : 'text-zinc-500')}>&times;</span>
                 </div>
                 <div
                   className={cn(
                     'mt-2 h-14 rounded-[5px] border',
-                    isDark ? 'border-[#3E4554] bg-[#1F232C]' : 'border-[#DFDDD4] bg-[#F1F0EA]',
+                    formIsDark ? 'border-[#3E4554] bg-[#1F232C]' : 'border-[#DFDDD4] bg-[#F1F0EA]',
                   )}
                 />
                 <span
@@ -586,7 +624,7 @@ export function PlacementMotionPreview({
               </div>
 
               <div className="relative shrink-0">
-                {isCue ? (
+                {isClick ? (
                   <span
                     aria-hidden="true"
                     className="placement-pulse-ring absolute -inset-1 rounded-[4px] border-2"
@@ -595,10 +633,14 @@ export function PlacementMotionPreview({
                 ) : null}
                 <span
                   className={cn(
-                    'flex h-16 w-4 items-center justify-center shadow-md',
+                    'flex h-16 w-4 items-center justify-center shadow-md transition-transform duration-200',
                     isLeft ? 'rounded-r-[5px]' : 'rounded-l-[5px]',
                   )}
-                  style={{ backgroundColor: primary, color: primaryFg }}
+                  style={{
+                    backgroundColor: primary,
+                    color: primaryFg,
+                    transform: isClick ? 'scale(0.92)' : 'scale(1)',
+                  }}
                 >
                   <span
                     className="whitespace-nowrap text-[7.5px] font-semibold uppercase tracking-[0.08em]"
@@ -613,39 +655,72 @@ export function PlacementMotionPreview({
 
           {/* MODE 6: Custom Button Trigger (dialog opens from navbar trigger) */}
           {mode === 'trigger' ? (
-            <>
-              <div
-                aria-hidden="true"
-                className={cn(
-                  'pointer-events-none absolute inset-0 z-10 bg-[#171923]/20 transition-opacity duration-300 motion-reduce:transition-none',
-                  isOpen ? 'opacity-100' : 'opacity-0',
-                )}
-              />
-              <div
-                aria-hidden="true"
-                style={{ transformOrigin: 'top right' }}
-                className={cn(
-                  'pointer-events-none absolute right-2.5 top-2 z-20 w-[62%] max-w-[216px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
-                  isOpen ? 'translate-y-0 scale-100 opacity-100' : '-translate-y-2 scale-90 opacity-0',
-                )}
-              >
-                <MiniFormSurface compact />
-                <div className="mt-1 flex justify-end">
-                  <span
-                    className={cn(
-                      'rounded-[4px] border px-1.5 py-px font-mono text-[8px]',
-                      isDark
-                        ? 'border-[#3E4554] bg-[#252A34] text-zinc-300'
-                        : 'border-[#D5D3C9] bg-[#FAF9F5] text-zinc-600',
-                    )}
-                  >
-                    {triggerSelector}
-                  </span>
-                </div>
+            <div
+              aria-hidden="true"
+              style={{ transformOrigin: 'top right' }}
+              className={cn(
+                'pointer-events-none absolute right-2.5 top-2 w-[62%] max-w-[216px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                isOpen ? 'translate-y-0 scale-100 opacity-100' : '-translate-y-2 scale-90 opacity-0',
+              )}
+            >
+              <MiniFormSurface compact />
+              <div className="mt-1 flex justify-end">
+                <span
+                  className={cn(
+                    'rounded-[4px] border px-1.5 py-px font-mono text-[8px]',
+                    isDark
+                      ? 'border-[#3E4554] bg-[#252A34] text-zinc-300'
+                      : 'border-[#D5D3C9] bg-[#FAF9F5] text-zinc-600',
+                  )}
+                >
+                  {triggerSelector}
+                </span>
               </div>
-            </>
+            </div>
           ) : null}
         </div>
+
+        {/* Animated Pointer Cursor */}
+        {!prefersReducedMotion ? (
+          <div
+            data-placement-cursor="true"
+            aria-hidden="true"
+            style={{
+              left: phase === 'idle' ? cursor.startX : cursor.targetX,
+              top: phase === 'idle' ? cursor.startY : cursor.targetY,
+            }}
+            className={cn(
+              'pointer-events-none absolute z-40 transition-[left,top,transform,opacity] duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+              isClick
+                ? 'scale-[0.82] opacity-100'
+                : isOpen
+                  ? 'scale-95 opacity-0'
+                  : 'scale-100 opacity-100',
+            )}
+          >
+            {isClick ? (
+              <span
+                className="placement-pulse-ring pointer-events-none absolute -left-1.5 -top-1.5 h-3.5 w-3.5 rounded-full border-2"
+                style={{ borderColor: primary }}
+              />
+            ) : null}
+            <svg
+              width="15"
+              height="17"
+              viewBox="0 0 16 18"
+              fill="none"
+              className="drop-shadow-[0_2px_3px_rgba(0,0,0,0.32)]"
+            >
+              <path
+                d="M1.5 1.5L1.5 14.5L5.2 11.2L8 16.5L10.3 15.3L7.5 10.1L12.5 9.8L1.5 1.5Z"
+                fill="#171923"
+                stroke="#FAF9F5"
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+        ) : null}
       </div>
 
       <p className="text-[11px] leading-4 text-muted-foreground">

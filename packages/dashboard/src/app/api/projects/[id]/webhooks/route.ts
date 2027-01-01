@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServerSupabase, createAdminSupabase } from '@/lib/supabase-server'
 import { assertFeatureAccess } from '@/lib/billing'
 import { hasE2EBypass } from '@/lib/e2e'
-import { resendWebhookDelivery, sendTestWebhook } from '@/lib/webhook-delivery'
+import { replayFailedWebhookJobs, resendWebhookDelivery, sendTestWebhook } from '@/lib/webhook-delivery'
 import { countActiveWebhookEndpoints, normalizeWebhookConfig } from '@/lib/webhook-config'
 import { recordActivationMilestone } from '@/lib/activation-milestones'
 import {
@@ -138,6 +138,16 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         { error: 'This project is frozen on the Free plan. Upgrade to Pro to send test webhooks.' },
         { status: 403 },
       )
+    }
+
+    if (body?.action === 'replay-dead-letter') {
+      try {
+        const replay = await replayFailedWebhookJobs(project.id)
+        return NextResponse.json(replay)
+      } catch (replayError) {
+        const message = replayError instanceof Error ? replayError.message : 'Failed jobs could not be replayed'
+        return NextResponse.json({ error: message }, { status: 500 })
+      }
     }
 
     if (body?.action === 'resend') {
