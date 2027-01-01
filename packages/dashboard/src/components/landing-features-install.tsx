@@ -39,6 +39,45 @@ const PINGS = [
   `// 200 OK · 27ms\n{\n  "tool": "draft_release_note",\n  "voters_notified": 14\n}`,
 ] as const
 
+const MOAT_CARDS = [
+  {
+    eyebrow: 'Remote MCP Hub',
+    accent: 'border-t-[3px] border-t-[#7C3AED]',
+    title: '36 Streamable HTTP MCP tools with OAuth 2.1 + scoped keys',
+    body: 'Connect Claude Code, ChatGPT, Antigravity, Cursor, Codex, and Claude Desktop with 1-click OAuth or SHA-256 scoped fb_live_ keys: triage bugs, design forms, update public boards, read analytics, and broadcast changelogs.',
+  },
+  {
+    eyebrow: 'Flight-Recorder + PII Blur',
+    accent: 'border-t-[3px] border-t-[#2B5EC2]',
+    title: '~20 KB widget, annotated screenshots & Mobile SDK helpers',
+    body: 'Auto-captures scrubbed console errors, HTTP 504 traces, and breadcrumbs with lazy-loaded Box/Arrow/PII-Blur screenshot annotation plus helpers for React Native, Flutter, SwiftUI, and Jetpack Compose.',
+  },
+  {
+    eyebrow: 'Revenue Signal Engine',
+    accent: 'border-t-[3px] border-t-[#DB6A86]',
+    title: 'Stripe/Dodo auto-MRR + JWT-verified revenue clustering',
+    body: 'Automatically groups duplicate feedbacks from widgets, public boards, and Slack into canonical Signals scored by Votes × Verified Customer MRR × Urgency.',
+  },
+  {
+    eyebrow: 'Closed-Loop Shipping',
+    accent: 'border-t-[3px] border-t-[#046C3A]',
+    title: 'Agent Fix Packets -> GitHub / Linear / Jira -> Auto What\'s New',
+    body: "Hand any Signal straight to Claude Code, ChatGPT, Antigravity, or Cursor in one click. Closing a linked issue marks the Signal Shipped, drafts the changelog note, and notifies voters automatically.",
+  },
+  {
+    eyebrow: 'Public Boards + 1-Click Switcher',
+    accent: 'border-t-[3px] border-t-[#09AEA1]',
+    title: 'Private boards, JWT End-User SSO & Canny / Featurebase import',
+    body: 'Publish a fast voting board with duplicate deflection, lock it down with password/email-domain/JWT-only access, and import existing posts, votes, and statuses from Canny, Featurebase, or GitHub Issues in 1 click.',
+  },
+  {
+    eyebrow: 'Zero-Trust Security + Capture Links',
+    accent: 'border-t-[3px] border-t-[#1A1A1A] dark:border-t-[#F386A1]',
+    title: 'Split publishable/hashed keys, RLS & zero-install /report links',
+    body: 'Browser keys never read your private inbox. Private MCP keys are SHA-256 hashed at rest with Postgres RLS. Share zero-install /report/<token> Capture Links in Slack or email threads to collect bugs outside your app.',
+  },
+] as const
+
 export function LandingFeaturesInstall({
   appOrigin,
   htmlSnippet,
@@ -272,7 +311,41 @@ export function LandingFeaturesInstall({
         </div>
       </section>
 
-      {/* SECTION 5: 2-MINUTE SETUP + ZERO-TRUST PROOF BAR (redundant 6-card grid removed) */}
+      {/* RESTORED 6-CARD #capabilities GRID (Warm Cream Band + Vibrant Accents) */}
+      <section id="capabilities" className="border-b-[1.5px] border-border bg-[#F1F0E9] px-4 py-14 dark:bg-surface-canvas sm:px-8 sm:py-20">
+        <div className="mx-auto max-w-[1080px]">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#9E2449] dark:text-[#F79BB2]">
+            Core Capabilities
+          </p>
+          <h2 className="mt-2 font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-foreground">
+            Everything in the loop, nothing bloated.
+          </h2>
+          <p className="mt-3 max-w-[650px] text-[15px] leading-relaxed text-muted-foreground">
+            One lightweight script replaces a stitched stack of voting boards, bug-capture extensions, changelog tools, and manual triage scripts.
+          </p>
+
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {MOAT_CARDS.map((card) => (
+              <article
+                key={card.eyebrow}
+                className={`flex flex-col border-[1.5px] border-border bg-card p-5 shadow-[0_10px_28px_-14px_rgba(26,26,26,0.16)] dark:shadow-[0_14px_32px_-14px_rgba(0,0,0,0.65)] ${card.accent}`}
+              >
+                <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.05em] text-[#9E2449] dark:text-[#F79BB2]">
+                  {card.eyebrow}
+                </span>
+                <h3 className="mt-2 font-display text-[17px] font-bold leading-snug tracking-[-0.02em] text-foreground">
+                  {card.title}
+                </h3>
+                <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
+                  {card.body}
+                </p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 5: 2-MINUTE SETUP + ZERO-TRUST PROOF BAR */}
       <section id="install" className="border-b-[1.5px] border-border bg-background px-4 py-14 sm:px-8 sm:py-20">
         <div className="mx-auto max-w-[1080px]">
           <h2 className="font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-foreground">

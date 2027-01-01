@@ -151,7 +151,7 @@ export default async function LandingPage({
         }}
       />
 
-      {/* Slimmed Pinned Editorial Navbar (4 links max) */}
+      {/* Pinned Editorial Block Navbar (includes sticky signed-in session bar when authenticated) */}
       <LandingScrollHeader>
         <AuthenticatedRedirect appOrigin={appOrigin} />
         <div className="flex h-[52px] w-full items-center justify-between gap-3 px-4 sm:px-8">
@@ -163,12 +163,21 @@ export default async function LandingPage({
             <BrandWordmark pinkBrand className="text-[15px]" markClassName="h-6 w-6" priority />
           </Link>
 
-          <nav className="hidden items-center gap-6 lg:flex" aria-label="Main navigation">
+          <nav className="hidden items-center gap-5 lg:flex" aria-label="Main navigation">
+            <Link href="#features" className="text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline">
+              Features
+            </Link>
+            <Link href="#capabilities" className="text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline">
+              Capabilities
+            </Link>
             <Link href="#demo" className="text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline">
               Live Demo
             </Link>
             <Link href="#install" className="text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline">
               Remote MCP
+            </Link>
+            <Link href="#pricing-calculator" className="text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline">
+              Calculator
             </Link>
             <Link href="#pricing" className="text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline">
               Pricing
@@ -200,10 +209,10 @@ export default async function LandingPage({
       <main id="main-content">
         <LandingPoweredByBanner authHref={authHref} initialUtm={initialUtm} />
 
-        {/* Hero + 10-Second Interactive Flight-Recorder Sandbox + Compact Proof Strip */}
+        {/* Textured ASCII Particle Hero + Live Ticker + Flamingo Scroll Flowchart + 10-Second Interactive Sandbox */}
         <LandingYcHero authHref={authHref} />
 
-        {/* 4-Tab Interactive Product Stage + Install & Remote MCP Setup + Zero-Trust Proof Bar */}
+        {/* 4-Tab Interactive Product Stage + 6-Card Capabilities Grid + Install & Remote MCP Setup */}
         <LandingFeaturesInstall appOrigin={appOrigin} htmlSnippet={installSnippet} />
 
         {/* Signature Flamingo Band: 2-Slider Real-Stack Pricing Calculator & 3-Column Matrix */}
