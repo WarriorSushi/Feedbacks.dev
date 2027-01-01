@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
 import { readJsonBody } from '@/lib/api-request'
+import { invalidateWidgetBootstrapCache } from '@/lib/widget-bootstrap-cache'
 import { getProductUpdateEntitlements } from '@/lib/product-update-entitlements'
 import { OWNER_PRODUCT_UPDATE_COLUMNS } from '@/lib/product-update-service'
 import {
@@ -91,6 +92,7 @@ export async function POST(
     )
   }
 
+  invalidateWidgetBootstrapCache({ projectId: id })
   return NextResponse.json(
     { update: data },
     { headers: { ...headers, ETag: formatVersionEtag(data.updated_at) } },

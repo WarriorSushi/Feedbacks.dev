@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { createAdminSupabase } from '@/lib/supabase-server'
+import { extractClientIp } from '@/lib/client-ip'
 import { env } from '@/lib/env'
 
 export const MARKETING_CONSENT_COOKIE = 'feedbacks_marketing_consent'
@@ -103,10 +104,7 @@ export function hashMarketingValue(value: string) {
 }
 
 function requestIp(request: Request) {
-  return request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()
-    || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-    || request.headers.get('x-real-ip')
-    || undefined
+  return extractClientIp(request) ?? undefined
 }
 
 function cleanSourceUrl(value: string | null | undefined) {

@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import {
+  DEFAULT_JOBS,
+  createCronRunner,
+  msUntilNextUtcMinute,
+} from '../../../../scripts/kvm-cron.mjs'
+
+const read = (relPath: string) => readFileSync(new URL(relPath, import.meta.url), 'utf8')
+
+test('msUntilNextUtcMinute anchors to UTC minute boundaries without drift', () => {
+  assert.equal(msUntilNextUtcMinute(Date.parse('2027-01-01T03:15:00.000Z')), 60_050)
+  assert.equal(msUntilNextUtcMinute(Date.parse('2027-01-01T03:15:12.400Z')), 47_650)
+  assert.equal(msUntilNextUtcMinute(Date.parse('2027-01-01T03:15:59.900Z')), 150)
+})
+
+test('daily jobs fire on time even while webhook_jobs is slow and never overlap', async () => {
+  const calls: string[] = []
+  const logs: Array<{ stream: string; entry: Record<string, unknown> }> = []
+  let releaseWebhook!: () => void
+  const webhookGate = new Promise<void>((resolve) => { releaseWebhook = resolve })
+
+  const runner = createCronRunner({
+    baseUrl: 'http://feedbacks-web:3000',
+    cronSecret: 'test-secret',
+    jobs: DEFAULT_JOBS,
+    log: (stream, entry) => logs.push({ stream, entry }),
+    fetchImpl: async (url) => {
+      const path = new URL(String(url)).pathname
+      calls.push(path)
+      if (path === '/api/cron/webhook-jobs') {
+        await webhookGate
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    },
+  })
+
+  // Start tick at 03:14 UTC so webhook_jobs hangs across 03:15 UTC
+  const tick1 = runner.tick(Date.parse('2027-01-01T03:14:00.050Z'))
+  await Promise.resolve()
+  assert.equal(runner.getInFlightCount(), 1)
+
+  // Tick at 03:15 UTC must still run billing_lifecycle immediately without waiting for webhook_jobs
+  await runner.tick(Date.parse('2027-01-01T03:15:00.050Z'))
+  assert.ok(calls.includes('/api/cron/billing-lifecycle'))
+  assert.equal(runner.getLastSucceededDate('billing_lifecycle'), '2027-01-01')
+  assert.equal(calls.filter((p) => p === '/api/cron/webhook-jobs').length, 1)
+  assert.ok(logs.some((l) => l.entry.event === 'cron.skipped_in_flight' && l.entry.job === 'webhook_jobs'))
+
+  // Re-ticking at 03:15 UTC does not duplicate billing_lifecycle once succeeded
+  await runner.tick(Date.parse('2027-01-01T03:15:05.000Z'))
+  assert.equal(calls.filter((p) => p === '/api/cron/billing-lifecycle').length, 1)
+
+  releaseWebhook()
+  await tick1
+  assert.equal(runner.getInFlightCount(), 0)
+})
+
+test('daily jobs log structured errors on failure and retry after backoff', async () => {
+  let attempt = 0
+  const logs: Array<{ stream: string; entry: Record<string, unknown> }> = []
+  let fakeNow = Date.parse('2027-01-01T03:30:00.050Z')
+
+  const runner = createCronRunner({
+    baseUrl: 'http://feedbacks-web:3000',
+    cronSecret: 'test-secret',
+    jobs: [{ name: 'early_adopter', path: '/api/cron/early-adopter', schedule: '03:30', timeoutMs: 5_000 }],
+    now: () => fakeNow,
+    log: (stream, entry) => logs.push({ stream, entry }),
+    fetchImpl: async () => {
+      attempt += 1
+      if (attempt === 1) return new Response('boom', { status: 500 })
+      return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    },
+  })
+
+  await runner.tick(fakeNow)
+  assert.equal(attempt, 1)
+  assert.equal(runner.getLastSucceededDate('early_adopter'), null)
+  assert.ok(logs.some((l) => l.stream === 'stderr' && l.entry.event === 'cron.failed'))
+
+  // Before 5-minute retry window -> no retry
+  fakeNow = Date.parse('2027-01-01T03:32:00.050Z')
+  await runner.tick(fakeNow)
+  assert.equal(attempt, 1)
+
+  // At 5-minute retry window -> succeeds and logs info
+  fakeNow = Date.parse('2027-01-01T03:35:01.000Z')
+  await runner.tick(fakeNow)
+  assert.equal(attempt, 2)
+  assert.equal(runner.getLastSucceededDate('early_adopter'), '2027-01-01')
+  assert.ok(logs.some((l) => l.stream === 'stdout' && l.entry.event === 'cron.succeeded'))
+})
+
+test('Docker, compose, and health endpoint satisfy production hardening checks', () => {
+  const dockerfile = read('../../../../Dockerfile')
+  const compose = read('../../../../docker-compose.kvm.yml')
+  const healthRoute = read('../../src/app/api/internal/health/route.ts')
+
+  assert.doesNotMatch(dockerfile, /--no-frozen-lockfile/)
+  assert.match(dockerfile, /pnpm install --frozen-lockfile/)
+  assert.match(dockerfile, /STOPSIGNAL SIGTERM/)
+
+  assert.doesNotMatch(compose, /sleep 60/)
+  assert.match(compose, /stop_grace_period:\s*35s/)
+  assert.match(compose, /kvm-cron\.mjs/)
+  assert.match(compose, /api\/cron\/early-adopter/)
+  assert.match(compose, /api\/cron\/billing-lifecycle/)
+
+  assert.match(healthRoute, /process\.env\.VERCEL === '1'/)
+  assert.match(healthRoute, /kvm-docker/)
+})

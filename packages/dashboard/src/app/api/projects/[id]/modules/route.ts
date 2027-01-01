@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
 import { readJsonBody } from '@/lib/api-request'
+import { invalidateWidgetBootstrapCache } from '@/lib/widget-bootstrap-cache'
 
 const headers = { 'Cache-Control': 'no-store' }
 
@@ -36,6 +37,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     p_updates: updates,
   }).single()
   if (error || !data) return NextResponse.json({ error: 'Unable to update product settings.' }, { status: 500, headers })
+  invalidateWidgetBootstrapCache({ projectId: id })
   return NextResponse.json(data, { headers })
 }
 

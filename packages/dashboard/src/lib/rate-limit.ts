@@ -1,8 +1,13 @@
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { hasE2EBypass } from '@/lib/e2e'
-import { createHash, createHmac } from 'node:crypto'
+import {
+  buildRateLimitKey,
+  checkInMemoryRateLimitCore,
+  clearInMemoryRateLimits,
+  resolveRateLimitIdentity,
+} from './rate-limit-core.ts'
 
-let warnedMissingRateLimitSecret = false
+export { buildRateLimitKey, clearInMemoryRateLimits, resolveRateLimitIdentity }
 
 interface RateLimitRpcResult {
   allowed?: unknown
@@ -21,26 +26,18 @@ function parseRateLimitResult(value: unknown, fallbackLimit: number): { allowed:
   return { allowed: result.allowed, remaining }
 }
 
-function resolveRateLimitIdentity(request: Request, route: string, scope?: string): string | null {
-  // Prefer x-vercel-forwarded-for (harder to spoof on Vercel), then x-forwarded-for, then x-real-ip
-  const ip =
-    request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    request.headers.get('x-real-ip') ||
-    null
-
-  if (ip) return ip
-
-  // Authenticated API-key / project-scoped routes can safely rate-limit by scope when proxy headers are absent (e.g. local dev or direct server-to-server calls).
-  if (scope && (route.startsWith('mcp-key-') || route.startsWith('v1-') || route === 'signals-synthesize')) {
-    return `scope:${scope}`
+export function checkInMemoryRateLimit(
+  request: Request,
+  route: string,
+  limit: number,
+  windowSeconds: number,
+  scope?: string,
+  options?: { now?: number; env?: NodeJS.ProcessEnv },
+): { allowed: boolean; remaining: number } {
+  if (hasE2EBypass(request)) {
+    return { allowed: true, remaining: limit }
   }
-
-  if (process.env.NODE_ENV !== 'production') {
-    return 'local-dev'
-  }
-
-  return null
+  return checkInMemoryRateLimitCore(request, route, limit, windowSeconds, scope, options)
 }
 
 async function checkRateLimitLegacy(
@@ -120,24 +117,4 @@ export async function checkRateLimit(
   if (!error && parsed) return parsed
 
   return checkRateLimitLegacy(request, route, limit, windowMinutes, scope)
-}
-
-function buildRateLimitKey(ip: string, scope?: string) {
-  const secret =
-    process.env.RATE_LIMIT_HMAC_SECRET ||
-    process.env.VOTE_HMAC_SECRET ||
-    process.env.BOARD_REPORT_SALT ||
-    process.env.CRON_SECRET
-  if (!secret) {
-    if (!warnedMissingRateLimitSecret) {
-      warnedMissingRateLimitSecret = true
-      console.warn('[rate-limit] RATE_LIMIT_HMAC_SECRET is not configured; falling back to SHA-256 keyed per caller.')
-    }
-    return createHash('sha256')
-      .update(`fallback\n${ip}\n${scope || 'global'}`)
-      .digest('hex')
-  }
-  return createHmac('sha256', secret)
-    .update(`${ip}\n${scope || 'global'}`)
-    .digest('hex')
 }

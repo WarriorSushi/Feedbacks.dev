@@ -8,7 +8,6 @@ import { LandingMobileMenu } from '@/components/landing-mobile-menu'
 import { LandingScrollHeader } from '@/components/landing-scroll-header'
 import { LandingYcHero } from '@/components/landing-yc-hero'
 import { LandingPoweredByBanner } from '@/components/landing-powered-by-banner'
-import { LandingStudioSandbox } from '@/components/landing-studio-sandbox'
 import { LandingFeaturesInstall } from '@/components/landing-features-install'
 import { LandingCannyCalculator } from '@/components/landing-canny-calculator'
 import { PrivacyChoicesButton } from '@/components/privacy-choices-button'
@@ -153,9 +152,6 @@ export default function LandingPage() {
           </Link>
 
           <nav className="hidden items-center gap-5 lg:flex" aria-label="Main navigation">
-            <Link href="#sandbox" className="text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline">
-              Sandbox
-            </Link>
             <Link href="#features" className="text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline">
               Features
             </Link>
@@ -194,9 +190,6 @@ export default function LandingPage() {
 
         {/* Textured 2-Column A3 Hero + Off-White Outcome Ticker + Flamingo Velocity-Clamped Scroll Flowchart */}
         <LandingYcHero authHref={authHref} />
-
-        {/* Interactive No-Login Live Sandbox: 8 Widget Styles, 30 Museum Covers & 36-Tool Remote MCP */}
-        <LandingStudioSandbox authHref={authHref} />
 
         {/* 4-Tab Capabilities Stage + 6-Card Moats & Security Grid + Install & Remote MCP Setup */}
         <LandingFeaturesInstall appOrigin={appOrigin} htmlSnippet={installSnippet} />

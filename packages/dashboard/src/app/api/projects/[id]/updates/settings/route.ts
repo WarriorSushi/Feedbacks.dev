@@ -4,6 +4,7 @@ import { getAuthedUserAndProject } from '@/lib/api-auth'
 import { getProductUpdateEntitlements } from '@/lib/product-update-entitlements'
 import { OWNER_PRODUCT_UPDATE_SETTINGS_COLUMNS, mapProductUpdateSettings } from '@/lib/product-update-service'
 import { readJsonBody } from '@/lib/api-request'
+import { invalidateWidgetBootstrapCache } from '@/lib/widget-bootstrap-cache'
 import {
   editConflictResponse,
   formatVersionEtag,
@@ -84,6 +85,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     })
   }
   if (error || !data) return NextResponse.json({ error: 'Unable to save settings.' }, { status: 500, headers })
+  invalidateWidgetBootstrapCache({ projectId: id })
   return NextResponse.json(
     {
       settings: { enabled: data.enabled, ...mapProductUpdateSettings(data) },

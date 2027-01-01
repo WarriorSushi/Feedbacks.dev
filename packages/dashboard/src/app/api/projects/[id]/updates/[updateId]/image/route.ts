@@ -4,6 +4,7 @@ import { OWNER_PRODUCT_UPDATE_COLUMNS, publicImageUrl } from '@/lib/product-upda
 import { readRequestBodyWithLimit, RequestBodyTooLargeError } from '@/lib/request-body-limit'
 import { validateAndSanitizeFeedbackImage } from '@/lib/feedback-media-validation'
 import { editConflictResponse, formatVersionEtag, parseMutationVersion } from '@/lib/optimistic-concurrency'
+import { invalidateWidgetBootstrapCache } from '@/lib/widget-bootstrap-cache'
 
 const headers = { 'Cache-Control': 'no-store' }
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string; updateId: string }> }) {
@@ -54,6 +55,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json(editConflictResponse(currentVersion), { status: 409, headers: { ...headers, ETag: formatVersionEtag(currentVersion) } })
   }
   if (update.image_path) await auth.admin.storage.from('product_update_images').remove([update.image_path])
+  invalidateWidgetBootstrapCache({ projectId: id })
   return NextResponse.json({ update: { ...data, imageUrl: publicImageUrl(auth.admin, path) } }, { headers: { ...headers, ETag: formatVersionEtag(data.updated_at) } })
 }
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string; updateId: string }> }) {
@@ -71,6 +73,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     return NextResponse.json(editConflictResponse(currentVersion), { status: 409, headers: { ...headers, ETag: formatVersionEtag(currentVersion) } })
   }
   if (update.image_path) await auth.admin.storage.from('product_update_images').remove([update.image_path])
+  invalidateWidgetBootstrapCache({ projectId: id })
   return NextResponse.json(
     { update: { updated_at: data.updated_at, imageUrl: null } },
     { headers: { ...headers, ETag: formatVersionEtag(data.updated_at) } },

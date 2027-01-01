@@ -6,6 +6,7 @@ import { OWNER_PRODUCT_UPDATE_COLUMNS } from '@/lib/product-update-service'
 import { recordActivationMilestone } from '@/lib/activation-milestones'
 import { broadcastPublishedReleaseNote } from '@/lib/changelog-broadcast'
 import { readJsonBody } from '@/lib/api-request'
+import { invalidateWidgetBootstrapCache } from '@/lib/widget-bootstrap-cache'
 import {
   editConflictResponse,
   formatVersionEtag,
@@ -58,6 +59,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     })
   }
   if (error || !data) return NextResponse.json({ error: error?.message?.includes('limit') ? 'Live update limit reached.' : 'Unable to publish update.' }, { status: 403, headers })
+  invalidateWidgetBootstrapCache({ projectId: id })
   const notifySubscribers = Boolean(body && typeof body === 'object' && (body as { notifySubscribers?: unknown }).notifySubscribers === true)
   after(async () => {
     await recordActivationMilestone({ projectId: id, userId: auth.user.id, eventName: 'updates_first_published', admin: auth.admin })

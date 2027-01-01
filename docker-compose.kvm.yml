@@ -19,45 +19,29 @@ services:
       - HOSTNAME=0.0.0.0
     ports:
       - "127.0.0.1:3100:3000"
+    stop_grace_period: 35s
     restart: unless-stopped
     networks:
       - feedbacks-net
 
   feedbacks-cron:
     container_name: feedbacks-cron
-    image: alpine:3.21
+    image: node:22-bookworm-slim
     depends_on:
       feedbacks-web:
         condition: service_healthy
     env_file:
       - .env.production
-    command:
-      - /bin/sh
-      - -c
-      - |
-        apk add --no-cache curl >/dev/null 2>&1
-        LAST_DIGEST=""
-        LAST_DELETIONS=""
-        LAST_BILLING=""
-        LAST_EA=""
-        while true; do
-          curl -sf -H "Authorization: Bearer $$CRON_SECRET" http://feedbacks-web:3000/api/cron/webhook-jobs >/dev/null 2>&1 || true
-          TODAY=$$(date -u +%Y-%m-%d)
-          HHMM=$$(date -u +%H%M)
-          if [ "$$HHMM" = "1300" ] && [ "$$LAST_DIGEST" != "$$TODAY" ]; then
-            curl -sf -H "Authorization: Bearer $$CRON_SECRET" http://feedbacks-web:3000/api/cron/notification-digests >/dev/null 2>&1 && LAST_DIGEST="$$TODAY" || true
-          fi
-          if [ "$$HHMM" = "0245" ] && [ "$$LAST_DELETIONS" != "$$TODAY" ]; then
-            curl -sf -H "Authorization: Bearer $$CRON_SECRET" http://feedbacks-web:3000/api/cron/account-deletions >/dev/null 2>&1 && LAST_DELETIONS="$$TODAY" || true
-          fi
-          if [ "$$HHMM" = "0315" ] && [ "$$LAST_BILLING" != "$$TODAY" ]; then
-            curl -sf -H "Authorization: Bearer $$CRON_SECRET" http://feedbacks-web:3000/api/cron/billing-lifecycle >/dev/null 2>&1 && LAST_BILLING="$$TODAY" || true
-          fi
-          if [ "$$HHMM" = "0330" ] && [ "$$LAST_EA" != "$$TODAY" ]; then
-            curl -sf -H "Authorization: Bearer $$CRON_SECRET" http://feedbacks-web:3000/api/cron/early-adopter >/dev/null 2>&1 && LAST_EA="$$TODAY" || true
-          fi
-          sleep 60
-        done
+    environment:
+      - CRON_BASE_URL=http://feedbacks-web:3000
+    volumes:
+      - ./scripts/kvm-cron.mjs:/app/kvm-cron.mjs:ro
+    # Non-drifting UTC minute scheduler for:
+    # /api/cron/webhook-jobs (every minute), /api/cron/account-deletions (02:45 UTC),
+    # /api/cron/billing-lifecycle (03:15 UTC), /api/cron/early-adopter (03:30 UTC),
+    # /api/cron/e2e-cleanup (04:00 UTC), /api/cron/notification-digests (13:00 UTC)
+    command: ["node", "/app/kvm-cron.mjs"]
+    stop_grace_period: 20s
     restart: unless-stopped
     networks:
       - feedbacks-net

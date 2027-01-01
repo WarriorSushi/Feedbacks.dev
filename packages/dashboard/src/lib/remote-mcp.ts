@@ -6,6 +6,7 @@ import {
 } from '@/lib/signals-engine'
 import { closeFeedbackLoop } from '@/lib/closed-loop'
 import { getProjectPublishableKey } from '@/lib/project-api-keys'
+import { invalidateWidgetBootstrapCache } from '@/lib/widget-bootstrap-cache'
 import {
   FORM_TEMPLATES,
   WIDGET_BUTTON_STYLES,
@@ -305,6 +306,7 @@ export async function executeMcpTool(
         }
         const publishedRow = Array.isArray(rpcPublished) ? rpcPublished[0] : rpcPublished
         if (!publishedRow) throw new Error('Release note could not be published')
+        invalidateWidgetBootstrapCache({ projectId })
         result = { published: true, release_note: publishedRow }
         break
       }
@@ -479,6 +481,7 @@ export async function executeMcpTool(
           .update({ settings: nextSettings, updated_at: new Date().toISOString() })
           .eq('id', projectId)
         if (updateErr) throw new Error('Failed to save feedback form configuration')
+        invalidateWidgetBootstrapCache({ projectId })
 
         const publishableKey = getProjectPublishableKey(projectId)
         const appOrigin = publicEnv.NEXT_PUBLIC_APP_ORIGIN

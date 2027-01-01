@@ -1,3 +1,5 @@
+import { extractClientIp } from './client-ip.ts'
+
 export type CaptchaProvider = 'hcaptcha' | 'turnstile'
 
 type CaptchaVerificationResponse = {
@@ -44,10 +46,7 @@ export function getCaptchaConfiguration(): CaptchaConfiguration | null {
 }
 
 export function getTrustedClientIp(request: Request): string | null {
-  return request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()
-    || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-    || request.headers.get('x-real-ip')?.trim()
-    || null
+  return extractClientIp(request)
 }
 
 export async function verifyCaptchaToken({

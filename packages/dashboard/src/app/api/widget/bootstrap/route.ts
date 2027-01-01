@@ -5,7 +5,15 @@ import { createAdminSupabase } from '@/lib/supabase-server'
 import { getPublicProjectLookup } from '@/lib/project-api-keys'
 import { isWidgetRequestOriginAllowed } from '@/lib/origin-allowlist'
 import { publicEnv } from '@/lib/public-env'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { checkInMemoryRateLimit } from '@/lib/rate-limit'
+import {
+  DEFAULT_BOOTSTRAP_CACHE_TTL_MS,
+  UNAVAILABLE_BOOTSTRAP_CACHE_TTL_MS,
+  getCachedWidgetBootstrap,
+  markInstallHeartbeatRecorded,
+  setCachedWidgetBootstrap,
+  shouldRecordInstallHeartbeat,
+} from '@/lib/widget-bootstrap-cache'
 import {
   PUBLIC_PRODUCT_UPDATE_COLUMNS,
   PUBLIC_PRODUCT_UPDATE_SETTINGS_COLUMNS,
@@ -22,13 +30,55 @@ const cache = 'public, max-age=60, stale-while-revalidate=300'
 const restrictedCache = 'private, no-store'
 const projectKeyValid = (value: string | null) => Boolean(value && value.length <= 200 && /^[A-Za-z0-9_-]+$/.test(value))
 
+function scheduleInstallHeartbeat(
+  projectId: string,
+  runtimeVersion: string | null,
+  feedback: boolean,
+  updates: boolean,
+) {
+  if (!shouldRecordInstallHeartbeat(projectId)) return
+  markInstallHeartbeatRecorded(projectId)
+  after(async () => {
+    try {
+      const admin = await createAdminSupabase()
+      const { data: installation } = await admin.from('project_embed_installations').select('last_seen_at').eq('project_id', projectId).maybeSingle()
+      if (!installation || Date.now() - new Date(installation.last_seen_at).getTime() > 1000 * 60 * 15) {
+        await admin.from('project_embed_installations').upsert({ project_id: projectId, last_seen_at: new Date().toISOString(), runtime_version: runtimeVersion, feedback_enabled: feedback, updates_enabled: updates }, { onConflict: 'project_id' })
+      }
+    } catch {
+      // Installation heartbeat must never affect public bootstrap traffic
+    }
+  })
+}
+
 export async function OPTIONS() { return new NextResponse(null, { status: 204, headers: cors }) }
 
 export async function GET(request: NextRequest) {
   const projectKey = request.nextUrl.searchParams.get('projectKey')
   if (!projectKeyValid(projectKey)) return NextResponse.json({ error: 'Invalid project key.' }, { status: 400, headers: cors })
-  const rate = await checkRateLimit(request, 'widget-bootstrap-read', 60, 1, projectKey!)
+  const rate = checkInMemoryRateLimit(request, 'widget-bootstrap-read', 300, 60, projectKey!)
   if (!rate.allowed) return NextResponse.json({ error: 'Too many requests.' }, { status: 429, headers: { ...cors, 'Retry-After': '60' } })
+
+  const requestedRuntimeVersion = request.nextUrl.searchParams.get('runtimeVersion')?.trim() || ''
+  const runtimeVersion = /^[A-Za-z0-9._+-]{1,64}$/.test(requestedRuntimeVersion) ? requestedRuntimeVersion : null
+  const ifNoneMatch = request.headers.get('if-none-match')
+
+  const cached = getCachedWidgetBootstrap(projectKey!)
+  if (cached) {
+    if (
+      cached.projectId
+      && !isWidgetRequestOriginAllowed(request, cached.originRestriction, { trustedOrigins: [publicEnv.NEXT_PUBLIC_APP_ORIGIN] })
+    ) {
+      return NextResponse.json({ error: 'Origin not allowed.' }, { status: 403, headers: cors })
+    }
+    if (cached.projectId) {
+      scheduleInstallHeartbeat(cached.projectId, runtimeVersion, cached.feedback, cached.updates)
+    }
+    if (ifNoneMatch === cached.etag) {
+      return new NextResponse(null, { status: 304, headers: { ...cors, ETag: cached.etag, 'Cache-Control': cached.responseCacheHeader } })
+    }
+    return NextResponse.json(cached.response, { headers: { ...cors, ETag: cached.etag, 'Cache-Control': cached.responseCacheHeader } })
+  }
 
   const admin = await createAdminSupabase()
   const lookup = await getPublicProjectLookup(projectKey!)
@@ -41,7 +91,25 @@ export async function GET(request: NextRequest) {
       modules: { feedback: false, updates: false },
       feedbackConfig: { ...buildPublicWidgetConfig(projectKey!, {}, { appOrigin: publicEnv.NEXT_PUBLIC_APP_ORIGIN }), showPoweredBy: true },
     }
-    return NextResponse.json(unavailable, { headers: { ...cors, 'Cache-Control': cache } })
+    const unavailableEtag = `"${createHash('sha256').update(JSON.stringify(unavailable)).digest('base64url')}"`
+    setCachedWidgetBootstrap(
+      projectKey!,
+      {
+        projectId: null,
+        ownerUserId: null,
+        originRestriction: null,
+        response: unavailable,
+        etag: unavailableEtag,
+        responseCacheHeader: cache,
+        feedback: false,
+        updates: false,
+      },
+      { ttlMs: UNAVAILABLE_BOOTSTRAP_CACHE_TTL_MS },
+    )
+    if (ifNoneMatch === unavailableEtag) {
+      return new NextResponse(null, { status: 304, headers: { ...cors, ETag: unavailableEtag, 'Cache-Control': cache } })
+    }
+    return NextResponse.json(unavailable, { headers: { ...cors, ETag: unavailableEtag, 'Cache-Control': cache } })
   }
   const originRestriction = (project as Project).settings?.widget_origin_restriction
   if (!isWidgetRequestOriginAllowed(request, originRestriction, { trustedOrigins: [publicEnv.NEXT_PUBLIC_APP_ORIGIN] })) return NextResponse.json({ error: 'Origin not allowed.' }, { status: 403, headers: cors })
@@ -92,20 +160,24 @@ export async function GET(request: NextRequest) {
   }
   if (!isProductUpdateResponseBounded(response)) return NextResponse.json({ error: 'Response too large.' }, { status: 500, headers: cors })
 
-  const requestedRuntimeVersion = request.nextUrl.searchParams.get('runtimeVersion')?.trim() || ''
-  const runtimeVersion = /^[A-Za-z0-9._+-]{1,64}$/.test(requestedRuntimeVersion) ? requestedRuntimeVersion : null
-  after(async () => {
-    try {
-      const { data: installation } = await admin.from('project_embed_installations').select('last_seen_at').eq('project_id', project.id).maybeSingle()
-      if (!installation || Date.now() - new Date(installation.last_seen_at).getTime() > 1000 * 60 * 15) {
-        await admin.from('project_embed_installations').upsert({ project_id: project.id, last_seen_at: new Date().toISOString(), runtime_version: runtimeVersion, feedback_enabled: feedback, updates_enabled: updates }, { onConflict: 'project_id' })
-      }
-    } catch {
-      // Installation heartbeat must never affect public bootstrap traffic
-    }
-  })
-
   const etag = `"${createHash('sha256').update(JSON.stringify(response)).digest('base64url')}"`
-  if (request.headers.get('if-none-match') === etag) return new NextResponse(null, { status: 304, headers: { ...cors, ETag: etag, 'Cache-Control': responseCacheHeader } })
+  setCachedWidgetBootstrap(
+    projectKey!,
+    {
+      projectId: project.id,
+      ownerUserId: project.owner_user_id,
+      originRestriction: originRestriction ?? null,
+      response,
+      etag,
+      responseCacheHeader,
+      feedback,
+      updates,
+    },
+    { ttlMs: DEFAULT_BOOTSTRAP_CACHE_TTL_MS },
+  )
+
+  scheduleInstallHeartbeat(project.id, runtimeVersion, feedback, updates)
+
+  if (ifNoneMatch === etag) return new NextResponse(null, { status: 304, headers: { ...cors, ETag: etag, 'Cache-Control': responseCacheHeader } })
   return NextResponse.json(response, { headers: { ...cors, ETag: etag, 'Cache-Control': responseCacheHeader } })
 }

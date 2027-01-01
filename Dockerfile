@@ -13,7 +13,7 @@ COPY packages/widget-react/package.json packages/widget-react/
 COPY packages/widget-vue/package.json packages/widget-vue/
 COPY packages/mcp-server/package.json packages/mcp-server/
 COPY packages/dashboard/package.json packages/dashboard/
-RUN pnpm install --frozen-lockfile || pnpm install --no-frozen-lockfile
+RUN pnpm install --frozen-lockfile
 
 FROM deps AS builder
 ARG NEXT_PUBLIC_SUPABASE_URL
@@ -54,5 +54,7 @@ EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/api/mcp').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+STOPSIGNAL SIGTERM
 
 CMD ["node", "packages/dashboard/server.js"]

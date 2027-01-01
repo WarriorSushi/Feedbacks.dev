@@ -45,12 +45,6 @@ export function LandingPoweredByBanner({ authHref }: { authHref: string }) {
           </span>
         </p>
         <div className="flex shrink-0 items-center gap-2">
-          <a
-            href="#sandbox"
-            className="border border-border bg-card px-2.5 py-1 font-mono text-[11px] font-semibold text-foreground transition-colors hover:border-lapis hover:text-lapis"
-          >
-            Try Live Sandbox
-          </a>
           <Link
             href={authHref}
             className="border border-border bg-primary px-2.5 py-1 font-mono text-[11px] font-semibold text-primary-foreground transition-opacity hover:opacity-95"

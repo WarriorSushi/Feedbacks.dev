@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase-server'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { extractClientIp } from '@/lib/client-ip'
 import { readJsonBody } from '@/lib/api-request'
 import { isBoardPubliclyAccessible } from '@/lib/public-board'
 import { getPrivacySalt } from '@/lib/privacy-salts'
@@ -12,11 +13,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 async function buildReporterIdentifier(request: NextRequest, userId: string | null) {
   if (userId) return `user:${userId}`
 
-  const ip =
-    request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    request.headers.get('x-real-ip') ||
-    'anonymous'
+  const ip = extractClientIp(request) || 'anonymous'
 
   const encoded = new TextEncoder().encode(`${ip}:${getPrivacySalt('BOARD_REPORT_SALT', '_feedbacks_board_report')}`)
   const hashBuffer = await crypto.subtle.digest('SHA-256', encoded)

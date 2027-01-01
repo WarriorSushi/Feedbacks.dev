@@ -1,9 +1,11 @@
 :root{--fb-primary:#346BCB;--fb-primary-hover:#2A59AC;--fb-primary-fg:#faf9f5;--fb-primary-rgb:52,107,203;--fb-accent-text:var(--fb-primary);--fb-bg:#faf9f5;--fb-bg-secondary:#f8fafc;--fb-text:#111827;--fb-text-muted:#6b7280;--fb-border:#e5e7eb;--fb-radius:12px;--fb-radius-sm:8px;--fb-font:system-ui,-apple-system,sans-serif;--fb-t:200ms cubic-bezier(.4,0,.2,1);--fb-success:#10b981;--fb-error:#ef4444;--fb-error-bg:#fef2f2;--fb-error-border:#fecaca;--fb-error-text:#991b1b;--fb-warning:#f59e0b}
 .fb-r,.fb-r *,.fb-r ::before,.fb-r ::after{box-sizing:border-box}
-.fb-r{direction:ltr;text-align:left}
+.fb-r{direction:ltr;text-align:left;color:var(--fb-text);font-size:14px}
 .fb-r,.fb-r :where(*){letter-spacing:normal;word-spacing:normal;text-transform:none;text-indent:0;text-shadow:none;line-height:1.4;font-style:normal;font-family:var(--fb-font)}
-.fb-r :where(button,input,select,textarea){margin:0;width:auto;max-width:none;min-width:0;box-shadow:none;appearance:auto;text-align:left}
+.fb-r :where(form,h2,h3,p,label,ul){margin:0;padding:0;border:0}
+.fb-r :where(button,input,select,textarea){margin:0;width:auto;max-width:none;min-width:0;box-shadow:none;appearance:auto;text-align:left;font:inherit;height:auto;background-image:none;color:inherit}
 .fb-r :where(button){display:inline-block;text-align:center}
+.fb-r svg{display:block;max-width:none;flex-shrink:0}
 .fb-update-overlay{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;padding:24px 16px;background:rgba(15,23,42,.62)}
 .fb-update-modal{position:relative;width:min(520px,100%);max-height:min(720px,calc(100dvh - 32px));overflow:auto;border-radius:16px;background:var(--fb-bg);color:#172033;padding:48px 28px 24px;box-shadow:0 24px 70px rgba(0,0,0,.3)}
 .fb-update-theme-dark{background:#262b38;color:#f8fafc}.fb-update-theme-dark :is(.fb-update-close,.fb-update-summary,.fb-update-list){color:#cbd5e1}.fb-update-theme-dark .fb-update-close:hover{background:#1e293b}
@@ -108,6 +110,7 @@
 .fb-spinner{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:fb-spin .6s linear infinite}
 @keyframes fb-spin{to{transform:rotate(360deg)}}
 .fb-error{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--fb-error-bg);border:1px solid var(--fb-error-border);border-radius:var(--fb-radius-sm);color:var(--fb-error-text);font-size:13px}
+.fb-retry-btn{margin-left:auto;padding:4px 10px;border:1px solid currentColor;border-radius:6px;background:0;font-size:12px;font-weight:600;cursor:pointer}
 .fb-success{display:flex;flex-direction:column;align-items:center;text-align:center;padding:40px 24px}
 .fb-success-icon{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--fb-success),#059669);margin-bottom:16px}
 .fb-success-icon svg{width:28px;height:28px;stroke:#faf9f5;stroke-width:2.5;fill:none}

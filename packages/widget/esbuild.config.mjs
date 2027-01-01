@@ -42,6 +42,7 @@ const INTERNAL_CLASSES = [
   'fb-screenshot-row',
   'fb-update-eyebrow',
   'fb-update-summary',
+  'fb-update-overlay',
   'fb-update-actions',
   'fb-update-powered',
   'fb-update-modal',
@@ -63,6 +64,7 @@ const INTERNAL_CLASSES = [
   'fb-file-input',
   'fb-btn-cancel',
   'fb-btn-submit',
+  'fb-retry-btn',
   'fb-char-warn',
   'fb-subtitle',
   'fb-textarea',
@@ -110,7 +112,7 @@ const INTERNAL_CLASSES = [
   'fb-hp',
   'fb-open',
   'fb-r',
-].map((full, index) => [full, `f_${index.toString(36)}`]);
+].map((full, index) => [full, `f${index.toString(36)}`]);
 
 const INTERNAL_IDS = [
   'fb-captcha-token-',

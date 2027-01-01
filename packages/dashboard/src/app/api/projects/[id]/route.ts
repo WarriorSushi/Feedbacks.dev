@@ -5,6 +5,7 @@ import { cleanupFeedbackStorageForProjectIds } from '@/lib/feedback-storage-clea
 import { mergeOwnerEditableWidgetConfig, sanitizeSavedWidgetConfig } from '@feedbacks/shared'
 import { readJsonBody } from '@/lib/api-request'
 import { normalizeProjectDomain } from '@/lib/project-input'
+import { invalidateWidgetBootstrapCache } from '@/lib/widget-bootstrap-cache'
 import {
   editConflictResponse,
   formatVersionEtag,
@@ -165,6 +166,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       })
     }
 
+    invalidateWidgetBootstrapCache({ projectId: id })
     return NextResponse.json(data, {
       headers: { ETag: formatVersionEtag(data.updated_at) },
     })
@@ -187,6 +189,7 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
     const { error } = await admin.from('projects').delete().eq('id', id)
     if (error) return NextResponse.json({ error: 'Failed to delete project' }, { status: 500 })
 
+    invalidateWidgetBootstrapCache({ projectId: id })
     return NextResponse.json({ success: true })
   } catch {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

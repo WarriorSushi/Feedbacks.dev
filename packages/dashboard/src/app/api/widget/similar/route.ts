@@ -5,6 +5,7 @@ import { getPublicProjectLookup } from '@/lib/project-api-keys'
 import { isWidgetRequestOriginAllowed } from '@/lib/origin-allowlist'
 import { publicEnv } from '@/lib/public-env'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { extractClientIp } from '@/lib/client-ip'
 import { readJsonBody } from '@/lib/api-request'
 import { computeTextSimilarity } from '@/lib/signals-engine'
 import { isBoardPubliclyAccessible } from '@/lib/public-board'
@@ -19,11 +20,7 @@ const CORS_HEADERS = {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 function buildWidgetVoterId(request: NextRequest, projectId: string): string {
-  const ip =
-    request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    request.headers.get('x-real-ip') ||
-    'unknown'
+  const ip = extractClientIp(request) || 'unknown'
   const ua = (request.headers.get('user-agent') || '').slice(0, 120)
   const salt = process.env.VOTE_HMAC_SECRET || process.env.RATE_LIMIT_HMAC_SECRET || 'widget-vote'
   const digest = createHash('sha256').update(`${salt}\n${projectId}\n${ip}\n${ua}`).digest('hex').slice(0, 32)

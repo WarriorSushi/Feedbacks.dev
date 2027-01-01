@@ -3,6 +3,7 @@ import { sanitizeProductUpdateInput } from '@feedbacks/shared'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
 import { OWNER_PRODUCT_UPDATE_COLUMNS, publicImageUrl } from '@/lib/product-update-service'
 import { readJsonBody } from '@/lib/api-request'
+import { invalidateWidgetBootstrapCache } from '@/lib/widget-bootstrap-cache'
 import {
   editConflictResponse,
   formatVersionEtag,
@@ -84,6 +85,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       headers: { ...headers, ETag: formatVersionEtag(currentVersion) },
     })
   }
+  invalidateWidgetBootstrapCache({ projectId: id })
   return NextResponse.json(
     { update: data },
     { headers: { ...headers, ETag: formatVersionEtag(data.updated_at) } },
@@ -107,5 +109,6 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     const { error: storageError } = await auth.admin.storage.from('product_update_images').remove([deleted.image_path])
     if (storageError) console.error('Unable to remove deleted product update media', storageError)
   }
+  invalidateWidgetBootstrapCache({ projectId: id })
   return new NextResponse(null, { status: 204, headers })
 }

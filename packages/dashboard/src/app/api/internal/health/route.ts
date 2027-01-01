@@ -167,7 +167,8 @@ export async function GET(request: NextRequest) {
     },
     publicPages: {
       publishedBoards: publicBoardResult.count || 0,
-      performance: 'Vercel Speed Insights',
+      runtime: process.env.VERCEL === '1' ? 'vercel' : 'kvm-docker',
+      performance: process.env.VERCEL === '1' ? 'Vercel Speed Insights' : 'Self-hosted KVM (Cloudflare Tunnel)',
     },
     installation: !activationAvailable
       ? { available: false }

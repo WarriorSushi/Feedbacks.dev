@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { invalidateWidgetBootstrapCache } from '@/lib/widget-bootstrap-cache'
 import { PROJECT_API_SCOPES } from '@feedbacks/shared'
 import {
   generateProjectApiKey,
@@ -45,6 +46,7 @@ export async function POST(request: Request, { params }: RouteParams) {
       .eq('project_id', result.project.id)
       .eq('key_hash', nextHash)
 
+    invalidateWidgetBootstrapCache({ projectId: result.project.id })
     return NextResponse.json({
       project_id: result.project.id,
       api_key: nextApiKey,

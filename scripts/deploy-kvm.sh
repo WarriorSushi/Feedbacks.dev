@@ -28,4 +28,14 @@ ssh "${HOST}" "cd ${REMOTE_DIR} && \
   for i in \$(seq 1 30); do curl -sf http://127.0.0.1:3100/api/mcp >/dev/null && break; sleep 1; done && \
   echo '=== Live KVM Health ===' && \
   curl -s http://127.0.0.1:3100/api/mcp && echo '' && \
+  CRON_SECRET_VAL=\$(grep '^CRON_SECRET=' .env.production | head -n 1 | cut -d= -f2- | tr -d '\"' | tr -d \"'\") && \
+  if [ -n \"\${CRON_SECRET_VAL}\" ]; then \
+    HEALTH_STATUS=\$(curl -sS -o /tmp/fb-health.json -w '%{http_code}' -H \"Authorization: Bearer \${CRON_SECRET_VAL}\" http://127.0.0.1:3100/api/internal/health || echo '000') && \
+    HEALTH_FLAG=\$(node -e \"try{const d=JSON.parse(require('fs').readFileSync('/tmp/fb-health.json','utf8'));console.log(String(d.healthy))}catch{console.log('unknown')}\" 2>/dev/null || echo 'unknown') && \
+    rm -f /tmp/fb-health.json && \
+    echo \"Internal health: HTTP \${HEALTH_STATUS} healthy=\${HEALTH_FLAG}\"; \
+  fi && \
   docker ps --filter 'name=feedbacks-' --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'"
+
+echo "Running read-only production smoke checks..."
+node "${LOCAL_DIR}/scripts/smoke-prod.mjs"

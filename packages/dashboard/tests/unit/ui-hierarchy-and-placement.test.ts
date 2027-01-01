@@ -58,10 +58,8 @@ test('TypeSafe Sharp is demoted to last optional style and never defaulted or pr
   }
 
   const onboarding = read('../../src/app/onboarding/onboarding-client.tsx')
-  const sandbox = read('../../src/components/landing-studio-sandbox.tsx')
   const playground = read('../../src/lib/mcp-playground.ts')
   assert.match(onboarding, /savedOnboarding\.selectedStylePreset as WidgetStylePreset\) \|\| 'rounded'/)
-  assert.match(sandbox, /useState<WidgetStylePreset>\('rounded'\)/)
   assert.doesNotMatch(playground, /style_preset:\s*'sharp'/)
   assert.doesNotMatch(playground, /button_style:\s*'sharp'/)
 })

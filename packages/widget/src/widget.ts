@@ -108,6 +108,9 @@ class FeedbacksWidget {
   private _fb_stmr: number | null = null;
   private _fb_sctl: AbortController | null = null;
   private _fb_ao: number | null = null;
+  private _fb_mo: MutationObserver | null = null;
+  private _fb_mr: number | null = null;
+  private _fb_sid: string | null = null;
   private _fb_ds = false;
   private manualPresentation: boolean;
 
@@ -201,8 +204,25 @@ class FeedbacksWidget {
     return false;
   }
 
+  private _fb_sw(): void {
+    this._fb_mo?.disconnect(); this._fb_mo = null;
+    if (this._fb_mr !== null) { clearTimeout(this._fb_mr); this._fb_mr = null; }
+  }
+
+  private _fb_wi(): void {
+    if (this._fb_ds || this.cfg.embedMode !== 'inline' || this._fb_mo || !doc.body || typeof MutationObserver === 'undefined') return;
+    this._fb_mo = new MutationObserver(() => {
+      if (this._fb_mr === null) this._fb_mr = window.setTimeout(() => {
+        this._fb_mr = null;
+        this._fb_ds || this.cfg.embedMode !== 'inline' ? this._fb_sw() : !this._fb_ic?.isConnected && this._fb_ri();
+      }, 60);
+    });
+    this._fb_mo.observe(doc.body, { childList: true, subtree: true });
+  }
+
   private _fb_td(): void {
     if (this._fb_ao !== null) { clearTimeout(this._fb_ao); this._fb_ao = null; }
+    this._fb_sw();
     this.close();
     this._fb_ln?.remove();
     this._fb_ln = null;
@@ -370,8 +390,9 @@ class FeedbacksWidget {
   }
 
   private _fb_ri(): void {
-    let target: Element | null = null;
-    try { if (this.cfg.target) target = doc.querySelector(this.cfg.target); } catch { /* ignore */ }
+    this._fb_wi();
+    let target: HTMLElement | null = null;
+    try { if (this.cfg.target) target = doc.querySelector<HTMLElement>(this.cfg.target); } catch { /* ignore */ }
     if (!target) {
       if (!this._fb_mh?.isConnected) {
         this._fb_mh = Array.from(doc.querySelectorAll<HTMLElement>('[data-feedbacks-host]'))
@@ -379,14 +400,14 @@ class FeedbacksWidget {
       }
       target = this._fb_mh;
     }
-    if (!target) return;
+    if (!target || (this._fb_ic?.isConnected && target.contains(this._fb_ic))) return;
     const c = doc.createElement('div');
     this._fb_ic = c;
     c.className = `fb-r fb-inline fb-p-${this.cfg.stylePreset || 'rounded'}${this.cfg.density && this.cfg.density !== 'default' ? ` fb-d-${this.cfg.density}` : ''}`;
     c.dataset.feedbacksCaptureExclude = 'true';
     c.innerHTML = this._fb_bf(false);
     this._fb_at(c);
-    (target as HTMLElement).replaceChildren(c);
+    target.replaceChildren(c);
     this._fb_bn(c, false);
     void this._fb_rc(c, false);
   }
@@ -650,8 +671,8 @@ class FeedbacksWidget {
         this.screenshotDiagnostic = null;
         setShotBadge('Screenshot ready', 'success');
       } catch (e) {
-        const d = this._fb_rsf(e);
-        setShotBadge(`Capture failed (${d.code}). Choose image.`, 'error', d.message);
+        const d = this._fb_rsf(e), c = d.code, m = d.message;
+        setShotBadge(`${c === 'RENDERER_LOAD_FAILED' ? 'Blocked by CSP' : /security|taint|cross-origin/i.test(m) ? 'Cross-origin blocked' : c === 'CAPTURE_TIMEOUT' ? 'Timed out' : 'Unavailable'}. Choose image.`, 'error', `${c}: ${m}`);
       }
       setBusy(false);
       captureBtn.textContent = '\u{1F4F8} Capture screenshot';
@@ -675,7 +696,7 @@ class FeedbacksWidget {
       }
     });
 
-    const err = (msg: string, field?: HTMLElement | null) => this._fb_se(container, msg, field);
+    const err = (msg: string, field?: HTMLElement | null, onRetry?: () => void) => this._fb_se(container, msg, field, onRetry);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (form.querySelector<HTMLInputElement>('[name="fb_hp"]')?.value) return;
@@ -725,7 +746,7 @@ class FeedbacksWidget {
         const customer = getIdentifiedCustomer();
         const data: FeedbackData = {
           apiKey: this.cfg.projectKey,
-          submissionId: crypto.randomUUID?.(),
+          submissionId: (this._fb_sid ||= crypto.randomUUID?.() || null) || undefined,
           submissionContext: this.cfg.submissionContext,
           message,
           email: (email || customer?.email || '') || undefined,
@@ -754,14 +775,16 @@ class FeedbacksWidget {
         }
 
         emit('feedbacks:submitted', { id: response.id, submissionContext: this.cfg.submissionContext });
+        this._fb_sid = null;
         draftStorage?.removeItem(draftKey);
         this.screenshotData = null;
         this.screenshotDiagnostic = null;
         this._fb_ss(container, isModal);
       } catch (ex) {
-        err(ex instanceof Error ? ex.message : 'Send failed. Retry.');
-        submitBtn.disabled = false;
-        submitBtn.textContent = this.cfg.submitButtonText || 'Send Feedback';
+        persistDraft();
+        const raw = ex instanceof Error ? ex.message : 'Send failed.', tr = (ex as { retriable?: boolean })?.retriable || ex instanceof TypeError || /time|net|off/i.test(raw);
+        submitBtn.disabled = false; submitBtn.textContent = this.cfg.submitButtonText || 'Send Feedback';
+        err(tr ? `${raw} Draft saved.` : raw, null, tr ? () => (form.requestSubmit ? form.requestSubmit() : submitBtn.click()) : undefined);
       }
     });
   }
@@ -894,7 +917,9 @@ class FeedbacksWidget {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
     for (const q of [0.82, 0.68, 0.54, 0.42]) {
-      const url = canvas.toDataURL('image/jpeg', q);
+      let url: string;
+      try { url = canvas.toDataURL('image/jpeg', q); }
+      catch (e) { throw new ScreenshotError('CAPTURE_FAILED', (e as Error)?.message || 'Cross-origin', e); }
       if ((url.length - url.indexOf(',') - 1) * 0.75 <= 2.8 * 1048576) return url;
     }
     return null;
@@ -930,7 +955,7 @@ class FeedbacksWidget {
     if (eid?.startsWith('fb-field-error-')) (field.getRootNode() as Document | ShadowRoot).getElementById(eid)?.remove();
   }
 
-  private _fb_se(container: HTMLElement, message: string, field?: HTMLElement | null): void {
+  private _fb_se(container: HTMLElement, message: string, field?: HTMLElement | null, onRetry?: () => void): void {
     container.querySelector('.fb-error')?.remove();
     container.querySelectorAll<HTMLElement>('[aria-invalid="true"]').forEach((item) => this._fb_ce(item));
     const b = container.querySelector('.fb-body');
@@ -944,7 +969,12 @@ class FeedbacksWidget {
       field.setAttribute('aria-invalid', 'true');
       field.setAttribute('aria-describedby', eid);
     }
-    d.textContent = message;
+    d.append(message);
+    if (onRetry) {
+      const rb = doc.createElement('button');
+      rb.type = 'button'; rb.className = 'fb-retry-btn'; rb.textContent = 'Retry'; rb.onclick = onRetry;
+      d.append(rb);
+    }
     b.prepend(d);
     field?.focus();
   }

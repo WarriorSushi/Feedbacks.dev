@@ -80,15 +80,14 @@ test('viral Powered by attribution links include tracked UTM params across board
   assert.match(publicBoard, /<BoardFooter[^>]*slug=\{board\.slug\}/)
   assert.match(productUpdates, /utm_source=updates&utm_medium=powered_by/)
   assert.match(banner, /utm_medium/)
-  assert.match(banner, /Try Live Sandbox/)
+  assert.doesNotMatch(banner, /#sandbox|Try Live Sandbox/)
 })
 
-test('OG cards, landing sandbox, and marketing funnel preserve locked visual & copy invariants', () => {
+test('OG cards and marketing funnel preserve locked visual & copy invariants', () => {
   const ogHome = read('../../src/app/opengraph-image.tsx')
   const ogBoard = read('../../src/app/p/[slug]/opengraph-image.tsx')
   const boardPage = read('../../src/app/p/[slug]/page.tsx')
   const home = read('../../src/app/page.tsx')
-  const sandbox = read('../../src/components/landing-studio-sandbox.tsx')
   const pricing = read('../../src/app/pricing/page.tsx')
   const docs = read('../../src/app/docs/[[...slug]]/page.tsx')
   const filters = read('../../src/components/boards/BoardFilters.tsx')
@@ -97,11 +96,8 @@ test('OG cards, landing sandbox, and marketing funnel preserve locked visual & c
   assert.match(ogHome, /36 MCP TOOLS/)
   assert.match(ogBoard, /export default async function PublicBoardOpenGraphImage/)
   assert.match(boardPage, /\/p\/\$\{slug\}\/opengraph-image/)
-  assert.match(home, /<LandingStudioSandbox/)
+  assert.doesNotMatch(home, /LandingStudioSandbox|#sandbox/)
   assert.match(home, /<LandingPoweredByBanner/)
-  assert.match(sandbox, /WIDGET_STYLE_PRESETS/)
-  assert.match(sandbox, /BOARD_COVER_PRESETS/)
-  assert.match(sandbox, /36 Tools/)
   assert.match(pricing, /36 Hosted Remote MCP tools/)
   assert.match(docs, /36 hosted MCP tools/)
   assert.doesNotMatch(pricing, /28 Hosted Remote MCP tools/)
@@ -110,7 +106,6 @@ test('OG cards, landing sandbox, and marketing funnel preserve locked visual & c
   for (const [label, src] of [
     ['opengraph-image.tsx', ogHome],
     ['p/[slug]/opengraph-image.tsx', ogBoard],
-    ['landing-studio-sandbox.tsx', sandbox],
     ['BoardFilters.tsx', filters],
     ['BoardFeedbackCard.tsx', card],
   ] as const) {
