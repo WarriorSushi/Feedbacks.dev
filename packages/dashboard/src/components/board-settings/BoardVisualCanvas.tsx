@@ -350,6 +350,7 @@ export function BoardVisualCanvas({
                 dragStateRef.current = null
               }}
               className={cn(
+                'relative z-10',
                 zoneRing('cover'),
                 repositioning && 'cursor-ns-resize touch-none select-none ring-2 ring-lapis ring-inset',
               )}
@@ -447,7 +448,7 @@ export function BoardVisualCanvas({
             }}
             className={cn(
               zoneRing('hero'),
-              'border-b px-5 pb-5 pt-4 sm:px-6',
+              'relative z-20 border-b px-5 pb-5 pt-4 sm:px-6',
               isDarkPreview ? 'border-[#3B4250] bg-[#303540]' : 'border-[#E2E1D9] bg-[#FCFCFA]',
             )}
           >
@@ -459,7 +460,7 @@ export function BoardVisualCanvas({
                   branding={settings.branding}
                   name={brandName}
                   size={viewport === 'mobile' ? 'md' : 'lg'}
-                  className={hasCover ? '-mt-10 sm:-mt-12' : undefined}
+                  className={hasCover ? 'relative z-30 -mt-10 sm:-mt-12' : 'relative z-30'}
                 />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">

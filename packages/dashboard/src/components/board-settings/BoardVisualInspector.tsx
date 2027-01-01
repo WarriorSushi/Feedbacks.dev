@@ -28,6 +28,7 @@ import { Label } from '@/components/ui/label'
 import { BoardBrandMark, BoardCoverBanner, clampBrandGlyph } from '@/components/boards/BoardCoverBanner'
 import { toast } from '@/hooks/use-toast'
 import { BoardAdvancedSection } from './BoardAdvancedSection'
+import { BoardLogoCropModal } from './BoardLogoCropModal'
 import { BoardVisibilitySection } from './BoardVisibilitySection'
 import {
   BOARD_COVER_PRESETS,
@@ -132,7 +133,9 @@ export function BoardVisualInspector({
   const [showAllPresets, setShowAllPresets] = React.useState(false)
   const [logoUploading, setLogoUploading] = React.useState(false)
   const [logoUploadError, setLogoUploadError] = React.useState('')
+  const [pendingLogoFile, setPendingLogoFile] = React.useState<File | null>(null)
   const logoFileInputRef = React.useRef<HTMLInputElement>(null)
+  const hasLogo = Boolean(settings.branding.logoUrl?.trim())
 
   const handleLogoUpload = async (file: File) => {
     if (file.size > 4 * 1024 * 1024) {
@@ -162,6 +165,7 @@ export function BoardVisualInspector({
       setLogoUploadError(error instanceof Error ? error.message : 'Could not upload brand logo.')
     } finally {
       setLogoUploading(false)
+      setPendingLogoFile(null)
       if (logoFileInputRef.current) logoFileInputRef.current.value = ''
     }
   }
@@ -362,7 +366,15 @@ export function BoardVisualInspector({
                     aria-label="Upload brand logo image"
                     onChange={(e) => {
                       const file = e.target.files?.[0]
-                      if (file) void handleLogoUpload(file)
+                      if (!file) return
+                      if (file.size > 4 * 1024 * 1024) {
+                        setLogoUploadError('Please pick a logo under 4 MB.')
+                        e.target.value = ''
+                        return
+                      }
+                      setLogoUploadError('')
+                      setPendingLogoFile(file)
+                      e.target.value = ''
                     }}
                   />
                   <Button
@@ -397,10 +409,10 @@ export function BoardVisualInspector({
               {logoUploadError ? (
                 <p role="alert" className="text-[11px] text-destructive">{logoUploadError}</p>
               ) : null}
-              <div className="grid grid-cols-[minmax(0,1fr)_84px] gap-2">
+              {hasLogo ? (
                 <div className="space-y-1">
                   <Label htmlFor="board-logo-url" className="text-[11px] text-muted-foreground">
-                    Or paste HTTPS logo URL
+                    Logo URL
                   </Label>
                   <Input
                     id="board-logo-url"
@@ -410,21 +422,50 @@ export function BoardVisualInspector({
                     inputMode="url"
                     className="h-8 text-xs"
                   />
+                  <p className="text-[10.5px] text-muted-foreground">
+                    Remove logo to use a text or emoji glyph.
+                  </p>
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="board-logo-mark" className="text-[11px] text-muted-foreground">
-                    Glyph (1-2)
-                  </Label>
-                  <Input
-                    id="board-logo-mark"
-                    value={clampBrandGlyph(settings.branding.logoEmoji)}
-                    onChange={(e) => onBrandingChange({ logoEmoji: clampBrandGlyph(e.target.value) })}
-                    placeholder="AC"
-                    maxLength={2}
-                    className="h-8 text-center text-xs"
-                  />
+              ) : (
+                <div className="grid grid-cols-[minmax(0,1fr)_84px] gap-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="board-logo-url" className="text-[11px] text-muted-foreground">
+                      Or paste HTTPS logo URL
+                    </Label>
+                    <Input
+                      id="board-logo-url"
+                      value={settings.branding.logoUrl || ''}
+                      onChange={(e) => onBrandingChange({ logoUrl: e.target.value || undefined })}
+                      placeholder="https://.../logo.png"
+                      inputMode="url"
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="board-logo-mark" className="text-[11px] text-muted-foreground">
+                      Glyph (1-2)
+                    </Label>
+                    <Input
+                      id="board-logo-mark"
+                      value={clampBrandGlyph(settings.branding.logoEmoji)}
+                      onChange={(e) => onBrandingChange({ logoEmoji: clampBrandGlyph(e.target.value) })}
+                      placeholder="AC"
+                      maxLength={2}
+                      className="h-8 text-center text-xs"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
+              <BoardLogoCropModal
+                file={pendingLogoFile}
+                busy={logoUploading}
+                onCancel={() => {
+                  if (!logoUploading) setPendingLogoFile(null)
+                }}
+                onConfirm={(croppedFile) => {
+                  void handleLogoUpload(croppedFile)
+                }}
+              />
             </div>
 
             <div className="space-y-2 border-t border-border pt-3">

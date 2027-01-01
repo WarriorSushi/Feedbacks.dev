@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import {
   ArrowRight,
   CheckCircle2,
@@ -94,7 +94,6 @@ interface BoardSettingsTabsProps {
 
 export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
   const pathname = usePathname()
-  const router = useRouter()
   const searchParams = useSearchParams()
   const panelParam = searchParams.get('panel')
   const [loading, setLoading] = React.useState(true)
@@ -110,16 +109,30 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
 
   const selectSection = React.useCallback((next: VisualBoardSection) => {
     setActiveSection(next)
-    const params = new URLSearchParams(searchParams.toString())
-    params.set('panel', next)
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false })
-  }, [pathname, router, searchParams])
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      params.set('panel', next)
+      window.history.replaceState(null, '', `${pathname}?${params.toString()}`)
+      window.dispatchEvent(new CustomEvent('feedbacks:board-panel-change', { detail: { panel: next } }))
+    }
+  }, [pathname])
 
   React.useEffect(() => {
     if (panelParam === 'hero' || panelParam === 'cover' || panelParam === 'blocks' || panelParam === 'access') {
       setActiveSection(panelParam)
     }
   }, [panelParam])
+
+  React.useEffect(() => {
+    const onPanelSelect = (event: Event) => {
+      const panel = (event as CustomEvent<{ panel?: string }>).detail?.panel
+      if (panel === 'blocks' || panel === 'hero' || panel === 'cover' || panel === 'access') {
+        setActiveSection(panel)
+      }
+    }
+    window.addEventListener('feedbacks:board-panel-select', onPanelSelect)
+    return () => window.removeEventListener('feedbacks:board-panel-select', onPanelSelect)
+  }, [])
   const [settings, setSettings] = React.useState<BoardInspectorSettings>(createDefaultSettings(project))
   const [savedSettings, setSavedSettings] = React.useState<BoardInspectorSettings>(createDefaultSettings(project))
   const [justPublished, setJustPublished] = React.useState(false)

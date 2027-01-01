@@ -465,7 +465,7 @@ export function BoardBrandMark({
     return (
       <div
         className={cn(
-          'flex shrink-0 items-center justify-center overflow-hidden border border-border bg-card p-1.5 shadow-[var(--shadow-card)]',
+          'relative z-30 flex shrink-0 items-center justify-center overflow-hidden border border-border bg-[#FCFCFA] p-0 shadow-[var(--shadow-card)] dark:bg-[#303540]',
           dims,
           className,
         )}
@@ -475,7 +475,7 @@ export function BoardBrandMark({
           src={branding.logoUrl}
           alt={`${cleanName} logo`}
           onError={() => setLogoFailed(true)}
-          className="h-full w-full object-contain"
+          className="block h-full w-full object-cover"
         />
       </div>
     )
@@ -485,7 +485,7 @@ export function BoardBrandMark({
     <div
       aria-hidden="true"
       className={cn(
-        'flex shrink-0 items-center justify-center overflow-hidden whitespace-nowrap border border-border bg-card font-display font-bold leading-none tracking-tight text-foreground shadow-[var(--shadow-card)]',
+        'relative z-30 flex shrink-0 items-center justify-center overflow-hidden whitespace-nowrap border border-border bg-[#FCFCFA] font-display font-bold leading-none tracking-tight text-foreground shadow-[var(--shadow-card)] dark:bg-[#303540]',
         dims,
         className,
       )}

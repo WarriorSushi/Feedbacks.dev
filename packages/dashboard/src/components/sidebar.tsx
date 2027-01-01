@@ -253,6 +253,7 @@ export function Sidebar({
   const [collapsed, setCollapsed] = React.useState(false)
   const [collapsedNavGroups, setCollapsedNavGroups] = React.useState<Set<string>>(() => new Set())
   const [expandedSubMenus, setExpandedSubMenus] = React.useState<Record<string, boolean>>({})
+  const [boardPanelOverride, setBoardPanelOverride] = React.useState<string | null>(null)
   const [proActivatedInSession, setProActivatedInSession] = React.useState(false)
   const dropdownRef = React.useRef<HTMLDivElement>(null)
   const mobileDrawerRef = React.useRef<HTMLElement>(null)
@@ -262,6 +263,19 @@ export function Sidebar({
   React.useEffect(() => {
     setVisibleProjects(projects)
   }, [projects])
+
+  React.useEffect(() => {
+    setBoardPanelOverride(null)
+  }, [pathname])
+
+  React.useEffect(() => {
+    const onPanelChange = (event: Event) => {
+      const panel = (event as CustomEvent<{ panel?: string }>).detail?.panel
+      if (panel) setBoardPanelOverride(panel)
+    }
+    window.addEventListener('feedbacks:board-panel-change', onPanelChange)
+    return () => window.removeEventListener('feedbacks:board-panel-change', onPanelChange)
+  }, [])
 
   React.useEffect(() => {
     const removeDeletedProject = (event: Event) => {
@@ -807,7 +821,12 @@ export function Sidebar({
                     const subItems = item.children || []
                     const anySubMatched = isActive && subItems.some((sub) => {
                       if (sub.matchSubpath) return pathname.endsWith(sub.matchSubpath)
-                      if (sub.matchQuery) return searchParams.get(sub.matchQuery[0]) === sub.matchQuery[1]
+                      if (sub.matchQuery) {
+                        const actualVal = sub.matchQuery[0] === 'panel'
+                          ? (boardPanelOverride ?? searchParams.get('panel'))
+                          : searchParams.get(sub.matchQuery[0])
+                        return actualVal === sub.matchQuery[1]
+                      }
                       return false
                     })
                     return (
@@ -862,7 +881,11 @@ export function Sidebar({
                                   const subActive = isActive && (
                                     sub.matchSubpath
                                       ? pathname.endsWith(sub.matchSubpath)
-                                      : (sub.matchQuery ? searchParams.get(sub.matchQuery[0]) === sub.matchQuery[1] : false)
+                                      : (sub.matchQuery
+                                          ? (sub.matchQuery[0] === 'panel'
+                                              ? (boardPanelOverride ?? searchParams.get('panel'))
+                                              : searchParams.get(sub.matchQuery[0])) === sub.matchQuery[1]
+                                          : false)
                                         || Boolean(sub.defaultWhenNoQuery && !anySubMatched)
                                   )
                                   return (
@@ -870,7 +893,18 @@ export function Sidebar({
                                       key={sub.id}
                                       href={subHref}
                                       aria-current={subActive ? 'page' : undefined}
-                                      onClick={() => beginNavigation(subHref)}
+                                      onClick={(event) => {
+                                        if (isActive && projectTab === 'board' && sub.matchQuery?.[0] === 'panel') {
+                                          event.preventDefault()
+                                          const nextPanel = sub.matchQuery[1]
+                                          window.history.replaceState(null, '', subHref)
+                                          setBoardPanelOverride(nextPanel)
+                                          setMobileOpen(false)
+                                          window.dispatchEvent(new CustomEvent('feedbacks:board-panel-select', { detail: { panel: nextPanel } }))
+                                          return
+                                        }
+                                        beginNavigation(subHref)
+                                      }}
                                       onMouseEnter={() => router.prefetch(subHref)}
                                       className={cn(
                                         'flex min-h-7 items-center justify-between gap-2 px-2 py-1 text-[12px] transition-colors duration-150',
