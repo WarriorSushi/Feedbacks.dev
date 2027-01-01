@@ -540,8 +540,15 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         cover_preset: {
           type: 'string',
           enum: [
-            'art-great-wave', 'art-bauhaus', 'art-starry-nocturne', 'art-botanical', 'art-sunlit-horizon', 'art-monet-lilies',
-            'color-ivory', 'color-lapis', 'color-flamingo', 'color-graphite', 'color-emerald', 'color-amber', 'color-dusk-gradient', 'color-apricot-gradient',
+            'art-thames-pastel', 'art-waterloo-blush', 'art-venice-twilight', 'art-waterloo-mist', 'art-midnight-fjord',
+            'art-turner-sea-mist', 'art-seine-meadow', 'art-turner-silver-glow', 'art-monet-emerald-water', 'art-turner-golden-sky',
+            'art-munch-aurora-sky', 'art-monet-wildflowers', 'art-monet-lavender-haze', 'art-autumn-sunbreak', 'art-castle-gondolfo',
+            'art-orchid-hummingbirds', 'art-village-path', 'art-oak-meadow', 'art-alpine-waterfall', 'art-hillside-palms',
+            'art-moonrise-cove', 'art-monochrome-etching', 'art-pastoral-canal', 'art-aqueduct-hills', 'art-venice-lagoon',
+            'art-misty-canal', 'art-venice-canal', 'art-coastal-fortress', 'art-doges-palace', 'art-regatta-clouds',
+            'color-ivory', 'color-lapis', 'color-flamingo', 'color-graphite', 'color-emerald', 'color-amber',
+            'color-dusk-gradient', 'color-apricot-gradient', 'color-nordic-mist', 'color-cobalt-mesh', 'color-sage-dew',
+            'color-velvet-plum', 'color-golden-sand', 'color-seafoam-horizon', 'color-obsidian-carbon', 'color-blush-silk',
             'emoji-rocket', 'emoji-sparkles', 'emoji-ideas', 'emoji-hearts', 'emoji-sprout', 'emoji-fire',
           ],
         },

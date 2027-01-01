@@ -40,6 +40,7 @@ export function PublicBoard({
   recommendations = [],
   totalFeedback,
   pagination,
+  captchaConfig = null,
 }: {
   board: BoardInfo
   initialFeedback: FeedbackItem[]
@@ -53,6 +54,7 @@ export function PublicBoard({
   recommendations?: BoardRecommendation[]
   totalFeedback: number
   pagination: { currentPage: number; pageCount: number }
+  captchaConfig?: { provider: 'turnstile' | 'hcaptcha'; siteKey: string } | null
 }) {
   const [boardTab, setBoardTab] = React.useState<'requests' | 'changelog'>('requests')
   const [feedback, setFeedback] = React.useState(initialFeedback)
@@ -431,6 +433,7 @@ export function PublicBoard({
         followLoading={followLoading}
         projectId={board.projectId}
         viewerSignedIn={viewerSignedIn}
+        captchaConfig={captchaConfig}
         onSubmitClick={() => setShowSubmit(true)}
         onToggleFollow={() => void toggleFollow()}
       />
@@ -674,6 +677,7 @@ export function PublicBoard({
           slug={board.slug}
           showTypes={board.show_types}
           initialVotedIds={votedIds}
+          captchaConfig={captchaConfig}
           onClose={() => setShowSubmit(false)}
           onSubmitted={() => void handleSubmitted()}
           onVotedExisting={(feedbackId, voted) => {
@@ -696,6 +700,7 @@ export function PublicBoard({
         <BoardReportModal
           slug={board.slug}
           target={reportTarget}
+          captchaConfig={captchaConfig}
           onClose={() => setReportTarget(null)}
         />
       )}

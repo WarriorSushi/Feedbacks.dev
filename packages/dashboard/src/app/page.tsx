@@ -138,10 +138,9 @@ export default function LandingPage() {
           __html: JSON.stringify(landingGraphJsonLd).replace(/</g, '\\u003c'),
         }}
       />
-      <AuthenticatedRedirect appOrigin={appOrigin} />
-
-      {/* Pinned Editorial Block Navbar */}
+      {/* Pinned Editorial Block Navbar (includes sticky signed-in session bar when authenticated) */}
       <LandingScrollHeader>
+        <AuthenticatedRedirect appOrigin={appOrigin} />
         <div className="flex h-[52px] w-full items-center justify-between gap-3 px-4 sm:px-8">
           <Link
             href="/"

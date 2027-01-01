@@ -184,6 +184,10 @@ export function ConsoleWorkspaceShell({
   const activeProjectName = activeProject?.name ?? (activeProjectId === projectId ? projectName : undefined)
   const activeBoardSlug = activeProjectId ? (boardSlugs[activeProjectId] ?? (activeProjectId === projectId ? boardSlug : undefined)) : undefined
 
+  const isFullWidthStudio =
+    pathname.includes('/board') ||
+    pathname.includes('/feedback-form')
+
   return (
     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
       <main id="main-content" className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-surface-canvas pb-[env(safe-area-inset-bottom,0px)]">
@@ -193,7 +197,13 @@ export function ConsoleWorkspaceShell({
           contextRailOpen={effectiveRailOpen}
           onToggleContextRail={toggleRail}
         />
-        <div className="workspace-route-enter mx-auto w-full max-w-[1260px] px-5 py-6 pb-20 sm:px-6 md:px-8 md:py-7">
+        <div
+          className={
+            isFullWidthStudio
+              ? 'workspace-route-enter mx-auto w-full max-w-[1680px] px-4 py-4 pb-20 sm:px-6 md:py-5'
+              : 'workspace-route-enter mx-auto w-full max-w-[1260px] px-5 py-6 pb-20 sm:px-6 md:px-8 md:py-7'
+          }
+        >
           {children}
         </div>
       </main>

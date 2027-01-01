@@ -385,7 +385,21 @@ export function ProductTourDemo({ activeTarget }: { activeTarget: string }) {
       <div className={cn('h-full w-[min(18rem,78vw)] shrink-0 md:block md:w-72', sidebarStep ? 'block' : 'hidden')}>
         <DemoSidebar screen={screen} />
       </div>
-      <main className="min-w-0 flex-1 overflow-y-auto">
+      <main className="min-w-0 flex-1 overflow-y-auto bg-surface-canvas">
+        <div className="flex h-11 items-center justify-between border-b border-border bg-background px-5">
+          <span className="text-xs font-medium text-muted-foreground">Console / Acme Studio</span>
+          <span
+            data-tour="agent-dock-trigger"
+            className="agent-dock-trigger inline-flex h-8 items-center gap-1.5 bg-background px-2.5 text-xs font-semibold text-foreground"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-live" />
+            <span className="font-mono text-[11px] text-lapis">[◈]</span>
+            <span>Agent Dock</span>
+            <kbd className="border border-border/70 bg-background/85 px-1 py-0.5 font-mono text-[9.5px] text-muted-foreground">
+              ⌘.
+            </kbd>
+          </span>
+        </div>
         <div className="mx-auto w-full max-w-[1180px] px-4 py-5 sm:px-6 md:px-8 md:py-7">
           <DemoContent screen={screen} />
         </div>

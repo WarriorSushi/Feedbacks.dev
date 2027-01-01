@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { BoardInfo } from './board-types'
 import { BoardBrandMark, BoardCoverBanner } from './BoardCoverBanner'
+import { AuthCaptcha, type AuthCaptchaHandle } from '@/components/auth-captcha'
 
 interface BoardHeroProps {
   board: BoardInfo
@@ -28,6 +29,7 @@ interface BoardHeroProps {
   followLoading: boolean
   projectId: string
   viewerSignedIn?: boolean
+  captchaConfig?: { provider: 'turnstile' | 'hcaptcha'; siteKey: string } | null
   onSubmitClick: () => void
   onToggleFollow: () => void
 }
@@ -51,14 +53,19 @@ export function BoardHero({
   followLoading,
   projectId,
   viewerSignedIn = false,
+  captchaConfig = null,
   onSubmitClick,
   onToggleFollow,
 }: BoardHeroProps) {
   const brandName =
     board.displayName || board.branding.displayName || board.title || 'Public Board'
+  const heroTitle = board.branding.heroTitle?.trim()
+  const showDistinctHeroTitle = Boolean(
+    heroTitle && heroTitle.toLowerCase() !== brandName.toLowerCase(),
+  )
   const heroSubtitle =
-    board.branding.tagline ||
     board.branding.heroDescription ||
+    board.branding.tagline ||
     board.description ||
     'Vote on requests, share ideas, and track shipped releases.'
   const categories = board.branding.categories?.slice(0, 4) || []
@@ -66,11 +73,14 @@ export function BoardHero({
   const allBoardsHref = viewerSignedIn ? '/dashboard/boards' : '/boards'
   const hasCover = board.branding.coverType !== 'none'
 
+  const subCaptchaRef = React.useRef<AuthCaptchaHandle>(null)
   const [subscribeOpen, setSubscribeOpen] = React.useState(false)
   const [subEmail, setSubEmail] = React.useState('')
   const [subBusy, setSubBusy] = React.useState(false)
   const [subDone, setSubDone] = React.useState(false)
   const [subError, setSubError] = React.useState<string | null>(null)
+  const [subCaptchaToken, setSubCaptchaToken] = React.useState<string | null>(null)
+  const [subCaptchaResetKey, setSubCaptchaResetKey] = React.useState(0)
 
   const handleEmailSubscribe = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -79,13 +89,28 @@ export function BoardHero({
     setSubBusy(true)
     setSubError(null)
     try {
+      let token = subCaptchaToken
+      if (captchaConfig && !token) {
+        token = await subCaptchaRef.current?.execute() ?? null
+      }
+      if (captchaConfig && !token) {
+        setSubError('Please complete the bot check and try subscribing again.')
+        return
+      }
       const res = await fetch(`/api/boards/${encodeURIComponent(board.slug)}/subscribe`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: clean }),
+        body: JSON.stringify({
+          email: clean,
+          ...(token ? { captchaToken: token } : {}),
+        }),
       })
       const payload = await res.json().catch(() => ({}))
       if (!res.ok) {
+        if (captchaConfig) {
+          setSubCaptchaToken(null)
+          setSubCaptchaResetKey((k) => k + 1)
+        }
         setSubError(payload.error || 'Could not subscribe right now.')
         return
       }
@@ -163,6 +188,11 @@ export function BoardHero({
                   {board.allow_submissions ? 'Open for ideas' : 'Roadmap'}
                 </span>
               </div>
+              {showDistinctHeroTitle ? (
+                <p className="mt-1 text-base font-semibold leading-snug text-foreground">
+                  {heroTitle}
+                </p>
+              ) : null}
               <p className="mt-1 line-clamp-2 max-w-2xl text-sm leading-5 text-muted-foreground">
                 {heroSubtitle}
               </p>
@@ -237,6 +267,17 @@ export function BoardHero({
                 {subBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Notify me'}
               </Button>
             </div>
+            {captchaConfig ? (
+              <AuthCaptcha
+                ref={subCaptchaRef}
+                provider={captchaConfig.provider}
+                siteKey={captchaConfig.siteKey}
+                resetKey={subCaptchaResetKey}
+                onToken={setSubCaptchaToken}
+                action="board_subscribe"
+                invisible
+              />
+            ) : null}
             {subError ? <p role="alert" className="w-full text-xs text-destructive">{subError}</p> : null}
           </form>
         )}

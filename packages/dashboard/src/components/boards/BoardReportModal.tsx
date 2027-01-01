@@ -6,18 +6,23 @@ import { Button } from '@/components/ui/button'
 import type { ReportTarget } from './board-types'
 import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
 import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-errors'
+import { AuthCaptcha, type AuthCaptchaHandle } from '@/components/auth-captcha'
 
 interface BoardReportModalProps {
   slug: string
   target: ReportTarget
+  captchaConfig?: { provider: 'turnstile' | 'hcaptcha'; siteKey: string } | null
   onClose: () => void
 }
 
-export function BoardReportModal({ slug, target, onClose }: BoardReportModalProps) {
+export function BoardReportModal({ slug, target, captchaConfig = null, onClose }: BoardReportModalProps) {
   const dialogRef = React.useRef<HTMLDivElement>(null)
+  const captchaRef = React.useRef<AuthCaptchaHandle>(null)
   const [reason, setReason] = React.useState('')
   const [details, setDetails] = React.useState('')
   const [email, setEmail] = React.useState('')
+  const [captchaToken, setCaptchaToken] = React.useState<string | null>(null)
+  const [captchaResetKey, setCaptchaResetKey] = React.useState(0)
   const [submitting, setSubmitting] = React.useState(false)
   const [success, setSuccess] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -53,6 +58,14 @@ export function BoardReportModal({ slug, target, onClose }: BoardReportModalProp
     setFieldErrors({})
 
     try {
+      let token = captchaToken
+      if (captchaConfig && !token) {
+        token = await captchaRef.current?.execute() ?? null
+      }
+      if (captchaConfig && !token) {
+        throw new Error('Please complete the bot check and try again.')
+      }
+
       const response = await fetch(`/api/boards/${slug}/report`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -61,10 +74,15 @@ export function BoardReportModal({ slug, target, onClose }: BoardReportModalProp
           details,
           email,
           ...(target.feedbackId ? { feedback_id: target.feedbackId } : {}),
+          ...(token ? { captchaToken: token } : {}),
         }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
+        if (captchaConfig) {
+          setCaptchaToken(null)
+          setCaptchaResetKey((k) => k + 1)
+        }
         setFieldErrors(readFieldErrors(data))
         throw new Error(readErrorMessage(data, 'The report could not be saved. Check your connection and try again.'))
       }
@@ -163,6 +181,17 @@ export function BoardReportModal({ slug, target, onClose }: BoardReportModalProp
             />
               <FieldError id="board-report-email-error">{fieldErrors.email}</FieldError>
             </div>
+            {captchaConfig ? (
+              <AuthCaptcha
+                ref={captchaRef}
+                provider={captchaConfig.provider}
+                siteKey={captchaConfig.siteKey}
+                resetKey={captchaResetKey}
+                onToken={setCaptchaToken}
+                action="board_report"
+                invisible
+              />
+            ) : null}
             <FormErrorSummary>{error}</FormErrorSummary>
             <div className="flex flex-wrap items-center gap-3">
               <Button

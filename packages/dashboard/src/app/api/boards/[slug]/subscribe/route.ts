@@ -3,6 +3,8 @@ import { createAdminSupabase } from '@/lib/supabase-server'
 import { readJsonBody } from '@/lib/api-request'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { subscribeEmailToProjectBoard } from '@/lib/changelog-broadcast'
+import { hasE2EBypass } from '@/lib/e2e'
+import { verifyPublicBoardCaptcha } from '@/lib/captcha'
 
 export async function POST(
   request: NextRequest,
@@ -14,10 +16,25 @@ export async function POST(
     return NextResponse.json({ error: 'Too many requests. Please wait a minute.' }, { status: 429 })
   }
 
-  const bodyResult = await readJsonBody<{ email?: string; hp?: string }>(request)
+  const bodyResult = await readJsonBody<{ email?: string; hp?: string; captchaToken?: string }>(request)
   if (!bodyResult.ok) return bodyResult.response
   if (bodyResult.data.hp) {
     return NextResponse.json({ subscribed: true })
+  }
+
+  if (!hasE2EBypass(request)) {
+    const captchaCheck = await verifyPublicBoardCaptcha({
+      request,
+      token: bodyResult.data.captchaToken,
+      expectedAction: 'board_subscribe',
+    })
+    if (!captchaCheck.ok) {
+      const status = captchaCheck.reason === 'unavailable' || captchaCheck.reason === 'misconfigured' ? 503 : 400
+      return NextResponse.json(
+        { error: 'Please complete the bot check and try subscribing again.' },
+        { status },
+      )
+    }
   }
 
   const email = typeof bodyResult.data.email === 'string' ? bodyResult.data.email.trim().toLowerCase() : ''

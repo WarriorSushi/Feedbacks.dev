@@ -4,6 +4,8 @@ import { checkRateLimit } from '@/lib/rate-limit'
 import { readJsonBody } from '@/lib/api-request'
 import { isBoardPubliclyAccessible } from '@/lib/public-board'
 import { getPrivacySalt } from '@/lib/privacy-salts'
+import { hasE2EBypass } from '@/lib/e2e'
+import { verifyPublicBoardCaptcha } from '@/lib/captcha'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -41,6 +43,7 @@ export async function POST(
     details?: string
     feedback_id?: string
     email?: string
+    captchaToken?: string
   }>(request)
   if (!bodyResult.ok) return bodyResult.response
   const body = bodyResult.data
@@ -48,6 +51,21 @@ export async function POST(
   const details = typeof body.details === 'string' ? body.details.trim() : ''
   const feedbackId = typeof body.feedback_id === 'string' ? body.feedback_id : null
   const reporterEmail = typeof body.email === 'string' ? body.email.trim() : ''
+
+  if (!hasE2EBypass(request)) {
+    const captchaCheck = await verifyPublicBoardCaptcha({
+      request,
+      token: body.captchaToken,
+      expectedAction: 'board_report',
+    })
+    if (!captchaCheck.ok) {
+      const status = captchaCheck.reason === 'unavailable' || captchaCheck.reason === 'misconfigured' ? 503 : 400
+      return NextResponse.json(
+        { error: 'Please complete the bot check and try again.' },
+        { status },
+      )
+    }
+  }
 
   if (!reason || reason.length > 160) {
     return NextResponse.json({

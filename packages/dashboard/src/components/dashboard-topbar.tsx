@@ -3,7 +3,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Keyboard, MessageSquareText, Search, Sparkles } from 'lucide-react'
+import { Keyboard, MessageSquareText, Search } from 'lucide-react'
 import { dispatchOpenShortcutsModal } from '@/lib/console-context-bridge'
 import { cn } from '@/lib/utils'
 
@@ -124,21 +124,22 @@ export function DashboardTopbar({
         {onToggleContextRail ? (
           <button
             type="button"
+            data-tour="agent-dock-trigger"
             onClick={onToggleContextRail}
             aria-pressed={contextRailOpen}
             aria-label={contextRailOpen ? 'Hide Agent Dock' : 'Show Agent Dock'}
-            title={contextRailOpen ? 'Hide Agent Dock (⌘.)' : 'Show Agent Dock (⌘.)'}
+            title={contextRailOpen ? 'Hide Agent Dock: Connect AI Agents & MCP (⌘.)' : 'Open Agent Dock: Connect AI Agents & MCP (⌘.)'}
             className={cn(
-              'inline-flex h-8 items-center gap-1.5 border px-2.5 text-xs font-medium transition-colors',
+              'agent-dock-trigger inline-flex h-8 items-center gap-1.5 px-2.5 text-xs font-semibold transition-colors',
               contextRailOpen
-                ? 'border-lapis bg-lapis-soft text-lapis'
-                : 'border-border bg-background text-foreground hover:border-lapis/50 hover:bg-lapis-soft hover:text-lapis',
+                ? 'bg-lapis-soft text-lapis'
+                : 'bg-background text-foreground hover:bg-lapis-soft/80 hover:text-lapis',
             )}
           >
-            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-live" />
-            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            <span aria-hidden="true" className="live-signal-dot h-1.5 w-1.5 shrink-0 rounded-full bg-live" />
+            <span aria-hidden="true" className="font-mono text-[11px] leading-none text-lapis">[◈]</span>
             <span>Agent Dock</span>
-            <kbd className="hidden border border-border/70 bg-background/80 px-1 py-0.5 font-mono text-[9.5px] text-muted-foreground lg:inline">
+            <kbd className="hidden border border-border/70 bg-background/85 px-1 py-0.5 font-mono text-[9.5px] text-muted-foreground lg:inline">
               ⌘.
             </kbd>
           </button>

@@ -122,6 +122,56 @@ export async function verifyCaptchaToken({
   }
 }
 
+export function getPublicBoardCaptchaConfiguration(): CaptchaConfiguration | null {
+  // Prefer Cloudflare Turnstile on public boards when configured; fall back to hCaptcha.
+  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()
+  if (turnstileSiteKey) {
+    return {
+      provider: 'turnstile',
+      siteKey: turnstileSiteKey,
+      secretKey: process.env.TURNSTILE_SECRET_KEY?.trim() || null,
+    }
+  }
+
+  const hcaptchaSiteKey = process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY?.trim()
+  if (hcaptchaSiteKey) {
+    return {
+      provider: 'hcaptcha',
+      siteKey: hcaptchaSiteKey,
+      secretKey: process.env.HCAPTCHA_SECRET_KEY?.trim() || null,
+    }
+  }
+
+  return null
+}
+
+export async function verifyPublicBoardCaptcha({
+  request,
+  token,
+  expectedAction,
+}: {
+  request: Request
+  token: string | null | undefined
+  expectedAction: 'board_submit' | 'board_report' | 'board_subscribe'
+}): Promise<CaptchaVerificationResult> {
+  const configuration = getPublicBoardCaptchaConfiguration()
+  if (!configuration) {
+    return { ok: true }
+  }
+  if (!configuration.secretKey) {
+    if (process.env.NODE_ENV !== 'production') return { ok: true }
+    console.error(`Public board CAPTCHA is enabled for ${configuration.provider}, but its server secret is missing.`)
+    return { ok: false, reason: 'misconfigured' }
+  }
+
+  return verifyCaptchaToken({
+    ...configuration,
+    token,
+    remoteIp: getTrustedClientIp(request),
+    expectedAction,
+  })
+}
+
 export async function verifyEarlyAdopterCaptcha(
   request: Request,
   token: string | null | undefined,

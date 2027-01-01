@@ -1,58 +1,41 @@
 'use client'
 
 import * as React from 'react'
+import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import {
+  ArrowRight,
+  CheckCircle2,
+  ExternalLink,
+  Loader2,
+  PanelsTopLeft,
+  Rocket,
+} from 'lucide-react'
 import type { BoardReport, Project } from '@/lib/types'
-import type { BoardAnnouncement, BoardBranding } from '@/lib/public-board'
+import {
+  DEFAULT_BOARD_COVER_PRESET,
+  type BoardAnnouncement,
+  type BoardBranding,
+} from '@/lib/public-board'
 import { Button } from '@/components/ui/button'
 import { CopyButton } from '@/components/copy-button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import Link from 'next/link'
-import { ArrowRight, CheckCircle2, ExternalLink, Eye, FileText, Loader2, Palette, PanelsTopLeft, Rocket, ShieldCheck } from 'lucide-react'
-import { toast } from '@/hooks/use-toast'
-import { cn } from '@/lib/utils'
-import { BoardIdentitySection } from './BoardIdentitySection'
-import { BoardContentSection } from './BoardContentSection'
-import { BoardVisibilitySection } from './BoardVisibilitySection'
-import { BoardAdvancedSection } from './BoardAdvancedSection'
-import { PublicBoardIntroPreview } from './PublicBoardIntroPreview'
-import { PageHeader } from '@/components/ui/workspace-shell'
 import { InfoTip } from '@/components/ui/info-tip'
 import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
-import { getMarketingOrigin } from '@/lib/domain-routing'
 import { FormErrorSummary } from '@/components/ui/field-error'
+import { toast } from '@/hooks/use-toast'
+import { getMarketingOrigin } from '@/lib/domain-routing'
 import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-errors'
-
-interface BoardSettingsState {
-  id?: string
-  enabled: boolean
-  slug: string
-  display_name: string
-  title: string
-  description: string
-  show_types: string[]
-  allow_submissions: boolean
-  require_email_to_vote: boolean
-  custom_css: string
-  branding: BoardBranding
-  announcements: BoardAnnouncement[]
-}
+import { BoardVisualCanvas, type VisualBoardSection } from './BoardVisualCanvas'
+import { BoardVisualInspector, type BoardInspectorSettings } from './BoardVisualInspector'
 
 interface BoardStats {
   followerCount: number
   watchCount: number
   openReportCount: number
 }
-
-type TabId = 'identity' | 'content' | 'visibility' | 'advanced'
-
-const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'identity', label: 'Name and look', icon: Palette },
-  { id: 'content', label: 'Page content', icon: FileText },
-  { id: 'visibility', label: 'Who can see it', icon: Eye },
-  { id: 'advanced', label: 'Safety', icon: ShieldCheck },
-]
 
 function slugify(text: string): string {
   return text
@@ -61,7 +44,7 @@ function slugify(text: string): string {
     .replace(/^-|-$/g, '')
 }
 
-function createDefaultSettings(project: Project): BoardSettingsState {
+function createDefaultSettings(project: Project): BoardInspectorSettings {
   return {
     enabled: false,
     slug: slugify(project.name),
@@ -75,11 +58,15 @@ function createDefaultSettings(project: Project): BoardSettingsState {
     branding: {
       visibility: 'public',
       directoryOptIn: true,
-      accentColor: '#0f766e',
+      accentColor: '#346BCB',
       logoEmoji: '◦',
-      heroEyebrow: 'Public board',
+      coverType: 'preset',
+      coverPreset: DEFAULT_BOARD_COVER_PRESET,
+      cardDensity: 'compact',
+      showChangelogTab: true,
+      heroEyebrow: 'Public roadmap',
       heroTitle: `Help shape ${project.name}`,
-      heroDescription: 'Share an idea or bug. Vote for things you want. See what the team plans to do.',
+      heroDescription: 'Vote on requests, suggest ideas, and see what ships next.',
       tagline: 'Your ideas help us build better.',
       categories: [],
       emptyStateTitle: 'No requests yet',
@@ -106,13 +93,26 @@ interface BoardSettingsTabsProps {
 }
 
 export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
+  const searchParams = useSearchParams()
+  const panelParam = searchParams.get('panel')
   const [loading, setLoading] = React.useState(true)
   const [loadError, setLoadError] = React.useState('')
   const [reloadKey, setReloadKey] = React.useState(0)
   const [saving, setSaving] = React.useState(false)
-  const [activeTab, setActiveTab] = React.useState<TabId>('identity')
-  const [settings, setSettings] = React.useState<BoardSettingsState>(createDefaultSettings(project))
-  const [savedSettings, setSavedSettings] = React.useState<BoardSettingsState>(createDefaultSettings(project))
+  const [activeSection, setActiveSection] = React.useState<VisualBoardSection>(() => {
+    if (panelParam === 'blocks' || panelParam === 'hero' || panelParam === 'cover' || panelParam === 'access') {
+      return panelParam
+    }
+    return 'blocks'
+  })
+
+  React.useEffect(() => {
+    if (panelParam === 'hero' || panelParam === 'cover' || panelParam === 'blocks' || panelParam === 'access') {
+      setActiveSection(panelParam)
+    }
+  }, [panelParam])
+  const [settings, setSettings] = React.useState<BoardInspectorSettings>(createDefaultSettings(project))
+  const [savedSettings, setSavedSettings] = React.useState<BoardInspectorSettings>(createDefaultSettings(project))
   const [justPublished, setJustPublished] = React.useState(false)
   const [reports, setReports] = React.useState<BoardReport[]>([])
   const [stats, setStats] = React.useState<BoardStats>({ followerCount: 0, watchCount: 0, openReportCount: 0 })
@@ -136,7 +136,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
 
         if (data?.board) {
           const defaults = createDefaultSettings(project)
-          const loaded: BoardSettingsState = {
+          const loaded: BoardInspectorSettings = {
             id: data.board.id,
             enabled: data.board.enabled,
             slug: data.board.slug,
@@ -179,7 +179,8 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
   const isLegacyPrivate = settings.branding.visibility === 'private'
   const isListed = (settings.branding.visibility || 'public') === 'public' && settings.branding.directoryOptIn !== false
   const canOpenBoard = settings.enabled && !isLegacyPrivate
-  const updateSettings = (patch: Partial<BoardSettingsState>) => {
+
+  const updateSettings = (patch: Partial<BoardInspectorSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }))
     setFieldErrors((current) => {
       const next = { ...current }
@@ -196,8 +197,8 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
   }
 
   const persistSettings = async (
-    nextSettings: BoardSettingsState,
-    successTitle = 'Board settings saved',
+    nextSettings: BoardInspectorSettings,
+    successTitle = 'Public board updated',
   ): Promise<boolean> => {
     setSaving(true)
     setSaveError('')
@@ -231,14 +232,17 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
         const nextFieldErrors = readFieldErrors(payload)
         setFieldErrors(nextFieldErrors)
         setSaveError(readErrorMessage(payload, 'Board settings could not be saved. Check your connection and try again.'))
-        if (nextFieldErrors.slug || nextFieldErrors.display_name || nextFieldErrors.websiteUrl || nextFieldErrors.accentColor) setActiveTab('identity')
-        else if (nextFieldErrors.custom_css) setActiveTab('advanced')
+        if (nextFieldErrors.slug || nextFieldErrors.display_name || nextFieldErrors.websiteUrl || nextFieldErrors.accentColor) {
+          setActiveSection('hero')
+        } else if (nextFieldErrors.custom_css) {
+          setActiveSection('access')
+        }
         return false
       }
 
       if (payload?.board) {
         const defaults = createDefaultSettings(project)
-        const updated: BoardSettingsState = {
+        const updated: BoardInspectorSettings = {
           id: payload.board.id,
           enabled: payload.board.enabled,
           slug: payload.board.slug,
@@ -271,8 +275,33 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
     }
   }
 
-  const handleSave = async (): Promise<boolean> => {
-    return persistSettings(settings)
+  const handleSave = async (): Promise<boolean> => persistSettings(settings)
+
+  const BOARD_STEP_ORDER: ReadonlyArray<{ id: VisualBoardSection; label: string }> = [
+    { id: 'blocks', label: 'Blocks' },
+    { id: 'hero', label: 'Hero' },
+    { id: 'cover', label: 'Cover' },
+    { id: 'access', label: 'Access' },
+  ]
+  const currentBoardStepIndex = Math.max(0, BOARD_STEP_ORDER.findIndex((s) => s.id === activeSection))
+  const nextBoardStep = currentBoardStepIndex < BOARD_STEP_ORDER.length - 1
+    ? BOARD_STEP_ORDER[currentBoardStepIndex + 1]
+    : null
+
+  const handleSaveAndContinue = async (nextSection: VisualBoardSection) => {
+    if (isDirty) {
+      const saved = await persistSettings(settings, 'Step saved')
+      if (!saved) return
+    }
+    setActiveSection(nextSection)
+  }
+
+  const handleFinalPublish = async () => {
+    if (!canOpenBoard) {
+      await handleEnableAndSave()
+    } else {
+      await handleSave()
+    }
   }
 
   const handleEnableAndSave = async () => {
@@ -285,7 +314,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
       },
     }
     setSettings(nextSettings)
-    await persistSettings(nextSettings, 'Public board enabled')
+    await persistSettings(nextSettings, 'Public board published')
     setJustPublished(true)
   }
 
@@ -293,6 +322,22 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
     () => JSON.stringify(settings) !== JSON.stringify(savedSettings),
     [savedSettings, settings],
   )
+
+  const handleSaveRef = React.useRef(handleSave)
+  handleSaveRef.current = handleSave
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+        if (!isDirty || saving) return
+        event.preventDefault()
+        void handleSaveRef.current()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isDirty, saving])
 
   const updateAnnouncement = (index: number, patch: Partial<BoardAnnouncement>) => {
     const nextAnnouncements = [...settings.announcements]
@@ -305,6 +350,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
       ...prev,
       announcements: [...prev.announcements, createAnnouncement()],
     }))
+    setActiveSection('blocks')
   }
 
   const removeAnnouncement = (index: number) => {
@@ -358,18 +404,10 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
 
   if (loading) {
     return (
-      <Card>
-        <CardHeader>
-          <Skeleton className="h-5 w-48" />
-          <Skeleton className="mt-2 h-4 w-72" />
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-64 w-full" />
-        </CardContent>
-      </Card>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_430px]">
+        <Skeleton className="h-[560px] w-full" />
+        <Skeleton className="h-[560px] w-full" />
+      </div>
     )
   }
 
@@ -377,7 +415,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
     return (
       <Card>
         <CardHeader>
-          <p className="text-lg font-semibold text-foreground">Board settings are unavailable</p>
+          <p className="text-lg font-semibold text-foreground">Board studio is unavailable</p>
           <p role="alert" className="mt-2 text-sm text-destructive">{loadError}</p>
         </CardHeader>
         <CardContent><Button onClick={() => setReloadKey((value) => value + 1)}>Try again</Button></CardContent>
@@ -386,7 +424,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className={isDirty || saveError ? 'space-y-4 pb-20' : 'space-y-4'}>
       <UnsavedChangesGuard
         isDirty={isDirty}
         saving={saving}
@@ -397,179 +435,136 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
           setFieldErrors({})
         }}
       />
-      <PageHeader
-        eyebrow={project.name}
-        title="Public feedback page"
-        description="Give users one place to share ideas, vote, and see your replies."
-        meta={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={canOpenBoard ? 'secondary' : 'outline'}>
-              {canOpenBoard ? 'Published' : 'Draft'}
-            </Badge>
-            <Badge variant="outline">
-              {isListed ? 'Listed' : 'Unlisted'}
-            </Badge>
-            <InfoTip
-              label="Explain Public Board Studio"
-              title="Notion-style public roadmap & changelog"
-              description="Customize your brand logo, mix-and-match Notion-style public-domain art, colors, gradients, and emoji pattern covers, collect upvotes with live duplicate deflection, and let visitors subscribe for changelog emails with zero sign-up friction."
-              useCase="Your AI agent can also style and update this board directly via the configure_public_board MCP tool."
-              agentPrompt="Use configure_public_board on feedbacks-dev MCP to enable our public board, set cover_preset to art-great-wave (or emoji-rocket), and set card_density to compact."
-            />
-          </div>
-        }
-        action={
-          <div className="flex flex-wrap gap-2">
-              <Button variant="ghost" size="sm" asChild>
-                <a href="/boards" target="_blank" rel="noopener noreferrer">
-                  <PanelsTopLeft className="mr-2 h-4 w-4" />
-                  Browse boards
-                </a>
-              </Button>
-              {!canOpenBoard && (
-                <Button onClick={() => void handleEnableAndSave()} disabled={saving}>
-                  {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Rocket className="mr-2 h-4 w-4" />}
-                  Publish page
-                </Button>
-              )}
-              <CopyButton value={boardUrl} label="Copy link" copiedLabel="Copied" variant="outline" disabled={!settings.slug} />
-              {canOpenBoard ? (
-                <Button variant="outline" asChild>
-                  <a href={boardUrl} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="mr-2 h-4 w-4" />
-                    Open page
-                  </a>
-                </Button>
-              ) : (
-                <Button variant="outline" disabled title="Publish the board first to open its public URL">
-                  <ExternalLink className="mr-2 h-4 w-4" />
-                  Open page
-                </Button>
-              )}
-          </div>
-        }
-      />
-      <PublicBoardIntroPreview
-        projectId={project.id}
-        projectName={settings.display_name || project.name}
-        accentColor={settings.branding.accentColor}
-      />
+
+      {/* Compact 1-Row Visual Page Builder Header */}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h1 className="text-lg font-semibold tracking-tight text-foreground">Public Board Studio</h1>
+          <InfoTip
+            label="Explain Public Board Studio"
+            title="Live visual public roadmap builder"
+            description="Click any block directly on your live public board canvas on the left (Cover artwork, Brand & Hero, Pinned announcements, Request feed, or Footer) to edit it in the right inspector sidebar."
+            useCase="Toggle Desktop/Mobile and Light/Dark previews in real time, or let your AI agent style the board via configure_public_board."
+            agentPrompt="Use configure_public_board on feedbacks-dev MCP to enable our public board, set cover_preset to art-venice-canal (or art-school-of-athens), and set card_density to compact."
+          />
+          <Badge variant={canOpenBoard ? 'secondary' : 'outline'} className="h-5 px-1.5 font-mono text-[10px]">
+            {canOpenBoard ? 'Published' : 'Draft'}
+          </Badge>
+          <Badge variant="outline" className="h-5 px-1.5 font-mono text-[10px]">
+            {isListed ? 'Listed' : 'Unlisted'}
+          </Badge>
+          <span className="hidden h-3.5 w-px bg-border sm:inline-block" aria-hidden="true" />
+          <span className="hidden font-mono text-[11px] text-muted-foreground md:inline">
+            {stats.followerCount} followers · {stats.watchCount} watches
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button variant="ghost" size="sm" asChild className="h-8 text-xs">
+            <a href="/boards" target="_blank" rel="noopener noreferrer">
+              <PanelsTopLeft className="mr-1.5 h-3.5 w-3.5" />
+              Directory
+            </a>
+          </Button>
+          <CopyButton value={boardUrl} label="Copy link" copiedLabel="Copied" variant="outline" size="sm" className="h-8 text-xs" disabled={!settings.slug} />
+          {canOpenBoard ? (
+            <Button variant="outline" size="sm" asChild className="h-8 text-xs">
+              <a href={boardUrl} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                Open live
+              </a>
+            </Button>
+          ) : nextBoardStep ? (
+            <Button size="sm" onClick={() => void handleSaveAndContinue(nextBoardStep.id)} disabled={saving} className="h-8 text-xs">
+              {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+              {isDirty ? `Save & next: ${nextBoardStep.label}` : `Next: ${nextBoardStep.label}`}
+              <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+            </Button>
+          ) : (
+            <Button size="sm" onClick={() => void handleEnableAndSave()} disabled={saving} className="h-8 text-xs">
+              {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Rocket className="mr-1.5 h-3.5 w-3.5" />}
+              Publish page
+            </Button>
+          )}
+        </div>
+      </header>
+
       {justPublished && canOpenBoard ? (
-        <div role="status" className="flex flex-col gap-3 border border-live/45 bg-live/10 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div role="status" className="flex flex-col gap-3 border border-live/45 bg-live/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2.5">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-live" />
             <div>
-              <p className="text-sm font-semibold text-foreground">Your public board is live!</p>
+              <p className="text-xs font-semibold text-foreground">Your public board is live!</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                What&apos;s next? Share the link or mark items public from your Inbox so customers can vote.
+                Share the link or mark items public from your Inbox so customers can upvote.
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <CopyButton value={boardUrl} label="Copy URL" copiedLabel="Copied" variant="outline" size="sm" />
-            <Button asChild size="sm">
-              <Link href={`/feedback?projectId=${encodeURIComponent(project.id)}`}>
-                Go to Inbox
-                <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          </div>
+          <Button asChild size="sm" className="h-8 text-xs">
+            <Link href={`/feedback?projectId=${encodeURIComponent(project.id)}`}>
+              Go to Inbox
+              <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+            </Link>
+          </Button>
         </div>
       ) : null}
-      <div className="flex flex-col gap-3 rounded-lg border bg-surface-raised/55 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="min-w-0 truncate font-mono text-xs text-muted-foreground">{boardUrl}</p>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
-              <span><strong className="font-semibold text-foreground">{stats.followerCount}</strong> followers</span>
-              <span><strong className="font-semibold text-foreground">{stats.watchCount}</strong> watched posts</span>
-              <span><strong className="font-semibold text-foreground">{stats.openReportCount}</strong> reports to check</span>
-            </div>
-      </div>
 
-      {/* Tab bar */}
-      <div role="tablist" aria-label="Public board settings sections" className="no-scrollbar flex items-center gap-1 overflow-x-auto border-b border-border">
-        {TABS.map((tab) => {
-          const TabIcon = tab.icon
-          const selected = activeTab === tab.id
-          return (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            onClick={() => setActiveTab(tab.id)}
-            className={cn(
-              'inline-flex min-h-10 shrink-0 items-center gap-2 border-b-2 px-3.5 py-2 text-xs font-medium transition-colors',
-              selected
-                ? 'border-lapis text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground',
-            )}
-          >
-            <TabIcon className={cn('h-3.5 w-3.5', selected ? 'text-lapis' : 'text-muted-foreground')} />
-            {tab.label}
-            {tab.id === 'advanced' && stats.openReportCount > 0 && (
-              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-[10px]">
-                {stats.openReportCount}
-              </Badge>
-            )}
-          </button>
-          )
-        })}
-      </div>
-
-      {/* Tab content */}
-      {activeTab === 'identity' && (
-        <BoardIdentitySection
-          projectId={project.id}
-          boardUrl={boardUrl}
+      {/* 2-Column Live Visual Page Builder: Interactive Canvas Left + Contextual Inspector Right */}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_430px]">
+        <BoardVisualCanvas
           settings={settings}
-          onSettingsChange={updateSettings}
-          onBrandingChange={updateBranding}
-          slugManuallyEdited={slugManuallyEdited}
-          fieldErrors={fieldErrors}
+          boardUrl={boardUrl}
+          activeSection={activeSection}
+          onSelectSection={setActiveSection}
+          onQuickAddCover={() => {
+            updateBranding({
+              coverType: 'preset',
+              coverPreset: settings.branding.coverPreset || DEFAULT_BOARD_COVER_PRESET,
+            })
+            setActiveSection('cover')
+          }}
+          onQuickAddAnnouncement={addAnnouncement}
+          onRepositionCover={(posY) => updateBranding({ coverPositionY: posY })}
         />
-      )}
 
-      {activeTab === 'content' && (
-        <BoardContentSection
+        <BoardVisualInspector
+          projectId={project.id}
+          activeSection={activeSection}
+          onSelectSection={setActiveSection}
           settings={settings}
           onSettingsChange={updateSettings}
           onBrandingChange={updateBranding}
           onAnnouncementUpdate={updateAnnouncement}
           onAnnouncementAdd={addAnnouncement}
           onAnnouncementRemove={removeAnnouncement}
-        />
-      )}
-
-      {activeTab === 'visibility' && (
-        <BoardVisibilitySection
-          settings={settings}
-          onSettingsChange={updateSettings}
-          onBrandingChange={updateBranding}
-        />
-      )}
-
-      {activeTab === 'advanced' && (
-        <BoardAdvancedSection
-          settings={settings}
-          onSettingsChange={updateSettings}
+          slugManuallyEdited={slugManuallyEdited}
           reports={reports}
           reportBusyId={reportBusyId}
+          openReportCount={stats.openReportCount}
           onReportStatusUpdate={updateReportStatus}
           fieldErrors={fieldErrors}
+          isDirty={isDirty}
+          saving={saving}
+          canOpenBoard={canOpenBoard}
+          onSaveAndContinue={(nextSection) => void handleSaveAndContinue(nextSection)}
+          onPublishFinal={() => void handleFinalPublish()}
         />
-      )}
+      </div>
 
       {(isDirty || saveError) ? (
         <div className="sticky bottom-4 z-30 border border-lapis/50 bg-card p-3 shadow-[var(--shadow-float)]">
           <FormErrorSummary className="mb-3">{saveError}</FormErrorSummary>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="px-1 font-mono text-[11px] text-muted-foreground">
-              {isDirty ? 'Unsaved changes' : 'Review the error above and try again'}
+              {isDirty
+                ? `Step ${currentBoardStepIndex + 1} of ${BOARD_STEP_ORDER.length} · Unsaved changes (Cmd+S to save)`
+                : 'Review the error above and try again'}
             </span>
             <div className="flex items-center gap-2">
               {isDirty ? (
                 <Button
                   variant="outline"
+                  size="sm"
                   disabled={saving}
                   onClick={() => {
                     setSettings(savedSettings)
@@ -580,10 +575,32 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
                   Discard
                 </Button>
               ) : null}
-              <Button onClick={() => void handleSave()} disabled={saving || !isDirty}>
-                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Save changes
-              </Button>
+              {nextBoardStep ? (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleSave()}
+                    disabled={saving || !isDirty}
+                  >
+                    Save draft
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => void handleSaveAndContinue(nextBoardStep.id)}
+                    disabled={saving || !isDirty}
+                  >
+                    {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                    Save &amp; next: {nextBoardStep.label}
+                    <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                  </Button>
+                </>
+              ) : (
+                <Button size="sm" onClick={() => void handleFinalPublish()} disabled={saving || (canOpenBoard && !isDirty)}>
+                  {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Save &amp; publish
+                </Button>
+              )}
             </div>
           </div>
         </div>

@@ -13,6 +13,7 @@ import { PublicBoard } from './public-board'
 import { sanitizeCustomBoardCss } from '@/lib/board-custom-css'
 import { SITE_ORIGIN } from '@/lib/site'
 import { getUserEntitlementsOnly } from '@/lib/billing'
+import { getPublicBoardCaptchaConfiguration } from '@/lib/captcha'
 
 interface PageProps {
   params: Promise<{ slug: string }>
@@ -212,6 +213,11 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
       }
     : null
 
+  const captchaRaw = getPublicBoardCaptchaConfiguration()
+  const captchaConfig = captchaRaw
+    ? { provider: captchaRaw.provider, siteKey: captchaRaw.siteKey }
+    : null
+
   return (
     <>
       {boardJsonLd && (
@@ -260,6 +266,7 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
         initialFollowed={initialFollowed}
         initialWatchedIds={initialWatchedIds}
         recommendations={recommendations}
+        captchaConfig={captchaConfig}
       />
     </>
   )

@@ -647,15 +647,27 @@ export function CustomizeTab({
 
   const studioTabs: Array<{
     id: DesignerTab
+    step: number
     label: string
     badge?: string
     icon: React.ComponentType<{ className?: string }>
   }> = [
-    { id: 'placement', label: 'Placement', icon: MousePointerClick },
-    { id: 'design', label: 'Design', icon: Palette },
-    { id: 'templates', label: 'Templates', badge: String(FORM_TEMPLATES.length), icon: Sparkles },
-    { id: 'fields', label: 'Copy & Fields', badge: config.customFields?.length ? `+${config.customFields.length}` : undefined, icon: SlidersHorizontal },
+    { id: 'placement', step: 1, label: 'Placement', icon: MousePointerClick },
+    { id: 'design', step: 2, label: 'Design', icon: Palette },
+    { id: 'templates', step: 3, label: 'Templates', badge: String(FORM_TEMPLATES.length), icon: Sparkles },
+    { id: 'fields', step: 4, label: 'Copy & Fields', badge: config.customFields?.length ? `+${config.customFields.length}` : undefined, icon: SlidersHorizontal },
   ]
+  const currentStudioStepIndex = Math.max(0, studioTabs.findIndex((t) => t.id === activeTab))
+  const prevStudioTab = currentStudioStepIndex > 0 ? studioTabs[currentStudioStepIndex - 1] : null
+  const nextStudioTab = currentStudioStepIndex < studioTabs.length - 1 ? studioTabs[currentStudioStepIndex + 1] : null
+
+  const handleSaveAndContinueTab = async (nextTabId: DesignerTab) => {
+    if (hasUnsavedChanges) {
+      const ok = await handleSave()
+      if (!ok) return
+    }
+    setActiveTab(nextTabId)
+  }
 
   return (
     <div className={hasUnsavedChanges ? 'space-y-4 pb-24' : 'space-y-4'}>
@@ -706,10 +718,21 @@ export function CustomizeTab({
             >
               {conflictingProject ? 'Reload saved' : 'Discard'}
             </Button>
-            <Button size="sm" onClick={() => void handleSave()} disabled={saving || Boolean(conflictingProject)}>
-              {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-              Save &amp; publish
-            </Button>
+            {nextStudioTab ? (
+              <Button
+                size="sm"
+                onClick={() => void handleSaveAndContinueTab(nextStudioTab.id)}
+                disabled={saving || Boolean(conflictingProject)}
+              >
+                {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                Save &amp; next: {nextStudioTab.label}
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => void handleSave()} disabled={saving || Boolean(conflictingProject)}>
+                {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                Save &amp; publish
+              </Button>
+            )}
           </div>
         ) : null}
       </header>
@@ -743,6 +766,7 @@ export function CustomizeTab({
                   }`}
                 >
                   <Icon className={`h-3.5 w-3.5 ${selected ? 'text-lapis' : 'text-muted-foreground'}`} />
+                  <span className="font-mono text-[10px] opacity-65">{tab.step}.</span>
                   <span>{tab.label}</span>
                   {tab.badge ? (
                     <span className="border border-border bg-background px-1 font-mono text-[10px] text-muted-foreground">
@@ -1706,6 +1730,50 @@ export function CustomizeTab({
                 </details>
               </div>
             )}
+
+            {/* Guided Step Navigation Bar */}
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+              {prevStudioTab ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => setActiveTab(prevStudioTab.id)}
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                >
+                  &larr; Back to {prevStudioTab.label}
+                </Button>
+              ) : (
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  Step {currentStudioStepIndex + 1} of {studioTabs.length}
+                </span>
+              )}
+
+              {nextStudioTab ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={saving || Boolean(conflictingProject)}
+                  onClick={() => void handleSaveAndContinueTab(nextStudioTab.id)}
+                  className="text-xs"
+                >
+                  {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                  {hasUnsavedChanges ? `Save & next: ${nextStudioTab.label}` : `Next: ${nextStudioTab.label}`} &rarr;
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={saving || !hasUnsavedChanges || Boolean(conflictingProject)}
+                  onClick={() => void handleSave()}
+                  className="text-xs"
+                >
+                  {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                  {hasUnsavedChanges ? 'Save & publish' : 'All steps published'}
+                </Button>
+              )}
+            </div>
           </CardContent>
         </Card>
 
@@ -1735,16 +1803,41 @@ export function CustomizeTab({
           )}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">Publish remote changes</p>
+              <p className="text-sm font-semibold text-foreground">
+                {nextStudioTab
+                  ? `Step ${currentStudioStepIndex + 1} of ${studioTabs.length} · Save step changes`
+                  : 'Publish remote changes'}
+              </p>
               <p className="mt-0.5 truncate text-xs text-muted-foreground">
                 Changed: {changedFieldsSummary}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
-              <Button size="sm" onClick={handleSave} disabled={saving || Boolean(conflictingProject)}>
-                {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-                Save &amp; publish
-              </Button>
+              {nextStudioTab ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleSave}
+                    disabled={saving || Boolean(conflictingProject)}
+                  >
+                    Save
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => void handleSaveAndContinueTab(nextStudioTab.id)}
+                    disabled={saving || Boolean(conflictingProject)}
+                  >
+                    {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                    Save &amp; next: {nextStudioTab.label} &rarr;
+                  </Button>
+                </>
+              ) : (
+                <Button size="sm" onClick={handleSave} disabled={saving || Boolean(conflictingProject)}>
+                  {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                  Save &amp; publish
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="outline"

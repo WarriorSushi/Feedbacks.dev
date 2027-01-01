@@ -57,6 +57,16 @@ import {
 
 type SidebarProject = Pick<Project, 'id' | 'name'> & { settings?: Project['settings'] | null }
 
+type NavSubItem = {
+  id: string
+  label: string
+  query?: string
+  subpath?: string
+  matchQuery?: [string, string]
+  matchSubpath?: string
+  defaultWhenNoQuery?: boolean
+}
+
 type NavItem = {
   href: string
   label: string
@@ -66,6 +76,7 @@ type NavItem = {
   projectTab?: string
   external?: boolean
   proBadge?: boolean
+  children?: NavSubItem[]
 }
 
 type NavGroup = {
@@ -78,7 +89,16 @@ const primaryNavGroups: NavGroup[] = [
     label: 'Feedback',
     items: [
       { href: '/dashboard', label: 'Home', icon: House, exact: true, tourId: 'nav-dashboard' },
-      { href: '/feedback', label: 'Inbox', icon: Inbox, tourId: 'nav-feedback' },
+      {
+        href: '/feedback', label: 'Inbox', icon: Inbox, tourId: 'nav-feedback',
+        children: [
+          { id: 'inbox-all', label: 'All Feedback', defaultWhenNoQuery: true },
+          { id: 'inbox-unread', label: 'Unread', query: 'read=unread', matchQuery: ['read', 'unread'] },
+          { id: 'inbox-bugs', label: 'Bugs', query: 'type=bug', matchQuery: ['type', 'bug'] },
+          { id: 'inbox-ideas', label: 'Ideas', query: 'type=idea', matchQuery: ['type', 'idea'] },
+          { id: 'inbox-public', label: 'Public on Board', query: 'public=1', matchQuery: ['public', '1'] },
+        ],
+      },
       { href: '/signals', label: 'Top Issues', icon: Sparkles, tourId: 'nav-signals' },
       { href: '/analytics', label: 'Analytics', icon: BarChart3, tourId: 'nav-analytics', proBadge: true },
     ],
@@ -86,16 +106,46 @@ const primaryNavGroups: NavGroup[] = [
   {
     label: 'Your App',
     items: [
-      { href: '/feedback-form', label: 'Feedback Form', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form' },
-      { href: '/board', label: 'Public Board', icon: Globe, tourId: 'nav-boards', projectTab: 'board' },
-      { href: '/release-notes', label: 'Updates', icon: Megaphone, tourId: 'nav-updates', projectTab: 'release-notes' },
+      {
+        href: '/feedback-form', label: 'Feedback Form', icon: ClipboardPenLine, tourId: 'nav-feedback-form', projectTab: 'feedback-form',
+        children: [
+          { id: 'form-placement', label: 'Placement', query: 'tab=placement', matchQuery: ['tab', 'placement'], defaultWhenNoQuery: true },
+          { id: 'form-templates', label: 'Styles & Templates', query: 'tab=templates', matchQuery: ['tab', 'templates'] },
+          { id: 'form-design', label: 'Design & Theme', query: 'tab=design', matchQuery: ['tab', 'design'] },
+          { id: 'form-fields', label: 'Fields & Capture', query: 'tab=fields', matchQuery: ['tab', 'fields'] },
+        ],
+      },
+      {
+        href: '/board', label: 'Public Board', icon: Globe, tourId: 'nav-boards', projectTab: 'board',
+        children: [
+          { id: 'board-blocks', label: 'Blocks & Feed', query: 'panel=blocks', matchQuery: ['panel', 'blocks'], defaultWhenNoQuery: true },
+          { id: 'board-setup', label: 'Brand & Hero', query: 'panel=hero', matchQuery: ['panel', 'hero'] },
+          { id: 'board-design', label: 'Design & Cover Art', query: 'panel=cover', matchQuery: ['panel', 'cover'] },
+          { id: 'board-manage', label: 'Manage & Publish', query: 'panel=access', matchQuery: ['panel', 'access'] },
+        ],
+      },
+      {
+        href: '/release-notes', label: 'Updates', icon: Megaphone, tourId: 'nav-updates', projectTab: 'release-notes',
+        children: [
+          { id: 'updates-all', label: 'All Release Notes', defaultWhenNoQuery: true },
+          { id: 'updates-new', label: 'New Release Note', subpath: '/new', matchSubpath: '/new' },
+          { id: 'updates-settings', label: 'Email & Settings', subpath: '/settings', matchSubpath: '/settings' },
+        ],
+      },
     ],
   },
   {
     label: 'Connect',
     items: [
       { href: '/install', label: 'Install', icon: Code2, tourId: 'nav-install', projectTab: 'install' },
-      { href: '/api', label: 'API & AI', icon: KeyRound, tourId: 'nav-api', projectTab: 'api' },
+      {
+        href: '/api', label: 'API & AI', icon: KeyRound, tourId: 'nav-api', projectTab: 'api',
+        children: [
+          { id: 'api-agents', label: 'AI Agents & MCP', defaultWhenNoQuery: true },
+          { id: 'api-new-key', label: 'Create API Key', query: 'newKey=1', matchQuery: ['newKey', '1'] },
+          { id: 'api-playground', label: 'Live Playground', query: 'playground=1', matchQuery: ['playground', '1'] },
+        ],
+      },
       { href: '/integrations', label: 'Webhooks', icon: Webhook, tourId: 'nav-integrations', projectTab: 'integrations' },
     ],
   },
@@ -202,6 +252,7 @@ export function Sidebar({
   const [mobileOpen, setMobileOpen] = React.useState(false)
   const [collapsed, setCollapsed] = React.useState(false)
   const [collapsedNavGroups, setCollapsedNavGroups] = React.useState<Set<string>>(() => new Set())
+  const [expandedSubMenus, setExpandedSubMenus] = React.useState<Record<string, boolean>>({})
   const [proActivatedInSession, setProActivatedInSession] = React.useState(false)
   const dropdownRef = React.useRef<HTMLDivElement>(null)
   const mobileDrawerRef = React.useRef<HTMLElement>(null)
@@ -476,6 +527,13 @@ export function Sidebar({
     })
   }, [])
 
+  const toggleSubMenu = React.useCallback((key: string, currentlyOpen: boolean) => {
+    setExpandedSubMenus((current) => ({
+      ...current,
+      [key]: !currentlyOpen,
+    }))
+  }, [])
+
   const sidebarContent = (
     <>
       {/* TypeSafe Console Sidebar Header: Brand left, collapse toggle right */}
@@ -679,6 +737,10 @@ export function Sidebar({
                       : pathname === item.href || pathname.startsWith(item.href + '/')
                   const isBoardRow = projectTab === 'board'
                   const liveBoardSlug = isBoardRow && currentProject ? boardSlugs[currentProject.id] : undefined
+                  const hasChildren = Boolean(item.children && item.children.length > 0 && (!projectTab || currentProject))
+                  const isSubMenuOpen = hasChildren
+                    ? (expandedSubMenus[item.tourId] ?? isActive)
+                    : false
                   const rowContent = (
                     <Link
                       key={item.href}
@@ -694,7 +756,12 @@ export function Sidebar({
                       aria-current={isActive ? 'page' : undefined}
                       target={item.external ? '_blank' : undefined}
                       rel={item.external ? 'noopener noreferrer' : undefined}
-                      onClick={() => { if (!item.external) beginNavigation(scopedHref) }}
+                      onClick={() => {
+                        if (!item.external) beginNavigation(scopedHref)
+                        if (hasChildren) {
+                          setExpandedSubMenus((current) => ({ ...current, [item.tourId]: true }))
+                        }
+                      }}
                       onMouseEnter={() => { if (!item.external) router.prefetch(scopedHref) }}
                       onFocus={() => { if (!item.external) router.prefetch(scopedHref) }}
                       className={cn(
@@ -736,20 +803,105 @@ export function Sidebar({
                     </Link>
                   )
 
-                  if (liveBoardSlug && !collapsed) {
+                  if (!collapsed && (hasChildren || liveBoardSlug)) {
+                    const subItems = item.children || []
+                    const anySubMatched = isActive && subItems.some((sub) => {
+                      if (sub.matchSubpath) return pathname.endsWith(sub.matchSubpath)
+                      if (sub.matchQuery) return searchParams.get(sub.matchQuery[0]) === sub.matchQuery[1]
+                      return false
+                    })
                     return (
-                      <div key={item.href} className="flex items-center gap-0.5">
-                        {rowContent}
-                        <a
-                          href={`/p/${liveBoardSlug}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`View live board (/p/${liveBoardSlug})`}
-                          title={`Open live board (/p/${liveBoardSlug})`}
-                          className="flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-lapis-soft hover:text-lapis"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
+                      <div key={item.href} className="space-y-0.5">
+                        <div className="flex items-center gap-0.5">
+                          {rowContent}
+                          {liveBoardSlug ? (
+                            <a
+                              href={`/p/${liveBoardSlug}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`View live board (/p/${liveBoardSlug})`}
+                              title={`Open live board (/p/${liveBoardSlug})`}
+                              className="flex h-8 w-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-lapis-soft hover:text-lapis"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          ) : null}
+                          {hasChildren ? (
+                            <button
+                              type="button"
+                              aria-expanded={isSubMenuOpen}
+                              aria-label={`${isSubMenuOpen ? 'Collapse' : 'Expand'} ${item.label} sub-menu`}
+                              onClick={() => toggleSubMenu(item.tourId, isSubMenuOpen)}
+                              className="flex h-8 w-7 shrink-0 items-center justify-center text-muted-foreground/75 transition-colors hover:bg-lapis-soft hover:text-lapis"
+                            >
+                              <ChevronRight
+                                className={cn(
+                                  'h-3.5 w-3.5 transition-transform duration-150',
+                                  isSubMenuOpen && 'rotate-90 text-lapis',
+                                )}
+                              />
+                            </button>
+                          ) : null}
+                        </div>
+
+                        {hasChildren ? (
+                          <div
+                            className={cn(
+                              'grid transition-[grid-template-rows] duration-200 [transition-timing-function:cubic-bezier(0.25,1,0.5,1)]',
+                              isSubMenuOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+                            )}
+                          >
+                            <div className="min-h-0 overflow-hidden">
+                              <div className="ml-4 mt-0.5 space-y-0.5 border-l border-border/90 pl-2.5 pb-1">
+                                {subItems.map((sub) => {
+                                  const subHref = sub.subpath
+                                    ? `${scopedHref}${sub.subpath}`
+                                    : sub.query
+                                      ? `${scopedHref}${scopedHref.includes('?') ? '&' : '?'}${sub.query}`
+                                      : scopedHref
+                                  const subActive = isActive && (
+                                    sub.matchSubpath
+                                      ? pathname.endsWith(sub.matchSubpath)
+                                      : sub.matchQuery
+                                        ? searchParams.get(sub.matchQuery[0]) === sub.matchQuery[1]
+                                        : Boolean(sub.defaultWhenNoQuery && !anySubMatched)
+                                  )
+                                  return (
+                                    <Link
+                                      key={sub.id}
+                                      href={subHref}
+                                      aria-current={subActive ? 'page' : undefined}
+                                      onClick={() => beginNavigation(subHref)}
+                                      onMouseEnter={() => router.prefetch(subHref)}
+                                      className={cn(
+                                        'flex min-h-7 items-center justify-between gap-2 px-2 py-1 text-[12px] transition-colors duration-150',
+                                        subActive
+                                          ? 'bg-lapis-soft/70 font-medium text-lapis'
+                                          : 'text-muted-foreground hover:bg-lapis-soft/60 hover:text-foreground',
+                                      )}
+                                    >
+                                      <span className="truncate">{sub.label}</span>
+                                      {subActive ? (
+                                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-lapis" aria-hidden="true" />
+                                      ) : null}
+                                    </Link>
+                                  )
+                                })}
+                                {liveBoardSlug ? (
+                                  <a
+                                    href={`/p/${liveBoardSlug}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex min-h-7 items-center justify-between gap-2 px-2 py-1 text-[12px] text-muted-foreground transition-colors duration-150 hover:bg-lapis-soft/60 hover:text-lapis"
+                                  >
+                                    <span className="truncate">Open Live Page</span>
+                                    <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
+                                  </a>
+                                ) : null}
+                              </div>
+                            </div>
+                          </div>
+                        ) : null}
                       </div>
                     )
                   }

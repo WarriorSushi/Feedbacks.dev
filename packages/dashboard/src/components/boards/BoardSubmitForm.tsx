@@ -8,11 +8,13 @@ import { cn } from '@/lib/utils'
 import { typeConfig, statusConfig, type BoardSuggestion } from './board-types'
 import { FieldError, FormErrorSummary } from '@/components/ui/field-error'
 import { readErrorMessage, readFieldErrors, type FieldErrors } from '@/lib/form-errors'
+import { AuthCaptcha, type AuthCaptchaHandle } from '@/components/auth-captcha'
 
 interface BoardSubmitFormProps {
   slug: string
   showTypes: string[]
   initialVotedIds?: Set<string>
+  captchaConfig?: { provider: 'turnstile' | 'hcaptcha'; siteKey: string } | null
   onClose: () => void
   onSubmitted: () => void
   onVotedExisting?: (feedbackId: string, voted: boolean) => void
@@ -41,17 +43,21 @@ export function BoardSubmitForm({
   slug,
   showTypes,
   initialVotedIds,
+  captchaConfig = null,
   onClose,
   onSubmitted,
   onVotedExisting,
 }: BoardSubmitFormProps) {
   const dialogRef = React.useRef<HTMLDivElement>(null)
+  const captchaRef = React.useRef<AuthCaptchaHandle>(null)
   const draftKey = `feedbacks:board-draft:${slug}`
   const [title, setTitle] = React.useState('')
   const [details, setDetails] = React.useState('')
   const [type, setType] = React.useState(showTypes[0] || 'idea')
   const [email, setEmail] = React.useState('')
   const [hp, setHp] = React.useState('')
+  const [captchaToken, setCaptchaToken] = React.useState<string | null>(null)
+  const [captchaResetKey, setCaptchaResetKey] = React.useState(0)
   const [submitting, setSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({})
@@ -195,13 +201,31 @@ export function BoardSubmitForm({
     setSubmitting(true)
 
     try {
+      let token = captchaToken
+      if (captchaConfig && !token) {
+        token = await captchaRef.current?.execute() ?? null
+      }
+      if (captchaConfig && !token) {
+        throw new Error('Please complete the bot check and try posting again.')
+      }
+
       const response = await fetch(`/api/boards/${slug}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message, type, email: email || undefined, hp }),
+        body: JSON.stringify({
+          message,
+          type,
+          email: email || undefined,
+          hp,
+          ...(token ? { captchaToken: token } : {}),
+        }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
+        if (captchaConfig) {
+          setCaptchaToken(null)
+          setCaptchaResetKey((k) => k + 1)
+        }
         if (Array.isArray(data.suggestions)) setSuggestions(data.suggestions)
         setFieldErrors(readFieldErrors(data))
         throw new Error(readErrorMessage(data, 'Your request could not be posted. Check your connection and try again.'))
@@ -402,6 +426,23 @@ export function BoardSubmitForm({
             autoComplete="off"
             className="sr-only"
           />
+
+          {captchaConfig ? (
+            <div className="space-y-1">
+              <AuthCaptcha
+                ref={captchaRef}
+                provider={captchaConfig.provider}
+                siteKey={captchaConfig.siteKey}
+                resetKey={captchaResetKey}
+                onToken={setCaptchaToken}
+                action="board_submit"
+                invisible
+              />
+              <p className="font-mono text-[10px] text-muted-foreground">
+                Spam protection by {captchaConfig.provider === 'turnstile' ? 'Cloudflare Turnstile' : 'hCaptcha'}.
+              </p>
+            </div>
+          ) : null}
 
           <FormErrorSummary>{error}</FormErrorSummary>
 

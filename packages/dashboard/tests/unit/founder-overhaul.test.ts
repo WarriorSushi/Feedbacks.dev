@@ -177,7 +177,9 @@ test('portal dropdowns, compact studio header, Lapis buttons, top-center toasts,
   ].join('\n')
   const tabs = read('../../src/app/(dashboard)/projects/[id]/project-tabs.tsx')
   const board = read('../../src/components/board-settings/BoardSettingsTabs.tsx')
-  const boardIntro = read('../../src/components/board-settings/PublicBoardIntroPreview.tsx')
+  const boardCanvas = read('../../src/components/board-settings/BoardVisualCanvas.tsx')
+  const boardInspector = read('../../src/components/board-settings/BoardVisualInspector.tsx')
+  const boardHero = read('../../src/components/boards/BoardHero.tsx')
   const button = read('../../src/components/ui/button.tsx')
   const toaster = read('../../src/components/toaster.tsx')
   const guard = read('../../src/components/unsaved-changes-guard.tsx')
@@ -192,8 +194,13 @@ test('portal dropdowns, compact studio header, Lapis buttons, top-center toasts,
   assert.doesNotMatch(tabs, /activeStep="customize"/)
   assert.match(tabs, /<UnsavedChangesGuard/)
   assert.match(board, /<UnsavedChangesGuard/)
-  assert.match(board, /<PublicBoardIntroPreview/)
-  assert.match(boardIntro, /fb_board_oriented:/)
+  assert.match(board, /<BoardVisualCanvas/)
+  assert.match(board, /<BoardVisualInspector/)
+  assert.match(boardCanvas, /onSelectSection\('hero'\)/)
+  assert.match(boardCanvas, /onSelectSection\('cover'\)/)
+  assert.match(boardInspector, /Hero headline/)
+  assert.match(boardInspector, /Hero description/)
+  assert.match(boardHero, /heroTitle/)
   assert.match(button, /bg-\[#346BCB\]/)
   assert.match(toaster, /top-3/)
   assert.match(toaster, /-translate-x-1\/2/)
@@ -317,7 +324,10 @@ test('principal 10-domain audit fixes enforce WCAG AA buttons, RLS project healt
   const projectsPage = read('../../src/app/(dashboard)/projects/page.tsx')
   const supabaseServer = read('../../src/lib/supabase-server.ts')
   const sidebar = read('../../src/components/sidebar.tsx')
-  const boardTabs = read('../../src/components/board-settings/BoardSettingsTabs.tsx')
+  const boardTabs = [
+    read('../../src/components/board-settings/BoardSettingsTabs.tsx'),
+    read('../../src/components/board-settings/BoardVisualInspector.tsx'),
+  ].join('\n')
   const embed = read('../../src/components/feedbacks-widget-script.tsx')
   const toaster = read('../../src/components/toaster.tsx')
 

@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { ArrowRight, BookOpen, Check, Code2, FolderOpen, Globe, Inbox, MessageSquare, Webhook } from 'lucide-react'
+import { ArrowRight, BookOpen, Check, Code2, FolderOpen, Globe, Inbox, MessageSquare, Terminal, Webhook } from 'lucide-react'
 import { GUIDED_TUTORIAL_PROGRESS_KEY, GUIDED_TUTORIALS, resolveTutorialHref, type GuidedTutorialId } from '@/lib/guided-tutorials'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import { cn } from '@/lib/utils'
@@ -23,6 +23,7 @@ const icons: Record<GuidedTutorialId, React.ComponentType<{ className?: string }
   'triage-inbox': Inbox,
   'publish-board': Globe,
   'connect-routing': Webhook,
+  'connect-agents': Terminal,
 }
 
 function tutorialHref(id: GuidedTutorialId, href: string, projectId?: string) {

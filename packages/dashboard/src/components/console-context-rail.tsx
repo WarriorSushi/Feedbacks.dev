@@ -84,9 +84,11 @@ export function ConsoleContextRail({
   const pathname = usePathname()
   const router = useRouter()
   const [copied, setCopied] = React.useState(false)
+  const [copiedConnect, setCopiedConnect] = React.useState(false)
   const [copiedKeyChip, setCopiedKeyChip] = React.useState<string | null>(null)
   const [copiedSelectionSpec, setCopiedSelectionSpec] = React.useState(false)
   const [mcpClient, setMcpClient] = React.useState<'claude' | 'chatgpt' | 'antigravity' | 'cursor' | 'codex' | 'claude_desktop'>('claude')
+  const [showToolsPeek, setShowToolsPeek] = React.useState(false)
   const [triageSelection, setTriageSelection] = React.useState<ConsoleTriageSelection | null>(null)
   const [formSelection, setFormSelection] = React.useState<ConsoleFormSelection | null>(null)
   const [activeApiKey, setActiveApiKey] = React.useState<string | null>(null)
@@ -171,6 +173,35 @@ export function ConsoleContextRail({
   const liveBoardUrl = boardSlug ? `https://www.feedbacks.dev/p/${boardSlug}` : null
   const effectiveKeyToken = activeApiKey || 'fb_live_YOUR_KEY'
 
+  const connectSnippet = React.useMemo(() => {
+    if (mcpClient === 'claude') {
+      return `claude mcp add --transport http feedbacks \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer ${effectiveKeyToken}"`
+    }
+    if (mcpClient === 'chatgpt') {
+      return `Remote MCP URL: ${mcpUrl}\nHeader: Authorization: Bearer ${effectiveKeyToken}`
+    }
+    if (mcpClient === 'antigravity') {
+      return `{\n  "mcpServers": {\n    "feedbacks": {\n      "serverUrl": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer ${effectiveKeyToken}" }\n    }\n  }\n}`
+    }
+    if (mcpClient === 'cursor') {
+      return `{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer ${effectiveKeyToken}" }\n    }\n  }\n}`
+    }
+    if (mcpClient === 'codex') {
+      return `# ~/.codex/config.toml (macOS/Linux/Win)\n[mcp_servers.feedbacks]\nurl = "${mcpUrl}"\nhttp_headers = { Authorization = "Bearer ${effectiveKeyToken}" }`
+    }
+    return `# Claude Desktop -> Settings -> Connectors\n{\n  "mcpServers": {\n    "feedbacks": {\n      "command": "npx",\n      "args": ["-y", "mcp-remote", "${mcpUrl}", "--header", "Authorization: Bearer ${effectiveKeyToken}"]\n    }\n  }\n}`
+  }, [effectiveKeyToken, mcpClient, mcpUrl])
+
+  const handleCopyConnect = async () => {
+    try {
+      await navigator.clipboard.writeText(connectSnippet)
+      setCopiedConnect(true)
+      window.setTimeout(() => setCopiedConnect(false), 1800)
+    } catch {
+      // Clipboard unavailable.
+    }
+  }
+
   const activeTriage = isTriagePage
     && triageSelection
     && ((pathname.startsWith('/signals') && triageSelection.source === 'signal')
@@ -247,30 +278,16 @@ export function ConsoleContextRail({
     }
 
     if (isApiPage) {
-      const clientSnippet = mcpClient === 'claude'
-        ? `claude mcp add --transport http feedbacks \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer ${effectiveKeyToken}"`
-        : mcpClient === 'chatgpt'
-          ? `Remote MCP URL: ${mcpUrl}\nHeader: Authorization: Bearer ${effectiveKeyToken}`
-          : mcpClient === 'antigravity'
-            ? `{\n  "mcpServers": {\n    "feedbacks": {\n      "serverUrl": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer ${effectiveKeyToken}" }\n    }\n  }\n}`
-            : mcpClient === 'cursor'
-              ? `{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${mcpUrl}",\n      "headers": { "Authorization": "Bearer ${effectiveKeyToken}" }\n    }\n  }\n}`
-              : mcpClient === 'codex'
-                ? `# macOS/Linux: ~/.codex/config.toml\n# Windows: %USERPROFILE%\\.codex\\config.toml\n[mcp_servers.feedbacks]\nurl = "${mcpUrl}"\nhttp_headers = { Authorization = "Bearer ${effectiveKeyToken}" }`
-                : `# Claude Desktop -> Settings -> Connectors -> Add:\n# URL: ${mcpUrl}\n# Or claude_desktop_config.json (macOS/Windows/Linux):\n{\n  "mcpServers": {\n    "feedbacks": {\n      "command": "npx",\n      "args": ["-y", "mcp-remote", "${mcpUrl}", "--header", "Authorization: Bearer ${effectiveKeyToken}"]\n    }\n  }\n}`
-
       return {
         eyebrow: 'REMOTE MCP · 36 TOOLS',
-        title: activeApiKey ? 'Ready with your active key' : 'Connect Desktop & CLI Agents',
+        title: activeApiKey ? 'Ready with your active key' : 'Test or run live MCP calls',
         summary: activeApiKey
-          ? 'Your newly revealed scoped key is auto-filled below. Paste into Codex App, Claude Desktop, Claude Code, or Cursor.'
-          : 'Works across Codex App (Mac/Win/Linux), Claude Desktop, Claude Code, ChatGPT, Antigravity, and Cursor.',
-        promptTitle: `${mcpClient.toUpperCase()} Config`,
-        promptCode: clientSnippet,
-        links: [
-          { label: 'Machine-readable llms.txt', href: '/llms.txt', icon: FileCode2, external: true },
-          { label: 'Remote MCP Docs', href: 'https://www.feedbacks.dev/docs/api/mcp', icon: BookOpen, external: true },
-        ],
+          ? 'Your newly revealed scoped key is auto-filled in the Connect box above. Paste straight into your agent.'
+          : 'Create a scoped API key below, then paste the 1-line command above into Claude Code, Codex, Antigravity, or Cursor.',
+        promptTitle: 'First Agent Verification Prompt',
+        copyLabel: 'Copy prompt',
+        promptCode: `Using feedbacks.dev MCP (${mcpUrl}):\nCall get_project_overview and list_top_signals, then summarize the top 3 customer priorities for "${safeName}".`,
+        links: [],
       }
     }
 
@@ -333,7 +350,7 @@ export function ConsoleContextRail({
         { label: 'Docs', href: 'https://www.feedbacks.dev/docs', icon: BookOpen, external: true },
       ],
     }
-  }, [activeApiKey, apiHref, appOrigin, boardSlug, effectiveKeyToken, formHref, formSelection, installHref, integrationsHref, isApiPage, isChangelogPage, isFormPage, isTriagePage, liveBoardUrl, mcpClient, mcpUrl, pathname, safeName, verifyHref])
+  }, [activeApiKey, apiHref, appOrigin, boardSlug, formHref, formSelection, installHref, integrationsHref, isApiPage, isChangelogPage, isFormPage, isTriagePage, liveBoardUrl, mcpUrl, pathname, safeName, verifyHref])
 
   const handleCopy = async () => {
     try {
@@ -573,22 +590,85 @@ export function ConsoleContextRail({
           </div>
         ) : (
         <>
-        {/* Contextual Summary */}
-        <div className="border border-border bg-card p-3.5 shadow-[var(--shadow-card)]">
+        {/* 1. Crystal-clear purpose + ASCII header so any founder immediately gets Agent Dock */}
+        <div className="border border-lapis/35 bg-card p-3.5 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">
-              {context.title}
-            </h2>
-            {isApiPage && activeApiKey ? (
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-lapis">
+              [◈] AI Agent Bridge · 36 Tools
+            </p>
+            {activeApiKey ? (
               <span className="inline-flex shrink-0 items-center gap-1 border border-live/40 bg-live/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-live">
                 <Check className="h-2.5 w-2.5" />
                 Key filled
               </span>
             ) : null}
           </div>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            {context.summary}
+          <p className="mt-1.5 text-xs leading-5 text-foreground">
+            <strong>What is Agent Dock?</strong> Connect your AI coding agent directly to <strong>{safeName}</strong> so it can read bugs, redesign your form or public board, and ship changelogs from your IDE.
           </p>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <Link
+              href={`${apiHref}${apiHref.includes('?') ? '&' : '?'}newKey=1`}
+              className="inline-flex h-7 items-center gap-1 border border-lapis bg-lapis px-2.5 text-[11px] font-semibold text-[#FAF9F5] transition-opacity hover:opacity-90"
+            >
+              <KeyRound className="h-3 w-3" />
+              Create API key
+            </Link>
+            <Link
+              href={`${apiHref}${apiHref.includes('?') ? '&' : '?'}playground=1`}
+              className="inline-flex h-7 items-center gap-1 border border-border bg-surface-raised px-2.5 text-[11px] font-medium text-foreground transition-colors hover:border-lapis/50 hover:text-lapis"
+            >
+              <Terminal className="h-3 w-3 text-lapis" />
+              Test MCP tools
+            </Link>
+          </div>
+        </div>
+
+        {/* 2. Always-Visible 1-Click Connect Panel for Claude Code, ChatGPT, Antigravity, Cursor, Codex & Claude App */}
+        <div className="overflow-hidden border border-border bg-surface-code text-surface-code-foreground">
+          <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#2A2E37] px-3 py-2">
+            <span className="truncate font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-200">
+              1. Connect your agent
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleCopyConnect()}
+              className="inline-flex h-6 shrink-0 items-center gap-1 border border-white/15 bg-white/10 px-2 text-[11px] font-medium text-[#FAF9F5] transition-colors hover:border-lapis hover:bg-lapis"
+            >
+              {copiedConnect ? <Check className="h-3 w-3 text-live" /> : <Copy className="h-3 w-3" />}
+              {copiedConnect ? 'Copied' : 'Copy setup'}
+            </button>
+          </div>
+          <div className="no-scrollbar flex overflow-x-auto border-b border-white/10 bg-[#232730] px-1.5 pt-1.5">
+            {(['claude', 'chatgpt', 'antigravity', 'cursor', 'codex', 'claude_desktop'] as const).map((client) => (
+              <button
+                key={client}
+                type="button"
+                onClick={() => setMcpClient(client)}
+                className={cn(
+                  'shrink-0 border-b-2 px-2 pb-1.5 font-mono text-[9.5px] uppercase transition-colors',
+                  mcpClient === client
+                    ? 'border-lapis text-[#FAF9F5]'
+                    : 'border-transparent text-zinc-400 hover:text-zinc-200',
+                )}
+              >
+                {client === 'claude'
+                  ? 'Claude Code'
+                  : client === 'chatgpt'
+                    ? 'ChatGPT'
+                    : client === 'antigravity'
+                      ? 'Antigravity'
+                      : client === 'cursor'
+                        ? 'Cursor'
+                        : client === 'codex'
+                          ? 'Codex'
+                          : 'Claude App'}
+              </button>
+            ))}
+          </div>
+          <pre className="max-h-[148px] overflow-auto p-3 font-mono text-[10.5px] leading-[1.55] text-surface-code-foreground whitespace-pre-wrap break-words">
+            {connectSnippet}
+          </pre>
         </div>
 
         {/* Live Embed Status + Instant Test Card on /install and /verify */}
@@ -802,61 +882,39 @@ export function ConsoleContextRail({
           </div>
         ) : null}
 
-        {/* Code / AI Prompt Box */}
+        {/* 3. Ready-to-Run Context Prompt for Current Page */}
         <div className="overflow-hidden border border-border bg-surface-code text-surface-code-foreground">
           <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#2A2E37] px-3 py-2">
             <span className="truncate font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-300">
-              {context.promptTitle}
+              2. {context.promptTitle}
             </span>
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="inline-flex h-6 shrink-0 items-center gap-1 border border-white/15 bg-white/10 px-2 text-[11px] font-medium text-white transition-colors hover:border-lapis hover:bg-lapis hover:text-white"
+              className="inline-flex h-6 shrink-0 items-center gap-1 border border-white/15 bg-white/10 px-2 text-[11px] font-medium text-[#FAF9F5] transition-colors hover:border-lapis hover:bg-lapis"
             >
               {copied ? <Check className="h-3 w-3 text-live" /> : <Copy className="h-3 w-3" />}
-              {copied ? 'Copied' : context.copyLabel || 'Copy'}
+              {copied ? 'Copied' : context.copyLabel || 'Copy prompt'}
             </button>
           </div>
-          {isApiPage ? (
-            <div className="flex overflow-x-auto border-b border-white/10 bg-[#252831] px-2 pt-1.5">
-              {(['claude', 'chatgpt', 'antigravity', 'cursor', 'codex', 'claude_desktop'] as const).map((client) => (
-                <button
-                  key={client}
-                  type="button"
-                  onClick={() => setMcpClient(client)}
-                  className={cn(
-                    'shrink-0 border-b-2 px-2 pb-1.5 font-mono text-[9.5px] uppercase transition-colors',
-                    mcpClient === client
-                      ? 'border-lapis text-[#FAF9F5]'
-                      : 'border-transparent text-zinc-400 hover:text-zinc-200',
-                  )}
-                >
-                  {client === 'claude'
-                    ? 'Claude Code'
-                    : client === 'chatgpt'
-                      ? 'ChatGPT'
-                      : client === 'antigravity'
-                        ? 'Antigravity'
-                        : client === 'cursor'
-                          ? 'Cursor'
-                          : client === 'codex'
-                            ? 'Codex App'
-                            : 'Claude App'}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <pre className="max-h-[210px] overflow-auto p-3 font-mono text-[11px] leading-[1.6] text-surface-code-foreground whitespace-pre-wrap break-words">
+          <pre className="max-h-[160px] overflow-auto p-3 font-mono text-[10.5px] leading-[1.55] text-surface-code-foreground whitespace-pre-wrap break-words">
             {context.promptCode}
           </pre>
         </div>
 
-        {/* 1-Click Copyable Essentials */}
+        {/* 4. 1-Click Copy Essentials (including llms.txt copied cleanly, not dumped as raw page) */}
         <div className="border border-border bg-card shadow-[var(--shadow-card)]">
-          <div className="border-b border-border bg-surface-raised/60 px-3.5 py-2">
+          <div className="flex items-center justify-between border-b border-border bg-surface-raised/60 px-3.5 py-2">
             <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
               Quick copy
             </p>
+            <button
+              type="button"
+              onClick={() => setShowToolsPeek((v) => !v)}
+              className="font-mono text-[10px] font-semibold text-lapis hover:underline"
+            >
+              {showToolsPeek ? 'Hide tools' : 'What can it do?'}
+            </button>
           </div>
           <div className="flex flex-wrap gap-1.5 p-2.5">
             {publishableKey ? (
@@ -879,6 +937,15 @@ export function ConsoleContextRail({
               {copiedKeyChip === 'MCP URL' ? <Check className="h-3 w-3 text-live" /> : <Copy className="h-3 w-3" />}
               {copiedKeyChip === 'MCP URL' ? 'Copied' : '/api/mcp'}
             </button>
+            <button
+              type="button"
+              onClick={() => void handleCopyChip('llms.txt', `${appOrigin}/llms.txt`)}
+              className="inline-flex h-7 items-center gap-1 border border-border bg-background px-2 font-mono text-[10px] font-medium text-foreground transition-colors hover:border-lapis/50 hover:bg-lapis-soft hover:text-lapis"
+              title="Copy machine-readable llms.txt URL for your AI agent"
+            >
+              {copiedKeyChip === 'llms.txt' ? <Check className="h-3 w-3 text-live" /> : <FileCode2 className="h-3 w-3" />}
+              {copiedKeyChip === 'llms.txt' ? 'Copied' : 'llms.txt URL'}
+            </button>
             {liveBoardUrl ? (
               <button
                 type="button"
@@ -891,51 +958,20 @@ export function ConsoleContextRail({
               </button>
             ) : null}
           </div>
-        </div>
-
-        {/* Contextual Quick Links */}
-        <div className="border border-border bg-card shadow-[var(--shadow-card)]">
-          <div className="border-b border-border bg-surface-raised/60 px-3.5 py-2">
-            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
-              Next actions
-            </p>
-          </div>
-          <div className="divide-y divide-border">
-            {context.links.map((item) => {
-              const Icon = item.icon
-              const content = (
-                <>
-                  <Icon className="h-3.5 w-3.5 shrink-0 text-lapis" />
-                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground group-hover:text-lapis">
-                    {item.label}
-                  </span>
-                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-lapis" />
-                </>
-              )
-              if (item.external) {
-                return (
-                  <a
-                    key={item.label}
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group flex items-center gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-lapis-soft"
-                  >
-                    {content}
-                  </a>
-                )
-              }
-              return (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  className="group flex items-center gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-lapis-soft"
-                >
-                  {content}
-                </Link>
-              )
-            })}
-          </div>
+          {showToolsPeek ? (
+            <div className="border-t border-border bg-surface-raised/50 px-3 py-2.5 text-[11px] text-muted-foreground">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-foreground">
+                Popular MCP actions your agent can run
+              </p>
+              <ul className="mt-1.5 space-y-1 font-mono text-[10.5px]">
+                <li><strong className="text-foreground">list_top_signals</strong> · MRR-ranked bugs</li>
+                <li><strong className="text-foreground">get_agent_fix_packet</strong> · Full repro &amp; logs</li>
+                <li><strong className="text-foreground">configure_feedback_form</strong> · Live UI edits</li>
+                <li><strong className="text-foreground">configure_public_board</strong> · Cover &amp; roadmap</li>
+                <li><strong className="text-foreground">mark_shipped_and_notify</strong> · Close loop</li>
+              </ul>
+            </div>
+          ) : null}
         </div>
         </>
         )}

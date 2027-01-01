@@ -8,6 +8,7 @@ import { buildSuggestionEntries, isLikelySpam, normalizeBoardMessageTitle } from
 import { isBoardPubliclyAccessible } from '@/lib/public-board'
 import { readJsonBody } from '@/lib/api-request'
 import { insertFeedbackWithAtomicQuota } from '@/lib/atomic-quota-writes'
+import { verifyPublicBoardCaptcha } from '@/lib/captcha'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -49,10 +50,11 @@ export async function POST(
     type?: string
     email?: string
     hp?: string
+    captchaToken?: string
   }>(req)
   if (!bodyResult.ok) return bodyResult.response
   const body = bodyResult.data
-  const { message, type, email, hp } = body
+  const { message, type, email, hp, captchaToken } = body
 
   const { data: projectOwner } = await admin
     .from('projects')
@@ -76,6 +78,21 @@ export async function POST(
 
   if (typeof hp === 'string' && hp.trim().length > 0) {
     return NextResponse.json({ error: 'Submission rejected' }, { status: 400 })
+  }
+
+  if (!isE2ERequest) {
+    const captchaCheck = await verifyPublicBoardCaptcha({
+      request: req,
+      token: captchaToken,
+      expectedAction: 'board_submit',
+    })
+    if (!captchaCheck.ok) {
+      const status = captchaCheck.reason === 'unavailable' || captchaCheck.reason === 'misconfigured' ? 503 : 400
+      return NextResponse.json(
+        { error: 'Please complete the bot check and try posting again.' },
+        { status },
+      )
+    }
   }
 
   if (!message || typeof message !== 'string' || message.trim().length < 5) {

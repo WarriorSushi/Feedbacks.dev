@@ -4,34 +4,34 @@
 
 @layer base {
   :root {
-    /* Warm Editorial Ivory Paper Theme (Zero pure white, zero harsh #000000) */
-    --background: 0.986 0.005 98;           /* #FAF9F5 porcelain card/base paper */
+    /* Bright Editorial Paper Ivory Theme (Crisp near-white paper, zero pure white, zero harsh #000000) */
+    --background: 0.992 0.003 98;           /* #FCFCFA luminous crisp warm paper */
     --foreground: 0.185 0.012 258;          /* #171923 deep lapis-tinted ink */
-    --surface-canvas: 0.946 0.007 95;       /* #ECECE4 warm stone backdrop behind cards */
-    --surface-sidebar: 0.968 0.006 96;      /* #F4F3EC distinct calm sidebar plane */
-    --surface-raised: 0.972 0.005 96;       /* #F5F4EE subtle card header & toolbar tint */
-    --surface-soft: 0.958 0.006 95;         /* #F1F0E9 soft embedded section */
-    --surface-inset: 0.934 0.008 95;        /* #E8E7DE recessed well / input track */
-    --surface-overlay: 0.991 0.004 98;      /* #FCFBF8 floating overlay off-white */
+    --surface-canvas: 0.974 0.004 96;       /* #F7F6F2 bright airy warm ivory canvas */
+    --surface-sidebar: 0.958 0.005 96;      /* #F2F1EC calm subtle stone sidebar plane */
+    --surface-raised: 0.980 0.004 96;       /* #F9F8F4 clean card header & toolbar tint */
+    --surface-soft: 0.966 0.005 96;         /* #F4F3EE soft embedded section */
+    --surface-inset: 0.948 0.006 95;        /* #EEEDE7 gently recessed well / input track */
+    --surface-overlay: 0.994 0.002 98;      /* #FDFDFB floating overlay off-white */
     --surface-selected: 0.938 0.026 256;    /* #E5ECFA soft lapis active wash */
     --surface-code: 0.205 0.014 258;        /* #161922 rich dark code terminal */
     --surface-code-foreground: 0.968 0.006 98; /* #F5F4EE */
-    --card: 0.986 0.005 98;                 /* #FAF9F5 elevated off-white cards */
+    --card: 0.992 0.003 98;                 /* #FCFCFA elevated crisp paper cards */
     --card-foreground: 0.185 0.012 258;
-    --popover: 0.991 0.004 98;              /* #FCFBF8 floating popovers & dropdowns */
+    --popover: 0.994 0.002 98;              /* #FDFDFB floating popovers & dropdowns */
     --popover-foreground: 0.185 0.012 258;
     --primary: 0.545 0.15 258;              /* #346BCB TypeSafe Lapis Blue */
     --primary-foreground: 0.986 0.005 98;   /* #FAF9F5 */
-    --secondary: 0.952 0.007 96;            /* #EFEEE7 */
+    --secondary: 0.964 0.005 96;            /* #F3F2ED */
     --secondary-foreground: 0.21 0.012 258;
-    --muted: 0.946 0.007 95;                /* #ECECE4 */
+    --muted: 0.962 0.005 96;                /* #F2F1EC */
     --muted-foreground: 0.465 0.014 256;    /* #585D6E high-contrast muted ink */
     --accent: 0.938 0.026 256;
     --accent-foreground: 0.185 0.012 258;
     --destructive: 0.577 0.215 27;
     --destructive-foreground: 0.986 0.005 98;
-    --border: 0.892 0.006 95;               /* #DDDCD4 warm whisper hairline divider */
-    --input: 0.842 0.008 95;                /* #CECDC4 warm subtle input border */
+    --border: 0.908 0.005 95;               /* #E2E1D9 quiet crisp hairline divider */
+    --input: 0.865 0.006 95;                /* #D5D4CB subtle crisp input border */
     --ring: 0.545 0.15 258;
     --lapis: 0.545 0.15 258;
     --lapis-soft: 0.938 0.026 256;
@@ -256,6 +256,36 @@
   background: #03AA5C;
   pointer-events: none;
   animation: live-signal-radar 2.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Animated marching dotted border for the Agent Dock trigger */
+@keyframes agent-dock-march {
+  0% {
+    background-position: 0 0, 100% 0, 0 100%, 0 0;
+  }
+  100% {
+    background-position: 16px 0, 100% 16px, -16px 100%, 0 -16px;
+  }
+}
+
+.agent-dock-trigger {
+  position: relative;
+  border: 1px solid transparent;
+  background-image:
+    repeating-linear-gradient(90deg, oklch(var(--lapis) / 0.78) 0 4px, transparent 4px 8px),
+    repeating-linear-gradient(180deg, oklch(var(--lapis) / 0.78) 0 4px, transparent 4px 8px),
+    repeating-linear-gradient(90deg, oklch(var(--lapis) / 0.78) 0 4px, transparent 4px 8px),
+    repeating-linear-gradient(180deg, oklch(var(--lapis) / 0.78) 0 4px, transparent 4px 8px);
+  background-size: 100% 1.5px, 1.5px 100%, 100% 1.5px, 1.5px 100%;
+  background-position: 0 0, 100% 0, 0 100%, 0 0;
+  background-repeat: no-repeat;
+  animation: agent-dock-march 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-dock-trigger {
+    animation: none;
+  }
 }
 
 @keyframes glow-pulse {
