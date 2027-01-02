@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
 import { getBillingSummaryForUser, getHistoryCutoff } from '@/lib/billing'
 import { csvCell } from '@/lib/csv-export'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 const EXPORT_PAGE_SIZE = 1_000
 const headers = ['created_at', 'message', 'email', 'type', 'rating', 'priority', 'status', 'url', 'tags'] as const
@@ -14,6 +15,14 @@ export async function GET(
   const format = req.nextUrl.searchParams.get('format') === 'json' ? 'json' : 'csv'
   const result = await getAuthedUserAndProject(id)
   if ('error' in result) return result.error
+
+  const rate = await checkRateLimit(req, 'project-export', 6, 1, id)
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: 'Too many exports. Please wait a minute and try again.' },
+      { status: 429, headers: { 'Retry-After': '60' } },
+    )
+  }
 
   const { admin, user } = result
   const summary = await getBillingSummaryForUser(user.id)

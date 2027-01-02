@@ -8,7 +8,27 @@ import type { WebhookKind } from '@/lib/webhook-config'
 import { normalizeWebhookConfig } from '@/lib/webhook-config'
 
 const ALGORITHM = 'aes-256-gcm'
+const GCM_IV_BYTES = 12
+const GCM_AUTH_TAG_BYTES = 16
 const KEY_VERSION = 1
+
+export function isReservedInternalEndpointId(endpointId: string): boolean {
+  const normalized = endpointId.trim().toLowerCase()
+  return (
+    normalized === 'closed_loop_github' ||
+    normalized === 'closed_loop_linear' ||
+    normalized === 'closed_loop_jira' ||
+    normalized === 'project_jwt_sso_secret' ||
+    normalized === 'project_slack_signing_secret' ||
+    normalized === 'project_stripe_mrr_key' ||
+    normalized === 'project_dodo_mrr_key' ||
+    normalized === 'widget_captcha_turnstile' ||
+    normalized === 'widget_captcha_hcaptcha' ||
+    normalized.startsWith('closed_loop_') ||
+    normalized.startsWith('project_') ||
+    normalized.startsWith('widget_captcha_')
+  )
+}
 
 export interface IntegrationSecretPayload {
   url?: string
@@ -48,8 +68,10 @@ function decode(value: string): Buffer {
 }
 
 function encryptSecret(payload: IntegrationSecretPayload) {
-  const initializationVector = randomBytes(12)
-  const cipher = createCipheriv(ALGORITHM, getEncryptionKey(), initializationVector)
+  const initializationVector = randomBytes(GCM_IV_BYTES)
+  const cipher = createCipheriv(ALGORITHM, getEncryptionKey(), initializationVector, {
+    authTagLength: GCM_AUTH_TAG_BYTES,
+  })
   const ciphertext = Buffer.concat([
     cipher.update(JSON.stringify(payload), 'utf8'),
     cipher.final(),
@@ -68,12 +90,19 @@ function decryptSecret(record: StoredIntegrationSecret): IntegrationSecretPayloa
     throw new Error(`Unsupported integration secret key version: ${record.key_version}`)
   }
 
-  const decipher = createDecipheriv(
-    ALGORITHM,
-    getEncryptionKey(),
-    decode(record.initialization_vector),
-  )
-  decipher.setAuthTag(decode(record.auth_tag))
+  const initializationVector = decode(record.initialization_vector)
+  const authTag = decode(record.auth_tag)
+  if (initializationVector.length !== GCM_IV_BYTES) {
+    throw new Error('Integration secret IV length is invalid')
+  }
+  if (authTag.length !== GCM_AUTH_TAG_BYTES) {
+    throw new Error('Integration secret auth tag length is invalid')
+  }
+
+  const decipher = createDecipheriv(ALGORITHM, getEncryptionKey(), initializationVector, {
+    authTagLength: GCM_AUTH_TAG_BYTES,
+  })
+  decipher.setAuthTag(authTag)
   const plaintext = Buffer.concat([
     decipher.update(decode(record.ciphertext)),
     decipher.final(),
@@ -187,14 +216,18 @@ export async function loadIntegrationSecrets(
 
   if (error) throw new Error(error.message)
 
-  return new Map((data || []).map((row) => [
-    row.endpoint_id,
-    {
-      kind: row.kind as WebhookKind,
-      secret: decryptSecret(row as StoredIntegrationSecret),
-      destinationHint: row.destination_hint,
-    },
-  ]))
+  return new Map(
+    (data || [])
+      .filter((row) => !isReservedInternalEndpointId(row.endpoint_id))
+      .map((row) => [
+        row.endpoint_id,
+        {
+          kind: row.kind as WebhookKind,
+          secret: decryptSecret(row as StoredIntegrationSecret),
+          destinationHint: row.destination_hint,
+        },
+      ]),
+  )
 }
 
 export async function saveIntegrationSecret(
@@ -204,6 +237,9 @@ export async function saveIntegrationSecret(
   endpoint: WebhookEndpoint | GitHubEndpoint,
   secret: IntegrationSecretPayload,
 ): Promise<string> {
+  if (isReservedInternalEndpointId(endpoint.id)) {
+    throw new Error('Reserved internal secret identifier cannot be used for webhook endpoints')
+  }
   if (!hasRequiredEndpointSecret(kind, secret)) {
     throw new Error(kind === 'github' ? 'A GitHub token is required' : 'A valid webhook URL is required')
   }
@@ -609,7 +645,8 @@ export async function persistWebhookConfig(
     const safeEndpoints: Array<WebhookEndpoint | GitHubEndpoint> = []
     for (const endpoint of endpoints) {
       const incoming = extractEndpointSecret(kind, endpoint)
-      const prior = existing.get(endpoint.id)
+      const candidatePrior = existing.get(endpoint.id)
+      const prior = candidatePrior && candidatePrior.kind === kind ? candidatePrior : undefined
       const secret: IntegrationSecretPayload = {
         url: incoming.url || prior?.secret.url,
         token: incoming.token || prior?.secret.token,

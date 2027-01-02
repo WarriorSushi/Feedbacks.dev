@@ -108,11 +108,27 @@ function sanitizeRules(value: unknown): WebhookRules | undefined {
 }
 
 const ENDPOINT_ID_RE = /^[a-z0-9_-]{4,80}$/i
-const RESERVED_ENDPOINT_IDS = new Set(['closed_loop_github', 'closed_loop_linear'])
+const RESERVED_ENDPOINT_IDS = new Set([
+  'closed_loop_github',
+  'closed_loop_linear',
+  'closed_loop_jira',
+  'project_jwt_sso_secret',
+  'project_slack_signing_secret',
+  'project_stripe_mrr_key',
+  'project_dodo_mrr_key',
+  'widget_captcha_turnstile',
+  'widget_captcha_hcaptcha',
+])
+const RESERVED_ENDPOINT_PREFIX_RE = /^(?:closed_loop|project|widget_captcha)_/i
+
+export function isReservedWebhookEndpointId(value: string): boolean {
+  const normalized = value.trim().toLowerCase()
+  return RESERVED_ENDPOINT_IDS.has(normalized) || RESERVED_ENDPOINT_PREFIX_RE.test(normalized)
+}
 
 function sanitizeEndpointId(value: unknown, kind: WebhookKind): string {
   const candidate = sanitizeString(value, 80)
-  if (candidate && ENDPOINT_ID_RE.test(candidate) && !RESERVED_ENDPOINT_IDS.has(candidate.toLowerCase())) {
+  if (candidate && ENDPOINT_ID_RE.test(candidate) && !isReservedWebhookEndpointId(candidate)) {
     return candidate
   }
   return makeEndpointId(kind)

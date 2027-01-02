@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase, getRequestUser } from '@/lib/supabase-server'
 import { readJsonBody } from '@/lib/api-request'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { checkRateLimit, checkScopedRateLimit } from '@/lib/rate-limit'
 import { isEmailEnabled } from '@/lib/env'
 import { escapeEmailHtml, sendResendEmail } from '@/lib/notifications'
-import { renderBrandedEmail } from '@/lib/notification-html'
+import {
+  BOARD_OTP_SEND_BOARD_GLOBAL_LIMIT,
+  BOARD_OTP_SEND_BOARD_GLOBAL_WINDOW_SECONDS,
+  BOARD_OTP_SEND_EMAIL_GLOBAL_LIMIT,
+  BOARD_OTP_SEND_EMAIL_GLOBAL_WINDOW_SECONDS,
+  BOARD_OTP_VERIFY_EMAIL_GLOBAL_LIMIT,
+  BOARD_OTP_VERIFY_EMAIL_GLOBAL_WINDOW_SECONDS,
+  BOARD_UNLOCK_PWD_GLOBAL_LIMIT,
+  BOARD_UNLOCK_PWD_GLOBAL_WINDOW_SECONDS,
+} from '@/lib/board-anti-abuse'
 import {
   boardPasswordFingerprint,
   boardUnlockCookieName,
@@ -48,6 +57,20 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   let cookiePayload: Record<string, unknown>
 
   if (board.access_mode === 'password') {
+    const globalPwdRate = await checkScopedRateLimit({
+      request,
+      admin,
+      route: 'board-unlock-pwd-global',
+      scopeKey: board.id,
+      limit: BOARD_UNLOCK_PWD_GLOBAL_LIMIT,
+      windowSeconds: BOARD_UNLOCK_PWD_GLOBAL_WINDOW_SECONDS,
+    })
+    if (!globalPwdRate.allowed) {
+      return NextResponse.json(
+        { error: 'Too many password attempts on this board. Please try again in a few minutes.' },
+        { status: 429, headers: { 'Retry-After': String(BOARD_UNLOCK_PWD_GLOBAL_WINDOW_SECONDS) } },
+      )
+    }
     const candidate = bodyResult.data.password || ''
     if (!verifyBoardPassword(candidate, board.access_password_hash)) {
       return NextResponse.json({ error: 'Incorrect board password.' }, { status: 401 })
@@ -86,11 +109,29 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           )
         }
 
-        const otpRate = await checkRateLimit(request, `board-otp-${slug}`, 5, 5, email)
-        if (!otpRate.allowed) {
+        const [otpRate, globalEmailOtpRate, globalBoardOtpRate] = await Promise.all([
+          checkRateLimit(request, `board-otp-${slug}`, 5, 5, email),
+          checkScopedRateLimit({
+            request,
+            admin,
+            route: 'board-otp-send-email',
+            scopeKey: `${board.slug}:${email}`,
+            limit: BOARD_OTP_SEND_EMAIL_GLOBAL_LIMIT,
+            windowSeconds: BOARD_OTP_SEND_EMAIL_GLOBAL_WINDOW_SECONDS,
+          }),
+          checkScopedRateLimit({
+            request,
+            admin,
+            route: 'board-otp-send-board',
+            scopeKey: board.id,
+            limit: BOARD_OTP_SEND_BOARD_GLOBAL_LIMIT,
+            windowSeconds: BOARD_OTP_SEND_BOARD_GLOBAL_WINDOW_SECONDS,
+          }),
+        ])
+        if (!otpRate.allowed || !globalEmailOtpRate.allowed || !globalBoardOtpRate.allowed) {
           return NextResponse.json(
             { error: 'Verification code already sent recently. Check your inbox or wait a few minutes.' },
-            { status: 429 },
+            { status: 429, headers: { 'Retry-After': String(BOARD_OTP_SEND_EMAIL_GLOBAL_WINDOW_SECONDS) } },
           )
         }
 
@@ -98,17 +139,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         const boardLabel = board.display_name || board.title || board.slug
         const safeBoardLabel = escapeEmailHtml(boardLabel)
 
-        const appOrigin = (process.env.NEXT_PUBLIC_APP_ORIGIN || 'https://app.feedbacks.dev').replace(/\/+$/, '')
         const emailSubject = `${challenge.code} is your ${boardLabel} verification code`
         await sendResendEmail({
           to: email,
           subject: emailSubject,
           category: 'service',
-          html: renderBrandedEmail({
-            subject: emailSubject,
-            appOrigin,
-            contentHtml: `<h1 style="margin:0 0 12px;font-size:20px;font-weight:700;color:#171923;">Verify access to ${safeBoardLabel}</h1><p style="margin:0 0 16px;">Enter this 6-digit verification code to unlock the private <strong>${safeBoardLabel}</strong> board:</p><p style="font-family:monospace;font-size:24px;font-weight:700;letter-spacing:0.18em;padding:12px 16px;background:#F2F1EC;border:1px solid #D5D4CB;display:inline-block;margin:0 0 16px;">${challenge.code}</p><p style="color:#585D6E;font-size:13px;margin:0;">This code expires in 10 minutes. If you did not request access, you can ignore this email.</p>`,
-          }),
+          html: `<h1 style="margin:0 0 12px;font-size:20px;font-weight:700;color:#171923;">Verify access to ${safeBoardLabel}</h1><p style="margin:0 0 16px;">Enter this 6-digit verification code to unlock the private <strong>${safeBoardLabel}</strong> board:</p><p style="font-family:monospace;font-size:24px;font-weight:700;letter-spacing:0.18em;padding:12px 16px;background:#F2F1EC;border:1px solid #D5D4CB;display:inline-block;margin:0 0 16px;">${challenge.code}</p><p style="color:#585D6E;font-size:13px;margin:0;">This code expires in 10 minutes. If you did not request access, you can ignore this email.</p>`,
           text: `Your ${boardLabel} verification code is ${challenge.code}. It expires in 10 minutes.`,
         })
 
@@ -117,6 +153,21 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           step: 'verify_code',
           challengeToken: challenge.challengeToken,
         })
+      }
+
+      const otpVerifyRate = await checkScopedRateLimit({
+        request,
+        admin,
+        route: 'board-otp-verify',
+        scopeKey: `${board.slug}:${email}`,
+        limit: BOARD_OTP_VERIFY_EMAIL_GLOBAL_LIMIT,
+        windowSeconds: BOARD_OTP_VERIFY_EMAIL_GLOBAL_WINDOW_SECONDS,
+      })
+      if (!otpVerifyRate.allowed) {
+        return NextResponse.json(
+          { error: 'Too many invalid verification attempts. Please request a new code later.' },
+          { status: 429, headers: { 'Retry-After': String(BOARD_OTP_VERIFY_EMAIL_GLOBAL_WINDOW_SECONDS) } },
+        )
       }
 
       if (!verifyDomainUnlockChallenge(board.slug, email, code, challengeToken)) {

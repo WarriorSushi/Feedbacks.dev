@@ -3,6 +3,7 @@ import { createAdminSupabase, createServerSupabase } from '@/lib/supabase-server
 import { isBoardPubliclyAccessible } from '@/lib/public-board'
 import { notifyPublicBoardSubscribersOfStatusChange } from '@/lib/notifications'
 import { readJsonBody } from '@/lib/api-request'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 const ALLOWED_STATUSES = new Set(['new', 'reviewed', 'planned', 'in_progress', 'closed'])
 
@@ -15,6 +16,13 @@ export async function POST(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+  const rate = await checkRateLimit(request, 'board-moderate', 30, 1, `${slug}:${user.id}`)
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: 'Too many moderation actions. Try again in a minute.' },
+      { status: 429, headers: { 'Retry-After': '60' } },
+    )
   }
 
   const admin = await createAdminSupabase()
@@ -31,13 +39,19 @@ export async function POST(
 
   const { data: project } = await admin
     .from('projects')
-    .select('id')
+    .select('id, plan_frozen_at')
     .eq('id', board.project_id)
     .eq('owner_user_id', user.id)
     .single()
 
   if (!project) {
     return NextResponse.json({ error: 'Not authorized' }, { status: 403 })
+  }
+  if (project.plan_frozen_at) {
+    return NextResponse.json(
+      { error: 'This project is frozen while your workspace exceeds the Free project limit.' },
+      { status: 403 },
+    )
   }
 
   const bodyResult = await readJsonBody(request)
