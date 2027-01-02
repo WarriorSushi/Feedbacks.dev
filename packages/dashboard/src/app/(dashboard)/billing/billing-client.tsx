@@ -403,6 +403,9 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
           <p className="mt-1 text-sm text-muted-foreground">
             The core workflow stays useful on Free. Pro removes the limits that interrupt an active product team.
           </p>
+          <p className="mt-2 font-mono text-[11px] text-muted-foreground sm:hidden">
+            Swipe table horizontally to compare Free &amp; Pro &rarr;
+          </p>
         </header>
         <div className="overflow-x-auto p-5 sm:p-6">
           <div className="min-w-[620px] divide-y border-y text-sm">

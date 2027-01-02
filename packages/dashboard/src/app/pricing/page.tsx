@@ -169,21 +169,24 @@ export default function PricingPage() {
             Generated from our canonical plan matrix. Also available as plain Markdown at{' '}
             <Link href="/pricing.md" className="font-mono underline hover:text-foreground">/pricing.md</Link>.
           </p>
-          <div className="mt-6 overflow-x-auto border border-border bg-card">
-            <table className="w-full min-w-[560px] border-collapse text-left text-sm">
+          <p className="mt-5 font-mono text-[11px] text-muted-foreground sm:hidden">
+            Swipe table horizontally to compare Free &amp; Pro &rarr;
+          </p>
+          <div className="mt-2 overflow-x-auto border border-border bg-card sm:mt-6">
+            <table className="w-full min-w-[540px] border-collapse text-left text-sm">
               <thead className="bg-surface-raised font-mono text-xs uppercase tracking-[0.06em]">
                 <tr>
-                  <th className="border-b border-border px-4 py-3 font-semibold">Feature</th>
-                  <th className="border-b border-border px-4 py-3 font-semibold">Free</th>
-                  <th className="border-b border-border px-4 py-3 font-semibold">Pro</th>
+                  <th className="border-b border-border px-3 py-3 font-semibold sm:px-4">Feature</th>
+                  <th className="border-b border-border px-3 py-3 font-semibold sm:px-4">Free</th>
+                  <th className="border-b border-border px-3 py-3 font-semibold sm:px-4">Pro</th>
                 </tr>
               </thead>
               <tbody>
                 {COMPARISON_ROWS.map((row) => (
                   <tr key={row.feature} className="border-b border-border/30 last:border-0">
-                    <td className="px-4 py-3 font-medium text-foreground">{row.feature}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{row.free}</td>
-                    <td className="px-4 py-3 font-medium text-foreground">{row.pro}</td>
+                    <td className="px-3 py-3 font-medium text-foreground sm:px-4">{row.feature}</td>
+                    <td className="px-3 py-3 text-muted-foreground sm:px-4">{row.free}</td>
+                    <td className="px-3 py-3 font-medium text-foreground sm:px-4">{row.pro}</td>
                   </tr>
                 ))}
               </tbody>

@@ -58,21 +58,24 @@ export default function UserJotAlternativePage() {
       <section className="border-b bg-background py-16 sm:py-20">
         <div className="mx-auto max-w-5xl px-5 sm:px-6">
           <h2 className="text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">Side-by-side comparison</h2>
-          <div className="mt-6 overflow-x-auto border border-border bg-card">
-            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+          <p className="mt-5 font-mono text-[11px] text-muted-foreground sm:hidden">
+            Swipe table horizontally to compare all columns &rarr;
+          </p>
+          <div className="mt-2 overflow-x-auto border border-border bg-card sm:mt-6">
+            <table className="w-full min-w-[600px] border-collapse text-left text-sm">
               <thead className="bg-surface-raised font-mono text-xs uppercase">
                 <tr>
-                  <th className="border-b border-border px-4 py-3">Decision point</th>
-                  <th className="border-b border-border bg-primary/[0.06] px-4 py-3 text-primary">feedbacks.dev</th>
-                  <th className="border-b border-border px-4 py-3">UserJot</th>
+                  <th className="border-b border-border px-3 py-3 sm:px-4">Decision point</th>
+                  <th className="border-b border-border bg-primary/[0.06] px-3 py-3 text-primary sm:px-4">feedbacks.dev</th>
+                  <th className="border-b border-border px-3 py-3 sm:px-4">UserJot</th>
                 </tr>
               </thead>
               <tbody>
                 {ROWS.map(([label, us, them]) => (
                   <tr key={label} className="border-b border-border/30 last:border-0">
-                    <td className="px-4 py-4 font-medium">{label}</td>
-                    <td className="bg-primary/[0.06] px-4 py-4 font-medium"><Check className="mr-1.5 inline h-4 w-4 text-primary" />{us}</td>
-                    <td className="px-4 py-4 text-muted-foreground">{them}</td>
+                    <td className="px-3 py-3.5 font-medium sm:px-4 sm:py-4">{label}</td>
+                    <td className="bg-primary/[0.06] px-3 py-3.5 font-medium sm:px-4 sm:py-4"><Check className="mr-1.5 inline h-4 w-4 text-primary" />{us}</td>
+                    <td className="px-3 py-3.5 text-muted-foreground sm:px-4 sm:py-4">{them}</td>
                   </tr>
                 ))}
               </tbody>

@@ -30,8 +30,11 @@ const ACQUISITION_ROUTES_WITH_HEADER_TOGGLE = [
   '/pricing',
   '/feedback-widget',
   '/canny-alternative',
+  '/featurebase-alternative',
+  '/userjot-alternative',
   '/boards',
   '/docs',
+  '/report',
 ]
 
 export function PublicThemeControl() {

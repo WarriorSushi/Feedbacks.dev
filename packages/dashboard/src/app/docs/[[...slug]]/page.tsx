@@ -115,7 +115,7 @@ function renderBlock(block: DocsBlock, index: number) {
       </a>
     </h2>
   )
-  if (block.type === 'code') return <DocsCodeBlock key={index} {...block} label={`${block.label} · docs ${DOCS_REVISION}`} />
+  if (block.type === 'code') return <DocsCodeBlock key={index} {...block} />
   if (block.type === 'list') return (
     <ul key={index} className="my-4 max-w-[72ch] space-y-2 text-[15px] leading-7 text-foreground/80">
       {block.items.map((item) => <li key={item} className="flex gap-3"><span className="mt-[11px] h-1.5 w-1.5 shrink-0 bg-flamingo border border-border" />{item}</li>)}
@@ -208,8 +208,8 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
         dangerouslySetInnerHTML={{ __html: JSON.stringify(docsJsonLd).replace(/</g, '\\u003c') }}
       />
       <header className="docs-titlebar sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-[1480px] items-center gap-4 px-4 sm:px-6">
-          <Link href="/" className="shrink-0"><BrandWordmark className="text-lg" priority /></Link>
+        <div className="mx-auto flex h-16 max-w-[1480px] items-center gap-2.5 px-3.5 sm:gap-4 sm:px-6">
+          <Link href="/" className="shrink-0"><BrandWordmark className="text-base sm:text-lg" priority /></Link>
           <span className="hidden h-5 w-px bg-border sm:block" />
           <Link href="/docs" className="hidden shrink-0 items-center gap-2 text-sm font-semibold sm:inline-flex"><BookOpen className="h-4 w-4" />Documentation</Link>
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 lg:justify-center">
@@ -221,7 +221,9 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
               searchText: JSON.stringify(docsPage.blocks),
             }))} />
           </div>
-          <ThemeToggle landing />
+          <div className="hidden shrink-0 sm:block">
+            <ThemeToggle landing />
+          </div>
           <Button asChild variant="outline" size="sm" className="hidden shrink-0 sm:inline-flex"><a href={dashboardHref}>Dashboard <ExternalLink className="ml-1.5 h-3.5 w-3.5" /></a></Button>
         </div>
       </header>
@@ -230,6 +232,10 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
         <details className="border-b py-2 lg:hidden">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold"><Menu className="h-4 w-4" />Browse documentation</summary>
           <DocsNavigation activeSlug={page.slug} mobile />
+          <div className="mt-2 flex items-center justify-between border-t border-border pb-2 pt-3 sm:hidden">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Appearance</span>
+            <ThemeToggle landing />
+          </div>
         </details>
 
         <div className="grid lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,820px)_220px] xl:gap-12">
@@ -283,6 +289,24 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
           <aside className="hidden xl:block"><div className="sticky top-24 py-12"><p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">On this page</p><DocsToc headings={headings.map((h) => ({ id: h.id, title: h.title }))} /></div></aside>
         </div>
       </div>
+
+      <footer className="border-t border-border bg-surface-canvas px-4 py-7 sm:px-6">
+        <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-4 font-mono text-xs text-muted-foreground">
+          <BrandWordmark className="text-sm font-semibold text-foreground" markClassName="h-5 w-5" />
+          <nav className="flex flex-wrap gap-x-5 gap-y-2" aria-label="Documentation footer">
+            <Link href="/pricing" className="hover:text-foreground">Pricing</Link>
+            <Link href="/pricing.md" className="hover:text-foreground">pricing.md</Link>
+            <Link href="/boards" className="hover:text-foreground">Public Boards</Link>
+            <Link href="/canny-alternative" className="hover:text-foreground">vs Canny</Link>
+            <Link href="/featurebase-alternative" className="hover:text-foreground">vs Featurebase</Link>
+            <Link href="/userjot-alternative" className="hover:text-foreground">vs UserJot</Link>
+            <Link href="/llms.txt" className="hover:text-foreground">llms.txt</Link>
+            <Link href="/llms-full.txt" className="hover:text-foreground">llms-full.txt</Link>
+            <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
+            <Link href="/terms" className="hover:text-foreground">Terms</Link>
+          </nav>
+        </div>
+      </footer>
     </div>
   )
 }

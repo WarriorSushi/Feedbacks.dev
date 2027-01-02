@@ -106,3 +106,24 @@ test('buildAgentFixPacket surfaces screenshot report paths, capture context, and
   assert.match(packet.markdownSpec, /Capture Context:.*Screen 1512x982@2x/)
   assert.match(packet.markdownSpec, /PAY-402 \(https:\/\/acme\.atlassian\.net\/browse\/PAY-402\)/)
 })
+
+test('Mobile acquisition shell prevents Start free header clipping, deduplicates floating theme toggles, and adds docs/boards footers', () => {
+  const shell = read('src/components/marketing-acquisition-shell.tsx')
+  assert.match(shell, /aria-label="feedbacks\.dev home"/)
+  assert.match(shell, /whitespace-nowrap[^>]*><Link href=\{authHref\}>Start free/)
+  assert.match(shell, /href="\/featurebase-alternative"/)
+  assert.match(shell, /href="\/userjot-alternative"/)
+  assert.match(shell, /href="\/pricing\.md"/)
+
+  const themeControl = read('src/components/public-theme-control.tsx')
+  assert.match(themeControl, /'\/featurebase-alternative'/)
+  assert.match(themeControl, /'\/userjot-alternative'/)
+  assert.match(themeControl, /'\/report'/)
+
+  const docsPage = read('src/app/docs/[[...slug]]/page.tsx')
+  assert.doesNotMatch(docsPage, /label=\{`\$\{block\.label\} · docs \$\{DOCS_REVISION\}`\}/)
+  assert.match(docsPage, /aria-label="Documentation footer"/)
+
+  const boardsPage = read('src/app/boards/page.tsx')
+  assert.match(boardsPage, /aria-label="Boards directory footer"/)
+})

@@ -210,21 +210,24 @@ export default function CannyAlternativePage() {
             <a href="https://canny.io/pricing" target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-primary hover:underline">Verify Canny pricing</a>
           </div>
 
-          <div className="mt-10 overflow-x-auto border-y">
-            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+          <p className="mt-8 font-mono text-[11px] text-muted-foreground sm:hidden">
+            Swipe table horizontally to compare all columns &rarr;
+          </p>
+          <div className="mt-2 overflow-x-auto border-y sm:mt-10">
+            <table className="w-full min-w-[700px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b">
-                  <th className="w-[22%] px-4 py-4 font-semibold">Decision point</th>
-                  <th className="w-[39%] bg-primary/[0.06] px-4 py-4 font-semibold text-primary">feedbacks.dev advantage</th>
-                  <th className="w-[39%] px-4 py-4 font-semibold">Canny today</th>
+                  <th className="w-[22%] px-3 py-3.5 font-semibold sm:px-4 sm:py-4">Decision point</th>
+                  <th className="w-[39%] bg-primary/[0.06] px-3 py-3.5 font-semibold text-primary sm:px-4 sm:py-4">feedbacks.dev advantage</th>
+                  <th className="w-[39%] px-3 py-3.5 font-semibold sm:px-4 sm:py-4">Canny today</th>
                 </tr>
               </thead>
               <tbody>
                 {comparisonRows.map(({ label, feedbacks, canny }) => (
                   <tr key={label} className="border-b last:border-0">
-                    <th scope="row" className="px-4 py-5 align-top font-medium">{label}</th>
-                    <td className="bg-primary/[0.06] px-4 py-5 align-top font-medium leading-6 text-foreground"><span className="mr-2 text-primary">✓</span>{feedbacks}</td>
-                    <td className="px-4 py-5 align-top leading-6 text-muted-foreground">{canny}</td>
+                    <th scope="row" className="px-3 py-4 align-top font-medium sm:px-4 sm:py-5">{label}</th>
+                    <td className="bg-primary/[0.06] px-3 py-4 align-top font-medium leading-6 text-foreground sm:px-4 sm:py-5"><span className="mr-2 text-primary">✓</span>{feedbacks}</td>
+                    <td className="px-3 py-4 align-top leading-6 text-muted-foreground sm:px-4 sm:py-5">{canny}</td>
                   </tr>
                 ))}
               </tbody>

@@ -69,7 +69,7 @@ export default async function BoardsPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(boardsJsonLd).replace(/</g, '\\u003c') }}
       />
       <header className="landing-header sticky top-0 z-40">
-        <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-2 px-3.5 sm:gap-3 sm:px-6">
           <Link href="/" aria-label="feedbacks.dev home" className="shrink-0 font-bold transition-opacity active:opacity-70">
             <BrandWordmark className="text-base" priority />
           </Link>
@@ -84,15 +84,20 @@ export default async function BoardsPage({
               Docs
             </Link>
           </nav>
-          <nav className="flex shrink-0 items-center gap-2" aria-label="Public boards navigation">
-            <ThemeToggle landing />
+          <nav className="flex shrink-0 items-center gap-1.5 sm:gap-2" aria-label="Public boards navigation">
+            <div className="sm:hidden">
+              <ThemeToggle collapsed />
+            </div>
+            <div className="hidden sm:block">
+              <ThemeToggle landing />
+            </div>
             <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
               <Link href={authHref}>Sign in</Link>
             </Button>
-            <Button asChild size="sm" className="font-mono text-xs uppercase tracking-[0.06em]">
+            <Button asChild size="sm" className="whitespace-nowrap font-mono text-xs uppercase tracking-[0.06em]">
               <Link href={authHref}>
                 Create board
-                <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                <ArrowRight className="ml-1.5 hidden h-3.5 w-3.5 sm:inline" />
               </Link>
             </Button>
           </nav>
@@ -100,6 +105,23 @@ export default async function BoardsPage({
       </header>
 
       <BoardDirectorySurface sort={params?.sort} category={params?.category} query={params?.q} />
+
+      <footer className="border-t border-border bg-surface-canvas px-4 py-7 sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 font-mono text-xs text-muted-foreground">
+          <BrandWordmark className="text-sm font-semibold text-foreground" markClassName="h-5 w-5" />
+          <nav className="flex flex-wrap gap-x-5 gap-y-2" aria-label="Boards directory footer">
+            <Link href="/pricing" className="hover:text-foreground">Pricing</Link>
+            <Link href="/feedback-widget" className="hover:text-foreground">Widget</Link>
+            <Link href="/canny-alternative" className="hover:text-foreground">vs Canny</Link>
+            <Link href="/featurebase-alternative" className="hover:text-foreground">vs Featurebase</Link>
+            <Link href="/userjot-alternative" className="hover:text-foreground">vs UserJot</Link>
+            <Link href="/docs" prefetch={false} className="hover:text-foreground">Docs</Link>
+            <Link href="/llms.txt" className="hover:text-foreground">llms.txt</Link>
+            <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
+            <Link href="/terms" className="hover:text-foreground">Terms</Link>
+          </nav>
+        </div>
+      </footer>
     </div>
   )
 }

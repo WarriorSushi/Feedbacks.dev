@@ -65,7 +65,7 @@ export function DocsSearch({ pages }: { pages: SearchPage[] }) {
   return (
     <div ref={containerRef} className="relative w-full max-w-xl">
       <label htmlFor="docs-search" className="sr-only">Search documentation</label>
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground sm:left-3 sm:h-4 sm:w-4" />
       <input
         ref={inputRef}
         id="docs-search"
@@ -73,8 +73,8 @@ export function DocsSearch({ pages }: { pages: SearchPage[] }) {
         value={query}
         onFocus={() => setFocused(true)}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder="Search docs, SDKs, MCP tools..."
-        className="h-9 w-full rounded-md border border-border bg-surface-raised/60 pl-9 pr-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:bg-background focus-visible:border-lapis focus-visible:ring-2 focus-visible:ring-lapis/20 sm:pr-16"
+        placeholder="Search docs & MCP tools..."
+        className="h-9 w-full rounded-md border border-border bg-surface-raised/60 pl-8 pr-8 text-[13px] outline-none transition-colors placeholder:text-muted-foreground focus:bg-background focus-visible:border-lapis focus-visible:ring-2 focus-visible:ring-lapis/20 sm:pl-9 sm:pr-16 sm:text-sm"
       />
       {query ? (
         <button
@@ -149,7 +149,7 @@ export function DocsCodeBlock({ label, language, code }: { label: string; langua
 
   return (
     <div className="my-6 overflow-hidden rounded-lg border border-border bg-surface-code text-zinc-100 shadow-sm">
-      <div className="flex min-h-10 items-center justify-between gap-3 border-b border-white/10 bg-[#2A2E37] px-3">
+      <div className="flex min-h-10 items-center justify-between gap-3 border-b border-paper/10 bg-[#2A2E37] px-3">
         <div className="flex min-w-0 items-center gap-2 text-xs">
           <span className="truncate font-mono font-medium text-zinc-200">{label}</span>
           <span className="shrink-0 rounded border border-zinc-700/80 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
@@ -159,7 +159,7 @@ export function DocsCodeBlock({ label, language, code }: { label: string; langua
         <button
           type="button"
           onClick={() => void copy()}
-          className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-zinc-700/70 bg-zinc-900 px-2.5 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-800 hover:text-white"
+          className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-zinc-700/70 bg-zinc-900 px-2.5 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-800 hover:text-paper"
           aria-label={`Copy ${label} code`}
         >
           {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
