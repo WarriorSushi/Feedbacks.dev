@@ -33,6 +33,13 @@ const CALM_LANES = [
       '[ +19 SSO requests · $18.4k MRR ]',
       '[ +8 CSV timeout dupes deflected ]',
     ],
+    mobileItems: [
+      '[ +14 dupes · $6.8k #1 ]',
+      '[ +9 bugs · $11.2k MRR ]',
+      '[ +6 Safari · Priority #1 ]',
+      '[ +19 SSO · $18.4k MRR ]',
+      '[ +8 CSV dupes merged ]',
+    ],
   },
   {
     rowRatio: 0.5,
@@ -46,6 +53,13 @@ const CALM_LANES = [
       '[ Antigravity agent linked Linear ENG-412 ]',
       '[ Network 422 trace scrubbed & ready ]',
     ],
+    mobileItems: [
+      '[ 504 trace -> /api/mcp ]',
+      '[ Stack + shot attached ]',
+      '[ Claude fetched packet ]',
+      '[ Linear ENG-412 linked ]',
+      '[ 422 trace scrubbed ✓ ]',
+    ],
   },
   {
     rowRatio: 0.76,
@@ -58,6 +72,13 @@ const CALM_LANES = [
       '[ GitHub #308 closed · board updated ✓ ]',
       '[ Changelog drafted · 9 users alerted ✓ ]',
       '[ Mobile fix live · zero back-and-forth ✓ ]',
+    ],
+    mobileItems: [
+      '[ PR #419 · 14 pinged ✓ ]',
+      "[ What's New · 22 sent ✓ ]",
+      '[ GH #308 closed ✓ ]',
+      '[ Changelog · 9 sent ✓ ]',
+      '[ Fix live · loop closed ✓ ]',
     ],
   },
 ] as const
@@ -287,11 +308,12 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       const mx = heroMouse.x * w
       const my = heroMouse.y * h
       const ms = heroMouse.strength
-      const cellW = w < 460 ? 10 : 11
+      const isNarrow = w < 520
+      const cellW = isNarrow ? 9 : 11
       const cellH = 14
       const cols = Math.max(20, Math.floor((w - 14) / cellW))
       const rows = Math.max(12, Math.floor((h - 52) / cellH))
-      const beamCol = Math.max(4, Math.min(cols - 6, Math.round(cols * 0.37)))
+      const beamCol = Math.max(4, Math.min(cols - 6, Math.round(cols * (isNarrow ? 0.29 : 0.37))))
       const beamLeftCol = beamCol - 2
       const beamRightCol = beamCol + 1
       const beamRightPx = 12 + beamRightCol * cellW + Math.ceil(cellW * 0.55)
@@ -299,12 +321,12 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
 
       ctx.textBaseline = 'middle'
       ctx.textAlign = 'left'
-      setHeroFont(ctx, `700 ${w < 420 ? 9.5 : 10.5}px ${MONO_FONT}`)
+      setHeroFont(ctx, `700 ${isNarrow ? 9 : 10.5}px ${MONO_FONT}`)
       ctx.fillStyle = pal.pink
-      ctx.fillText('TURBULENT FEEDBACKS ->', 8, 16)
+      ctx.fillText(isNarrow ? 'TURBULENT ->' : 'TURBULENT FEEDBACKS ->', 8, 16)
       ctx.textAlign = 'right'
       ctx.fillStyle = pal.green
-      ctx.fillText(w < 440 ? 'CALM SIGNAL' : 'CALM SIGNAL (AGENT RESOLVED)', w - 8, 16)
+      ctx.fillText(isNarrow ? 'CALM SIGNAL (RESOLVED)' : 'CALM SIGNAL (AGENT RESOLVED)', w - 8, 16)
       ctx.textAlign = 'center'
 
       const laneRows = CALM_LANES.map((lane) => Math.round(lane.rowRatio * Math.max(1, rows - 1)))
@@ -323,10 +345,10 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         activeIdx = nearest
       }
 
-      const callFontPx = w < 460 ? 8.8 : 10.6
+      const callFontPx = isNarrow ? 8.8 : 10.6
       ctx.font = `700 ${callFontPx}px ${MONO_FONT}`
       const laneW = Math.max(120, w - beamRightPx - 6)
-      const maxChipW = Math.max(130, laneW - 16)
+      const maxChipW = Math.max(120, laneW - 10)
 
       type MovingChip = {
         chipX: number
@@ -336,21 +358,23 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         isAct: boolean
       }
       const laneChips: MovingChip[][] = CALM_LANES.map((lane, laneIdx) => {
-        const slotGap = Math.max(laneW + 44, 330)
-        const scrollDist = (t - 2.0) * lane.speed + lane.initialOffset * slotGap
+        const slotGap = isNarrow ? Math.max(laneW + 18, 200) : Math.max(laneW + 44, 330)
+        const speed = isNarrow ? lane.speed * 0.78 : lane.speed
+        const scrollDist = (t - 2.0) * speed + lane.initialOffset * slotGap
         const minSlot = Math.floor((scrollDist - (laneW + 40)) / slotGap)
         const maxSlot = Math.ceil((scrollDist + 320) / slotGap)
         const isAct = laneIdx === activeIdx
+        const sourceItems = isNarrow ? lane.mobileItems : lane.items
         const visible: MovingChip[] = []
 
         for (let slot = minSlot; slot <= maxSlot; slot++) {
-          const itemIdx = ((slot % lane.items.length) + lane.items.length) % lane.items.length
-          const rawTxt = lane.items[itemIdx]
+          const itemIdx = ((slot % sourceItems.length) + sourceItems.length) % sourceItems.length
+          const rawTxt = sourceItems[itemIdx]
           const txt = (isAct ? '▸ ' : '') + rawTxt
           const tw = Math.min(maxChipW, ctx.measureText(txt).width)
           const boxW = tw + 8
           const chipX = beamRightPx + (scrollDist - slot * slotGap) - boxW
-          if (chipX + boxW >= beamRightPx - 20 && chipX <= w + 20) {
+          if (chipX + boxW >= beamRightPx - 16 && chipX <= w + 16) {
             visible.push({ chipX, boxW, txt, tw, isAct })
           }
         }
@@ -432,7 +456,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
 
       ctx.save()
       ctx.beginPath()
-      ctx.rect(beamRightPx, 24, Math.max(0, w - beamRightPx - 8), h - 46)
+      ctx.rect(beamRightPx, 24, Math.max(0, w - beamRightPx - 4), h - 46)
       ctx.clip()
       ctx.textAlign = 'left'
       setHeroFont(ctx, `700 ${callFontPx}px ${MONO_FONT}`)
@@ -441,17 +465,22 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         const col = pal[lane.tone]
         for (const chip of laneChips[laneIdx]) {
           const rightEdge = chip.chipX + chip.boxW
-          const fadeIn = Math.max(0, Math.min(1, (chip.chipX - beamRightPx + 14) / 24))
-          const fadeOut = Math.max(0, Math.min(1, (w - 16 - rightEdge) / 48))
+          const fadeIn = isNarrow
+            ? Math.max(0, Math.min(1, (rightEdge - beamRightPx) / 28))
+            : Math.max(0, Math.min(1, (chip.chipX - beamRightPx + 14) / 24))
+          const fadeOut = isNarrow
+            ? Math.max(0, Math.min(1, (w - 2 - chip.chipX) / 42))
+            : Math.max(0, Math.min(1, (w - 16 - rightEdge) / 48))
           const alpha = Math.min(fadeIn, fadeOut)
-          if (alpha <= 0.02 || rightEdge > w - 8) continue
+          if (alpha <= 0.02 || (!isNarrow && rightEdge > w - 8)) continue
           ctx.globalAlpha = alpha
+          const boxH = isNarrow ? 19 : 22
           ctx.fillStyle = pal.bg
-          ctx.fillRect(chip.chipX - 2, cy - 11, chip.boxW + 4, 22)
+          ctx.fillRect(chip.chipX - 2, cy - boxH / 2, chip.boxW + 4, boxH)
           if (chip.isAct) {
             ctx.strokeStyle = col
             ctx.lineWidth = 1.2
-            ctx.strokeRect(chip.chipX - 2, cy - 11, chip.boxW + 4, 22)
+            ctx.strokeRect(chip.chipX - 2, cy - boxH / 2, chip.boxW + 4, boxH)
           }
           ctx.fillStyle = col
           ctx.fillText(chip.txt, chip.chipX + 2, cy, maxChipW)
@@ -483,34 +512,35 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       svg.setAttribute('viewBox', `0 0 ${sR.width.toFixed(1)} ${sR.height.toFixed(1)}`)
       svg.innerHTML = ''
 
-      // Hide tiny hero-to-ticker bridge arrows when stacked on compact viewports so they never cross artwork
-      if (sR.width < 960) return
-
+      const isCompact = sR.width < 960
       const redColor = isDark ? '#F87171' : '#DC2626'
       const greenColor = isDark ? '#34D399' : '#047857'
+      const canvasBottom = heroCanvasRef.current
+        ? heroCanvasRef.current.getBoundingClientRect().bottom - sR.top
+        : 0
       const ctasBottom = ctasEl.getBoundingClientRect().bottom - sR.top
-      const minStartY = ctasBottom + 8
+      const minStartY = isCompact ? canvasBottom + 4 : ctasBottom + 8
 
       const items = [
         {
           tx: metaEl.getBoundingClientRect().left - sR.left + metaEl.getBoundingClientRect().width / 2,
-          ty: metaEl.getBoundingClientRect().top - sR.top - 6,
-          wobbleX: -5,
-          span: 48,
+          ty: metaEl.getBoundingClientRect().top - sR.top - (isCompact ? 4 : 6),
+          wobbleX: isCompact ? -4 : -5,
+          span: isCompact ? 34 : 48,
           color: redColor,
         },
         {
           tx: badgeEl.getBoundingClientRect().left - sR.left + badgeEl.getBoundingClientRect().width / 2,
-          ty: badgeEl.getBoundingClientRect().top - sR.top - 6,
-          wobbleX: 6,
-          span: 54,
+          ty: badgeEl.getBoundingClientRect().top - sR.top - (isCompact ? 4 : 6),
+          wobbleX: isCompact ? 4 : 6,
+          span: isCompact ? 38 : 54,
           color: greenColor,
         },
       ]
 
       for (const it of items) {
         const sy = Math.max(minStartY, it.ty - it.span)
-        if (it.ty - sy < 14) continue
+        if (it.ty - sy < 10) continue
         const sx = it.tx + it.wobbleX
         const c1x = sx + (it.wobbleX > 0 ? 4 : -4)
         const c1y = sy + (it.ty - sy) * 0.38
@@ -961,7 +991,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
           className="pointer-events-none absolute inset-0 z-[6] h-full w-full overflow-visible"
         />
 
-        <section className="lp-hero-textured px-4 pb-11 pt-10 sm:px-8 sm:pb-16 sm:pt-16">
+        <section className="lp-hero-textured px-4 pb-12 pt-10 sm:px-8 sm:pb-16 sm:pt-16">
           <div className="relative z-[2] mx-auto grid max-w-[1180px] grid-cols-1 items-center gap-8 text-left lg:grid-cols-[minmax(0,0.94fr)_minmax(0,1.06fr)] lg:gap-7">
             <div className="min-w-0">
               <div className="mb-4 inline-flex max-w-full items-center gap-1.5 border-[1.5px] border-[#9E2449] bg-[#F386A1]/15 px-2.5 py-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.025em] text-[#9E2449] dark:border-[#F79BB2] dark:text-[#F79BB2] sm:gap-2 sm:text-[10.5px] sm:tracking-[0.05em]">
@@ -1013,33 +1043,33 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         </section>
 
         {/* OFF-WHITE LIVE OUTCOME TICKER */}
-        <section id="termTicker" className="lp-term-ticker relative z-[2] px-4 py-4 sm:px-8 sm:py-5">
+        <section id="termTicker" className="lp-term-ticker relative z-[2] px-2.5 py-3 sm:px-8 sm:py-5">
           <button
             type="button"
             title="Click to view next outcome"
             onClick={advanceTicker}
-            className="mx-auto flex w-full max-w-[1180px] cursor-pointer flex-wrap items-baseline justify-start gap-x-3 gap-y-2 text-left font-mono text-[12.5px] leading-snug text-foreground sm:text-[13px]"
+            className="mx-auto flex w-full max-w-[1180px] cursor-pointer flex-nowrap items-center justify-start gap-x-1.5 overflow-hidden text-left font-mono text-[9.5px] leading-snug text-foreground sm:flex-wrap sm:items-baseline sm:gap-x-3 sm:gap-y-2 sm:overflow-visible sm:text-[13px]"
           >
-            <span className="inline-flex min-w-0 max-w-full items-start gap-2">
+            <span className="inline-flex min-w-0 flex-1 items-center gap-1 sm:max-w-full sm:flex-none sm:items-start sm:gap-2">
               <span
-                className="lp-term-live-dot mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#047843]"
+                className="lp-term-live-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[#047843] sm:mt-1.5 sm:h-2 sm:w-2"
                 aria-hidden="true"
               />
               <span className="shrink-0 font-bold text-[#9E2449] dark:text-[#F79BB2]">$</span>
-              <span className="inline-grid min-w-0 items-baseline justify-items-start">
-                <span className="pointer-events-none invisible col-start-1 row-start-1 font-semibold" aria-hidden="true">
+              <span className="inline-grid min-w-0 flex-1 items-baseline justify-items-start sm:flex-none">
+                <span className="pointer-events-none invisible col-start-1 row-start-1 max-w-full truncate font-semibold sm:overflow-visible sm:whitespace-normal" aria-hidden="true">
                   {activeTicker.text}
                 </span>
                 <span
                   ref={termMsgRef}
                   data-target-text={activeTicker.text}
-                  className="col-start-1 row-start-1 font-semibold tracking-[-0.01em] text-foreground"
+                  className="col-start-1 row-start-1 max-w-full truncate font-semibold tracking-[-0.01em] text-foreground sm:overflow-visible sm:whitespace-normal"
                 >
                   {activeTicker.text}
                 </span>
               </span>
               <span
-                className="lp-term-cursor mt-[3px] inline-block h-[13px] w-[7px] shrink-0 bg-[#9E2449] dark:bg-[#F79BB2]"
+                className="lp-term-cursor inline-block h-[10px] w-[5px] shrink-0 bg-[#9E2449] dark:bg-[#F79BB2] sm:mt-[3px] sm:h-[13px] sm:w-[7px]"
                 aria-hidden="true"
               />
             </span>
@@ -1049,7 +1079,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             <span
               ref={termMetaRef}
               id="termMeta"
-              className="whitespace-nowrap font-sans text-[14px] font-bold tracking-[-0.015em] text-[#B91C1C] dark:text-[#F87171]"
+              className="shrink-0 whitespace-nowrap font-sans text-[9.5px] font-bold tracking-[-0.015em] text-[#B91C1C] dark:text-[#F87171] sm:text-[14px]"
             >
               {activeTicker.meta}
             </span>
@@ -1059,11 +1089,11 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             <span
               ref={termBadgeRef}
               id="termBadge"
-              className="whitespace-nowrap font-sans text-[14px] font-bold tracking-[-0.015em] text-[#046C3A] dark:text-[#34D399]"
+              className="shrink-0 whitespace-nowrap font-sans text-[9.5px] font-bold tracking-[-0.015em] text-[#046C3A] dark:text-[#34D399] sm:text-[14px]"
             >
               {activeTicker.badge}
             </span>
-            <span className="select-none text-[11px] text-muted-foreground md:ml-auto" aria-hidden="true">
+            <span className="shrink-0 select-none text-[8.5px] text-muted-foreground sm:text-[11px] md:ml-auto" aria-hidden="true">
               [{tickerIdx + 1}/{TICKER_ITEMS.length}]
             </span>
           </button>
@@ -1072,34 +1102,13 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
 
       {/* SIGNATURE FLAMINGO PINK 7-STAGE, 15-CARD SIGNAL ARCHITECTURE FLOWCHART */}
       <section id="scroll-flowchart" className="v3-flamingo-desktop lp-flow-sec">
-        <div className="mx-auto mb-14 max-w-[1060px] text-center sm:mb-20">
-          <p className="inline-flex items-center gap-2 border-[1.5px] border-[#1A1A1A] bg-[#FAF9F5] px-3 py-1 font-mono text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#1A1A1A] shadow-[3px_3px_0_#1A1A1A]">
-            The Complete Signal Architecture
-          </p>
-          <h2 className="mt-4 font-display text-[clamp(2rem,4.4vw,3.35rem)] font-bold leading-[1.0] tracking-[-0.045em] text-[#1A1A1A]">
-            From raw user chaos to shipped release notes.
+        <div className="mx-auto mb-8 max-w-[720px] text-center sm:mb-14">
+          <h2 className="font-display text-[clamp(1.75rem,4vw,3rem)] font-bold leading-[1.02] tracking-[-0.045em] text-[#1A1A1A]">
+            Chaos in. Shipped fixes out.
           </h2>
-          <p className="mx-auto mt-3 max-w-[680px] text-[15px] leading-relaxed text-[#1A1A1A]/85 sm:text-[16px]">
-            Scroll to trace how every bug report, vote, capture link, and Slack command flows through feedbacks.dev into your coding agent and back to paying customers.
+          <p className="mx-auto mt-2 max-w-[440px] text-[14px] leading-snug text-[#1A1A1A]/80 sm:text-[15.5px]">
+            Scroll to trace every report from click to changelog.
           </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2 font-mono text-[10.5px] font-bold uppercase tracking-[0.04em] text-[#1A1A1A]">
-            {[
-              ['#1A1A1A', 'Capture'],
-              ['#1E40AF', 'Enrich'],
-              ['#B45309', 'Intelligence'],
-              ['#4C1D95', 'Remote MCP'],
-              ['#065F5B', 'Automate'],
-              ['#046C3A', 'Closed Loop'],
-            ].map(([color, label]) => (
-              <span
-                key={label}
-                className="inline-flex items-center gap-1.5 border-[1.5px] border-[#1A1A1A] bg-[#FAF9F5]/95 px-2.5 py-1"
-              >
-                <span className="h-2 w-2 shrink-0 border border-[#1A1A1A]" style={{ backgroundColor: color }} aria-hidden="true" />
-                {label}
-              </span>
-            ))}
-          </div>
         </div>
 
         <div ref={flowWrapRef} id="flowCanvasWrap" className="relative mx-auto max-w-[1060px] px-2 md:px-0">
