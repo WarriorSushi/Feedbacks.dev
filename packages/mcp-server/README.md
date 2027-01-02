@@ -4,9 +4,13 @@ MCP server for [feedbacks.dev](https://feedbacks.dev) - let AI coding agents and
 
 ## Recommended: Zero-Install Hosted Remote MCP
 
-Most modern MCP clients (Claude Code, ChatGPT, Antigravity, Cursor, VS Code, Codex CLI) support Streamable HTTP directly with zero local installation:
+Most modern MCP clients (Claude Code, ChatGPT, Antigravity, Cursor, VS Code, Codex CLI) support Streamable HTTP directly with zero local installation using either **OAuth 2.1 PKCE** (zero API keys) or a least-privilege scoped `fb_live_` key:
 
 ```bash
+# Option A: Zero-key OAuth 2.1 browser approval
+claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp
+
+# Option B: Least-privilege scoped key
 claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp \
   --header "Authorization: Bearer fb_live_YOUR_SCOPED_KEY"
 ```

@@ -198,7 +198,9 @@ export function ConsoleContextRail({
 
   const connectSnippet = React.useMemo(() => {
     if (mcpClient === 'claude') {
-      return `claude mcp add --transport http feedbacks \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer ${effectiveKeyToken}"`
+      return activeApiKey
+        ? `claude mcp add --transport http feedbacks \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer ${effectiveKeyToken}"`
+        : `# Zero-key OAuth 2.1 browser connect:\nclaude mcp add --transport http feedbacks ${mcpUrl}`
     }
     if (mcpClient === 'chatgpt') {
       return `Remote MCP URL: ${mcpUrl}\nHeader: Authorization: Bearer ${effectiveKeyToken}`
@@ -213,7 +215,7 @@ export function ConsoleContextRail({
       return `# ~/.codex/config.toml (macOS/Linux/Win)\n[mcp_servers.feedbacks]\nurl = "${mcpUrl}"\nhttp_headers = { Authorization = "Bearer ${effectiveKeyToken}" }`
     }
     return `# Claude Desktop -> Settings -> Connectors\n{\n  "mcpServers": {\n    "feedbacks": {\n      "command": "npx",\n      "args": ["-y", "mcp-remote", "${mcpUrl}", "--header", "Authorization: Bearer ${effectiveKeyToken}"]\n    }\n  }\n}`
-  }, [effectiveKeyToken, mcpClient, mcpUrl])
+  }, [activeApiKey, effectiveKeyToken, mcpClient, mcpUrl])
 
   const handleCopyConnect = async () => {
     try {
@@ -333,7 +335,7 @@ export function ConsoleContextRail({
       return {
         eyebrow: 'CLOSED-LOOP SHIPPING',
         title: 'Auto-ship & notify users',
-        summary: 'Connect GitHub or Linear webhooks so closing an issue drafts a Changelog note and alerts voters automatically.',
+        summary: 'Connect GitHub, Linear, or Jira webhooks so closing an issue drafts a Changelog note and alerts voters automatically.',
         promptTitle: 'Auto-Draft Release Note Prompt',
         copyLabel: 'Copy prompt',
         promptCode: `Using feedbacks.dev MCP (${mcpUrl}):\nReview shipped feedback from this week via list_feedback(status: "closed") and call draft_release_note with a crisp What's New update.`,
@@ -586,7 +588,7 @@ export function ConsoleContextRail({
                 </div>
                 <div className="divide-y divide-border border border-border bg-card text-xs">
                   <div className="flex justify-between px-3.5 py-2.5"><span className="text-muted-foreground">Projects</span><span className="font-mono font-semibold">2 Free · Unlimited Pro*</span></div>
-                  <div className="flex justify-between px-3.5 py-2.5"><span className="text-muted-foreground">Feedback / mo</span><span className="font-mono font-semibold">500 Free · Unlimited Pro*</span></div>
+                  <div className="flex justify-between px-3.5 py-2.5"><span className="text-muted-foreground">Feedbacks / mo</span><span className="font-mono font-semibold">500 Free · Unlimited Pro*</span></div>
                   <div className="flex justify-between px-3.5 py-2.5"><span className="text-muted-foreground">White-label widget</span><span className="font-mono font-semibold">Pro only</span></div>
                   <div className="flex justify-between px-3.5 py-2.5"><span className="text-muted-foreground">Email alerts &amp; digest</span><span className="font-mono font-semibold">Pro only</span></div>
                   <div className="flex justify-between px-3.5 py-2.5"><span className="text-muted-foreground">API &amp; Remote MCP</span><span className="font-mono font-semibold">Included</span></div>
@@ -962,7 +964,7 @@ export function ConsoleContextRail({
             </button>
             <button
               type="button"
-              onClick={() => void handleCopyChip('llms.txt', `${appOrigin}/llms.txt`)}
+              onClick={() => void handleCopyChip('llms.txt', 'https://www.feedbacks.dev/llms.txt')}
               className="inline-flex h-7 items-center gap-1 border border-border bg-background px-2 font-mono text-[10px] font-medium text-foreground transition-colors hover:border-lapis/50 hover:bg-lapis-soft hover:text-lapis"
               title="Copy machine-readable llms.txt URL for your AI agent"
             >

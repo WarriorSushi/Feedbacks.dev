@@ -1,17 +1,21 @@
 # feedbacks.dev Hosted Remote MCP & Stdio Server
 
-`feedbacks.dev` provides a **zero-install Hosted Remote MCP server** over Streamable HTTP (`2025-03-26`) with **36 tools**, **4 resources**, **3 prompts**, MCP tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), and least-privilege scoped API keys (`fb_live_...`).
+`feedbacks.dev` provides a **zero-install Hosted Remote MCP server** over Streamable HTTP (`2025-03-26`) with **36 tools**, **4 resources**, **3 prompts**, MCP tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), **OAuth 2.1 PKCE dynamic client registration**, and least-privilege scoped API keys (`fb_live_...`).
 
 - **Endpoint:** `https://app.feedbacks.dev/api/mcp`
-- **Auth headers:** `Authorization: Bearer fb_live_...` or `X-API-Key: fb_live_...`
-- **Key management & Playground:** Open any project -> **Remote MCP & API** (`/projects/<id>/api`)
+- **Authentication:** Zero-key **OAuth 2.1 PKCE** (`/.well-known/oauth-protected-resource` + `/.well-known/oauth-authorization-server`) OR `Authorization: Bearer fb_live_...` / `X-API-Key: fb_live_...`
+- **Key & OAuth management + Playground:** Open any project -> **Remote MCP & API** (`/projects/<id>/api`)
 
 ---
 
 ## Quick Client Configuration
 
-### Claude Code
+### Claude Code (Zero-Key OAuth 2.1 or Scoped Key)
 ```bash
+# Option A: Zero-key OAuth 2.1 browser connect (recommended)
+claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp
+
+# Option B: Least-privilege scoped key
 claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp \
   --header "Authorization: Bearer fb_live_YOUR_SCOPED_KEY"
 ```
@@ -105,7 +109,7 @@ Save in `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS
 | `publish_to_board` | `board:write` | Write | Publish or unpublish feedback on the public voting board |
 | `list_top_signals` | `signals:read` | Read | Revenue-weighted clustered signals sorted by Impact Score |
 | `merge_into_signal` | `signals:write` | Write | Merge feedback items into a new or existing signal cluster |
-| `update_signal` | `signals:write` | Write | Update signal status/priority/title or link GitHub/Linear issue |
+| `update_signal` | `signals:write` | Write | Update signal status/priority/title or link GitHub, Linear, or Jira issue |
 | `list_actionable_bugs` | `agent:specs` | Read | Open bugs ranked by MRR impact, severity, and captured telemetry |
 | `get_agent_fix_packet` | `agent:specs` | Read | Executable Markdown + JSON engineering fix spec with errors/APIs |
 | `get_weekly_digest` | `analytics:read` / `signals:read` / `project:read` | Read | Executive weekly summary of velocity, MRR signals, bugs & releases |
@@ -119,7 +123,7 @@ Save in `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS
 | `list_form_templates` | `project:read` or `setup:read` | Read | All 12 templates, 8 style presets (incl. Ultra Minimal), 7 button styles |
 | `configure_feedback_form` | `project:write` | Write | Customize widget styles, radius, font, density, triggers, copy & fields |
 | `update_project_settings` | `project:write` | Write | Update project name, domain, icon, widget toggle & origin allowlist |
-| `configure_public_board` | `board:write` or `project:write` | Write | Customize public board logo, 20 Notion-style art/color/emoji covers, density & visibility |
+| `configure_public_board` | `board:write` or `project:write` | Write | Customize public board logo, 52 Notion-style art/color/emoji covers, density & visibility |
 | `bulk_triage_feedback` | `signals:write` or `project:write` | Write | Batch-update status, priority, tags, read state, or archive up to 50 items |
 | `update_release_note` | `updates:write` or `project:write` | Write | Edit an existing draft or published release note or toggle visibility |
 | `broadcast_release_note` | `updates:write` or `project:write` | Write* | Preview subscriber audience count or send changelog email broadcast (Pro) |

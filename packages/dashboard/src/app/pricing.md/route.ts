@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
 import { PLAN_MATRIX } from '@feedbacks/shared'
+import { SITE_ORIGIN } from '@/lib/site'
+
+export const dynamic = 'force-static'
 
 export async function GET() {
   const free = PLAN_MATRIX.free
@@ -38,10 +41,21 @@ Billing model: Flat workspace rate. Unlimited tracked voters on every plan.
 - Analytics: ${pro.analyticsDays}-day MRR, URL heatmaps & CTR
 - Email alerts, daily digests & voter notifications: Included
 - Custom branding & branding removal: Included
+
+## Canonical References
+- Interactive pricing & calculator: ${SITE_ORIGIN}/pricing
+- vs Canny: ${SITE_ORIGIN}/canny-alternative
+- vs Featurebase: ${SITE_ORIGIN}/featurebase-alternative
+- vs UserJot: ${SITE_ORIGIN}/userjot-alternative
+- Agent discovery index: ${SITE_ORIGIN}/llms.txt
+- Full documentation corpus: ${SITE_ORIGIN}/llms-full.txt
 `
 
   return new NextResponse(markdown, {
     status: 200,
-    headers: { 'Content-Type': 'text/markdown; charset=utf-8' },
+    headers: {
+      'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+      'Content-Type': 'text/markdown; charset=utf-8',
+    },
   })
 }

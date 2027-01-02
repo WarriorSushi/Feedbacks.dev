@@ -45,7 +45,7 @@ export const metadata: Metadata = {
     default: 'feedbacks.dev | Agent-native feedbacks engine & Remote MCP',
     template: '%s | feedbacks.dev',
   },
-  description: 'Capture bugs with console & network telemetry in a <20KB widget, rank signals by customer MRR, and connect AI agents over Hosted Remote MCP.',
+  description: 'Capture bugs with console & network telemetry in a ~20 KB gzip widget, rank signals by customer MRR, and connect AI agents over Hosted Remote MCP.',
   applicationName: 'feedbacks.dev',
   keywords: [
     'user feedback widget',

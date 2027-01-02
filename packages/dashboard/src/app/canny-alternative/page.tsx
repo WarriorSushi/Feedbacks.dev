@@ -27,7 +27,7 @@ const installSnippet = generateInstallSnippets({
 
 export const metadata: Metadata = {
   title: 'Canny Alternative for In-Product Feedback',
-  description: 'A focused Canny alternative with contextual in-product reports, a sub-20KB widget, no tracked-user pricing, and $19 monthly Pro.',
+  description: 'A focused Canny alternative with contextual in-product reports, a ~20 KB gzip widget, no tracked-user pricing, and $19 monthly Pro ($15/mo annual).',
   alternates: { canonical: canonicalPath },
   openGraph: {
     type: 'article',
@@ -55,8 +55,8 @@ const advantages = [
   {
     Icon: CircleDollarSign,
     title: 'More participation does not raise your price',
-    body: `feedbacks.dev Pro is $${proPlan.monthlyPrice} per month flat with unlimited projects, feedbacks, and tracked voters. The price never rises as more users post, vote, or comment.`,
-    proof: `$${proPlan.monthlyPrice} monthly, no annual commitment`,
+    body: `feedbacks.dev Pro is $${proPlan.monthlyPrice} per month flat ($${proPlan.yearlyMonthlyPrice}/mo billed annually) with unlimited projects, feedbacks, and tracked voters. The price never rises as more users post, vote, or comment.`,
+    proof: `$${proPlan.monthlyPrice}/mo monthly or $${proPlan.yearlyMonthlyPrice}/mo annual`,
   },
   {
     Icon: Gauge,
@@ -75,7 +75,7 @@ const advantages = [
 const comparisonRows = [
   {
     label: 'Pro entry price',
-    feedbacks: `$${proPlan.monthlyPrice} month to month`,
+    feedbacks: `$${proPlan.monthlyPrice} month to month, or $${proPlan.yearlyMonthlyPrice}/month billed annually`,
     canny: '$99 month to month, or $79/month billed annually, at 100 tracked users',
   },
   {
@@ -90,7 +90,7 @@ const comparisonRows = [
   },
   {
     label: 'AI agents & MCP',
-    feedbacks: '36-tool Hosted Remote MCP server, scoped keys, MRR-ranked AI Signals & 1-click Agent Fix Packets on Free & Pro',
+    feedbacks: '36-tool Hosted Remote MCP server (OAuth 2.1 + scoped keys), MRR-ranked AI Signals & 1-click Agent Fix Packets on Free & Pro',
     canny: 'Open API on all plans; MCP connectors are listed with Pro features',
   },
 ] as const
@@ -103,7 +103,7 @@ const articleJsonLd = {
       headline: 'feedbacks.dev: a focused Canny alternative for in-product feedback',
       description: metadata.description,
       datePublished: '2026-08-20',
-      dateModified: '2026-12-30',
+      dateModified: '2027-01-02',
       author: { '@type': 'Organization', name: 'feedbacks.dev', url: SITE_ORIGIN },
       publisher: {
         '@type': 'Organization',
@@ -205,7 +205,7 @@ export default function CannyAlternativePage() {
             <div>
               <p className="text-sm font-semibold text-primary">The focused comparison</p>
               <h2 className="mt-4 max-w-3xl text-3xl font-semibold tracking-[-0.045em] sm:text-5xl">Four advantages you feel from the first report.</h2>
-              <p className="mt-5 max-w-2xl leading-7 text-muted-foreground">Reviewed August 20, 2026. We compare only the areas where feedbacks.dev offers a clearer fit for small developer-led teams.</p>
+              <p className="mt-5 max-w-2xl leading-7 text-muted-foreground">Reviewed August 20, 2026 (updated January 2, 2027). We compare only the areas where feedbacks.dev offers a clearer fit for small developer-led teams.</p>
             </div>
             <a href="https://canny.io/pricing" target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-primary hover:underline">Verify Canny pricing</a>
           </div>
@@ -247,7 +247,7 @@ export default function CannyAlternativePage() {
               {[
                 [ImageIcon, 'Collect', 'A user reports the issue in your product and chooses whether to include a screenshot.'],
                 [Route, 'Understand', 'The page and browser context arrive beside the message, ready for triage.'],
-                [Code2, 'Route', 'Send important items to GitHub Issues, Slack, Discord, or your own webhook.'],
+                [Code2, 'Route & migrate', 'Import existing Canny JSON/CSV in 1 click and auto-ship signals via GitHub, Linear, Jira Cloud, Slack, or webhooks.'],
                 [Check, 'Close the loop', 'Publish Product Updates through the same installed embed when the fix ships.'],
               ].map(([Icon, title, body], index) => {
                 const StepIcon = Icon as typeof Check

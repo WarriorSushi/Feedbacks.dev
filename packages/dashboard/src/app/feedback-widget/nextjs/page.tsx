@@ -29,7 +29,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 
 export const metadata: Metadata = {
   title: 'Add a Feedback Widget to Next.js (App Router Guide)',
-  description: 'Install a <20 KB Flight-Recorder feedback widget once in the Next.js App Router root layout, identify customer MRR, and connect 36-tool Remote MCP.',
+  description: 'Install a ~20 KB gzip Flight-Recorder feedback widget once in the Next.js App Router root layout, identify customer MRR, and connect 36-tool Remote MCP.',
   alternates: { canonical: canonicalPath },
   openGraph: {
     type: 'article',
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Add a Feedback Widget to Next.js (App Router Guide)',
-    description: 'Install once in app/layout.tsx with an 18.9 KB gzip Flight-Recorder widget and remote configuration.',
+    description: 'Install once in app/layout.tsx with a ~20 KB gzip Flight-Recorder widget and remote configuration.',
     images: ['/opengraph-image'],
   },
 }
@@ -63,7 +63,7 @@ const howToJsonLd = {
       name: 'Add a feedback widget to a Next.js App Router application',
       description: metadata.description,
       url: `${SITE_ORIGIN}${canonicalPath}`,
-      dateModified: '2026-12-30',
+      dateModified: '2027-01-02',
       totalTime: 'PT10M',
       step: steps.map(([name, text], index) => ({
         '@type': 'HowToStep',
@@ -78,7 +78,9 @@ const howToJsonLd = {
       headline: 'Add a Feedback Widget to Next.js (App Router)',
       description: metadata.description,
       url: `${SITE_ORIGIN}${canonicalPath}`,
-      dateModified: '2026-12-30',
+      datePublished: '2026-08-20',
+      dateModified: '2027-01-02',
+      mainEntityOfPage: `${SITE_ORIGIN}${canonicalPath}`,
       author: { '@type': 'Organization', name: 'feedbacks.dev', url: SITE_ORIGIN },
       publisher: {
         '@type': 'Organization',

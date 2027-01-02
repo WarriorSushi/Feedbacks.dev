@@ -15,7 +15,7 @@ Embeddable widget + triage dashboard + public voting boards + AI agent API - a f
 [![Powered by Supabase](https://img.shields.io/badge/Supabase-3ecf8e?style=flat-square&logo=supabase&logoColor=white)](https://supabase.com)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 
-[Website](https://feedbacks.dev) &nbsp;&middot;&nbsp; [Public Boards](https://www.feedbacks.dev/boards) &nbsp;&middot;&nbsp; [Documentation](https://feedbacks.dev) &nbsp;&middot;&nbsp; [Contributing](CONTRIBUTING.md)
+[Website](https://feedbacks.dev) &nbsp;&middot;&nbsp; [Public Boards](https://www.feedbacks.dev/boards) &nbsp;&middot;&nbsp; [Documentation](https://www.feedbacks.dev/docs) &nbsp;&middot;&nbsp; [Pricing](https://www.feedbacks.dev/pricing) &nbsp;&middot;&nbsp; [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -44,11 +44,11 @@ Install with one snippet. Collect feedbacks with console errors, failed API trac
 ></script>
 ```
 
-### Triage Dashboard
-Not just a form dump. Filter by type, priority, status, tags, unread state, project, and agent source. Add internal notes, tag feedback, and move items through an intentional workflow without marking opened items as reviewed.
+### Triage Dashboard & MRR-Weighted Signals
+Not just a form dump. Filter by type, priority, status, tags, unread state, project, and multi-channel source (Widget, Public Board, Capture Link, Slack, Mobile SDK, Canny/Featurebase/GitHub Importer). AI Signals cluster duplicate reports, rank every theme by verified customer MRR (via `Feedbacks.identify()`, HS256 JWT SSO, or automatic Stripe/Dodo server-side enrichment), and generate 1-click Agent Fix Packets.
 
-### Public Voting Boards
-Let your users vote on features and report bugs publicly. Custom branding, announcements, moderation tools, and spam protection built in.
+### Public & Private Voting Boards
+Let your users vote on features and report bugs on a fast hosted board with 52 Notion-style art, color, and emoji covers, announcements, moderation tools, and spam protection built in. Pro adds Seamless HS256 JWT End-User SSO plus Private/Internal Board modes (`password`, `domain_allowlist` with 6-digit email verification, and `jwt_only`).
 
 Each board gets its own public URL at `www.feedbacks.dev/p/your-product` with:
 - Upvoting and discussion
@@ -62,22 +62,26 @@ Publish concise in-product “What’s New” announcements through the shared e
 ### Board Directory
 Discover what other products are building. Browse public boards, filter by category, find inspiration.
 
-### AI Agent API
-Your AI agents can file bugs and query feedback programmatically. Built-in MCP server for Claude plus a REST API for paid-plan automation flows.
+### Hosted Remote MCP (36 Tools) & REST API v1
+Included on both Free ($0/mo forever) and Pro ($19/mo flat, or $15/mo annual). Connect Claude Code, Cursor, ChatGPT, Antigravity, VS Code, or Codex over Streamable HTTP using zero-key OAuth 2.1 PKCE or least-privilege scoped `fb_live_` keys.
 
 ```bash
-# MCP Server (for Claude Code, ChatGPT, Antigravity, Cursor, etc.)
-npm exec --yes --package=https://app.feedbacks.dev/mcp/feedbacks-mcp-server-1.0.0.tgz -- feedbacks-mcp --api-key fb_live_...
+# 1. Zero-key OAuth 2.1 Connect (Claude Code opens browser approval automatically)
+claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp
 
-# REST API
+# 2. Or connect with a least-privilege scoped key
+claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp \
+  --header "Authorization: Bearer fb_live_..."
+
+# 3. REST API v1
 curl https://app.feedbacks.dev/api/v1/feedback \
-  -H "X-API-Key: fb_live_..." \
+  -H "Authorization: Bearer fb_live_..." \
   -H "Content-Type: application/json" \
   -d '{"message": "Export crashes on large datasets", "type": "bug"}'
 ```
 
-### Webhooks
-Push feedback to Slack, Discord, GitHub Issues, or any HTTP endpoint. Delivery logs, replay, health states, endpoint rules, and retry jobs help keep routing operational. Generic webhooks support optional HMAC signing headers.
+### Webhooks, Closed-Loop Auto-Ship, Capture Links & Switcher Importer
+Push feedbacks to Slack, Discord, GitHub Issues, or any HMAC-signed HTTPS webhook with delivery logs, retries, and dead-letter replay. Connect per-project GitHub, Linear, or Jira Cloud webhooks to auto-ship linked signals when issues close, capture `/feedbacks` slash commands and emoji reactions from Slack, share Zero-Install Capture Links (`/report/<token>`) with QA or customers, or migrate in 1 click from Canny, Featurebase, CSV, or GitHub Issues.
 
 ### Privacy-First
 No tracking scripts, cookies, or third-party analytics are added to the customer widget. On feedbacks.dev's own marketing and signup surfaces, optional advertising measurement remains off until a visitor explicitly allows it. The hosted service keeps feedback data in feedbacks.dev's managed Supabase project, protected by RLS and server-side write paths.

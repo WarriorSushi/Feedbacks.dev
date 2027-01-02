@@ -289,7 +289,7 @@ export default async function DashboardPage({
                 Welcome, {displayName}
               </h1>
               <p className="mt-3 max-w-lg text-sm leading-6 text-muted-foreground">
-                Create one project, drop the &lt;20KB Flight-Recorder snippet into your app, and connect Claude Code, ChatGPT, Antigravity, or Cursor over Remote MCP.
+                Create one project, drop the ~20 KB Flight-Recorder snippet into your app, and connect Claude Code, ChatGPT, Antigravity, or Cursor over Remote MCP.
               </p>
               <Button asChild size="lg" className="mt-6 gap-2">
                 <Link href="/projects/new">
@@ -375,7 +375,7 @@ export default async function DashboardPage({
               </h1>
               <InfoTip
                 title="How Your Feedbacks Loop Works"
-                description="1) Your <20 KB gzip widget captures user notes + console/API errors automatically. 2) Top Issues groups duplicates by customer MRR. 3) Your AI agent (Codex, Claude, Cursor) pulls the fix spec via Remote MCP and ships the patch."
+                description="1) Your ~20 KB gzip widget captures user notes + console/API errors automatically. 2) Top Issues groups duplicates by customer MRR. 3) Your AI agent (Codex, Claude, Cursor) pulls the fix spec via Remote MCP and ships the patch."
                 useCase="Open Agent Dock (top right, Cmd+.) anytime for a 1-click prompt tailored to the exact screen you are on."
               />
             </div>
@@ -695,7 +695,7 @@ export default async function DashboardPage({
                     <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/50 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-lapis" />
                   </div>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    Capture console errors, failed APIs &amp; MRR in &lt;20KB gzip.
+                    Capture console errors, failed APIs &amp; MRR in ~20 KB gzip.
                   </p>
                 </div>
                 <FlightRecorderArt />

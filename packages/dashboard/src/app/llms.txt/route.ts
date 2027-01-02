@@ -19,8 +19,8 @@ const content = `# feedbacks.dev
 
 ## Pricing and limits (flat, unlimited tracked voters)
 
-- Free Forever ($${freePlan.monthlyPrice}/mo): ${freePlan.projectLimit} projects, ${freePlan.feedbackMonthlyLimit} feedbacks/month, full history, unlimited tracked voters, ${MCP_TOOLS.length} Remote MCP tools, AI Signals, Agent Fix Packets, ${freePlan.webhookEndpointLimit} active webhook endpoint (${freePlan.webhookDeliveryLogLimit} logs), ${freePlan.productUpdateActiveLimit} active What's New updates (7-day analytics).
-- Pro Flat ($${proPlan.monthlyPrice}/mo): unlimited projects, unlimited feedbacks, unlimited tracked voters, unlimited webhooks and delivery logs, instant email alerts & daily digests, voter notifications, custom branding (no attribution badge), unlimited What's New updates with scheduling & 90-day analytics.
+- Free Forever ($${freePlan.monthlyPrice}/mo): ${freePlan.projectLimit} projects, ${freePlan.feedbackMonthlyLimit} feedbacks/month, full history, unlimited tracked voters, all ${MCP_TOOLS.length} Remote MCP tools (zero-key OAuth 2.1 + ${freePlan.mcpKeyLimit} scoped fb_live_ key), ${freePlan.captureLinkLimit} zero-install Capture Links, 1-click Canny/Featurebase/GitHub importer, AI Signals, Agent Fix Packets, ${freePlan.webhookEndpointLimit} active webhook endpoint (${freePlan.webhookDeliveryLogLimit} logs), GitHub/Linear/Jira closed-loop webhooks + Slack /feedbacks capture, ${freePlan.productUpdateActiveLimit} active What's New updates (${freePlan.analyticsDays}-day analytics).
+- Pro Flat ($${proPlan.monthlyPrice}/mo month-to-month, or $${proPlan.yearlyMonthlyPrice}/mo billed annually at $${proPlan.yearlyPrice}/yr): unlimited projects, unlimited feedbacks, unlimited tracked voters, Seamless HS256 JWT End-User SSO & verified MRR, Private/Internal Boards (password, email domain allowlist, JWT-only), automatic Stripe & Dodo server-side MRR enrichment, unlimited scoped MCP keys & Capture Links, unlimited webhooks and delivery logs, instant email alerts & daily digests, voter notifications & changelog subscriber email broadcasts, custom branding (no attribution badge), unlimited What's New updates with scheduling & ${proPlan.productUpdateAnalyticsDays}-day CTR, and ${proPlan.analyticsDays}-day MRR & URL heatmap analytics.
 - Machine-readable pricing spec: ${SITE_ORIGIN}/pricing.md
 - Full agent-readable documentation corpus: ${SITE_ORIGIN}/llms-full.txt
 
@@ -28,7 +28,9 @@ const content = `# feedbacks.dev
 
 - Marketing & documentation: ${SITE_ORIGIN}
 - Authenticated dashboard & API: https://app.feedbacks.dev
-- Hosted Remote MCP (Streamable HTTP, protocol 2025-03-26): https://app.feedbacks.dev/api/mcp
+- Hosted Remote MCP (Streamable HTTP, protocol 2025-03-26, OAuth 2.1 PKCE + scoped Bearer keys): https://app.feedbacks.dev/api/mcp
+- One-command Claude Code connect: \`claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp\`
+- OAuth 2.1 discovery: GET https://app.feedbacks.dev/.well-known/oauth-protected-resource & GET https://app.feedbacks.dev/.well-known/oauth-authorization-server
 - Remote MCP discovery metadata: GET https://app.feedbacks.dev/api/mcp
 - Public widget & mobile ingest: POST https://app.feedbacks.dev/api/feedback (publishable key in JSON \`apiKey\`)
 - REST API v1 (Bearer or X-API-Key \`fb_live_...\`):
@@ -47,6 +49,8 @@ const content = `# feedbacks.dev
 - Feedback widget overview: ${SITE_ORIGIN}/feedback-widget
 - Next.js App Router guide: ${SITE_ORIGIN}/feedback-widget/nextjs
 - Canny alternative comparison: ${SITE_ORIGIN}/canny-alternative
+- Featurebase alternative comparison: ${SITE_ORIGIN}/featurebase-alternative
+- UserJot alternative comparison: ${SITE_ORIGIN}/userjot-alternative
 - Public product board directory: ${SITE_ORIGIN}/boards
 - Early Adopter Programme (up to 12 months Pro): ${SITE_ORIGIN}/early-access
 - Privacy policy: ${SITE_ORIGIN}/privacy

@@ -66,7 +66,7 @@ export function LandingPoweredByBanner({
             Welcome {sourceLabel}
           </span>
           <span className="ml-2 text-foreground/85">
-            Drop in the &lt;20 KB Flight-Recorder widget, public voting board, and 36-tool Remote MCP for free.
+            Drop in the ~20 KB Flight-Recorder widget, public voting board, and 36-tool Remote MCP for free.
           </span>
         </p>
         <div className="flex shrink-0 items-center gap-2">

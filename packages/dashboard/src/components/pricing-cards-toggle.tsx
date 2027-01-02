@@ -48,7 +48,7 @@ export function PricingCardsToggle({
             onClick={() => setPeriod('yearly')}
             className={`px-3.5 py-1.5 font-mono text-xs font-bold transition-colors ${
               period === 'yearly'
-                ? 'bg-[#9E2449] text-white'
+                ? 'bg-[#9E2449] text-paper'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -80,7 +80,7 @@ export function PricingCardsToggle({
               'Unlimited tracked voters & full feedbacks history',
               'Lightweight Flight-Recorder widget + annotated screenshots',
               `36-tool Remote MCP (OAuth 2.1 + ${freePlan.mcpKeyLimit} scoped key)`,
-              'AI Signals, Agent Fix Packets & 1-click Canny/GitHub importer',
+              'AI Signals, Agent Fix Packets & 1-click Canny/Featurebase/GitHub importer',
               `${freePlan.captureLinkLimit} zero-install bug capture links`,
               `${freePlan.webhookEndpointLimit} webhook endpoint (${freePlan.webhookDeliveryLogLimit} logs)`,
               `${freePlan.productUpdateActiveLimit} active What's New updates (7-day stats)`,

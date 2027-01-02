@@ -100,7 +100,7 @@ const PAIN_OPTIONS = [
     id: 'scattered_dms',
     label: 'Feedbacks get buried across DMs, Discord, email & Notion',
     impactHours: 5.5,
-    fixHeadline: 'One <20 KB gzip widget + public voting board funnels every signal into one inbox.',
+    fixHeadline: 'One ~20 KB gzip widget + public voting board funnels every signal into one inbox.',
   },
   {
     id: 'what_to_ship',
@@ -672,7 +672,7 @@ export function OnboardingClient({
                 <div className="grid gap-2 text-xs text-muted-foreground">
                   <div className="flex items-start gap-2.5">
                     <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-lapis" />
-                    <span><strong className="text-foreground">1. Capture:</strong> Users send feedbacks through your &lt;20 KB gzip <strong className="text-foreground">{chosenPreset.label}</strong> widget with zero page slowdown.</span>
+                    <span><strong className="text-foreground">1. Capture:</strong> Users send feedbacks through your ~20 KB gzip <strong className="text-foreground">{chosenPreset.label}</strong> widget with zero page slowdown.</span>
                   </div>
                   <div className="flex items-start gap-2.5">
                     <Terminal className="mt-0.5 h-3.5 w-3.5 shrink-0 text-lapis" />

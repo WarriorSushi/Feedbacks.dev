@@ -16,28 +16,28 @@ const installSnippet = generateInstallSnippets({
 }).find((snippet) => snippet.label === 'Website')?.code || ''
 
 export const metadata: Metadata = {
-  title: 'Feedback Widget for SaaS & Web Apps (<20KB Gzip)',
-  description: 'Embed a <20 KB gzip Flight-Recorder feedback widget with 8 surface styles (including Ultra Minimal), console/HTTP telemetry, customer MRR, and 36-tool Remote MCP.',
+  title: 'Feedback Widget for SaaS & Web Apps (~20 KB Gzip)',
+  description: 'Embed a ~20 KB gzip Flight-Recorder feedback widget with 8 surface styles (including Ultra Minimal), annotated screenshots with PII blur, console/HTTP telemetry, customer MRR, and 36-tool Remote MCP.',
   alternates: { canonical: canonicalPath },
   openGraph: {
     type: 'website',
     url: `${SITE_ORIGIN}${canonicalPath}`,
     title: 'A feedback widget that arrives with the page attached',
-    description: 'Collect contextual in-product feedback, console/HTTP telemetry, customer MRR, and close the loop with one 18.9 KB embed.',
+    description: 'Collect contextual in-product feedback, console/HTTP telemetry, annotated screenshots, customer MRR, and close the loop with one ~20 KB gzip embed.',
     siteName: 'feedbacks.dev',
     images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'feedbacks.dev Flight-Recorder widget' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Feedback Widget for SaaS & Web Apps (<20KB Gzip)',
-    description: 'Collect Flight-Recorder feedback with console errors, HTTP traces, screenshots, and Remote MCP.',
+    title: 'Feedback Widget for SaaS & Web Apps (~20 KB Gzip)',
+    description: 'Collect Flight-Recorder feedback with console errors, HTTP traces, annotated screenshots, and Remote MCP.',
     images: ['/opengraph-image'],
   },
 }
 
 const faq = [
-  ['What does the Flight-Recorder feedback widget capture?', 'The widget attaches sanitized page URL (origin and path), viewport, user agent, up to 12 secret-scrubbed console errors/rejections, up to 10 failed HTTP traces, up to 10 navigation/click breadcrumbs, optional Feedbacks.identify() customer MRR, and optional user-triggered screenshots.'],
-  ['Will it slow down my application?', 'The production widget is 18.9 KB gzip (19,305 bytes) under a strict CI-enforced 20 KB budget, loads asynchronously, and lazy-loads screenshot rendering only when clicked.'],
+  ['What does the Flight-Recorder feedback widget capture?', 'The widget attaches sanitized page URL (origin and path), viewport, user agent, up to 12 secret-scrubbed console errors/rejections, up to 10 failed HTTP traces, up to 10 navigation/click breadcrumbs, optional Feedbacks.identify() customer MRR, and optional user-triggered screenshots with Box, Arrow, and PII-Blur annotation.'],
+  ['Will it slow down my application?', 'The production widget is ~20 KB gzip (20,387 bytes) under a strict CI-enforced 25 KB budget, loads asynchronously, and lazy-loads screenshot capture and annotation only when clicked.'],
   ['Do I need to redeploy after changing the form?', 'No. All 12 Form Studio templates, placement, fields, labels, colors, screenshots, attachments, and What\'s New Product Updates are saved remotely. The installed snippet stays stable.'],
   ['Can the browser project key read my inbox?', 'No. The publishable fb_pub_ key is accepted only by public browser/mobile submission surfaces and rejected by private REST API v1 and 36-tool Remote MCP endpoints.'],
   ['Can I use my own feedback button?', 'Yes. Choose the custom trigger mode and connect your existing button with the supported data attribute or selector.'],
@@ -54,8 +54,9 @@ const jsonLd = {
       url: `${SITE_ORIGIN}${canonicalPath}`,
       description: metadata.description,
       offers: [
-        { '@type': 'Offer', name: 'Free', price: 0, priceCurrency: 'USD' },
-        { '@type': 'Offer', name: 'Pro', price: 19, priceCurrency: 'USD' },
+        { '@type': 'Offer', name: 'Free', price: 0, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
+        { '@type': 'Offer', name: 'Pro Monthly', price: 19, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
+        { '@type': 'Offer', name: 'Pro Annual', price: 15, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
       ],
     },
     {
@@ -97,7 +98,7 @@ export default function FeedbackWidgetPage() {
               <Button asChild variant="outline" size="lg" className="h-12 w-full px-6 sm:w-auto"><Link href="#install">See the install</Link></Button>
             </div>
             <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
-              {['Free for 2 projects', '500 feedback items monthly', 'Under 20KB gzip'].map((item) => <span key={item} className="inline-flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-primary" />{item}</span>)}
+              {['Free for 2 projects', '500 feedbacks monthly', '~20 KB gzip (<25 KB cap)'].map((item) => <span key={item} className="inline-flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-primary" />{item}</span>)}
             </div>
           </div>
           <div className="min-w-0"><LandingHeroDemo installSnippet={installSnippet} /></div>

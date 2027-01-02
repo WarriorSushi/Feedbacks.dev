@@ -20,10 +20,18 @@ test('Track 1: onboarding redirects with ?redirect= and verify page uses <code> 
   assert.match(verifyClient, /<code[^>]*>fb_pub_/)
 })
 
-test('Track 2: consistent <20 KB claims, tabpanel ARIA wiring, no nested <Link><Button> on /boards', () => {
+test('Track 2: consistent ~20 KB claims, tabpanel ARIA wiring, no nested <Link><Button> on /boards', () => {
   const landing = read('../../src/app/page.tsx')
+  const layout = read('../../src/app/layout.tsx')
+  const og = read('../../src/app/opengraph-image.tsx')
   const pricing = read('../../src/app/pricing/page.tsx')
   const pricingMd = read('../../src/app/pricing.md/route.ts')
+  const widgetLanding = read('../../src/app/feedback-widget/page.tsx')
+  const nextjsLanding = read('../../src/app/feedback-widget/nextjs/page.tsx')
+  const cannyAlt = read('../../src/app/canny-alternative/page.tsx')
+  const featurebaseAlt = read('../../src/app/featurebase-alternative/page.tsx')
+  const userjotAlt = read('../../src/app/userjot-alternative/page.tsx')
+  const docsContent = read('../../src/lib/docs-content.ts')
   const hero = read('../../src/components/landing-yc-hero.tsx')
   const features = read('../../src/components/landing-features-install.tsx')
   const dashboard = read('../../src/app/(dashboard)/dashboard/page.tsx')
@@ -32,14 +40,31 @@ test('Track 2: consistent <20 KB claims, tabpanel ARIA wiring, no nested <Link><
 
   for (const [name, src] of [
     ['app/page.tsx', landing],
+    ['app/layout.tsx', layout],
+    ['app/opengraph-image.tsx', og],
     ['app/pricing/page.tsx', pricing],
     ['app/pricing.md/route.ts', pricingMd],
+    ['app/feedback-widget/page.tsx', widgetLanding],
+    ['app/feedback-widget/nextjs/page.tsx', nextjsLanding],
+    ['app/canny-alternative/page.tsx', cannyAlt],
+    ['app/featurebase-alternative/page.tsx', featurebaseAlt],
+    ['app/userjot-alternative/page.tsx', userjotAlt],
+    ['lib/docs-content.ts', docsContent],
     ['landing-yc-hero.tsx', hero],
     ['landing-features-install.tsx', features],
     ['dashboard/page.tsx', dashboard],
   ] as const) {
-    assert.doesNotMatch(src, /18\.9 KB|19\.4 KB|19,305 bytes/, `${name} must not contain stale widget byte claims`)
+    assert.doesNotMatch(
+      src,
+      /18\.9 KB|19\.4 KB|19,305 bytes|<20\s*KB|&lt;20\s*KB|sub-20KB/,
+      `${name} must not contain stale widget byte claims`,
+    )
   }
+
+  assert.match(featurebaseAlt, /TechArticle/)
+  assert.match(featurebaseAlt, /BreadcrumbList/)
+  assert.match(userjotAlt, /TechArticle/)
+  assert.match(userjotAlt, /BreadcrumbList/)
 
   assert.match(landing, /annotated screenshots/)
   assert.match(landing, /365-day Analytics/)

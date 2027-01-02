@@ -753,7 +753,7 @@ export function FeedbacksWidgetScript() {
       {activeSection === 'identify' && (
       <SectionPanel
         title="Identify customers & Flight Recorder"
-        description="Console errors, failed API calls, and breadcrumbs capture automatically (<20KB gzip). Call Feedbacks.identify() after login to rank signals by MRR."
+        description="Console errors, failed API calls, and breadcrumbs capture automatically (~20 KB gzip). Call Feedbacks.identify() after login to rank signals by MRR."
         action={<Badge variant="outline">Optional SDK</Badge>}
         contentClassName="space-y-4"
       >

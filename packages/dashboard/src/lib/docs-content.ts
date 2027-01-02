@@ -15,7 +15,7 @@ export interface DocsPage {
   blocks: DocsBlock[]
 }
 
-export const DOCS_REVISION = '2026-12-30'
+export const DOCS_REVISION = '2027-01-02'
 
 const websiteSnippet = `<div data-feedbacks-host="YOUR_PROJECT_KEY"></div>
 
@@ -39,7 +39,7 @@ const apiRequest = `curl https://app.feedbacks.dev/api/v1/feedback \\
 export const DOCS_PAGES: DocsPage[] = [
   {
     slug: 'overview', category: 'Start', title: 'Documentation',
-    description: 'Complete developer docs for feedbacks.dev: <20 KB Flight-Recorder widget, 8 surface styles, 12 Form Studio templates, Mobile SDK helpers, REST API v1, and 36-tool Remote MCP.',
+    description: 'Complete developer docs for feedbacks.dev: ~20 KB gzip Flight-Recorder widget, 8 surface styles, 12 Form Studio templates, Capture Links, Switcher Importer, Mobile SDK helpers, REST API v1, and 36-tool OAuth 2.1 Remote MCP.',
     blocks: [
       { type: 'heading', id: 'fast-path', title: 'The fast path' },
       { type: 'steps', items: [
@@ -51,13 +51,14 @@ export const DOCS_PAGES: DocsPage[] = [
       { type: 'callout', tone: 'success', title: 'A successful first install has one proof', body: 'A known test message appears in the correct project inbox with its page URL and browser context.' },
       { type: 'heading', id: 'choose-path', title: 'Choose the path you need' },
       { type: 'table', columns: ['Goal', 'Start here'], rows: [
-        ['Add the in-product form (12 templates, <20KB gzip)', 'Quickstart, then Website installation'],
+        ['Add the in-product form (12 templates, ~20 KB gzip)', 'Quickstart, then Website installation'],
+        ['Share a zero-install bug capture link or migrate from Canny/Featurebase', 'Quickstart (Capture Links & Switcher Importer)'],
         ['Use React, Next.js, Vue, or WordPress', 'Framework installation'],
         ['Add native iOS, Android, React Native, or Flutter', 'Mobile apps (iOS & Android)'],
-        ['Connect AI agents & chatbots (36 MCP tools)', 'Hosted Remote MCP (36 tools)'],
+        ['Connect AI agents & chatbots (36 MCP tools + OAuth 2.1)', 'Hosted Remote MCP (36 tools)'],
         ['Send feedback from a backend or script', 'REST API'],
-        ['Publish requests and collect votes', 'Public boards'],
-        ['Notify another system', 'Webhooks and routing'],
+        ['Publish requests, JWT SSO, or private boards', 'Public boards'],
+        ['Auto-ship from GitHub, Linear, Jira, or Slack', 'Webhooks and routing'],
         ['Diagnose an install', 'Verification and troubleshooting'],
       ] },
     ],
@@ -80,7 +81,12 @@ export const DOCS_PAGES: DocsPage[] = [
       { type: 'heading', id: 'customize', title: '4. Customize remotely' },
       { type: 'paragraph', text: 'Choose floating button, custom trigger, or inline form from Feedback form. Save placement, fields, labels, colors, screenshots, attachments, and captcha settings without replacing the installed snippet.' },
       { type: 'heading', id: 'next', title: '5. Add only what you need next' },
-      { type: 'list', items: ['Restrict allowed origins after the real site works.', 'Add Slack, Discord, GitHub Issues, or a webhook from Integrations.', 'Publish an update for your users when you want to show what shipped.', 'Publish a public board only when you want requests, votes, and replies to be visible.'] },
+      { type: 'list', items: [
+        'Share a Zero-Install Capture Link (/report/<token>) from Install -> Capture Links so QA, support, or VIP customers can paste/drop screenshots with automatic viewport and browser context before you even embed a script.',
+        'Import existing posts, vote counts, statuses, and voter emails in 1 click from Canny JSON/CSV, Featurebase CSV, or GitHub Issues using Import in Feedbacks Inbox.',
+        'Connect Claude Code, Cursor, ChatGPT, or Antigravity via zero-key OAuth 2.1 Remote MCP (https://app.feedbacks.dev/api/mcp).',
+        'Restrict allowed origins after the real site works, and add Slack, GitHub, Linear, Jira Cloud, or webhooks from Integrations.',
+      ] },
     ],
   },
   {
@@ -108,9 +114,12 @@ export const DOCS_PAGES: DocsPage[] = [
       { type: 'list', items: ['Static HTML: before the closing body tag.', 'Server-rendered templates: in the shared layout or footer template.', 'Tag manager: as a custom HTML tag loaded on pages where feedback is available.', 'Single-page app without a wrapper: in the root HTML file, not inside a component that remounts.'] },
       { type: 'heading', id: 'modes', title: 'Choose an embed mode' },
       { type: 'table', columns: ['Mode', 'Use it when'], rows: [
-        ['modal', 'You want the standard floating button and modal form.'],
-        ['trigger', 'Your own button should open the feedback modal.'],
-        ['inline', 'The form should render inside a specific page container.'],
+        ['modal', 'You want the standard floating corner button and centered modal form.'],
+        ['popover', 'You want a compact anchored popover card beside the launcher button.'],
+        ['drawer', 'You want a slide-over side drawer that keeps page context visible.'],
+        ['sidebar-tab', 'You want a subtle vertical edge tab pinned to the left or right viewport edge.'],
+        ['trigger', 'Your own button or menu item ([data-feedbacks-trigger]) should open the feedback form.'],
+        ['inline', 'The form should render directly inside a specific page container.'],
       ] },
       { type: 'code', label: 'Custom trigger', language: 'html', code: `<button data-feedbacks-trigger>Send feedback</button>\n\n${websiteSnippet}` },
       { type: 'callout', tone: 'note', title: 'Set the mode in Feedback form', body: 'Choose Custom trigger and save [data-feedbacks-trigger] as the target. The installed snippet stays unchanged.' },
@@ -174,22 +183,22 @@ export const DOCS_PAGES: DocsPage[] = [
   },
   {
     slug: 'install/customize', category: 'Install', title: 'Customize the widget',
-    description: 'Configure 12 Form Studio templates, 4 style presets, 7 button styles, 6 header artwork options, up to 3 custom fields, screenshots, and captcha remotely.',
+    description: 'Configure 12 Form Studio templates, 8 style presets, 7 button styles, 13 header artwork options, annotated screenshots with PII blur, up to 3 custom fields, and captcha remotely.',
     blocks: [
       { type: 'heading', id: 'dashboard-first', title: 'Prefer dashboard configuration' },
       { type: 'paragraph', text: 'Form Studio saves one canonical remote configuration. Every installed embed receives it from GET /api/widget/bootstrap, so you do not maintain attributes or replace snippets across sites.' },
       { type: 'heading', id: 'options', title: 'Common options' },
       { type: 'table', columns: ['Option', 'What it changes'], rows: [
         ['12 Form Templates', 'Curated starters across Bugs & QA, Product & Growth, Customer & Support, and Mobile & Docs'],
-        ['4 Style Presets & 7 Button Styles', 'sharp, rounded, minimal, dark presets plus pill, rounded, sharp, outline, soft, edge-tab, icon launchers'],
-        ['6 Header Artwork Options', 'none, terminal, bug-radar, spark, roadmap, or custom HTTPS image'],
+        ['8 Style Presets & 7 Button Styles', 'ultra-minimal, minimal, rounded, sharp, editorial, glass, dark, and terminal presets plus pill, rounded, sharp, outline, soft, edge-tab, and icon launchers'],
+        ['13 Header Artwork Options', 'none, rocket, bug-radar, spark, terminal, roadmap, chat, heart, shield, trophy, bolt, globe, or custom HTTPS image'],
         ['Up to 3 Custom Fields', 'text, select (up to 8 options), and checkbox fields surfaced in Inbox and MCP Fix Packets'],
-        ['Placement and mode', 'Floating corner, custom trigger, or inline container'],
+        ['Placement and 6 embed modes', 'Modal, popover, slide-over drawer, sidebar edge tab, custom trigger, or inline container'],
         ['Type and rating', 'Bug, idea, praise, question, and 1-5 rating controls'],
         ['Email', 'Optional or required contact field'],
-        ['Screenshot & Attachment', 'Optional visible-viewport JPEG capture and image upload within project limits'],
+        ['Annotated Screenshot & Attachment', 'On-demand lazy-loaded capture.mjs viewport capture with Box, Arrow, and PII-Blur tools plus image upload'],
         ['Labels and success copy', 'Form title, prompts, buttons, and completion message'],
-        ['Captcha', 'Cloudflare Turnstile or hCaptcha for public forms'],
+        ['Captcha', 'Managed hCaptcha, custom hCaptcha, or Cloudflare Turnstile for public forms'],
       ] },
       { type: 'callout', tone: 'success', title: 'The installed snippet stays stable', body: 'Save changes in Feedback form to publish them remotely. You only need new code after rotating the browser-safe project key or moving the embed to a different project.' },
     ],
@@ -205,7 +214,7 @@ export const DOCS_PAGES: DocsPage[] = [
       { type: 'steps', items: [
         { title: 'Save a draft', body: 'Write a version label, title, summary, optional highlights, image, and CTA. Drafts are never returned to the public widget API.' },
         { title: 'Preview the modal', body: 'Use desktop or mobile and light or dark preview before publishing. Content is structured plain text, not HTML or Markdown.' },
-        { title: 'Publish or schedule', body: 'Free plans publish immediately. Pro plans can schedule a future publication. Public visibility can take up to one minute because the widget endpoint is cached.' },
+        { title: 'Publish, schedule, or broadcast', body: 'Free plans publish up to 3 active updates immediately with 7-day metrics. Pro plans unlock unlimited updates, future scheduling, 90-day CTR analytics, and 1-click subscriber email broadcasts (also triggerable via broadcast_release_note over Remote MCP).' },
       ] },
       { type: 'heading', id: 'display-rules', title: 'Display rules and privacy' },
       { type: 'list', items: ['The widget automatically shows only the newest unseen eligible update.', 'Seen and dismissed state stays in localStorage, without cookies, account IDs, page URLs, or server-side viewer events.', 'Manual triggers can reopen the newest live update.', 'Included and excluded pathname prefixes control where updates can appear. Exclusions win.', 'Metrics are approximate daily aggregates for impressions, dismissals, and CTA clicks.'] },
@@ -252,30 +261,39 @@ export const DOCS_PAGES: DocsPage[] = [
   },
   {
     slug: 'feedback/public-boards', category: 'Use feedback', title: 'Public boards',
-    description: 'Publish selected requests, collect votes and replies, and close the loop visibly.',
+    description: 'Publish selected requests with 52 cover presets, collect votes and replies, auto-authenticate users with HS256 JWT SSO, or restrict boards with Private Board access modes.',
     blocks: [
       { type: 'heading', id: 'publish', title: 'Publish a project board' },
       { type: 'steps', items: [
-        { title: 'Open the project Board tab', body: 'Set the board name, description, visibility, submission policy, and categories.' },
-        { title: 'Preview before sharing', body: 'Check branding, request filters, submission copy, and the public URL.' },
-        { title: 'Choose directory listing separately', body: 'A public board can be reachable by URL without appearing in global discovery.' },
-        { title: 'Moderate and respond', body: 'Review reports, post official replies, and update statuses when work changes.' },
+        { title: 'Open Board Designer & Manage', body: 'Configure the board name, description, 52 Notion-style art/color/emoji cover presets, submission policy, and categories in Board Designer, and moderate live posts in Manage.' },
+        { title: 'Preview before sharing', body: 'Check light/dark contrast, request filters, duplicate deflection suggestions, and the public URL (/p/your-slug).' },
+        { title: 'Choose directory listing separately', body: 'A public board can be reachable by URL without appearing in the /boards discovery directory.' },
+        { title: 'Moderate and respond', body: 'Review reports, post official replies, and update statuses when work ships so subscribers are notified automatically.' },
+      ] },
+      { type: 'heading', id: 'sso-and-private', title: 'Pro: HS256 JWT SSO & Private Boards' },
+      { type: 'table', columns: ['Capability', 'How it works'], rows: [
+        ['HS256 JWT End-User SSO', 'Sign { sub, email, name, mrr_cents, exp } with your project Board SSO Secret and redirect users to https://app.feedbacks.dev/api/boards/{slug}/sso?token=<jwt> (or pass token in Feedbacks.identify) for seamless auto-login and cryptographically verified MRR.'],
+        ['Password-Protected Board', 'Require a shared team or beta password before anyone can view or vote on the board.'],
+        ['Email Domain Allowlist', 'Restrict access to approved company domains (e.g. @acme.com) verified via confirmed session, SSO cookie, or a 6-digit email verification code.'],
+        ['JWT-Only Internal Board', 'Lock the board exclusively to customers or employees authenticated through your application SSO redirect.'],
       ] },
       { type: 'heading', id: 'notifications', title: 'Followers and watchers' },
-      { type: 'paragraph', text: 'Pro accounts can receive board-level follower updates plus watched-request status changes and official team replies. Notification fanout excludes the actor and deduplicates recipients. Free accounts can still follow, watch, and review activity on the board without email alerts.' },
+      { type: 'paragraph', text: 'Pro accounts can send board-level changelog broadcasts plus watched-request status changes and official team replies. Notification fanout excludes the actor and deduplicates recipients. Free accounts can still collect votes, comments, and public roadmap activity.' },
       { type: 'callout', tone: 'note', title: 'Public is an editorial decision', body: 'Do not publish private customer details, security reports, internal notes, or attachments that were collected for staff review.' },
     ],
   },
   {
     slug: 'integrations/webhooks', category: 'Use feedback', title: 'Webhooks and routing',
-    description: 'Route feedback to Slack, Discord, GitHub Issues, or signed generic webhooks, and connect two-way GitHub/Linear closed-loop webhooks to auto-ship signals.',
+    description: 'Route feedbacks to Slack, Discord, GitHub Issues, or signed generic webhooks, capture Slack /feedbacks commands, and auto-ship linked signals from GitHub, Linear, and Jira Cloud.',
     blocks: [
       { type: 'heading', id: 'current-project', title: 'Routing uses the selected project' },
       { type: 'paragraph', text: 'Choose the project at the top of the dashboard sidebar, then open Integrations. Endpoints, rules, delivery logs, retries, and digests belong to that project.' },
-      { type: 'heading', id: 'closed-loop', title: 'Closed-loop GitHub & Linear inbound webhooks' },
+      { type: 'heading', id: 'closed-loop', title: 'Closed-loop GitHub, Linear, Jira & Slack inbound webhooks' },
       { type: 'table', columns: ['Provider', 'Inbound Webhook URL', 'Behavior'], rows: [
         ['GitHub Issues', 'POST https://app.feedbacks.dev/api/webhooks/github/{projectId}', 'Verifies x-hub-signature-256; marks linked signal Shipped, posts public reply, drafts What\'s New note'],
         ['Linear', 'POST https://app.feedbacks.dev/api/webhooks/linear/{projectId}', 'Verifies linear-signature; marks linked signal Shipped, posts public reply, drafts What\'s New note'],
+        ['Jira Cloud', 'POST https://app.feedbacks.dev/api/webhooks/jira/{projectId}', 'Verifies shared secret or HMAC signature when an issue moves to Done; auto-ships linked signal and notifies voters'],
+        ['Slack Capture', 'POST https://app.feedbacks.dev/api/webhooks/slack/{projectId}', 'Verifies X-Slack-Signature (5-min replay window); ingests /feedbacks slash commands and emoji reactions straight into Inbox'],
       ] },
       { type: 'heading', id: 'delivery', title: 'Choose immediate or digest delivery' },
       { type: 'table', columns: ['Mode', 'Use it for'], rows: [
@@ -324,11 +342,15 @@ export const DOCS_PAGES: DocsPage[] = [
   },
   {
     slug: 'api/mcp', category: 'Developers', title: 'Hosted Remote MCP (36 tools)',
-    description: 'Connect Claude Code, ChatGPT, Antigravity, Cursor, Codex App (Mac/Win/Linux), Claude Desktop, and support chatbots over Streamable HTTP with scoped multi-keys.',
+    description: 'Connect Claude Code, ChatGPT, Antigravity, Cursor, Codex App (Mac/Win/Linux), Claude Desktop, and support chatbots over Streamable HTTP using zero-key OAuth 2.1 PKCE or scoped fb_live_ keys.',
     blocks: [
-      { type: 'heading', id: 'install', title: 'Connect in one command (Streamable HTTP)' },
-      { type: 'paragraph', text: 'Create a least-privilege scoped key (fb_live_...) in your project Remote MCP & API hub. Keys are SHA-256 hashed at rest, rate-limited per key, and revocable individually. No local daemon or npm tarball required.' },
-      { type: 'code', label: 'Claude Code CLI', language: 'bash', code: `claude mcp add --transport http feedbacks \\
+      { type: 'heading', id: 'install', title: 'Connect in one command (OAuth 2.1 or Scoped Key)' },
+      { type: 'paragraph', text: 'feedbacks.dev supports RFC-compliant OAuth 2.1 PKCE dynamic client registration (/.well-known/oauth-protected-resource) for zero-key browser approval, plus SHA-256 hashed least-privilege scoped keys (fb_live_...) for headless agents, CI, and chatbots. Both Free and Pro include all 36 tools, 4 resources, and 3 prompts.' },
+      { type: 'code', label: 'Claude Code CLI (Zero-Key OAuth 2.1 or Scoped Key)', language: 'bash', code: `# Option A: Zero-key OAuth 2.1 browser connect (recommended)
+claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp
+
+# Option B: Least-privilege scoped key
+claude mcp add --transport http feedbacks \\
   https://app.feedbacks.dev/api/mcp \\
   --header "Authorization: Bearer fb_live_YOUR_SCOPED_KEY"` },
       { type: 'code', label: 'ChatGPT / Claude.ai Connectors', language: 'text', code: `Server URL: https://app.feedbacks.dev/api/mcp
@@ -407,7 +429,8 @@ http_headers = { Authorization = "Bearer fb_live_YOUR_SCOPED_KEY" }` },
         'Up to 3 Form Studio custom field responses',
         'Optional user-triggered visible-viewport screenshot and image attachment',
       ] },
-      { type: 'heading', id: 'identify', title: 'Customer identity & SDK methods' },
+      { type: 'heading', id: 'identify', title: 'Customer identity, JWT verification & Stripe/Dodo Auto-MRR' },
+      { type: 'paragraph', text: 'Call window.Feedbacks?.identify() after login to attach customer context. On Pro, pass a server-signed HS256 JWT token to cryptographically lock email and MRR against client spoofing, or connect a read-only Stripe / Dodo billing key in Integrations so feedbacks.dev enriches verified subscription MRR server-side automatically (cached 24h).' },
       { type: 'code', label: 'Browser global API', language: 'ts', code: `window.Feedbacks?.identify({
   userId: user.id,
   email: user.email,
@@ -415,6 +438,7 @@ http_headers = { Authorization = "Bearer fb_live_YOUR_SCOPED_KEY" }` },
   company: org.name,
   plan: org.plan,
   mrr: org.mrrDollars,
+  token: signedHs256Jwt, // optional Pro JWT verification
 })
 window.Feedbacks?.recordBreadcrumb('Opened billing upgrade dialog')
 window.Feedbacks?.clearIdentity() // call on logout
@@ -449,8 +473,16 @@ window.Feedbacks?.open()          // open widget programmatically` },
         ['Widget screenshot', 'Image only, compressed in a 1920 x 1080 envelope, up to 3 MB stored'],
         ['Rating', 'Integer 1 through 5'],
       ] },
-      { type: 'heading', id: 'plan', title: 'Plan boundaries' },
-      { type: 'paragraph', text: 'Project count, monthly feedback, email alerts, webhook delivery logs, update analytics, branding, and other entitlements depend on the current plan. Email alerts and daily feedback digests require Pro. Billing and the project workspace show the active limits before an action is blocked. Full feedback history is available on both Free and Pro.' },
+      { type: 'heading', id: 'plan', title: 'Plan boundaries ($0 Free vs $19/mo Pro)' },
+      { type: 'table', columns: ['Capability', 'Free ($0 forever)', 'Pro ($19/mo flat or $15/mo annual)'], rows: [
+        ['Projects & monthly feedbacks', '2 projects · 500 feedbacks/mo · full history', 'Unlimited projects & feedbacks · full history'],
+        ['Tracked voters & commenters', 'Unlimited', 'Unlimited'],
+        ['36-tool Remote MCP', 'OAuth 2.1 + 1 scoped fb_live_ key', 'OAuth 2.1 + unlimited scoped keys'],
+        ['Zero-install Capture Links', '3 active links', 'Unlimited links'],
+        ['Webhooks & closed-loop sync', '1 outbound webhook (10 logs) + GitHub/Linear/Jira/Slack', 'Unlimited webhooks & full delivery logs'],
+        ['What\'s New & Analytics', '3 active updates · 7-day analytics', 'Unlimited + scheduling + email broadcasts · 365-day MRR analytics'],
+        ['SSO, Private Boards & Auto-MRR', 'Public boards', 'HS256 JWT SSO, Private Boards & Stripe/Dodo auto-MRR + white-label'],
+      ] },
       { type: 'callout', tone: 'note', title: 'Feedback retention', body: 'Feedback history is not shortened on Free. Media and operational security records follow the separate retention policy described in Privacy.' },
     ],
   },
@@ -467,7 +499,13 @@ window.Feedbacks?.open()          // open widget programmatically` },
       { type: 'heading', id: 'webhook', title: 'A webhook is failing' },
       { type: 'list', items: ['Open delivery history and inspect the HTTP status and response.', 'Confirm the endpoint is public HTTPS and responds quickly.', 'Verify signatures using the raw body.', 'Return 2xx before slow downstream work.', 'Replay after fixing the endpoint; keep the handler idempotent.'] },
       { type: 'heading', id: 'api', title: 'REST or MCP authentication fails' },
-      { type: 'list', items: ['Use a private fb_live_ key, not the browser-safe fb_pub_ widget key.', 'Send Authorization: Bearer fb_live_... (or X-API-Key: fb_live_...) for both Hosted Remote MCP (https://app.feedbacks.dev/api/mcp) and REST API v1.', 'FEEDBACKS_API_KEY env var is only needed for Codex bearer_token_env_var or the legacy local stdio bridge.', 'Confirm the key belongs to the selected project, has the required scope, and has not been revoked or rotated.', 'Check API entitlement and project freeze status on the current plan.'] },
+      { type: 'list', items: [
+        'For MCP clients supporting OAuth 2.1 (such as Claude Code), run claude mcp add --transport http feedbacks https://app.feedbacks.dev/api/mcp and approve in your browser; revoke stale sessions anytime in Remote MCP & API.',
+        'For key-based auth, use a private fb_live_ key, never the browser-safe fb_pub_ widget key.',
+        'Send Authorization: Bearer fb_live_... (or X-API-Key: fb_live_...) for both Hosted Remote MCP (https://app.feedbacks.dev/api/mcp) and REST API v1.',
+        'FEEDBACKS_API_KEY env var is only needed for Codex bearer_token_env_var or the legacy local stdio bridge.',
+        'Confirm the key or OAuth token belongs to the selected project, has the required scope, and that the project is not frozen after a downgrade.',
+      ] },
     ],
   },
 ]

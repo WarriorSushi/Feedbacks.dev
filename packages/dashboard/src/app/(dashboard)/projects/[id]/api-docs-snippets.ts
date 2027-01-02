@@ -36,7 +36,10 @@ export function buildClientSnippets({
     {
       label: 'Claude Code',
       language: 'bash',
-      code: `# Zero-install Remote Streamable HTTP MCP (macOS, Windows PowerShell/WSL, Linux)
+      code: `# Option A: Zero-key OAuth 2.1 browser connect (recommended)
+claude mcp add --transport http feedbacks ${remoteMcpUrl}
+
+# Option B: Connect with a least-privilege scoped key
 claude mcp add --transport http feedbacks ${remoteMcpUrl} \\
   --header "Authorization: Bearer ${activeKeyToken}"`,
     },

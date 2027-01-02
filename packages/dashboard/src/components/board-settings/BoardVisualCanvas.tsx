@@ -67,7 +67,7 @@ const SAMPLE_REQUESTS = [
   },
   {
     id: 'sample-3',
-    title: 'Love the <20 KB widget footprint & instant MCP setup',
+    title: 'Love the ~20 KB widget footprint & instant MCP setup',
     preview: 'Installed in 90 seconds with zero impact on Lighthouse scores.',
     type: 'praise',
     typeLabel: 'Praise',

@@ -5,7 +5,7 @@ import { createAdminSupabase } from '@/lib/supabase-server'
 
 export const revalidate = 3600
 
-const SITE_CONTENT_UPDATED = '2026-12-30'
+const SITE_CONTENT_UPDATED = '2027-01-02'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const docs = DOCS_PAGES.map((page) => ({

@@ -47,7 +47,7 @@ export default function OpenGraphImage() {
             }}
           >
             <span>FEEDBACKS.DEV // AGENT-NATIVE FEEDBACK ENGINE</span>
-            <span style={{ color: '#FAF9F5' }}>36 MCP TOOLS · &lt;20KB GZIP</span>
+            <span style={{ color: '#FAF9F5' }}>36 MCP TOOLS · ~20KB GZIP</span>
           </div>
 
           {/* Main Body */}
@@ -110,7 +110,7 @@ export default function OpenGraphImage() {
                     padding: '8px 14px',
                   }}
                 >
-                  &lt;20KB Flight-Recorder
+                  ~20KB Flight-Recorder
                 </div>
                 <div
                   style={{
@@ -123,7 +123,7 @@ export default function OpenGraphImage() {
                     padding: '8px 14px',
                   }}
                 >
-                  30 Museum Board Covers
+                  52 Board Cover Presets
                 </div>
                 <div
                   style={{

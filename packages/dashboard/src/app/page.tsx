@@ -29,6 +29,8 @@ const freePlan = PLAN_MATRIX.free
 const proPlan = PLAN_MATRIX.pro
 
 export const metadata: Metadata = {
+  description:
+    'Capture bugs with console errors, failed HTTP traces, annotated screenshots, and customer MRR in a ~20 KB gzip Flight-Recorder widget, rank signals by revenue, and connect coding agents via 36-tool OAuth 2.1 Remote MCP.',
   alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
@@ -37,12 +39,14 @@ export const metadata: Metadata = {
     title: 'feedbacks.dev | Flight-Recorder feedbacks engine & Remote MCP',
     description:
       'Capture bugs with console errors, failed HTTP traces, annotated screenshots, and customer MRR, rank signals by revenue, connect coding agents via OAuth 2.1 Remote MCP, and pay $19/mo flat ($15/mo annual).',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'feedbacks.dev - Agent-native feedback engine & Remote MCP' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'feedbacks.dev | Turn user feedbacks into agent-ready fixes',
     description:
       'Flight-Recorder widget + MRR Signals + 36-tool Remote MCP (OAuth 2.1 + scoped keys). $0 Free / $19/mo Pro flat.',
+    images: ['/opengraph-image'],
   },
 }
 
@@ -284,6 +288,7 @@ export default async function LandingPage({
             <Link href="/boards" className="hover:text-foreground hover:underline">Public Boards</Link>
             <Link href="/early-access" className="hover:text-foreground hover:underline">Join the Early Adopter Programme</Link>
             <Link href="/llms.txt" className="hover:text-foreground hover:underline">llms.txt</Link>
+            <Link href="/pricing.md" className="hover:text-foreground hover:underline">pricing.md</Link>
             <Link href="/privacy" className="hover:text-foreground hover:underline">Privacy</Link>
             <PrivacyChoicesButton />
             <Link href="/terms" className="hover:text-foreground hover:underline">Terms</Link>

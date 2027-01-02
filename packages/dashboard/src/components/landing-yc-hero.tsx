@@ -1378,7 +1378,7 @@ link: /feedback/fb_91a`}</pre>
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Form Studio &amp; Live Widget Sync</span>
-                  <span className="lp-fnode-tag mt-1">3 Presets · 12 Tmpl</span>
+                  <span className="lp-fnode-tag mt-1">8 Styles · 12 Tmpl</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
               </div>

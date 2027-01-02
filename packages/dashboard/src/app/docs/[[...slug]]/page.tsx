@@ -17,7 +17,7 @@ const QUICKSTART_PATHS = [
   {
     href: '/docs/install/website',
     title: '5-Minute Website Install',
-    description: 'Drop one script under 20 KB gzip into HTML, React, Next.js, or Vue.',
+    description: 'Drop one ~20 KB gzip script into HTML, React, Next.js, or Vue.',
     icon: Code2,
   },
   {
