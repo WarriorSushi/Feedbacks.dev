@@ -97,16 +97,42 @@ export function PricingCardsToggle({
           </Link>
         </article>
 
-        <article className="flex flex-col border-2 border-border bg-card p-6 shadow-[0_14px_36px_-14px_rgba(26,26,26,0.16)] dark:shadow-[0_18px_42px_-14px_rgba(0,0,0,0.65)] sm:p-7">
-          <div className="flex items-center justify-between gap-2">
-            <strong className="font-mono text-xs uppercase text-[#9E2449] dark:text-[#F79BB2]">
+        <article className="relative flex flex-col overflow-hidden border-2 border-[#1A1A1A] bg-gradient-to-br from-[#FAF9F5] via-[#FBF7EE] to-[#F4EBDD] p-6 shadow-[6px_6px_0_#1A1A1A] dark:border-[#F386A1]/65 dark:from-[#22252D] dark:via-[#24232B] dark:to-[#29222A] dark:shadow-[6px_6px_0_rgba(243,134,161,0.28)] sm:p-7">
+          {/* Faint fine-art corner engraving filigree */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 260 260"
+            fill="none"
+            className="pointer-events-none absolute -right-8 -top-8 h-[240px] w-[240px] select-none text-[#9E2449]/[0.11] dark:text-[#F79BB2]/[0.12]"
+          >
+            {/* Outer delicate guilloche rings */}
+            <circle cx="176" cy="84" r="118" stroke="currentColor" strokeWidth="0.9" strokeDasharray="3 4" />
+            <circle cx="176" cy="84" r="96" stroke="currentColor" strokeWidth="0.85" />
+            <circle cx="176" cy="84" r="74" stroke="currentColor" strokeWidth="0.75" strokeDasharray="1.5 3.5" />
+            <circle cx="176" cy="84" r="52" stroke="currentColor" strokeWidth="0.8" />
+            {/* Fine architectural rosette petals */}
+            <ellipse cx="176" cy="84" rx="94" ry="30" stroke="currentColor" strokeWidth="0.7" transform="rotate(0 176 84)" />
+            <ellipse cx="176" cy="84" rx="94" ry="30" stroke="currentColor" strokeWidth="0.7" transform="rotate(30 176 84)" />
+            <ellipse cx="176" cy="84" rx="94" ry="30" stroke="currentColor" strokeWidth="0.7" transform="rotate(60 176 84)" />
+            <ellipse cx="176" cy="84" rx="94" ry="30" stroke="currentColor" strokeWidth="0.7" transform="rotate(90 176 84)" />
+            <ellipse cx="176" cy="84" rx="94" ry="30" stroke="currentColor" strokeWidth="0.7" transform="rotate(120 176 84)" />
+            <ellipse cx="176" cy="84" rx="94" ry="30" stroke="currentColor" strokeWidth="0.7" transform="rotate(150 176 84)" />
+            {/* Classical compass diamond & fine crosshairs */}
+            <path d="M176 14 L184 76 L246 84 L184 92 L176 154 L168 92 L106 84 L168 76 Z" stroke="currentColor" strokeWidth="0.85" />
+            <circle cx="176" cy="84" r="10" stroke="currentColor" strokeWidth="0.9" />
+            <circle cx="176" cy="84" r="3" fill="currentColor" />
+          </svg>
+
+          <div className="relative z-[1] flex items-center justify-between gap-2">
+            <strong className="inline-flex items-center gap-2 font-mono text-xs font-extrabold uppercase tracking-[0.06em] text-[#9E2449] dark:text-[#F79BB2]">
+              <span className="h-2 w-2 rounded-full bg-[#F386A1]" aria-hidden="true" />
               PRO FLAT
             </strong>
-            <span className="border border-[#047843]/40 bg-[#03A658]/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#046C3A] dark:text-emerald-300">
+            <span className="border border-[#047843]/45 bg-[#03A658]/14 px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase text-[#046C3A] dark:border-[#34D399]/55 dark:bg-[#103023] dark:text-[#6EE7B7]">
               {period === 'yearly' ? 'Best value' : 'No lock-in'}
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
+          <div className="relative z-[1] mt-2 flex items-baseline gap-2">
             <span className="font-display text-5xl font-bold tracking-[-0.04em] tabular-nums">
               ${proPrice}
             </span>
@@ -114,10 +140,10 @@ export function PricingCardsToggle({
               {period === 'yearly' ? '/ mo (billed yearly)' : '/ month flat'}
             </span>
           </div>
-          <p className="mt-1.5 text-[13.5px] text-muted-foreground">
+          <p className="relative z-[1] mt-1.5 text-[13.5px] text-muted-foreground">
             Production SaaS stack replacing $298–$728+/mo legacy boards &amp; bug tools.
           </p>
-          <ul className="my-6 grid gap-2.5 text-[13.5px] text-muted-foreground">
+          <ul className="relative z-[1] my-6 grid gap-2.5 text-[13.5px] text-foreground/85 dark:text-muted-foreground">
             {[
               'Unlimited projects, feedbacks & tracked users',
               'Custom branding & zero "Powered by" badge',
@@ -129,12 +155,12 @@ export function PricingCardsToggle({
               'Instant email alerts, daily digests & changelog broadcasts',
             ].map((item) => (
               <li key={item} className="flex items-start gap-2">
-                <span className="font-mono font-bold text-[#047843]">+</span>
+                <span className="font-mono font-bold text-[#047843] dark:text-[#34D399]">+</span>
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <Link href={proCtaHref} className="lp-btn-3d lp-btn-primary mt-auto w-full">
+          <Link href={proCtaHref} className="lp-btn-3d lp-btn-primary relative z-[1] mt-auto w-full">
             Upgrade to Pro - ${proPrice}/mo &rarr;
           </Link>
         </article>

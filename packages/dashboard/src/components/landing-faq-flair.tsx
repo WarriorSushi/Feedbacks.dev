@@ -178,15 +178,7 @@ export function LandingFaqFlair() {
       aria-label="3D ASCII closed feedback loop sculpture"
       className="flex flex-col justify-between border-2 border-border bg-[#0C0E13] text-[#EAE8DF] shadow-[0_16px_38px_-16px_rgba(26,26,26,0.34)]"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-[#FAF9F5]/12 px-4 py-2.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em]">
-        <span className="inline-flex items-center gap-1.5 text-[#F386A1]">
-          <span className="h-2 w-2 rounded-full bg-[#34D399]" aria-hidden="true" />
-          LOOP.OBJ · 3D ASCII ENGINE
-        </span>
-        <span className="text-[#34D399]">ZERO BLOAT</span>
-      </div>
-
-      <div ref={frameRef} className="relative h-[230px] w-full overflow-hidden">
+      <div ref={frameRef} className="relative h-[268px] w-full overflow-hidden">
         <canvas ref={canvasRef} className="block h-full w-full" aria-hidden="true" />
       </div>
 

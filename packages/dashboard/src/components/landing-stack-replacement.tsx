@@ -120,7 +120,7 @@ export function LandingStackReplacement({ authHref }: { authHref: string }) {
             <thead>
               <tr className="border-b-2 border-border bg-[#F2F2EC] font-mono text-[11px] font-extrabold uppercase tracking-[0.04em] dark:bg-surface-soft">
                 <th scope="col" className="px-5 py-3.5 text-foreground">What you get</th>
-                <th scope="col" className="bg-[#FCE7ED] px-4 py-3.5 text-center text-[#9E2449] dark:bg-[#31202A] dark:text-[#F9B4C6]">
+                <th scope="col" className="bg-[#DCF4E7] px-4 py-3.5 text-center text-[#046C3A] dark:bg-[#103023] dark:text-[#6EE7B7]">
                   feedbacks.dev ($19)
                 </th>
                 <th scope="col" className="px-4 py-3.5 text-center text-muted-foreground">Canny ($399+)</th>
@@ -134,7 +134,7 @@ export function LandingStackReplacement({ authHref }: { authHref: string }) {
                   <th scope="row" className="px-5 py-3.5 font-semibold text-foreground">
                     {row.feature}
                   </th>
-                  <td className="bg-[#FCE7ED]/40 px-4 py-3.5 text-center dark:bg-[#231B21]">
+                  <td className="bg-[#ECF9F2] px-4 py-3.5 text-center dark:bg-[#11241C]">
                     <Pill text={row.us} kind="yes" />
                   </td>
                   <td className="px-4 py-3.5 text-center">
