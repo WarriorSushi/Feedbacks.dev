@@ -4,6 +4,8 @@ const APEX_HOST = 'feedbacks.dev'
 
 const APP_SURFACE_PREFIXES = [
   '/auth',
+  '/mcp-oauth',
+  '/report',
   '/onboarding',
   '/dashboard',
   '/analytics',
@@ -25,7 +27,8 @@ const APP_SURFACE_PREFIXES = [
   '/updates',
 ]
 
-const PROTECTED_APP_PREFIXES = APP_SURFACE_PREFIXES.filter((prefix) => prefix !== '/auth')
+const PUBLIC_APP_PREFIXES = new Set(['/auth', '/mcp-oauth', '/report'])
+const PROTECTED_APP_PREFIXES = APP_SURFACE_PREFIXES.filter((prefix) => !PUBLIC_APP_PREFIXES.has(prefix))
 const MARKETING_SURFACE_PREFIXES = [
   '/',
   '/boards',
@@ -100,7 +103,14 @@ export function isMarketingSurfacePath(pathname: string) {
 
 export function isCustomDomainHost(hostname: string) {
   const currentHost = hostname.toLowerCase().replace(/:\d+$/, '')
-  if (!currentHost || currentHost === 'localhost' || currentHost === '127.0.0.1' || currentHost === '[::1]') {
+  if (
+    !currentHost ||
+    currentHost === 'localhost' ||
+    currentHost === '127.0.0.1' ||
+    currentHost === '[::1]' ||
+    !currentHost.includes('.') ||
+    /^\d{1,3}(?:\.\d{1,3}){3}$/.test(currentHost)
+  ) {
     return false
   }
   const appHost = hostFromOrigin(getAppOrigin())

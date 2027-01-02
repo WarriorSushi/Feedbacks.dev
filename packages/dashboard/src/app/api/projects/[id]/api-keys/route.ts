@@ -33,6 +33,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
       { data: recentFeedback },
       { data: recentSignals },
       { data: recentUpdates },
+      oauthRes,
     ] = await Promise.all([
       admin
         .from('project_api_keys')
@@ -65,6 +66,14 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
         .eq('project_id', project.id)
         .order('updated_at', { ascending: false })
         .limit(8),
+      admin
+        .from('mcp_oauth_tokens')
+        .select('id, client_id, client_name, scopes, created_at, expires_at, last_used_at, revoked_at')
+        .eq('project_id', project.id)
+        .is('revoked_at', null)
+        .gt('expires_at', new Date().toISOString())
+        .order('created_at', { ascending: false })
+        .limit(25),
     ])
 
     // Graceful fallback if migration 067 extended columns are not applied
@@ -111,6 +120,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     return NextResponse.json({
       project_id: project.id,
       keys,
+      oauth_tokens: oauthRes.error ? [] : oauthRes.data || [],
       mcp_logs: logs || [],
       playground_context: playgroundContext,
     })

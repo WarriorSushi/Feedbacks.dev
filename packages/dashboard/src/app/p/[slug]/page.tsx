@@ -13,10 +13,10 @@ import {
 import { PublicBoard } from './public-board'
 import { BoardAccessGate } from '@/components/boards/BoardAccessGate'
 import {
-  boardSsoCookieName,
-  boardUnlockCookieName,
-  verifyBoardCookiePayload,
-} from '@/lib/jwt-sso'
+  evaluateBoardViewerAccess,
+  isRestrictedBoardAccessMode,
+  loadBoardAccessConfig,
+} from '@/lib/board-access'
 import { sanitizeCustomBoardCss } from '@/lib/board-custom-css'
 import { SITE_ORIGIN } from '@/lib/site'
 import { getUserEntitlementsOnly } from '@/lib/billing'
@@ -42,12 +42,24 @@ const getPublicBoardBySlug = cache(async (slug: string) => {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params
-  const board = await getPublicBoardBySlug(slug)
+  const [board, admin] = await Promise.all([
+    getPublicBoardBySlug(slug),
+    createAdminSupabase(),
+  ])
 
   if (!board || !isBoardPubliclyAccessible(board)) {
     return {
       title: 'Board not found',
       description: 'This board is not publicly available.',
+      robots: { index: false, follow: false },
+    }
+  }
+
+  const accessConfig = await loadBoardAccessConfig(admin, board as unknown as Record<string, unknown>)
+  if (isRestrictedBoardAccessMode(accessConfig.accessMode)) {
+    return {
+      title: board.display_name || board.title || 'Private Board',
+      description: 'Sign in or unlock this private board to view requests and updates.',
       robots: { index: false, follow: false },
     }
   }
@@ -60,7 +72,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title,
     description,
     alternates: { canonical: `/p/${slug}` },
-    robots: isBoardListedInDirectory(board)
+    robots: isBoardListedInDirectory(board) && accessConfig.accessMode === 'public'
       ? { index: true, follow: true }
       : { index: false, follow: false },
     openGraph: {
@@ -88,23 +100,50 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
   ])
   const requestedPage = Math.max(1, Math.min(1000, Number(query?.page) || 1))
 
-  // Stage 1: Fetch board, authenticated user, and directory entries concurrently
-  const [board, user, directoryEntries] = await Promise.all([
+  // Stage 1: Fetch board and authenticated user concurrently, and verify Private Board gate BEFORE loading data
+  const [board, user, cookieStore] = await Promise.all([
     getPublicBoardBySlug(slug),
     getRequestUser(),
-    loadBoardDirectoryEntries(),
+    cookies(),
   ])
 
   if (!board || !isBoardPubliclyAccessible(board)) notFound()
+
+  const { data: projectInfo } = await admin
+    .from('projects')
+    .select('id, owner_user_id')
+    .eq('id', board.project_id)
+    .maybeSingle()
+
+  const ownerUserId = projectInfo?.owner_user_id || null
+  const accessState = await evaluateBoardViewerAccess({
+    admin,
+    board: board as unknown as Record<string, unknown> & { id?: string; project_id?: string; slug: string },
+    getCookie: (name) => cookieStore.get(name)?.value,
+    viewerUser: user,
+    ownerUserId,
+  })
+
+  if (!accessState.allowed) {
+    if (accessState.reason === 'not_found') notFound()
+    return (
+      <BoardAccessGate
+        slug={board.slug}
+        boardTitle={board.display_name || board.title || board.slug}
+        mode={accessState.accessMode}
+      />
+    )
+  }
+
   const branding = parseBoardBranding(board)
 
-  // Stage 2: Fetch public feedback, announcements, published changelog updates, project owner, and user follow state concurrently
+  // Stage 2: Fetch public feedback, announcements, published changelog updates, directory recommendations, and user follow state concurrently
   const nowIso = new Date().toISOString()
   const [
     { data: feedback, count: feedbackCount },
     { data: announcementsData },
     { data: updatesData },
-    projectInfoRes,
+    directoryEntries,
     followRes,
   ] = await Promise.all([
     admin
@@ -135,11 +174,7 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
       .lte('published_at', nowIso)
       .order('published_at', { ascending: false })
       .limit(25),
-    admin
-      .from('projects')
-      .select('id, owner_user_id')
-      .eq('id', board.project_id)
-      .maybeSingle(),
+    loadBoardDirectoryEntries(),
     user
       ? admin
           .from('board_follows')
@@ -150,7 +185,6 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
       : Promise.resolve({ data: null }),
   ])
 
-  const ownerUserId = projectInfoRes.data?.owner_user_id || null
   const ownerBilling = ownerUserId ? await getUserEntitlementsOnly(ownerUserId) : null
   const canCustomBrand = Boolean(ownerBilling?.entitlements.customBranding)
 
@@ -176,33 +210,7 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
     : [{ data: [] }, { data: [] as { feedback_id: string }[] }]
 
   const comments = (notesRes.data || []) as { id: string; feedback_id: string; content: string; created_at: string }[]
-  const canModerate = Boolean(user && ownerUserId && user.id === ownerUserId)
-
-  // Private / Internal board access gate (gracefully skips if migration 070 access_mode isn't applied)
-  if (!canModerate) {
-    const { data: gateRow } = await admin
-      .from('public_board_settings')
-      .select('access_mode')
-      .eq('id', board.id)
-      .maybeSingle()
-    const accessMode = (gateRow as { access_mode?: string } | null)?.access_mode || 'public'
-    if (accessMode === 'password' || accessMode === 'domain_allowlist' || accessMode === 'jwt_only') {
-      const cookieStore = await cookies()
-      const ssoValid = verifyBoardCookiePayload(cookieStore.get(boardSsoCookieName(board.slug))?.value)
-      const unlockValid = accessMode !== 'jwt_only'
-        ? verifyBoardCookiePayload(cookieStore.get(boardUnlockCookieName(board.slug))?.value)
-        : null
-      if (!ssoValid && !unlockValid) {
-        return (
-          <BoardAccessGate
-            slug={board.slug}
-            boardTitle={board.display_name || board.title || board.slug}
-            mode={accessMode}
-          />
-        )
-      }
-    }
-  }
+  const canModerate = accessState.isOwner
   const initialFollowed = Boolean(followRes.data)
   const initialWatchedIds = ((watchesRes.data || []) as { feedback_id: string }[]).map((watch) => watch.feedback_id)
   const recommendations = recommendBoards(directoryEntries, board.slug, branding.categories || [], 3)

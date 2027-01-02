@@ -14,6 +14,7 @@ export type { ProjectApiScope }
 export interface AuthenticatedApiKeyContext {
   project: Project
   apiKeyId: string | null
+  rateLimitBucketId?: string
   keyName: string
   scopes: ProjectApiScope[]
   rateLimitPerMin: number
@@ -74,6 +75,7 @@ export async function authenticateApiKey(
     return {
       project: project as Project,
       apiKeyId: null,
+      rateLimitBucketId: `oauth:${oauthRow.id}`,
       keyName: `OAuth: ${oauthRow.client_name}`,
       scopes,
       rateLimitPerMin: 120,
@@ -179,6 +181,7 @@ export async function authenticateApiKey(
   return {
     project: project as Project,
     apiKeyId: keyRecord.id,
+    rateLimitBucketId: `key:${keyRecord.id}`,
     keyName: keyRecord.name || 'API key',
     scopes,
     rateLimitPerMin: typeof keyRecord.rate_limit_per_min === 'number' && keyRecord.rate_limit_per_min >= 10

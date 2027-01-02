@@ -28,7 +28,7 @@ import {
 } from '@/lib/signals-engine'
 import { loadProjectExtraSecret } from '@/lib/integration-secrets'
 import { verifyHs256Jwt } from '@/lib/jwt-sso'
-import { enrichFeedbackMrrFromProviders } from '@/lib/mrr-enrichment'
+import { enrichFeedbackMrrFromProviders, syncEndUserRecord } from '@/lib/mrr-enrichment'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -550,14 +550,17 @@ export async function POST(request: NextRequest) {
     // Insert feedback
     const now = new Date().toISOString()
     // Optional signed JWT identity verification (tamper-proof MRR/email on Pro)
+    let customerMrrVerified = false
     if (customerToken) {
       const ssoSecret = await loadProjectExtraSecret(admin, project.id, 'jwt_sso')
       if (ssoSecret) {
         const verified = verifyHs256Jwt(customerToken, ssoSecret)
         if (!verified.ok) {
+          await cleanupUploadedObjects()
           return jsonError('Invalid signed customer identity token.', 401)
         }
         const verifiedId = verified.identity
+        customerMrrVerified = true
         customer = {
           externalId: verifiedId.externalId || null,
           email: verifiedId.email || null,
@@ -659,83 +662,37 @@ export async function POST(request: NextRequest) {
     // Best-effort persist additive migration 067 telemetry & customer MRR fields
     if (telemetry || customer) {
       let endUserId: string | null = null
+      let effectiveMrrCents = customer?.mrrCents || 0
       if (customer && (customer.externalId || customer.email)) {
         try {
-          let existingEndUser: { id: string; mrr_cents?: number | null; traits?: Record<string, unknown> | null } | null = null
-          if (customer.externalId) {
-            const { data } = await admin
-              .from('end_users')
-              .select('id, mrr_cents, traits')
-              .eq('project_id', project.id)
-              .eq('external_id', customer.externalId)
-              .maybeSingle()
-            existingEndUser = (data || null) as { id: string; mrr_cents?: number | null; traits?: Record<string, unknown> | null } | null
-          }
-          if (!existingEndUser && customer.email) {
-            const { data } = await admin
-              .from('end_users')
-              .select('id, mrr_cents, traits')
-              .eq('project_id', project.id)
-              .eq('email', customer.email)
-              .maybeSingle()
-            existingEndUser = (data || null) as { id: string; mrr_cents?: number | null; traits?: Record<string, unknown> | null } | null
-          }
-
-          if (existingEndUser && existingEndUser.id) {
-            const resolvedEndUser = existingEndUser
-            endUserId = resolvedEndUser.id
-            const rawCustomerObj =
-              rawCustomer && typeof rawCustomer === 'object' && !Array.isArray(rawCustomer)
-                ? (rawCustomer as Record<string, unknown>)
-                : null
-            const mrrExplicitlyProvided = Boolean(
-              rawCustomerObj && (
-                typeof rawCustomerObj.mrr === 'number'
-                || typeof rawCustomerObj.mrr === 'string'
-                || typeof rawCustomerObj.mrrCents === 'number'
-                || typeof rawCustomerObj.mrr_cents === 'number'
-              ),
-            )
-            const hasIncomingTraits = Boolean(customer.traits && Object.keys(customer.traits).length > 0)
-            const mergedTraits = hasIncomingTraits
-              ? {
-                  ...(resolvedEndUser.traits && typeof resolvedEndUser.traits === 'object' ? resolvedEndUser.traits : {}),
-                  ...customer.traits,
-                }
-              : resolvedEndUser.traits ?? {}
-
-            await admin
-              .from('end_users')
-              .update({
-                ...(customer.externalId ? { external_id: customer.externalId } : {}),
-                email: customer.email || undefined,
-                name: customer.name || undefined,
-                company: customer.company || undefined,
-                plan: customer.plan || undefined,
-                ...(mrrExplicitlyProvided ? { mrr_cents: customer.mrrCents } : {}),
-                ...(hasIncomingTraits ? { traits: mergedTraits } : {}),
-                last_seen_at: now,
-              })
-              .eq('id', resolvedEndUser.id)
-          } else {
-            const { data: insertedEndUser } = await admin
-              .from('end_users')
-              .insert({
-                project_id: project.id,
-                external_id: customer.externalId,
-                email: customer.email,
-                name: customer.name,
-                company: customer.company,
-                plan: customer.plan,
-                mrr_cents: customer.mrrCents,
-                traits: customer.traits,
-                first_seen_at: now,
-                last_seen_at: now,
-              })
-              .select('id')
-              .maybeSingle()
-            endUserId = insertedEndUser?.id || null
-          }
+          const rawCustomerObj =
+            rawCustomer && typeof rawCustomer === 'object' && !Array.isArray(rawCustomer)
+              ? (rawCustomer as Record<string, unknown>)
+              : null
+          const mrrExplicitlyProvided = Boolean(
+            customerMrrVerified ||
+            (rawCustomerObj && (
+              typeof rawCustomerObj.mrr === 'number'
+              || typeof rawCustomerObj.mrr === 'string'
+              || typeof rawCustomerObj.mrrCents === 'number'
+              || typeof rawCustomerObj.mrr_cents === 'number'
+            )),
+          )
+          const synced = await syncEndUserRecord(admin, {
+            projectId: project.id,
+            externalId: customer.externalId,
+            email: customer.email,
+            name: customer.name,
+            company: customer.company,
+            plan: customer.plan,
+            mrrCents: customer.mrrCents,
+            mrrExplicit: mrrExplicitlyProvided,
+            verified: customerMrrVerified,
+            mrrSource: customerMrrVerified ? 'jwt' : null,
+            traits: customer.traits,
+          })
+          endUserId = synced.endUserId
+          effectiveMrrCents = synced.effectiveMrrCents
         } catch {
           // Never let end_users unique-constraint races block telemetry persistence on feedback
         }
@@ -749,7 +706,7 @@ export async function POST(request: NextRequest) {
             ...(customer
               ? {
                   ...(endUserId ? { end_user_id: endUserId } : {}),
-                  customer_mrr_cents: customer.mrrCents,
+                  customer_mrr_cents: effectiveMrrCents,
                   customer_plan: customer.plan,
                   customer_company: customer.company,
                 }

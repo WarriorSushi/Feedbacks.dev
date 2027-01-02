@@ -65,6 +65,15 @@ export function ApiDocs({
 }) {
   const [origin, setOrigin] = React.useState('https://app.feedbacks.dev')
   const [keys, setKeys] = React.useState<ProjectApiKeySummary[]>([])
+  const [oauthTokens, setOauthTokens] = React.useState<Array<{
+    id: string
+    client_id: string
+    client_name: string
+    scopes: string[]
+    created_at: string
+    expires_at: string
+    last_used_at: string | null
+  }>>([])
   const [logs, setLogs] = React.useState<McpToolLogEntry[]>([])
   const [playgroundContext, setPlaygroundContext] = React.useState<PlaygroundContext>(EMPTY_PLAYGROUND_CONTEXT)
   const [loadingKeys, setLoadingKeys] = React.useState(true)
@@ -133,6 +142,7 @@ export function ApiDocs({
       const data = await res.json()
       if (seq !== keysSeqRef.current) return undefined
       setKeys(Array.isArray(data.keys) ? data.keys : [])
+      setOauthTokens(Array.isArray(data.oauth_tokens) ? data.oauth_tokens : [])
       setLogs(Array.isArray(data.mcp_logs) ? data.mcp_logs : [])
       if (data.playground_context && typeof data.playground_context === 'object') {
         const nextCtx: PlaygroundContext = {
@@ -250,16 +260,22 @@ export function ApiDocs({
     }
   }
 
-  const handleRevokeKey = async (keyId: string, name: string) => {
+  const handleRevokeKey = async (keyId: string, name: string, kind: 'api_key' | 'oauth' = 'api_key') => {
     setRevokingId(keyId)
     try {
-      const res = await fetch(`/api/projects/${project.id}/api-keys/${keyId}`, {
+      const url = kind === 'oauth'
+        ? `/api/projects/${project.id}/api-keys/${keyId}?kind=oauth`
+        : `/api/projects/${project.id}/api-keys/${keyId}`
+      const res = await fetch(url, {
         method: 'DELETE',
       })
-      if (!res.ok) throw new Error('Failed to revoke key')
+      if (!res.ok) throw new Error('Failed to revoke access')
       setConfirmRevokeId(null)
       await fetchKeysAndLogs()
-      toast({ title: 'Key revoked', description: `"${name}" can no longer access REST or MCP endpoints.` })
+      toast({
+        title: kind === 'oauth' ? 'OAuth client disconnected' : 'Key revoked',
+        description: `"${name}" can no longer access REST or MCP endpoints.`,
+      })
     } catch (err) {
       toast({
         title: 'Revoke failed',
@@ -389,7 +405,7 @@ export function ApiDocs({
         className="segmented-track no-scrollbar max-w-full overflow-x-auto"
       >
         {([
-          { id: 'keys', label: 'API Keys', icon: KeyRound, badge: activeKeys.length > 0 ? String(activeKeys.length) : undefined },
+          { id: 'keys', label: 'API Keys', icon: KeyRound, badge: activeKeys.length + oauthTokens.length > 0 ? String(activeKeys.length + oauthTokens.length) : undefined },
           { id: 'clients', label: 'Connect AI', icon: Bot, badge: undefined },
           { id: 'rest', label: 'REST API', icon: Code2, badge: undefined },
           { id: 'logs', label: 'Activity Logs', icon: Terminal, badge: logs.length > 0 ? String(logs.length) : undefined },
@@ -629,6 +645,74 @@ export function ApiDocs({
                 ))}
               </div>
             </details>
+          )}
+          {oauthTokens.length > 0 && (
+            <div className="border-t">
+              <div className="bg-surface-raised/40 px-5 py-2.5">
+                <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                  Connected OAuth 2.1 Clients ({oauthTokens.length})
+                </p>
+              </div>
+              <div className="divide-y">
+                {oauthTokens.map((tok) => {
+                  const isConfirming = confirmRevokeId === `oauth:${tok.id}`
+                  return (
+                    <div
+                      key={tok.id}
+                      className="flex flex-col gap-3 px-5 py-3.5 md:flex-row md:items-center md:justify-between"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-foreground">{tok.client_name}</span>
+                          <Badge variant="outline" className="font-mono text-[10px]">
+                            OAuth 2.1 PKCE
+                          </Badge>
+                          <span className="font-mono text-[10px] text-muted-foreground">
+                            expires {new Date(tok.expires_at).toLocaleDateString()}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {(tok.scopes || []).length} authorized scopes ·{' '}
+                          {tok.last_used_at ? `Used ${formatRelativeTime(tok.last_used_at)}` : `Connected ${formatRelativeTime(tok.created_at)}`}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {isConfirming ? (
+                          <>
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              disabled={revokingId === tok.id}
+                              onClick={() => void handleRevokeKey(tok.id, tok.client_name, 'oauth')}
+                              className="h-8 text-xs"
+                            >
+                              {revokingId === tok.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Disconnect'}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setConfirmRevokeId(null)}
+                              className="h-8 text-xs"
+                            >
+                              Cancel
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setConfirmRevokeId(`oauth:${tok.id}`)}
+                            className="h-8 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            Revoke OAuth
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
           )}
         </CardContent>
       </Card>

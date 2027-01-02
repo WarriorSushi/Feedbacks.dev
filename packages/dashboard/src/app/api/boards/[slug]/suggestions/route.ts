@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createAdminSupabase } from '@/lib/supabase-server'
+import { createAdminSupabase, getRequestUser } from '@/lib/supabase-server'
+import { evaluateBoardViewerAccess } from '@/lib/board-access'
 import { buildSuggestionEntries } from '@/lib/board-submissions'
 import { isBoardPubliclyAccessible } from '@/lib/public-board'
 
@@ -23,6 +24,20 @@ export async function GET(
 
   if (!board || !isBoardPubliclyAccessible(board)) {
     return NextResponse.json({ error: 'Board not found' }, { status: 404 })
+  }
+
+  const viewerUser = await getRequestUser()
+  const access = await evaluateBoardViewerAccess({
+    admin,
+    board: board as Record<string, unknown> & { id?: string; project_id?: string; slug: string },
+    getCookie: (name) => request.cookies.get(name)?.value,
+    viewerUser,
+  })
+  if (!access.allowed) {
+    return NextResponse.json(
+      { error: access.reason === 'locked' ? 'Private board authentication required' : 'Board not found' },
+      { status: access.reason === 'locked' ? 403 : 404 },
+    )
   }
 
   const { data: feedback } = await admin

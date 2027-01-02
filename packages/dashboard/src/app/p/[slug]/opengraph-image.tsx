@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og'
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { getUserEntitlementsOnly } from '@/lib/billing'
+import { isRestrictedBoardAccessMode, loadBoardAccessConfig } from '@/lib/board-access'
 import {
   BOARD_ACCESS_COLUMNS,
   isBoardPubliclyAccessible,
@@ -37,6 +38,11 @@ export default async function PublicBoardOpenGraphImage({
       .maybeSingle()
 
     if (board && isBoardPubliclyAccessible(board)) {
+      const accessCfg = await loadBoardAccessConfig(admin, board as unknown as Record<string, unknown>)
+      if (isRestrictedBoardAccessMode(accessCfg.accessMode)) {
+        boardTitle = (board.display_name || board.title || 'Private Product Board').slice(0, 64)
+        boardDescription = 'Restricted private board. Sign in or unlock access to view requests.'
+      } else {
       found = true
       const branding = parseBoardBranding(board)
       boardTitle = (board.display_name || branding.displayName || branding.heroTitle || board.title || slug).slice(0, 64)
@@ -69,6 +75,7 @@ export default async function PublicBoardOpenGraphImage({
       if (projectRes.data?.owner_user_id && branding.hidePoweredBy) {
         const billing = await getUserEntitlementsOnly(projectRes.data.owner_user_id)
         hidePoweredBy = Boolean(billing?.entitlements.customBranding)
+      }
       }
     }
   } catch {

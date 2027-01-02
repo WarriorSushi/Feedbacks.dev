@@ -11,6 +11,7 @@ import {
 import type { Project } from '@/lib/types'
 
 const MAX_WEBHOOK_BYTES = 256 * 1024
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 export async function POST(
   request: NextRequest,
@@ -18,6 +19,9 @@ export async function POST(
 ) {
   try {
     const { projectId } = await context.params
+    if (!UUID_RE.test(projectId)) {
+      return NextResponse.json({ error: 'Invalid project identifier' }, { status: 400 })
+    }
     const admin = await createAdminSupabase()
     const secret = await loadClosedLoopWebhookSecret(admin, projectId, 'jira')
     if (!secret) {

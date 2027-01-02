@@ -89,12 +89,8 @@ export async function verifyCustomDomainDns(domain: string, token: string): Prom
     return { verified: true, matchedBy: 'txt', foundTxt, foundCname }
   }
 
-  const allowedTargets = new Set([CUSTOM_DOMAIN_CNAME_TARGET, 'www.feedbacks.dev', 'app.feedbacks.dev'])
-  const cnameMatched = foundCname.some((entry) => allowedTargets.has(entry))
-  if (cnameMatched) {
-    return { verified: true, matchedBy: 'cname', foundTxt, foundCname }
-  }
-
+  // Ownership verification strictly requires the unique _feedbacks-verify TXT token
+  // so dangling or pre-pointed CNAMEs can never be claimed by another tenant.
   return { verified: false, matchedBy: null, foundTxt, foundCname }
 }
 

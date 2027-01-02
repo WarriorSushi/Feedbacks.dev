@@ -94,7 +94,7 @@ async function loadBoardSettings(projectId: string) {
     }
   }
 
-  const [announcementsResult, reportsResult, followCountResult, watchCountResult] = await Promise.all([
+  const [announcementsResult, reportsResult, followCountResult, watchCountResult, accessExtResult] = await Promise.all([
     admin
       .from('board_announcements')
       .select('id, title, body, href, published_at, sort_order')
@@ -115,6 +115,11 @@ async function loadBoardSettings(projectId: string) {
       .from('feedback_watches')
       .select('id', { count: 'exact', head: true })
       .eq('board_id', board.id),
+    admin
+      .from('public_board_settings')
+      .select('access_mode, allowed_email_domains')
+      .eq('id', board.id)
+      .maybeSingle(),
   ])
 
   const announcements = (announcementsResult.data || []).map((announcement) => ({
@@ -128,9 +133,17 @@ async function loadBoardSettings(projectId: string) {
   const reports = reportsResult.data || []
   const openReportCount = reports.filter((report) => report.status === 'open').length
 
+  const accessExtras = !accessExtResult.error && accessExtResult.data
+    ? (accessExtResult.data as { access_mode?: string | null; allowed_email_domains?: string[] | null })
+    : null
+
   return {
     board: {
       ...board,
+      ...(accessExtras?.access_mode ? { access_mode: accessExtras.access_mode } : {}),
+      ...(Array.isArray(accessExtras?.allowed_email_domains)
+        ? { allowed_email_domains: accessExtras.allowed_email_domains }
+        : {}),
       profile: parseBoardBranding(board),
       announcements,
     },
@@ -347,9 +360,14 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       ? body.access_password.trim()
       : null
 
+    const typedColumns = boardBrandingToColumns(profile)
+    const shouldHideFromDirectory =
+      accessMode === 'unlisted' || Boolean(accessMode && restrictedModes.has(accessMode))
+
     const typedPayload = {
       ...payload,
-      ...boardBrandingToColumns(profile),
+      ...typedColumns,
+      ...(shouldHideFromDirectory ? { directory_opt_in: false } : {}),
       ...(accessMode ? { access_mode: accessMode } : {}),
       ...(rawAllowedDomains ? { allowed_email_domains: rawAllowedDomains } : {}),
       ...(rawAccessPassword ? { access_password_hash: hashBoardPassword(rawAccessPassword) } : {}),

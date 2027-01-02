@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createAdminSupabase } from '@/lib/supabase-server'
+import { createAdminSupabase, getRequestUser } from '@/lib/supabase-server'
+import { evaluateBoardViewerAccess } from '@/lib/board-access'
 import { isBoardPubliclyAccessible, parseBoardBranding } from '@/lib/public-board'
 import { sanitizeCustomBoardCss } from '@/lib/board-custom-css'
 
@@ -12,11 +13,14 @@ function safeCustomCss(css: string | null | undefined): string | null {
 }
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params
-  const admin = await createAdminSupabase()
+  const [admin, viewerUser] = await Promise.all([
+    createAdminSupabase(),
+    getRequestUser(),
+  ])
 
   // Get board settings
   const { data: board, error: boardError } = await admin
@@ -28,6 +32,19 @@ export async function GET(
 
   if (boardError || !board || !isBoardPubliclyAccessible(board)) {
     return NextResponse.json({ error: 'Board not found' }, { status: 404 })
+  }
+
+  const access = await evaluateBoardViewerAccess({
+    admin,
+    board: board as Record<string, unknown> & { id?: string; project_id?: string; slug: string },
+    getCookie: (name) => req.cookies.get(name)?.value,
+    viewerUser,
+  })
+  if (!access.allowed) {
+    return NextResponse.json(
+      { error: access.reason === 'locked' ? 'Private board authentication required' : 'Board not found' },
+      { status: access.reason === 'locked' ? 403 : 404 },
+    )
   }
   const branding = parseBoardBranding(board)
 

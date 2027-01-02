@@ -89,6 +89,7 @@ function parseDirectoryEntry(value: unknown): BoardDirectoryEntry | null {
   const projectId = typeof board.project_id === 'string' ? board.project_id : null
   const slug = typeof board.slug === 'string' ? board.slug : null
   if (!id || !projectId || !slug) return null
+  if (typeof board.access_mode === 'string' && board.access_mode !== 'public') return null
 
   const projectName = typeof raw.projectName === 'string' ? raw.projectName : 'Untitled project'
   const createdAt = typeof board.created_at === 'string' ? board.created_at : new Date(0).toISOString()

@@ -1,3 +1,4 @@
+import { PLAN_MATRIX } from '@feedbacks/shared'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getAppOrigin, getCanonicalHostRedirect, isCustomDomainHost, isProtectedAppPath } from '@/lib/domain-routing'
@@ -97,10 +98,11 @@ export async function middleware(request: NextRequest) {
     return apiResponse
   }
 
-  // Rewrite verified custom-domain hostnames (e.g. feedback.acme.com) to the Node.js board resolver.
+  // Rewrite verified custom-domain hostnames (e.g. feedback.acme.com) to the Node.js board resolver when enabled.
   const requestHost = (request.headers.get('host') || request.nextUrl.hostname || '').toLowerCase()
   if (
-    isCustomDomainHost(requestHost)
+    PLAN_MATRIX.pro.customDomain
+    && isCustomDomainHost(requestHost)
     && !request.nextUrl.pathname.startsWith('/p-domain/')
     && !request.nextUrl.pathname.startsWith('/p/')
     && !request.nextUrl.pathname.startsWith('/report/')

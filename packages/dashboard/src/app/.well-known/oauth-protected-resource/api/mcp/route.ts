@@ -1,1 +1,1 @@
-export { GET } from '@/app/.well-known/oauth-protected-resource/route'
+export { GET, OPTIONS } from '@/app/.well-known/oauth-protected-resource/route'

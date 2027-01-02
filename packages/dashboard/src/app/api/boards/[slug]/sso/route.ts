@@ -2,8 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { getUserEntitlementsOnly } from '@/lib/billing'
 import { loadProjectExtraSecret } from '@/lib/integration-secrets'
+import { checkRateLimit } from '@/lib/rate-limit'
+import { syncEndUserRecord } from '@/lib/mrr-enrichment'
 import {
   boardSsoCookieName,
+  resolveSharedCookieDomain,
   signBoardCookiePayload,
   verifyHs256Jwt,
 } from '@/lib/jwt-sso'
@@ -13,6 +16,11 @@ type RouteParams = { params: Promise<{ slug: string }> }
 
 export async function GET(request: NextRequest, { params }: RouteParams) {
   const { slug } = await params
+  const rate = await checkRateLimit(request, 'board-sso', 30, 1, slug)
+  if (!rate.allowed) {
+    return NextResponse.json({ error: 'Too many SSO requests. Please wait a minute.' }, { status: 429 })
+  }
+
   const token = request.nextUrl.searchParams.get('token')?.trim()
   if (!token) {
     return NextResponse.json({ error: 'Missing token query parameter' }, { status: 400 })
@@ -57,36 +65,21 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
   const { identity } = verified
 
-  // Upsert verified end_user record (gracefully skip new 070 columns if absent)
   if (identity.email || identity.externalId) {
-    const baseUpsert = {
-      project_id: project.id,
-      external_id: identity.externalId || null,
-      email: identity.email || null,
-      name: identity.name || null,
-      company: identity.company || null,
-      plan: identity.plan || null,
-      mrr_cents: identity.mrrCents,
-      last_seen_at: new Date().toISOString(),
-    }
-    const { error } = await admin
-      .from('end_users')
-      .upsert(
-        {
-          ...baseUpsert,
-          mrr_source: 'jwt',
-          mrr_verified: true,
-          mrr_synced_at: new Date().toISOString(),
-        },
-        identity.email ? { onConflict: 'project_id,email' } : { onConflict: 'project_id,external_id' },
-      )
-    if (error) {
-      await admin
-        .from('end_users')
-        .upsert(
-          baseUpsert,
-          identity.email ? { onConflict: 'project_id,email' } : { onConflict: 'project_id,external_id' },
-        )
+    try {
+      await syncEndUserRecord(admin, {
+        projectId: project.id,
+        externalId: identity.externalId || null,
+        email: identity.email || null,
+        name: identity.name || null,
+        company: identity.company || null,
+        plan: identity.plan || null,
+        mrrCents: identity.mrrCents,
+        verified: true,
+        mrrSource: 'jwt',
+      })
+    } catch {
+      // Best-effort verified customer persistence
     }
   }
 
@@ -106,13 +99,20 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
   const targetOrigin = getMarketingOrigin()
   const redirectUrl = new URL(`/p/${encodeURIComponent(board.slug)}`, targetOrigin)
+  const cookieDomain =
+    resolveSharedCookieDomain(request.nextUrl.hostname) ||
+    resolveSharedCookieDomain(redirectUrl.hostname)
+
   const response = NextResponse.redirect(redirectUrl, 302)
+  response.headers.set('Cache-Control', 'private, no-store')
+  response.headers.set('Referrer-Policy', 'no-referrer')
   response.cookies.set(boardSsoCookieName(board.slug), cookieVal, {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
     maxAge: 7 * 24 * 3600,
+    ...(cookieDomain ? { domain: cookieDomain } : {}),
   })
   return response
 }

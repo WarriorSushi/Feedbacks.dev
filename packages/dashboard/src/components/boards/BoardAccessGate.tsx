@@ -13,6 +13,8 @@ interface BoardAccessGateProps {
 
 export function BoardAccessGate({ slug, boardTitle, mode }: BoardAccessGateProps) {
   const [value, setValue] = React.useState('')
+  const [code, setCode] = React.useState('')
+  const [challengeToken, setChallengeToken] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState('')
 
@@ -21,14 +23,26 @@ export function BoardAccessGate({ slug, boardTitle, mode }: BoardAccessGateProps
     setBusy(true)
     setError('')
     try {
+      const payload =
+        mode === 'password'
+          ? { password: value }
+          : challengeToken
+            ? { email: value, code, challengeToken }
+            : { email: value }
+
       const res = await fetch(`/api/boards/${encodeURIComponent(slug)}/unlock`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(mode === 'password' ? { password: value } : { email: value }),
+        body: JSON.stringify(payload),
       })
       const data = await res.json().catch(() => null)
       if (!res.ok) {
         setError(data?.error || 'Access denied. Please try again.')
+        return
+      }
+      if (data?.step === 'verify_code' && typeof data.challengeToken === 'string') {
+        setChallengeToken(data.challengeToken)
+        setCode('')
         return
       }
       window.location.reload()
@@ -41,8 +55,8 @@ export function BoardAccessGate({ slug, boardTitle, mode }: BoardAccessGateProps
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
-      <div className="w-full max-w-md border-[1.5px] border-border bg-card p-6 shadow-[var(--shadow-float)] sm:p-8">
-        <div className="mb-4 inline-flex h-10 w-10 items-center justify-center border border-border bg-surface-raised">
+      <div className="w-full max-w-md rounded-lg border-[1.5px] border-border bg-card p-6 shadow-[var(--shadow-float)] sm:p-8">
+        <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface-raised">
           {mode === 'password' ? (
             <Lock className="h-5 w-5 text-foreground" />
           ) : mode === 'domain_allowlist' ? (
@@ -68,21 +82,61 @@ export function BoardAccessGate({ slug, boardTitle, mode }: BoardAccessGateProps
             <p className="text-sm leading-6 text-muted-foreground">
               {mode === 'password'
                 ? 'Enter the board password shared by the team to view requests and vote.'
-                : 'Enter your work email address to verify your organization domain.'}
+                : challengeToken
+                  ? `Enter the 6-digit verification code sent to ${value.trim()}.`
+                  : 'Enter your work email address to receive a 6-digit domain verification code.'}
             </p>
-            <Input
-              type={mode === 'password' ? 'password' : 'email'}
-              required
-              autoFocus
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              placeholder={mode === 'password' ? 'Board password' : 'you@company.com'}
-            />
+            {challengeToken ? (
+              <Input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                required
+                autoFocus
+                aria-label="6-digit verification code"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="123456"
+                className="text-center font-mono text-base tracking-[0.25em]"
+              />
+            ) : (
+              <Input
+                type={mode === 'password' ? 'password' : 'email'}
+                required
+                autoFocus
+                aria-label={mode === 'password' ? 'Board password' : 'Work email address'}
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                placeholder={mode === 'password' ? 'Board password' : 'you@company.com'}
+              />
+            )}
             {error && <p role="alert" className="text-xs font-medium text-destructive">{error}</p>}
-            <Button type="submit" disabled={busy || !value.trim()} className="w-full">
+            <Button
+              type="submit"
+              disabled={busy || (challengeToken ? code.length !== 6 : !value.trim())}
+              className="w-full"
+            >
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Unlock board
+              {mode === 'password'
+                ? 'Unlock board'
+                : challengeToken
+                  ? 'Verify & unlock board'
+                  : 'Send verification code'}
             </Button>
+            {challengeToken && (
+              <button
+                type="button"
+                onClick={() => {
+                  setChallengeToken(null)
+                  setCode('')
+                  setError('')
+                }}
+                className="block w-full text-center text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              >
+                Use a different email address
+              </button>
+            )}
           </form>
         )}
       </div>

@@ -1,7 +1,8 @@
 'use client'
 
 import * as React from 'react'
-import { Loader2, ShieldCheck } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowRight, Loader2, ShieldCheck } from 'lucide-react'
 import { API_KEY_PRESETS, type ApiKeyPresetId } from '@feedbacks/shared'
 import { Button } from '@/components/ui/button'
 import { CustomSelect } from '@/components/ui/custom-select'
@@ -10,6 +11,8 @@ interface AuthorizeClientProps {
   clientId: string
   clientName: string
   redirectUri: string
+  redirectDestination: string
+  authorizeReturnPath: string
   state: string
   codeChallenge: string
   projects: Array<{ id: string; name: string }>
@@ -19,6 +22,8 @@ export function McpOAuthAuthorizeClient({
   clientId,
   clientName,
   redirectUri,
+  redirectDestination,
+  authorizeReturnPath,
   state,
   codeChallenge,
   projects,
@@ -29,6 +34,18 @@ export function McpOAuthAuthorizeClient({
   const [error, setError] = React.useState('')
 
   const selectedPreset = API_KEY_PRESETS.find((p) => p.id === preset) || API_KEY_PRESETS[0]
+
+  const cancelAuthorization = () => {
+    try {
+      const target = new URL(redirectUri)
+      target.searchParams.set('error', 'access_denied')
+      target.searchParams.set('error_description', 'The user declined the authorization request.')
+      if (state) target.searchParams.set('state', state)
+      window.location.href = target.toString()
+    } catch {
+      window.location.href = '/dashboard'
+    }
+  }
 
   const approve = async () => {
     setBusy(true)
@@ -61,9 +78,9 @@ export function McpOAuthAuthorizeClient({
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
-      <div className="w-full max-w-lg border-[1.5px] border-border bg-card p-6 shadow-[var(--shadow-float)] sm:p-8">
+      <div className="w-full max-w-lg rounded-lg border-[1.5px] border-border bg-card p-6 shadow-[var(--shadow-float)] sm:p-8">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center border border-border bg-flamingo/20">
+          <div className="flex h-10 w-10 items-center justify-center rounded-md border border-border bg-flamingo/20">
             <ShieldCheck className="h-5 w-5 text-foreground" />
           </div>
           <div>
@@ -80,23 +97,45 @@ export function McpOAuthAuthorizeClient({
           Choose which feedbacks.dev project and permission preset this AI client may access. You can revoke access anytime from <strong className="text-foreground">API &amp; AI</strong>.
         </p>
 
+        <div className="mt-3 rounded-md border border-border bg-surface-raised/50 px-3 py-2 font-mono text-[11px] text-muted-foreground">
+          Verified callback: <span className="font-semibold text-foreground">{redirectDestination}</span>
+        </div>
+
         {projects.length === 0 ? (
-          <p className="mt-5 border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">
-            Create a project first before connecting an MCP client.
-          </p>
+          <div className="mt-5 space-y-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-4">
+            <p className="text-sm text-amber-800 dark:text-amber-300">
+              Create your first active project before connecting an MCP client.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild size="sm">
+                <Link href={`/projects/new?redirect=${encodeURIComponent(authorizeReturnPath)}`}>
+                  Create your first project
+                  <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                </Link>
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={cancelAuthorization}>
+                Cancel
+              </Button>
+            </div>
+          </div>
         ) : (
           <div className="mt-5 space-y-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">Project</label>
+              <label id="oauth-project-label" className="text-xs font-semibold text-foreground">
+                Project
+              </label>
               <CustomSelect
+                ariaLabel="Select project to authorize"
                 value={projectId}
                 onChange={setProjectId}
                 options={projects.map((p) => ({ value: p.id, label: p.name }))}
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">Permission preset</label>
+            <div className="space-y-1.5" role="group" aria-labelledby="oauth-preset-label">
+              <p id="oauth-preset-label" className="text-xs font-semibold text-foreground">
+                Permission preset
+              </p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {API_KEY_PRESETS.map((item) => {
                   const active = item.id === preset
@@ -104,8 +143,9 @@ export function McpOAuthAuthorizeClient({
                     <button
                       key={item.id}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => setPreset(item.id)}
-                      className={`border p-3 text-left transition-colors ${
+                      className={`rounded-md border p-3 text-left transition-colors ${
                         active
                           ? 'border-foreground bg-flamingo/15'
                           : 'border-border bg-background hover:border-foreground/40'
@@ -125,7 +165,7 @@ export function McpOAuthAuthorizeClient({
             {error && <p role="alert" className="text-xs font-medium text-destructive">{error}</p>}
 
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
-              <Button type="button" variant="outline" onClick={() => window.history.back()} disabled={busy}>
+              <Button type="button" variant="outline" onClick={cancelAuthorization} disabled={busy}>
                 Cancel
               </Button>
               <Button type="button" onClick={() => void approve()} disabled={busy || !projectId}>

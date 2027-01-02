@@ -9,6 +9,7 @@ import { extractClientIp } from '@/lib/client-ip'
 import { readJsonBody } from '@/lib/api-request'
 import { computeTextSimilarity } from '@/lib/signals-engine'
 import { isBoardPubliclyAccessible } from '@/lib/public-board'
+import { isRestrictedBoardAccessMode, loadBoardAccessConfig } from '@/lib/board-access'
 import type { Project } from '@/lib/types'
 
 const CORS_HEADERS = {
@@ -87,11 +88,15 @@ export async function GET(request: NextRequest) {
 
       const { data: board } = await admin
         .from('public_board_settings')
-        .select('slug, enabled, visibility')
+        .select('id, slug, enabled, visibility')
         .eq('project_id', project.id)
         .maybeSingle()
 
       if (!board || !isBoardPubliclyAccessible(board)) {
+        return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
+      }
+      const accessCfg = await loadBoardAccessConfig(admin, board as unknown as Record<string, unknown>)
+      if (isRestrictedBoardAccessMode(accessCfg.accessMode)) {
         return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
       }
 
@@ -100,12 +105,16 @@ export async function GET(request: NextRequest) {
     } else if (slug) {
       const { data: board } = await admin
         .from('public_board_settings')
-        .select('project_id, slug, enabled, visibility')
+        .select('id, project_id, slug, enabled, visibility')
         .eq('slug', slug)
         .eq('enabled', true)
         .maybeSingle()
 
       if (!board?.project_id || !isBoardPubliclyAccessible(board)) {
+        return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
+      }
+      const accessCfg = await loadBoardAccessConfig(admin, board as unknown as Record<string, unknown>)
+      if (isRestrictedBoardAccessMode(accessCfg.accessMode)) {
         return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
       }
 

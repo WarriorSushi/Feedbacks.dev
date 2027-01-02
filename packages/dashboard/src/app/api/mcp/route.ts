@@ -25,7 +25,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key, Mcp-Session-Id, MCP-Protocol-Version',
-  'Access-Control-Expose-Headers': 'Mcp-Session-Id, MCP-Protocol-Version',
+  'Access-Control-Expose-Headers': 'Mcp-Session-Id, MCP-Protocol-Version, WWW-Authenticate',
 }
 
 const MAX_MCP_BODY_BYTES = 256 * 1024
@@ -284,7 +284,7 @@ export async function POST(request: NextRequest) {
       Array.from({ length: requestCount }, () =>
         checkRateLimit(
           request,
-          `mcp-key-${auth.apiKeyId}`,
+          `mcp-${auth.rateLimitBucketId || auth.apiKeyId || auth.project.id}`,
           auth.rateLimitPerMin,
           1,
           auth.project.id,

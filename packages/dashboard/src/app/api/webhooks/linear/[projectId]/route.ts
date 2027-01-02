@@ -63,11 +63,11 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     const { data: project } = await admin
       .from('projects')
-      .select('id, name, owner_user_id')
+      .select('id, name, owner_user_id, plan_frozen_at')
       .eq('id', projectId)
       .maybeSingle()
-    if (!project) {
-      return NextResponse.json({ error: 'Project not found' }, { status: 404 })
+    if (!project || project.plan_frozen_at) {
+      return NextResponse.json({ error: 'Project unavailable' }, { status: 404 })
     }
 
     const matchedSignals = (await findSignalsForExternalIssue(admin, closedIssue, projectId))

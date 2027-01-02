@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto'
 
 export interface VerifiedSsoIdentity {
   externalId?: string
@@ -10,6 +10,8 @@ export interface VerifiedSsoIdentity {
   exp?: number
   iat?: number
 }
+
+const MAX_JWT_LIFETIME_SECONDS = 7 * 24 * 3600
 
 function base64UrlEncode(input: Buffer | string): string {
   return Buffer.from(input).toString('base64url')
@@ -78,8 +80,14 @@ export function verifyHs256Jwt(
   }
 
   const nowSec = Math.floor(nowMs / 1000)
-  if (typeof payload.exp === 'number' && payload.exp < nowSec - 30) {
+  if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) {
+    return { ok: false, error: 'JWT token must include a numeric exp claim' }
+  }
+  if (payload.exp < nowSec - 30) {
     return { ok: false, error: 'JWT token has expired' }
+  }
+  if (payload.exp > nowSec + MAX_JWT_LIFETIME_SECONDS + 60) {
+    return { ok: false, error: 'JWT token exp exceeds maximum 7-day lifetime' }
   }
   if (typeof payload.nbf === 'number' && payload.nbf > nowSec + 30) {
     return { ok: false, error: 'JWT token is not yet valid' }
@@ -105,7 +113,7 @@ export function verifyHs256Jwt(
       company: rawCompany,
       plan: rawPlan,
       mrrCents: rawMrr,
-      exp: typeof payload.exp === 'number' ? payload.exp : undefined,
+      exp: payload.exp,
       iat: typeof payload.iat === 'number' ? payload.iat : undefined,
     },
   }
@@ -130,46 +138,128 @@ export function verifyBoardPassword(password: string, storedHash: string | null 
   }
 }
 
+export function boardPasswordFingerprint(storedHash: string | null | undefined): string {
+  if (!storedHash) return 'none'
+  return createHash('sha256').update(storedHash).digest('hex').slice(0, 16)
+}
+
 function getBoardCookieSecret(): string {
-  const base =
+  const configured =
     process.env.INTEGRATION_SECRET_ENCRYPTION_KEY?.trim() ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    'dev-board-cookie-fallback-key'
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+  if (!configured && process.env.NODE_ENV === 'production') {
+    throw new Error('Missing INTEGRATION_SECRET_ENCRYPTION_KEY for board cookie signing')
+  }
+  const base = configured || 'dev-board-cookie-fallback-key'
   return createHash('sha256').update(`feedbacks-board-cookie:${base}`).digest('hex')
 }
 
+function slugCookieKey(slug: string): string {
+  const safe = slug.replace(/[^a-z0-9_-]/gi, '_')
+  if (safe.length <= 40 && safe === slug) return safe
+  const suffix = createHash('sha256').update(slug).digest('hex').slice(0, 8)
+  return `${safe.slice(0, 36)}_${suffix}`
+}
+
 export function boardSsoCookieName(slug: string): string {
-  const safe = slug.replace(/[^a-z0-9_-]/gi, '_').slice(0, 48)
-  return `fb_board_sso_${safe}`
+  return `fb_board_sso_${slugCookieKey(slug)}`
 }
 
 export function boardUnlockCookieName(slug: string): string {
-  const safe = slug.replace(/[^a-z0-9_-]/gi, '_').slice(0, 48)
-  return `fb_board_unlock_${safe}`
+  return `fb_board_unlock_${slugCookieKey(slug)}`
+}
+
+export function resolveSharedCookieDomain(hostname: string | null | undefined): string | undefined {
+  const clean = (hostname || '').trim().toLowerCase().replace(/:\d+$/, '')
+  if (clean === 'feedbacks.dev' || clean.endsWith('.feedbacks.dev')) {
+    return '.feedbacks.dev'
+  }
+  return undefined
 }
 
 export function signBoardCookiePayload(payload: Record<string, unknown>, ttlSeconds = 7 * 24 * 3600): string {
   return signHs256Jwt(payload, getBoardCookieSecret(), ttlSeconds)
 }
 
-export function verifyBoardCookiePayload<T extends Record<string, unknown>>(cookieValue?: string | null): T | null {
+export function verifyBoardCookiePayload<T extends Record<string, unknown>>(
+  cookieValue?: string | null,
+  expectedSlug?: string,
+): T | null {
   if (!cookieValue) return null
   const parts = cookieValue.split('.')
   if (parts.length !== 3) return null
   const [headerB64, payloadB64, signatureB64] = parts
-  const expectedSig = createHmac('sha256', getBoardCookieSecret())
+  let secret: string
+  try {
+    secret = getBoardCookieSecret()
+  } catch {
+    return null
+  }
+  const expectedSig = createHmac('sha256', secret)
     .update(`${headerB64}.${payloadB64}`)
     .digest('base64url')
   if (!safeEqualString(signatureB64, expectedSig)) return null
   try {
-    const parsed = JSON.parse(base64UrlDecode(payloadB64).toString('utf8')) as T & { exp?: number }
-    if (typeof parsed.exp === 'number' && parsed.exp < Math.floor(Date.now() / 1000)) {
+    const parsed = JSON.parse(base64UrlDecode(payloadB64).toString('utf8')) as T & {
+      exp?: number
+      slug?: string
+    }
+    if (typeof parsed.exp !== 'number' || parsed.exp < Math.floor(Date.now() / 1000)) {
+      return null
+    }
+    if (expectedSlug && parsed.slug !== expectedSlug) {
       return null
     }
     return parsed
   } catch {
     return null
   }
+}
+
+export function createDomainUnlockChallenge(
+  slug: string,
+  email: string,
+  ttlSeconds = 600,
+): { code: string; challengeToken: string } {
+  const cleanEmail = email.trim().toLowerCase()
+  const code = String(randomInt(100000, 1000000))
+  const codeDigest = createHmac('sha256', getBoardCookieSecret())
+    .update(`domain-otp:${slug}:${cleanEmail}:${code}`)
+    .digest('hex')
+  const challengeToken = signBoardCookiePayload(
+    {
+      purpose: 'domain_otp',
+      slug,
+      email: cleanEmail,
+      digest: codeDigest,
+    },
+    ttlSeconds,
+  )
+  return { code, challengeToken }
+}
+
+export function verifyDomainUnlockChallenge(
+  slug: string,
+  email: string,
+  code: string,
+  challengeToken: string,
+): boolean {
+  const cleanEmail = email.trim().toLowerCase()
+  const cleanCode = code.trim()
+  if (!/^\d{6}$/.test(cleanCode)) return false
+  const payload = verifyBoardCookiePayload<{
+    purpose?: string
+    slug?: string
+    email?: string
+    digest?: string
+  }>(challengeToken, slug)
+  if (!payload || payload.purpose !== 'domain_otp' || payload.email !== cleanEmail || !payload.digest) {
+    return false
+  }
+  const expectedDigest = createHmac('sha256', getBoardCookieSecret())
+    .update(`domain-otp:${slug}:${cleanEmail}:${cleanCode}`)
+    .digest('hex')
+  return safeEqualString(payload.digest, expectedDigest)
 }
 
 export function isEmailDomainAllowed(email: string, allowedDomains: string[]): boolean {

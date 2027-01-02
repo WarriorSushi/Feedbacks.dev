@@ -1,15 +1,20 @@
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+const CROSS_ORIGIN_EXACT_PATHS = new Set([
+  '/api/feedback',
+  '/api/mcp',
+  '/api/mcp/oauth/register',
+  '/api/mcp/oauth/token',
+  '/api/billing/webhook',
+  '/api/security/csp-report',
+])
 const CROSS_ORIGIN_API_PREFIXES = [
   '/api/widget/',
   '/api/report/',
   '/api/v1/',
-  '/api/mcp',
   '/api/webhooks/',
-  '/api/billing/webhook',
   '/api/cron/',
   '/api/internal/',
   '/api/test/',
-  '/api/security/csp-report',
 ]
 
 function normalizeOrigin(value: string | null | undefined): string | null {
@@ -23,7 +28,7 @@ function normalizeOrigin(value: string | null | undefined): string | null {
 
 export function shouldEnforceCsrf(pathname: string, method: string): boolean {
   if (SAFE_METHODS.has(method.toUpperCase())) return false
-  if (pathname === '/api/feedback') return false
+  if (CROSS_ORIGIN_EXACT_PATHS.has(pathname)) return false
   return !CROSS_ORIGIN_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))
 }
 
