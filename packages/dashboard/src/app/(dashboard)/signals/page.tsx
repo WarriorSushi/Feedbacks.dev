@@ -1,7 +1,12 @@
 import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { createAdminSupabase, getOwnedProjects, getRequestUser } from '@/lib/supabase-server'
-import { CURRENT_PROJECT_COOKIE, getSelectedProject } from '@/lib/project-selection'
+import {
+  CURRENT_PROJECT_COOKIE,
+  getSelectedProject,
+  resolveRequestedProjectId,
+  type ShortcutSearchParams,
+} from '@/lib/project-selection'
 import { loadProjectSignalsData, type ProjectSignalsResponse } from '@/lib/signals-loader'
 import { SignalsClient } from './signals-client'
 import { Button } from '@/components/ui/button'
@@ -14,7 +19,7 @@ export const metadata = { title: 'Signals & AI Triage' }
 export default async function SignalsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ project?: string }>
+  searchParams: Promise<ShortcutSearchParams>
 }) {
   const user = await getRequestUser()
 
@@ -26,7 +31,7 @@ export default async function SignalsPage({
 
   const selected = getSelectedProject(
     projects || [],
-    params.project || cookieStore.get(CURRENT_PROJECT_COOKIE)?.value,
+    resolveRequestedProjectId(params, cookieStore.get(CURRENT_PROJECT_COOKIE)?.value),
   )
 
   if (!selected) {

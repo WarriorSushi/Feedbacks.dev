@@ -1,12 +1,23 @@
 import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import { getOwnedProjects, getRequestUser } from '@/lib/supabase-server'
-import { CURRENT_PROJECT_COOKIE, getSelectedProject } from '@/lib/project-selection'
+import {
+  buildProjectShortcutPath,
+  CURRENT_PROJECT_COOKIE,
+  getSelectedProject,
+  resolveRequestedProjectId,
+  type ShortcutSearchParams,
+} from '@/lib/project-selection'
 
-export default async function UpdatesRedirectPage() {
-  const [user, cookieStore] = await Promise.all([
+export default async function UpdatesRedirectPage({
+  searchParams,
+}: {
+  searchParams?: Promise<ShortcutSearchParams>
+}) {
+  const [user, cookieStore, params] = await Promise.all([
     getRequestUser(),
     cookies(),
+    searchParams,
   ])
 
   if (!user) {
@@ -15,9 +26,12 @@ export default async function UpdatesRedirectPage() {
 
   const projects = await getOwnedProjects(user.id)
 
-  const selected = getSelectedProject(projects, cookieStore.get(CURRENT_PROJECT_COOKIE)?.value)
+  const selected = getSelectedProject(
+    projects,
+    resolveRequestedProjectId(params, cookieStore.get(CURRENT_PROJECT_COOKIE)?.value),
+  )
   if (selected) {
-    redirect(`/projects/${encodeURIComponent(selected.id)}/release-notes`)
+    redirect(buildProjectShortcutPath(`/projects/${encodeURIComponent(selected.id)}/release-notes`, params))
   }
 
   redirect('/projects/new?goal=updates')

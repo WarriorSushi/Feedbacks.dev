@@ -408,26 +408,38 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
           </p>
         </header>
         <div className="overflow-x-auto p-5 sm:p-6">
-          <div className="min-w-[620px] divide-y border-y text-sm">
-            <div className="grid grid-cols-[1fr_170px_210px] bg-muted/25 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><span>Capability</span><span>Free ($0 forever)</span><span className="text-foreground">{billingPeriod === 'yearly' ? 'Pro, $15/mo ($180/yr)' : 'Pro, $19/month flat'}</span></div>
-            {[
-              ['Live projects', '2 projects', 'Unlimited projects'],
-              ['Feedbacks volume & history', '500 / month · Full history', 'Unlimited · Full history'],
-              ['Product Analytics & MRR insights', '7-day overview + exports', '365-day trends, MRR at risk & URL heatmaps'],
-              ['Changelog & closed-loop emails', 'In-app + public board', 'Subscriber email broadcasts + status alerts'],
-              ['Owner email alerts & daily digests', 'Not included', 'Instant alerts + daily digest'],
-              ['8 Form styles & custom branding', '8 styles · feedbacks.dev badge', 'Your brand only (white-label + custom CSS)'],
-              ['Webhooks & GitHub / Linear / Jira sync', '1 endpoint, 10 logs', 'Unlimited endpoints & full delivery logs'],
-              ['Product updates ("What\'s new")', '3 active, 7-day metrics', 'Unlimited active, scheduling, 90-day CTR'],
-              ['36-tool Remote MCP, API & Notion boards', 'Included (Codex, Claude, Cursor)', 'Included + custom CSS & white-label'],
-            ].map(([feature, free, pro]) => (
-              <div key={feature} className="grid grid-cols-[1fr_170px_210px] items-center gap-3 px-4 py-3">
-                <span className="font-medium">{feature}</span>
-                <span className="text-muted-foreground">{free}</span>
-                <span className="flex items-center gap-2 font-medium"><Check className="h-4 w-4 shrink-0 text-primary" />{pro}</span>
-              </div>
-            ))}
-          </div>
+          <table className="w-full min-w-[620px] border-collapse border-y text-left text-sm">
+            <thead>
+              <tr className="border-b bg-muted/25 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <th scope="col" className="px-4 py-3 font-semibold">Capability</th>
+                <th scope="col" className="w-[170px] px-4 py-3 font-semibold">Free ($0 forever)</th>
+                <th scope="col" className="w-[210px] px-4 py-3 font-semibold text-foreground">
+                  {billingPeriod === 'yearly' ? 'Pro, $15/mo ($180/yr)' : 'Pro, $19/month flat'}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {[
+                ['Live projects', '2 projects', 'Unlimited projects'],
+                ['Feedbacks volume & history', '500 / month · Full history', 'Unlimited · Full history'],
+                ['Product Analytics & MRR insights', '7-day overview + exports', '365-day trends, MRR at risk & URL heatmaps'],
+                ['Changelog & closed-loop emails', 'In-app + public board', 'Subscriber email broadcasts + status alerts'],
+                ['Owner email alerts & daily digests', 'Not included', 'Instant alerts + daily digest'],
+                ['8 Form styles & custom branding', '8 styles · feedbacks.dev badge', 'Your brand only (white-label + custom CSS)'],
+                ['Webhooks & GitHub / Linear / Jira sync', '1 endpoint, 10 logs', 'Unlimited endpoints & full delivery logs'],
+                ['Product updates ("What\'s new")', '3 active, 7-day metrics', 'Unlimited active, scheduling, 90-day CTR'],
+                ['36-tool Remote MCP, API & Notion boards', 'Included (Codex, Claude, Cursor)', 'Included + custom CSS & white-label'],
+              ].map(([feature, free, pro]) => (
+                <tr key={feature}>
+                  <th scope="row" className="px-4 py-3 font-medium text-foreground">{feature}</th>
+                  <td className="px-4 py-3 text-muted-foreground">{free}</td>
+                  <td className="px-4 py-3 font-medium text-foreground">
+                    <span className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-primary" />{pro}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
           <p className="mt-4 text-xs leading-5 text-muted-foreground">Cancel any time in the billing portal. You keep Pro through the paid period and receive reminders on its final three days. Downgrades preserve all data and freeze only projects above the Free limit.</p>
         </div>
       </section>

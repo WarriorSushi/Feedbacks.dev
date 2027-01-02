@@ -73,7 +73,7 @@ export function DocsSearch({ pages }: { pages: SearchPage[] }) {
         value={query}
         onFocus={() => setFocused(true)}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder="Search docs & MCP tools..."
+        placeholder="Search docs & MCP..."
         className="h-9 w-full rounded-md border border-border bg-surface-raised/60 pl-8 pr-8 text-[13px] outline-none transition-colors placeholder:text-muted-foreground focus:bg-background focus-visible:border-lapis focus-visible:ring-2 focus-visible:ring-lapis/20 sm:pl-9 sm:pr-16 sm:text-sm"
       />
       {query ? (

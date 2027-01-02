@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { buildAgentFixPacket } from '../../src/lib/signals-engine.ts'
+import {
+  buildProjectShortcutPath,
+  resolveRequestedProjectId,
+} from '../../src/lib/project-selection.ts'
 import type { Feedback, FeedbackSignal } from '../../src/lib/types.ts'
 
 const dashboardRoot = path.resolve(import.meta.dirname, '../..')
@@ -126,4 +130,43 @@ test('Mobile acquisition shell prevents Start free header clipping, deduplicates
 
   const boardsPage = read('src/app/boards/page.tsx')
   assert.match(boardsPage, /aria-label="Boards directory footer"/)
+})
+
+test('Project shortcut routes preserve query parameters (/board?panel=manage, /install?section=capture) and /signals accepts projectId', () => {
+  assert.equal(
+    buildProjectShortcutPath('/projects/proj_1/board', { panel: 'manage', projectId: 'proj_1' }),
+    '/projects/proj_1/board?panel=manage',
+  )
+  assert.equal(
+    buildProjectShortcutPath('/projects/proj_1/install', { section: 'capture', created: '1' }),
+    '/projects/proj_1/install?section=capture&created=1',
+  )
+  assert.equal(
+    resolveRequestedProjectId({ projectId: 'proj_override' }, 'proj_cookie'),
+    'proj_override',
+  )
+  assert.equal(
+    resolveRequestedProjectId({ project: 'proj_legacy' }, 'proj_cookie'),
+    'proj_legacy',
+  )
+  assert.equal(resolveRequestedProjectId({}, 'proj_cookie'), 'proj_cookie')
+
+  for (const rel of [
+    'src/app/(dashboard)/board/page.tsx',
+    'src/app/(dashboard)/install/page.tsx',
+    'src/app/(dashboard)/api/page.tsx',
+    'src/app/(dashboard)/api-docs/page.tsx',
+    'src/app/(dashboard)/integrations/page.tsx',
+    'src/app/(dashboard)/feedback-form/page.tsx',
+    'src/app/(dashboard)/release-notes/page.tsx',
+    'src/app/(dashboard)/updates/page.tsx',
+  ]) {
+    assert.match(read(rel), /buildProjectShortcutPath/, `${rel} must preserve query strings on shortcut redirect`)
+  }
+
+  const signalsPage = read('src/app/(dashboard)/signals/page.tsx')
+  assert.match(signalsPage, /resolveRequestedProjectId/)
+
+  const billing = read('src/app/(dashboard)/billing/billing-client.tsx')
+  assert.match(billing, /<th scope="col"/)
 })

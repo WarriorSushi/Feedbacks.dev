@@ -60,6 +60,19 @@ export function InstallTab({
   const searchParams = useSearchParams()
   const isNewlyCreated = searchParams.get('created') === '1'
   const requestedPlatform = searchParams.get('platform')
+  const requestedSection = searchParams.get('section')
+
+  React.useEffect(() => {
+    if (
+      requestedSection === 'quick' ||
+      requestedSection === 'capture' ||
+      requestedSection === 'agent' ||
+      requestedSection === 'identify' ||
+      requestedSection === 'security'
+    ) {
+      setActiveSection(requestedSection)
+    }
+  }, [requestedSection])
 
   React.useEffect(() => {
     if (requestedPlatform === 'mobile') setActivePlatform('mobile')
