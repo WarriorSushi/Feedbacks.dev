@@ -21,7 +21,7 @@ import { PageHeader, SectionPanel } from '@/components/ui/workspace-shell'
 import { InfoTip } from '@/components/ui/info-tip'
 import { SendTestFeedbackButton } from '@/components/send-test-feedback-button'
 import { CaptureLinksCard } from '@/components/capture-links-card'
-import { ArrowRight, Bot, CheckCircle2, Code2, KeyRound, Loader2, RefreshCw, ShieldCheck, Smartphone, Sparkles, X, XCircle } from 'lucide-react'
+import { ArrowRight, Bot, CheckCircle2, Code2, KeyRound, Link2, Loader2, RefreshCw, ShieldCheck, Smartphone, Sparkles, X, XCircle } from 'lucide-react'
 import { CopyButton } from '@/components/copy-button'
 import { buildMobileStackGuides, type MobileStackId } from '@/lib/mobile-snippets'
 
@@ -38,7 +38,7 @@ interface SetupTokenStatus {
 }
 
 type InstallPlatform = 'website' | 'wordpress' | 'html-block' | 'react' | 'next' | 'vue' | 'mobile'
-type InstallSection = 'quick' | 'agent' | 'identify' | 'security'
+type InstallSection = 'quick' | 'capture' | 'agent' | 'identify' | 'security'
 
 export function InstallTab({
   project,
@@ -327,6 +327,7 @@ export function FeedbacksWidgetScript() {
     icon: React.ComponentType<{ className?: string }>
   }> = [
     { id: 'quick', label: 'Quick Install', hint: '1-line embed', icon: Code2 },
+    { id: 'capture', label: 'Capture Links', hint: 'Zero-install URL', icon: Link2 },
     { id: 'agent', label: 'AI Agent Setup', hint: 'Prompt & link', icon: Bot },
     { id: 'identify', label: 'Identify & MRR', hint: 'Optional SDK', icon: Sparkles },
     { id: 'security', label: 'Security & Keys', hint: 'CSP · key', icon: ShieldCheck },
@@ -335,7 +336,7 @@ export function FeedbacksWidgetScript() {
   return (
     <div className="space-y-5" data-tour="install-workspace">
       <PageHeader
-        title="Install feedback"
+        title="Install Feedbacks"
         description="Choose your stack, copy the snippet once, then verify a real test."
         meta={
           <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
@@ -399,7 +400,7 @@ export function FeedbacksWidgetScript() {
         {/* Left Sub-Navigation Rail */}
         <nav
           aria-label="Install sections"
-          className="no-scrollbar flex gap-1 overflow-x-auto border border-border bg-card p-1.5 lg:sticky lg:top-14 lg:flex-col lg:gap-0.5"
+          className="grid grid-cols-2 gap-1 border border-border bg-card p-1.5 sm:flex sm:overflow-x-auto lg:sticky lg:top-14 lg:flex-col lg:gap-0.5"
         >
           {installSections.map((section) => {
             const Icon = section.icon
@@ -846,9 +847,9 @@ window.Feedbacks?.clearIdentity();`,
         />
       </SectionPanel>
       )}
-        <div className="mt-5">
-          <CaptureLinksCard projectId={project.id} />
-        </div>
+      {activeSection === 'capture' && (
+        <CaptureLinksCard projectId={project.id} />
+      )}
         </div>
       </div>
     </div>

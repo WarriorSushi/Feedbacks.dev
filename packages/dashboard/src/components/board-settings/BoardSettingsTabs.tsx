@@ -50,7 +50,7 @@ function createDefaultSettings(project: Project): BoardInspectorSettings {
     enabled: false,
     slug: slugify(project.name),
     display_name: project.name,
-    title: `${project.name} Feedback`,
+    title: `${project.name} Feedbacks`,
     description: 'Share an idea, vote, and see what the team says.',
     show_types: ['idea', 'bug'],
     allow_submissions: true,
@@ -558,7 +558,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
                 Open live
               </a>
             </Button>
-          ) : nextBoardStep ? (
+          ) : viewMode === 'designer' && nextBoardStep ? (
             <Button size="sm" onClick={() => void handleSaveAndContinue(nextBoardStep.id)} disabled={saving} className="h-8 text-xs">
               {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               {isDirty ? `Save & next: ${nextBoardStep.label}` : `Next: ${nextBoardStep.label}`}
@@ -630,6 +630,7 @@ export function BoardSettingsTabs({ project }: BoardSettingsTabsProps) {
           canOpenBoard={canOpenBoard}
           onSaveAndContinue={(nextSection) => void handleSaveAndContinue(nextSection)}
           onPublishFinal={() => void handleFinalPublish()}
+          onAccessSaved={() => setReloadKey((value) => value + 1)}
         />
 
         <BoardVisualCanvas

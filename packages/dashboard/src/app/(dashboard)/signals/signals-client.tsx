@@ -177,7 +177,7 @@ export function SignalsClient({
     }
   }
 
-  const handleCopyFixSpec = async (signal: EnrichedSignal) => {
+  const handleCopyFixSpec = React.useCallback(async (signal: EnrichedSignal) => {
     const spec = signal.fix_spec_markdown
     if (!spec) return
     try {
@@ -195,9 +195,9 @@ export function SignalsClient({
         variant: 'destructive',
       })
     }
-  }
+  }, [])
 
-  const handleShipAndCloseLoop = async (signal: EnrichedSignal) => {
+  const handleShipAndCloseLoop = React.useCallback(async (signal: EnrichedSignal) => {
     if (shippingId) return
     const previousSignals = signals
     const previousMetrics = metrics
@@ -255,7 +255,7 @@ export function SignalsClient({
     } finally {
       setShippingId(null)
     }
-  }
+  }, [metrics, projectId, router, shippingId, signals])
 
   const handleLinkExternalIssue = async (signal: EnrichedSignal) => {
     if (signal.id.startsWith('live-')) {
@@ -303,9 +303,22 @@ export function SignalsClient({
     }
   }
 
-  const filtered = filterCategory === 'all'
-    ? signals
-    : signals.filter((s) => s.category === filterCategory)
+  const [filterStatus, setFilterStatus] = React.useState<'active' | 'shipped' | 'all'>('all')
+  const [searchQuery, setSearchQuery] = React.useState('')
+
+  const filtered = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return signals.filter((s) => {
+      if (filterCategory !== 'all' && s.category !== filterCategory) return false
+      if (filterStatus === 'active' && (s.status === 'shipped' || s.status === 'closed')) return false
+      if (filterStatus === 'shipped' && s.status !== 'shipped') return false
+      if (q) {
+        const hay = `${s.title || ''} ${s.summary || ''} ${(s.keywords || []).join(' ')}`.toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
+  }, [filterCategory, filterStatus, searchQuery, signals])
 
   const inspectedSignal = React.useMemo(
     () => signals.find((s) => s.id === selectedSignalId) || null,
@@ -366,7 +379,7 @@ export function SignalsClient({
     }
     window.addEventListener('keydown', handleShortcut)
     return () => window.removeEventListener('keydown', handleShortcut)
-  })
+  }, [activeSignal, activeSignalId, filtered, handleCopyFixSpec, handleShipAndCloseLoop, inspectedSignal])
 
   const activeSignalForRail = React.useMemo(
     () => inspectedSignal || filtered[0] || null,
@@ -483,23 +496,57 @@ export function SignalsClient({
         </div>
       </div>
 
-      {/* Category filter bar */}
+      {/* Category, status & search filter bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex border border-border bg-card">
-          {(['all', 'bug', 'idea', 'question', 'praise'] as const).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setFilterCategory(cat)}
-              className={`cursor-pointer border-r border-border px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] last:border-r-0 transition-colors ${
-                filterCategory === cat
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-surface-raised hover:text-foreground'
-              }`}
-            >
-              {cat === 'all' ? `All (${signals.length})` : cat}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex flex-wrap border border-border bg-card">
+            {(['all', 'bug', 'idea', 'question', 'praise'] as const).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                aria-pressed={filterCategory === cat}
+                onClick={() => setFilterCategory(cat)}
+                className={`cursor-pointer border-r border-border px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] last:border-r-0 transition-colors ${
+                  filterCategory === cat
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-surface-raised hover:text-foreground'
+                }`}
+              >
+                {cat === 'all' ? `All (${signals.length})` : cat}
+              </button>
+            ))}
+          </div>
+          <div className="inline-flex border border-border bg-card">
+            {(
+              [
+                ['all', 'All statuses'],
+                ['active', 'Open'],
+                ['shipped', 'Shipped'],
+              ] as const
+            ).map(([st, label]) => (
+              <button
+                key={st}
+                type="button"
+                aria-pressed={filterStatus === st}
+                onClick={() => setFilterStatus(st)}
+                className={`cursor-pointer border-r border-border px-2.5 py-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] last:border-r-0 transition-colors ${
+                  filterStatus === st
+                    ? 'bg-surface-selected text-foreground'
+                    : 'text-muted-foreground hover:bg-surface-raised hover:text-foreground'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <Input
+            type="search"
+            aria-label="Filter signals"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Filter signals..."
+            className="h-8 w-44 text-xs sm:w-52"
+          />
         </div>
         <p className="font-mono text-[11px] text-muted-foreground">
           Impact = Volume x MRR x Priority x Recency
@@ -547,12 +594,20 @@ export function SignalsClient({
               <Sparkles className="h-5 w-5 text-muted-foreground" />
             </span>
             <div>
-              <p className="text-sm font-semibold">No {filterCategory} signals yet</p>
+              <p className="text-sm font-semibold">No matching signals</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                There are {signals.length} signal{signals.length === 1 ? '' : 's'} in other categories.
+                There are {signals.length} signal{signals.length === 1 ? '' : 's'} outside your current filters.
               </p>
             </div>
-            <Button size="sm" variant="outline" onClick={() => setFilterCategory('all')}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setFilterCategory('all')
+                setFilterStatus('all')
+                setSearchQuery('')
+              }}
+            >
               Show all signals
             </Button>
           </CardContent>
@@ -706,8 +761,8 @@ export function SignalsClient({
         title={inspectedSignal?.title || 'Signal inspector'}
         description={inspectedSignal?.summary || undefined}
         footer={inspectedSignal ? (
-          <div className="flex w-full flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-[11px] text-muted-foreground">
+          <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <span className="shrink-0 whitespace-nowrap font-mono text-[11px] tabular-nums text-muted-foreground">
               Impact {Math.round(inspectedSignal.impact_score)} · {formatMrr(inspectedSignal.total_mrr_cents)}/mo
             </span>
             <div className="flex flex-wrap items-center gap-2">
@@ -826,7 +881,7 @@ export function SignalsClient({
                     }
                   }}
                 >
-                  {linkingId === inspectedSignal.id ? 'Cancel' : inspectedSignal.external_issue_id ? 'Update link' : 'Link GitHub / Linear'}
+                  {linkingId === inspectedSignal.id ? 'Cancel' : inspectedSignal.external_issue_id ? 'Update link' : 'Link GitHub / Linear / Jira'}
                 </Button>
               </div>
               {inspectedSignal.external_issue_url && /^https?:\/\//i.test(inspectedSignal.external_issue_url) ? (

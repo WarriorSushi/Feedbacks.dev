@@ -22,6 +22,7 @@ function formatPeriodEnd(value: string | null) {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    timeZone: 'UTC',
   })
 }
 
@@ -305,13 +306,13 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
               <div key={item.label} className="grid gap-1.5 px-4 py-3 sm:grid-cols-[180px_minmax(0,1fr)_220px] sm:items-center">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{item.label}</p>
                 <div className="space-y-1.5">
-                  <p className="text-lg font-semibold tabular-nums">{item.value}</p>
+                  <p className="text-lg font-semibold tabular-nums" suppressHydrationWarning>{item.value}</p>
                   {item.label === 'Projects' && summary.entitlements.projectLimit ? (
                     <div className="h-1.5 max-w-[180px] overflow-hidden bg-surface-inset">
                       <div className="h-full bg-lapis" style={{ width: `${Math.min(100, (summary.usage.projectCount / summary.entitlements.projectLimit) * 100)}%` }} />
                     </div>
                   ) : null}
-                  {item.label === 'Feedback this month' && summary.entitlements.feedbackMonthlyLimit ? (
+                  {item.label === 'Feedbacks this month' && summary.entitlements.feedbackMonthlyLimit ? (
                     <div className="h-1.5 max-w-[180px] overflow-hidden bg-surface-inset">
                       <div className="h-full bg-teal" style={{ width: `${Math.min(100, (summary.usage.feedbackThisMonth / summary.entitlements.feedbackMonthlyLimit) * 100)}%` }} />
                     </div>
@@ -344,6 +345,11 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
                   Annual ($15/mo · Save 21%)
                 </button>
               </div>
+            )}
+            {!paidProActive && !cancellationScheduled && billingPeriod === 'yearly' && (
+              <span className="font-mono text-xs text-emerald-700 dark:text-live">
+                Billed $180/yr · Save $48/yr
+              </span>
             )}
           </div>
 
@@ -400,7 +406,7 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
         </header>
         <div className="overflow-x-auto p-5 sm:p-6">
           <div className="min-w-[620px] divide-y border-y text-sm">
-            <div className="grid grid-cols-[1fr_170px_210px] bg-muted/25 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><span>Capability</span><span>Free ($0 forever)</span><span className="text-foreground">Pro, $19/month flat</span></div>
+            <div className="grid grid-cols-[1fr_170px_210px] bg-muted/25 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><span>Capability</span><span>Free ($0 forever)</span><span className="text-foreground">{billingPeriod === 'yearly' ? 'Pro, $15/mo ($180/yr)' : 'Pro, $19/month flat'}</span></div>
             {[
               ['Live projects', '2 projects', 'Unlimited projects'],
               ['Feedbacks volume & history', '500 / month · Full history', 'Unlimited · Full history'],
@@ -408,7 +414,7 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
               ['Changelog & closed-loop emails', 'In-app + public board', 'Subscriber email broadcasts + status alerts'],
               ['Owner email alerts & daily digests', 'Not included', 'Instant alerts + daily digest'],
               ['8 Form styles & custom branding', '8 styles · feedbacks.dev badge', 'Your brand only (white-label + custom CSS)'],
-              ['Webhooks & GitHub / Linear sync', '1 endpoint, 10 logs', 'Unlimited endpoints & full delivery logs'],
+              ['Webhooks & GitHub / Linear / Jira sync', '1 endpoint, 10 logs', 'Unlimited endpoints & full delivery logs'],
               ['Product updates ("What\'s new")', '3 active, 7-day metrics', 'Unlimited active, scheduling, 90-day CTR'],
               ['36-tool Remote MCP, API & Notion boards', 'Included (Codex, Claude, Cursor)', 'Included + custom CSS & white-label'],
             ].map(([feature, free, pro]) => (

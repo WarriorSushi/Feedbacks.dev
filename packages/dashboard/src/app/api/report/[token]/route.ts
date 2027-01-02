@@ -8,6 +8,7 @@ import { enrichFeedbackMrrFromProviders } from '@/lib/mrr-enrichment'
 import { getUserEntitlementsOnly } from '@/lib/billing'
 import { notifyProjectOwnerOfNewFeedback } from '@/lib/notifications'
 import { enqueueWebhookJobs, processWebhookJobs } from '@/lib/webhook-delivery'
+import { sanitizeTelemetryPayload } from '@/lib/signals-engine'
 import {
   buildCaptureLinkMediaRow,
   sanitizeCapturePageUrl,
@@ -49,6 +50,13 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     email?: string
     screenshotDataUrl?: string
     pageUrl?: string
+    clientContext?: {
+      viewport?: { width?: number; height?: number }
+      screen?: { width?: number; height?: number; pixelRatio?: number }
+      locale?: string
+      timezone?: string
+      referrer?: string
+    }
   }>(request, { maxBytes: 5 * 1024 * 1024 })
   if (!bodyResult.ok) return bodyResult.response
 
@@ -187,6 +195,31 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: 'Please retry your submission.' }, { status: 409 })
   }
 
+  const rawCtx = bodyResult.data.clientContext
+  const sanitizedTelemetry = rawCtx?.viewport
+    ? sanitizeTelemetryPayload({ viewport: rawCtx.viewport })
+    : null
+  const safeClientContext = rawCtx && typeof rawCtx === 'object'
+    ? {
+        ...(rawCtx.screen && typeof rawCtx.screen.width === 'number' && typeof rawCtx.screen.height === 'number'
+          ? {
+              screen: `${Math.round(rawCtx.screen.width)}x${Math.round(rawCtx.screen.height)}${
+                typeof rawCtx.screen.pixelRatio === 'number' ? `@${Number(rawCtx.screen.pixelRatio.toFixed(2))}x` : ''
+              }`,
+            }
+          : {}),
+        ...(typeof rawCtx.locale === 'string' && rawCtx.locale.trim()
+          ? { locale: rawCtx.locale.trim().slice(0, 24) }
+          : {}),
+        ...(typeof rawCtx.timezone === 'string' && rawCtx.timezone.trim()
+          ? { timezone: rawCtx.timezone.trim().slice(0, 64) }
+          : {}),
+        ...(typeof rawCtx.referrer === 'string' && /^https?:\/\//i.test(rawCtx.referrer.trim())
+          ? { referrer: rawCtx.referrer.trim().slice(0, 300) }
+          : {}),
+      }
+    : null
+
   const now = new Date().toISOString()
   const feedbackPayload = {
     id: feedbackId,
@@ -203,7 +236,14 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     screenshot_url: null,
     screenshot_path: screenshotPath,
     attachments: null,
-    metadata: { source: 'capture_link', capture_link_id: link.id },
+    metadata: {
+      source: 'capture_link',
+      capture_link_id: link.id,
+      ...(sanitizedTelemetry ? { telemetry: sanitizedTelemetry } : {}),
+      ...(safeClientContext && Object.keys(safeClientContext).length > 0
+        ? { client_context: safeClientContext }
+        : {}),
+    },
     is_public: false,
     is_archived: false,
     read_at: null,
@@ -235,6 +275,13 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
   after(async () => {
     try {
+      if (sanitizedTelemetry) {
+        await admin
+          .from('feedback')
+          .update({ telemetry: sanitizedTelemetry })
+          .eq('id', feedbackId)
+          .eq('project_id', project.id)
+      }
       const { entitlements } = await getUserEntitlementsOnly(project.owner_user_id)
       if (project.webhooks && entitlements.webhooks) {
         const jobIds = await enqueueWebhookJobs(

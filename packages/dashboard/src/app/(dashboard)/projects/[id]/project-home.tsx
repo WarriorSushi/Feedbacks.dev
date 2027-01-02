@@ -28,7 +28,7 @@ export function ProjectHome({ project }: { project: Project }) {
           <ProductLane
             icon={<FormInput className="h-4 w-4" />}
             direction="Users to your team"
-            title="Feedback form"
+            title="Feedbacks Form"
             description="Control the in-product form and collect technical context with each message."
             status={feedbackEnabled ? 'Enabled' : 'Disabled'}
             href={`/projects/${project.id}/feedback-form`}

@@ -34,8 +34,17 @@ export async function POST(request: NextRequest) {
     if (!bodyResult.ok) return bodyResult.response
     const body = bodyResult.data
     const billingPeriod = body?.billingPeriod === 'yearly' ? 'yearly' : 'monthly'
+    if (billingPeriod === 'yearly' && !env.DODO_PAYMENTS_PRO_YEARLY_PRODUCT_ID) {
+      return NextResponse.json(
+        {
+          code: 'yearly_not_configured',
+          error: 'Annual Pro billing is not enabled in this environment yet. Switch to Monthly ($19/mo) to continue.',
+        },
+        { status: 400 },
+      )
+    }
     const productId = billingPeriod === 'yearly'
-      ? env.DODO_PAYMENTS_PRO_YEARLY_PRODUCT_ID || env.DODO_PAYMENTS_PRO_MONTHLY_PRODUCT_ID
+      ? env.DODO_PAYMENTS_PRO_YEARLY_PRODUCT_ID
       : env.DODO_PAYMENTS_PRO_MONTHLY_PRODUCT_ID
 
     if (!productId) {

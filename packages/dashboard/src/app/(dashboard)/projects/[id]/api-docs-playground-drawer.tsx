@@ -214,19 +214,60 @@ export function ApiDocsPlaygroundDrawer({
           )
         })()}
 
-        <div className="space-y-1.5">
-          <Label htmlFor="mcp-playground-args" className="font-mono text-xs">
-            JSON arguments
-          </Label>
-          <Textarea
-            id="mcp-playground-args"
-            value={toolArgs}
-            onChange={(e) => setToolArgs(e.target.value)}
-            rows={5}
-            className="font-mono text-xs"
-            placeholder="{}"
-          />
-        </div>
+        {(() => {
+          let jsonError = ''
+          try {
+            const parsed = JSON.parse(toolArgs || '{}')
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+              jsonError = 'Arguments must be a JSON object.'
+            }
+          } catch {
+            jsonError = 'Invalid JSON syntax.'
+          }
+
+          return (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="mcp-playground-args" className="font-mono text-xs">
+                  JSON arguments <span className="text-[10px] text-muted-foreground">(Cmd/Ctrl+Enter to run)</span>
+                </Label>
+                <button
+                  type="button"
+                  disabled={Boolean(jsonError)}
+                  onClick={() => {
+                    try {
+                      setToolArgs(JSON.stringify(JSON.parse(toolArgs || '{}'), null, 2))
+                    } catch {
+                      // Ignore malformed JSON
+                    }
+                  }}
+                  className="font-mono text-[10.5px] font-medium text-lapis hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Format JSON
+                </button>
+              </div>
+              <Textarea
+                id="mcp-playground-args"
+                value={toolArgs}
+                onChange={(e) => setToolArgs(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !runningTool && !jsonError) {
+                    e.preventDefault()
+                    onRunPlayground()
+                  }
+                }}
+                rows={5}
+                className="font-mono text-xs"
+                placeholder="{}"
+              />
+              {jsonError && (
+                <p role="alert" className="font-mono text-[11px] text-destructive">
+                  {jsonError}
+                </p>
+              )}
+            </div>
+          )
+        })()}
 
         {toolOutput && (() => {
           const outputKind = classifyMcpOutput(toolOutput.isError, toolOutput.payload)

@@ -407,6 +407,18 @@ export function FeedbackInboxClient({
         return
       }
 
+      if (event.key === 'p' && activeFeedback && activeFeedback.status !== 'planned') {
+        event.preventDefault()
+        void handleQuickStatusChange(activeFeedback, 'planned')
+        return
+      }
+
+      if (event.key === 'x' && activeRowId) {
+        event.preventDefault()
+        toggleSelect(activeRowId)
+        return
+      }
+
       if (event.key === 'Enter' && activeRowId) {
         event.preventDefault()
         if (inspectorOpen) {

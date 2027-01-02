@@ -121,6 +121,7 @@ export function BoardVisualInspector({
   canOpenBoard = false,
   onSaveAndContinue,
   onPublishFinal,
+  onAccessSaved,
 }: {
   projectId: string
   activeSection: VisualBoardSection
@@ -142,6 +143,7 @@ export function BoardVisualInspector({
   canOpenBoard?: boolean
   onSaveAndContinue?: (nextSection: VisualBoardSection) => void
   onPublishFinal?: () => void
+  onAccessSaved?: () => void
 }) {
   const [slugStatus, setSlugStatus] = React.useState<'idle' | 'checking' | 'available' | 'taken' | 'error'>('idle')
   const [coverCategory, setCoverCategory] = React.useState<(typeof PRESET_CATEGORIES)[number]>('Public Domain Art')
@@ -1302,7 +1304,11 @@ export function BoardVisualInspector({
               onSettingsChange={onSettingsChange}
               onBrandingChange={onBrandingChange}
             />
-            <BoardProAccessCard projectId={projectId} />
+            <BoardProAccessCard
+              projectId={projectId}
+              liveSettings={settings}
+              onAccessSaved={onAccessSaved}
+            />
             <BoardAdvancedSection
               settings={settings}
               onSettingsChange={onSettingsChange}

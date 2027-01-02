@@ -129,7 +129,7 @@ function FeedbackInboxLoading() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="Inbox"
-        title="Feedback"
+        title="Feedbacks"
         description="Review new messages and move the useful signal forward."
       />
       <section

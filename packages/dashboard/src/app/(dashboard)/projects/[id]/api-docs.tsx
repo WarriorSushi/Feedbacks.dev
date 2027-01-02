@@ -384,7 +384,7 @@ export function ApiDocs({
           <p className="text-xs font-semibold text-foreground">
             One-command OAuth connect (no API key copy needed)
           </p>
-          <code className="block truncate font-mono text-[11px] text-muted-foreground">
+          <code className="block break-all font-mono text-[11px] text-muted-foreground sm:truncate">
             claude mcp add --transport http feedbacks {remoteMcpUrl}
           </code>
         </div>
@@ -402,7 +402,7 @@ export function ApiDocs({
       <div
         role="tablist"
         aria-label="API and AI sections"
-        className="segmented-track no-scrollbar max-w-full overflow-x-auto"
+        className="segmented-track grid w-full grid-cols-2 sm:inline-flex sm:w-auto sm:max-w-full sm:overflow-x-auto"
       >
         {([
           { id: 'keys', label: 'API Keys', icon: KeyRound, badge: activeKeys.length + oauthTokens.length > 0 ? String(activeKeys.length + oauthTokens.length) : undefined },

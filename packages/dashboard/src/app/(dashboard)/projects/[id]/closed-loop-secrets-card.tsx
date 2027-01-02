@@ -249,7 +249,7 @@ export function ClosedLoopSecretsCard({ projectId, bare = false }: { projectId: 
                     <button
                       type="button"
                       onClick={() => void copyText(url, `url-${current.id}`)}
-                      className="inline-flex h-6 shrink-0 items-center gap-1 border border-white/15 bg-white/10 px-2 text-[11px] text-white hover:bg-white/20"
+                      className="inline-flex h-6 shrink-0 items-center gap-1 border border-border/60 bg-surface-raised/20 px-2 text-[11px] text-surface-code-foreground hover:bg-surface-raised/35"
                     >
                       {copiedUrl === `url-${current.id}` ? <Check className="h-3 w-3 text-live" /> : <Copy className="h-3 w-3" />}
                       {copiedUrl === `url-${current.id}` ? 'Copied' : 'Copy'}

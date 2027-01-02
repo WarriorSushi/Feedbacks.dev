@@ -618,6 +618,23 @@ export function buildAgentFixPacket(input: {
       ? `feedback_id: "${feedbackIds[0]}"`
       : 'signal_id: "..."'
 
+  const screenshotReportIds = input.items
+    .filter((i) => Boolean(i.screenshot_url || i.screenshot_path))
+    .map((i) => i.id)
+  const clientEnvNotes = input.items
+    .map((i) => {
+      const ctx = i.metadata?.client_context
+      if (!ctx || typeof ctx !== 'object' || Array.isArray(ctx)) return null
+      const rec = ctx as Record<string, unknown>
+      const parts = [
+        typeof rec.screen === 'string' ? `Screen ${rec.screen}` : null,
+        typeof rec.locale === 'string' ? `Locale ${rec.locale}` : null,
+        typeof rec.timezone === 'string' ? `TZ ${rec.timezone}` : null,
+      ].filter(Boolean)
+      return parts.length > 0 ? parts.join(' · ') : null
+    })
+    .filter((v): v is string => Boolean(v))
+
   const lines: string[] = [
     `# Agent Fix Spec: ${title}`,
     '',
@@ -626,14 +643,32 @@ export function buildAgentFixPacket(input: {
     `- **Type:** ${category} | **Priority:** ${priority}`,
     `- **Signal Weight:** ${reportCount} report(s) · ${voteCount} vote(s) · $${totalMrrUsd.toLocaleString('en-US')}/mo MRR impacted`,
     ...(tags.length > 0 ? [`- **Tags:** ${tags.join(', ')}`] : []),
-    ...(hasScreenshot ? ['- **Screenshot:** Attached in dashboard inbox item'] : []),
+    ...(hasScreenshot
+      ? [
+          `- **Screenshot:** Attached in dashboard inbox item (${screenshotReportIds
+            .slice(0, 3)
+            .map((id) => `/feedback/${id}`)
+            .join(', ')})`,
+        ]
+      : []),
     ...(components.length > 0 ? [`- **Component:** ${components.join(', ')}`] : []),
     ...(errorCodes.length > 0 ? [`- **Error Code:** ${errorCodes.join(', ')}`] : []),
     ...(environments.length > 0 ? [`- **Environment:** ${environments.join(', ')}`] : []),
     ...(appVersions.length > 0 ? [`- **App Version:** ${appVersions.join(', ')}`] : []),
     ...(viewports.length > 0 ? [`- **Viewport:** ${viewports.join(', ')}`] : []),
+    ...(clientEnvNotes.length > 0 ? [`- **Capture Context:** ${Array.from(new Set(clientEnvNotes)).slice(0, 2).join(' | ')}`] : []),
     ...(browsers.length > 0 ? [`- **User Agent:** ${browsers[0]}`] : []),
-    ...(input.signal?.external_issue_url ? [`- **Linked Issue:** ${input.signal.external_issue_url}`] : []),
+    ...(input.signal?.external_issue_url
+      ? [
+          `- **Linked Issue:** ${
+            input.signal.external_issue_id
+              ? `${input.signal.external_issue_id} (${input.signal.external_issue_url})`
+              : input.signal.external_issue_url
+          }`,
+        ]
+      : input.signal?.external_issue_id
+        ? [`- **Linked Issue:** ${input.signal.external_issue_id}`]
+        : []),
     '',
     '## User Reports & Context',
     ...customerQuotes.map((q) => {

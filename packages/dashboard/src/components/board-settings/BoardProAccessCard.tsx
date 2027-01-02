@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/hooks/use-toast'
+import type { BoardInspectorSettings } from './BoardVisualInspector'
 
 interface SsoState {
   configured: boolean
@@ -16,7 +17,15 @@ interface SsoState {
   allowedEmailDomains: string[]
 }
 
-export function BoardProAccessCard({ projectId }: { projectId: string }) {
+export function BoardProAccessCard({
+  projectId,
+  liveSettings,
+  onAccessSaved,
+}: {
+  projectId: string
+  liveSettings?: BoardInspectorSettings
+  onAccessSaved?: () => void
+}) {
   const [ssoState, setSsoState] = React.useState<SsoState | null>(null)
   const [revealedSecret, setRevealedSecret] = React.useState<string | null>(null)
   const [ssoBusy, setSsoBusy] = React.useState(false)
@@ -93,23 +102,48 @@ export function BoardProAccessCard({ projectId }: { projectId: string }) {
     setModeBusy(true)
     setError('')
     try {
-      const boardRes = await fetch(`/api/projects/${projectId}/board`, { cache: 'no-store' })
-      const current = await boardRes.json().catch(() => null)
-      if (!current?.board) {
-        setError('Save your public board settings first before changing access mode.')
-        return
-      }
-      const res = await fetch(`/api/projects/${projectId}/board`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      let putBody: Record<string, unknown>
+      if (liveSettings) {
+        putBody = {
+          id: liveSettings.id,
+          enabled: liveSettings.enabled,
+          slug: liveSettings.slug,
+          display_name: liveSettings.display_name,
+          title: liveSettings.title,
+          description: liveSettings.description,
+          show_types: liveSettings.show_types,
+          allow_submissions: liveSettings.allow_submissions,
+          require_email_to_vote: liveSettings.require_email_to_vote,
+          custom_css: liveSettings.custom_css,
+          branding: {
+            ...liveSettings.branding,
+            displayName: liveSettings.display_name,
+          },
+          announcements: liveSettings.announcements,
+          access_mode: accessMode,
+          allowed_email_domains: domainsInput.split(',').map((d) => d.trim()).filter(Boolean),
+          ...(passwordInput.trim() ? { access_password: passwordInput.trim() } : {}),
+        }
+      } else {
+        const boardRes = await fetch(`/api/projects/${projectId}/board`, { cache: 'no-store' })
+        const current = await boardRes.json().catch(() => null)
+        if (!current?.board) {
+          setError('Save your public board settings first before changing access mode.')
+          return
+        }
+        putBody = {
           ...current.board,
           branding: current.board.profile,
           announcements: current.board.announcements,
           access_mode: accessMode,
           allowed_email_domains: domainsInput.split(',').map((d) => d.trim()).filter(Boolean),
           ...(passwordInput.trim() ? { access_password: passwordInput.trim() } : {}),
-        }),
+        }
+      }
+      const res = await fetch(`/api/projects/${projectId}/board`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(putBody),
       })
       const data = await res.json().catch(() => null)
       if (!res.ok) {
@@ -119,6 +153,7 @@ export function BoardProAccessCard({ projectId }: { projectId: string }) {
       setPasswordInput('')
       toast({ title: 'Board access mode updated' })
       await load()
+      onAccessSaved?.()
     } finally {
       setModeBusy(false)
     }
@@ -163,6 +198,7 @@ export function BoardProAccessCard({ projectId }: { projectId: string }) {
             <button
               key={id}
               type="button"
+              aria-pressed={accessMode === id}
               onClick={() => setAccessMode(id)}
               className={`border px-2 py-1.5 text-[11px] font-medium ${
                 accessMode === id ? 'border-foreground bg-flamingo/20 text-foreground' : 'border-border text-muted-foreground'

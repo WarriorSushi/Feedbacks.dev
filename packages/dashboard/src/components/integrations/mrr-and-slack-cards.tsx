@@ -23,6 +23,7 @@ export function MrrAndSlackCards({ projectId }: { projectId: string }) {
   const [mrrProvider, setMrrProvider] = React.useState<'stripe' | 'dodo'>('stripe')
   const [mrrKey, setMrrKey] = React.useState('')
   const [slackSecret, setSlackSecret] = React.useState('')
+  const [confirmRemove, setConfirmRemove] = React.useState<'stripe' | 'dodo' | 'slack' | null>(null)
   const [busy, setBusy] = React.useState(false)
   const [copied, setCopied] = React.useState(false)
 
@@ -177,8 +178,12 @@ export function MrrAndSlackCards({ projectId }: { projectId: string }) {
               <button
                 key={p}
                 type="button"
-                onClick={() => setMrrProvider(p)}
-                className={`flex-1 border py-2 text-xs font-semibold ${
+                aria-pressed={mrrProvider === p}
+                onClick={() => {
+                  setMrrProvider(p)
+                  setConfirmRemove(null)
+                }}
+                className={`flex-1 rounded-md border py-2 text-xs font-semibold ${
                   mrrProvider === p ? 'border-foreground bg-flamingo/20' : 'border-border text-muted-foreground'
                 }`}
               >
@@ -199,9 +204,29 @@ export function MrrAndSlackCards({ projectId }: { projectId: string }) {
               Save encrypted key
             </Button>
             {mrrStatus?.[mrrProvider].configured && (
-              <Button type="button" size="sm" variant="ghost" className="text-destructive" disabled={busy} onClick={() => void removeMrr(mrrProvider)}>
-                <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Remove
-              </Button>
+              confirmRemove === mrrProvider ? (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={busy}
+                    onClick={async () => {
+                      await removeMrr(mrrProvider)
+                      setConfirmRemove(null)
+                    }}
+                  >
+                    Confirm remove
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmRemove(null)}>
+                    Cancel
+                  </Button>
+                </>
+              ) : (
+                <Button type="button" size="sm" variant="ghost" className="text-destructive" disabled={busy} onClick={() => setConfirmRemove(mrrProvider)}>
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Remove
+                </Button>
+              )
             )}
           </div>
         </div>
@@ -222,13 +247,14 @@ export function MrrAndSlackCards({ projectId }: { projectId: string }) {
             </code>
             <button
               type="button"
+              aria-label="Copy Slack webhook URL"
               onClick={async () => {
-                if (!slackStatus?.webhookUrl) return
-                await navigator.clipboard.writeText(slackStatus.webhookUrl)
+                const targetUrl = slackStatus?.webhookUrl || `https://app.feedbacks.dev/api/webhooks/slack/${projectId}`
+                await navigator.clipboard.writeText(targetUrl)
                 setCopied(true)
                 setTimeout(() => setCopied(false), 1400)
               }}
-              className="shrink-0 text-white"
+              className="shrink-0 text-surface-code-foreground"
             >
               {copied ? <Check className="h-3.5 w-3.5 text-live" /> : <Copy className="h-3.5 w-3.5" />}
             </button>
@@ -246,9 +272,29 @@ export function MrrAndSlackCards({ projectId }: { projectId: string }) {
               Save signing secret
             </Button>
             {slackStatus?.configured && (
-              <Button type="button" size="sm" variant="ghost" className="text-destructive" disabled={busy} onClick={() => void removeSlack()}>
-                <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Disable
-              </Button>
+              confirmRemove === 'slack' ? (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={busy}
+                    onClick={async () => {
+                      await removeSlack()
+                      setConfirmRemove(null)
+                    }}
+                  >
+                    Confirm disable
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmRemove(null)}>
+                    Cancel
+                  </Button>
+                </>
+              ) : (
+                <Button type="button" size="sm" variant="ghost" className="text-destructive" disabled={busy} onClick={() => setConfirmRemove('slack')}>
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Disable
+                </Button>
+              )
             )}
           </div>
         </div>

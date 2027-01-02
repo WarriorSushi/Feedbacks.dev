@@ -15,6 +15,7 @@ import {
   ExternalLink,
   Flag,
   Globe,
+  Image as ImageIcon,
   Inbox,
   Lightbulb,
   ListChecks,
@@ -236,6 +237,15 @@ export function FeedbackInboxRow({
                 <span className="text-muted-foreground/40">/</span>
               </>
             )}
+            {(fb.screenshot_path || fb.screenshot_url) && (
+              <>
+                <span className="inline-flex items-center gap-1 font-semibold text-lapis">
+                  <ImageIcon className="h-2.5 w-2.5" />
+                  IMG
+                </span>
+                <span className="text-muted-foreground/40">/</span>
+              </>
+            )}
             {mobileContext && (
               <>
                 <span className="inline-flex items-center gap-1 font-semibold text-lapis">
@@ -391,11 +401,11 @@ export function FeedbackTriagePreviewPane({
       }
       footer={
         <div className="w-full space-y-2.5">
-          <span className="block font-mono text-[10px] text-muted-foreground">
-            [j/k] move · [c] spec · [s] ship · [esc] close
+          <span className="hidden font-mono text-[10px] text-muted-foreground sm:block">
+            [j/k] move · [c] spec · [s] ship · [p] plan · [esc] close
           </span>
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               {feedback.status === "new" && (
                 <Button
                   type="button"
@@ -508,6 +518,40 @@ export function FeedbackTriagePreviewPane({
             {feedback.message}
           </p>
         </div>
+
+        {/* Attached Screenshot Preview */}
+        {(feedback.screenshot_path || feedback.screenshot_url) && (
+          <div className="space-y-1.5 border border-border bg-surface-raised/50 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-lapis">
+                <ImageIcon className="h-3 w-3" />
+                Attached Screenshot
+              </p>
+              <Link
+                href={`/feedback/${feedback.id}?returnTo=${encodeURIComponent(returnTo)}`}
+                className="font-mono text-[10.5px] font-medium text-lapis hover:underline"
+              >
+                Inspect full size &rarr;
+              </Link>
+            </div>
+            <Link
+              href={`/feedback/${feedback.id}?returnTo=${encodeURIComponent(returnTo)}`}
+              className="block overflow-hidden border border-border bg-background"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={
+                  feedback.screenshot_path
+                    ? `/api/feedback/${encodeURIComponent(feedback.id)}/media/screenshot`
+                    : feedback.screenshot_url || ""
+                }
+                alt="Attached user screenshot"
+                loading="lazy"
+                className="max-h-60 w-full object-contain"
+              />
+            </Link>
+          </div>
+        )}
 
         {/* Context Metadata */}
         <div className="space-y-1.5 border border-border bg-surface-raised/50 p-3 font-mono text-[11px] text-muted-foreground">
@@ -653,6 +697,21 @@ function getFeedbackSource(feedback: Feedback) {
     typeof feedback.metadata?.source === "string"
       ? feedback.metadata.source.toLowerCase()
       : "";
+  const importedFrom =
+    typeof feedback.metadata?.imported_from === "string"
+      ? feedback.metadata.imported_from.toLowerCase()
+      : "";
+  const channel =
+    typeof feedback.metadata?.channel === "string"
+      ? feedback.metadata.channel.toLowerCase()
+      : "";
+  if (importedFrom === "canny") return "Canny import";
+  if (importedFrom === "featurebase") return "Featurebase import";
+  if (importedFrom === "github") return "GitHub import";
+  if (importedFrom === "csv" || metadataSource === "import") return "CSV import";
+  if (metadataSource === "capture_link") return "Capture link";
+  if (metadataSource === "slack_command" || metadataSource === "slack_reaction") return "Slack";
+  if (channel === "mobile") return "Mobile SDK";
   if (feedback.is_public) return "Public board";
   if (feedback.agent_name) return "Agent";
   if (metadataSource === "mcp") return "MCP";

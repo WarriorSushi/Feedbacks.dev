@@ -151,12 +151,13 @@ export function ImportFeedbackDrawer({
             <button
               key={id}
               type="button"
+              aria-pressed={source === id}
               onClick={() => {
                 setSource(id)
                 setPreview(null)
                 setError('')
               }}
-              className={`border px-3 py-2.5 text-xs font-semibold transition-colors ${
+              className={`rounded-md border px-3 py-2.5 text-xs font-semibold transition-colors ${
                 source === id ? 'border-foreground bg-flamingo/20 text-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'
               }`}
             >
@@ -190,22 +191,47 @@ export function ImportFeedbackDrawer({
 
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="text-xs font-semibold text-foreground">
+            <label htmlFor="importer-payload" className="text-xs font-semibold text-foreground">
               {source === 'github' ? 'Or paste GitHub Issues JSON' : 'Upload or paste JSON / CSV export'}
             </label>
-            <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
-              <Upload className="mr-1.5 h-3.5 w-3.5" />
-              Choose file
-            </Button>
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 text-xs"
+                onClick={() => {
+                  const sample =
+                    source === 'canny'
+                      ? '[{"title":"Dark mode support","details":"Please add dark mode across settings and charts.","status":"planned","score":42,"author":{"email":"alex@acme.com"}},{"title":"CSV export 504 on 10k rows","details":"Export times out when filtering all dates.","status":"open","score":18,"board":{"name":"Bug Reports"}}]'
+                      : source === 'github'
+                        ? '[{"title":"Webhook retry jitter","body":"Add exponential backoff with jitter.","state":"open","html_url":"https://github.com/acme/app/issues/104","labels":[{"name":"enhancement"}],"reactions":{"+1":9}}]'
+                        : 'title,description,status,votes,type,email\nDark mode support,Add dark mode across settings,planned,42,idea,alex@acme.com\nCSV export timeout,Times out over 10k rows,open,18,bug,ops@acme.com'
+                  setPayload(sample)
+                  setPreview(null)
+                  setError('')
+                }}
+              >
+                Load sample
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+                <Upload className="mr-1.5 h-3.5 w-3.5" />
+                Choose file
+              </Button>
+            </div>
             <input
               ref={fileRef}
               type="file"
               accept=".json,.csv,application/json,text/csv"
               className="hidden"
-              onChange={(e) => readFile(e.target.files?.[0])}
+              onChange={(e) => {
+                readFile(e.target.files?.[0])
+                e.target.value = ''
+              }}
             />
           </div>
           <Textarea
+            id="importer-payload"
             rows={7}
             value={payload}
             onChange={(e) => { setPayload(e.target.value); setPreview(null) }}

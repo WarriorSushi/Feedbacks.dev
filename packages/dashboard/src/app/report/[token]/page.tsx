@@ -1,7 +1,14 @@
+import type { Metadata } from 'next'
 import { createAdminSupabase } from '@/lib/supabase-server'
+import { ThemeToggle } from '@/components/theme-toggle'
 import { ReportCaptureClient } from './report-capture-client'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata: Metadata = {
+  title: 'Share a Report',
+  robots: { index: false, follow: false },
+}
 
 export default async function ReportCapturePage({
   params,
@@ -21,8 +28,11 @@ export default async function ReportCapturePage({
 
   if (!link || link.revoked_at || expired || exhausted) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background p-6">
-        <div className="max-w-md border-[1.5px] border-border bg-card p-6 text-center shadow-[var(--shadow-card)]">
+      <main className="relative flex min-h-screen items-center justify-center bg-background p-6">
+        <div className="absolute right-4 top-4">
+          <ThemeToggle landing />
+        </div>
+        <div className="max-w-md rounded-lg border-[1.5px] border-border bg-card p-6 text-center shadow-[var(--shadow-card)]">
           <h1 className="font-display text-xl font-bold text-foreground">Capture link unavailable</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {expired
@@ -44,8 +54,11 @@ export default async function ReportCapturePage({
 
   if (!project || project.plan_frozen_at) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background p-6">
-        <div className="max-w-md border-[1.5px] border-border bg-card p-6 text-center shadow-[var(--shadow-card)]">
+      <main className="relative flex min-h-screen items-center justify-center bg-background p-6">
+        <div className="absolute right-4 top-4">
+          <ThemeToggle landing />
+        </div>
+        <div className="max-w-md rounded-lg border-[1.5px] border-border bg-card p-6 text-center shadow-[var(--shadow-card)]">
           <h1 className="font-display text-xl font-bold text-foreground">Capture link unavailable</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             This project is currently paused and not accepting new reports.
@@ -55,13 +68,21 @@ export default async function ReportCapturePage({
     )
   }
 
+  const remainingUses = link.max_uses
+    ? Math.max(0, link.max_uses - (link.use_count || 0))
+    : null
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+    <main className="relative flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <div className="absolute right-4 top-4">
+        <ThemeToggle landing />
+      </div>
       <ReportCaptureClient
         token={token}
         projectName={project.name || 'Product Team'}
         label={link.label || 'Share a bug or feedback'}
         defaultType={(link.default_type as 'bug' | 'idea' | 'praise' | 'question') || 'bug'}
+        remainingUses={remainingUses}
       />
     </main>
   )

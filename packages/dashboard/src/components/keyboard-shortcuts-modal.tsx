@@ -17,18 +17,29 @@ const SHORTCUT_GROUPS = [
     ],
   },
   {
-    label: 'Feedback Inbox',
+    label: 'Feedbacks Inbox',
     items: [
       { keys: ['j', 'k'], description: 'Move selection down or up' },
       { keys: ['Enter'], description: 'Open triage drawer or full view' },
       { keys: ['/'], description: 'Focus search input' },
+      { keys: ['x'], description: 'Toggle bulk selection checkbox' },
       { keys: ['c'], description: 'Copy Agent Fix Spec for selected item' },
       { keys: ['s'], description: 'Mark selected item Shipped' },
+      { keys: ['p'], description: 'Mark selected item Planned' },
       { keys: ['r'], description: 'Mark selected new item Reviewed' },
     ],
   },
   {
-    label: 'Feedback Detail',
+    label: 'Top Issues (Signals)',
+    items: [
+      { keys: ['j', 'k'], description: 'Move signal selection down or up' },
+      { keys: ['Enter'], description: 'Open Signal Inspector drawer' },
+      { keys: ['c'], description: 'Copy Signal Agent Fix Spec' },
+      { keys: ['s'], description: 'Ship signal & draft What\'s New note' },
+    ],
+  },
+  {
+    label: 'Feedbacks Detail',
     items: [
       { keys: ['1', '5'], description: 'Change status (New -> Closed)' },
     ],
