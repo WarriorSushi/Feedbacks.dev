@@ -267,13 +267,6 @@ export async function POST(request: NextRequest) {
 
     if (!project) return jsonError('Invalid project key', 401)
     if (project.plan_frozen_at) return jsonError('This project is frozen because the workspace is over its current plan limit.', 403)
-    const projectRate = await checkRateLimit(request, 'feedback-project', 30, 1, project.id)
-    if (!projectRate.allowed) {
-      return NextResponse.json(
-        { error: 'This project is receiving too many submissions. Try again in a minute.' },
-        { status: 429, headers: { ...CORS_HEADERS, 'Retry-After': '60' } },
-      )
-    }
 
     const originAllowed = isWidgetRequestOriginAllowed(
       request,
@@ -284,9 +277,34 @@ export async function POST(request: NextRequest) {
       return jsonError('This site is not allowed to submit feedback for this project.', 403)
     }
 
+    const widgetConfig = (project as Project).settings?.widget_config
+    const needsCaptcha = Boolean(widgetConfig?.requireCaptcha && widgetConfig.captchaProvider)
+    const captchaTokenInput = needsCaptcha
+      ? (widgetConfig!.captchaProvider === 'turnstile' ? fields.turnstileToken : fields.hcaptchaToken)
+      : null
+    if (needsCaptcha && !captchaTokenInput) {
+      return jsonError('Captcha verification required', 400)
+    }
+
+    const isE2ERequest = hasE2EBypass(request)
+    const [projectRate, entitlement, byoCaptchaSecret, preloadedSsoSecret] = await Promise.all([
+      checkRateLimit(request, 'feedback-project', 30, 1, project.id),
+      isE2ERequest ? Promise.resolve(null) : assertCanReceiveFeedback(project.owner_user_id),
+      needsCaptcha && widgetConfig?.captchaProvider
+        ? getProjectCaptchaSecret(admin, project.id, widgetConfig.captchaProvider)
+        : Promise.resolve(null),
+      customerToken ? loadProjectExtraSecret(admin, project.id, 'jwt_sso') : Promise.resolve(null),
+    ])
+
+    if (!projectRate.allowed) {
+      return NextResponse.json(
+        { error: 'This project is receiving too many submissions. Try again in a minute.' },
+        { status: 429, headers: { ...CORS_HEADERS, 'Retry-After': '60' } },
+      )
+    }
+
     let webhookEndpointLimit: number | null = null
-    if (!hasE2EBypass(request)) {
-      const entitlement = await assertCanReceiveFeedback(project.owner_user_id)
+    if (entitlement) {
       if (!entitlement.allowed) {
         return NextResponse.json(
           {
@@ -356,16 +374,10 @@ export async function POST(request: NextRequest) {
       : null
 
     // Captcha verification (prefers per-project encrypted BYO secret, falls back to managed platform secret)
-    const widgetConfig = (project as Project).settings?.widget_config
-    if (widgetConfig?.requireCaptcha && widgetConfig.captchaProvider) {
+    if (needsCaptcha && widgetConfig?.captchaProvider) {
       const provider = widgetConfig.captchaProvider
-      const token = provider === 'turnstile'
-        ? fields.turnstileToken
-        : fields.hcaptchaToken
-      if (!token) return jsonError('Captcha verification required', 400)
-      const byoSecret = await getProjectCaptchaSecret(admin, project.id, provider)
       const isManagedHcaptcha = provider === 'hcaptcha' && !widgetConfig.hcaptchaSiteKey
-      const resolvedSecret = byoSecret
+      const resolvedSecret = byoCaptchaSecret
         || (provider === 'turnstile' ? process.env.TURNSTILE_SECRET_KEY : process.env.HCAPTCHA_SECRET_KEY)
       const resolvedSiteKey = provider === 'turnstile'
         ? widgetConfig.turnstileSiteKey
@@ -374,7 +386,7 @@ export async function POST(request: NextRequest) {
           : widgetConfig.hcaptchaSiteKey
       const verification = await verifyCaptchaToken({
         provider,
-        token,
+        token: captchaTokenInput!,
         secretKey: resolvedSecret,
         siteKey: resolvedSiteKey,
       })
@@ -552,7 +564,7 @@ export async function POST(request: NextRequest) {
     // Optional signed JWT identity verification (tamper-proof MRR/email on Pro)
     let customerMrrVerified = false
     if (customerToken) {
-      const ssoSecret = await loadProjectExtraSecret(admin, project.id, 'jwt_sso')
+      const ssoSecret = preloadedSsoSecret
       if (ssoSecret) {
         const verified = verifyHs256Jwt(customerToken, ssoSecret)
         if (!verified.ok) {
@@ -652,12 +664,16 @@ export async function POST(request: NextRequest) {
       return jsonError('Failed to save feedback', 500)
     }
 
-    await recordActivationMilestone({
-      projectId: project.id,
-      userId: project.owner_user_id,
-      eventName: 'first_feedback_received',
-      admin,
-    })
+    // first_feedback_received is already recorded atomically inside insertFeedbackWithAtomicQuota;
+    // run referral qualification asynchronously so it never blocks widget response latency.
+    after(() =>
+      recordActivationMilestone({
+        projectId: project.id,
+        userId: project.owner_user_id,
+        eventName: 'first_feedback_received',
+        admin,
+      }),
+    )
 
     // Best-effort persist additive migration 067 telemetry & customer MRR fields
     if (telemetry || customer) {

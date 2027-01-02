@@ -95,30 +95,6 @@ export default async function DashboardPage({
     ownedProjects || [],
     requestedParams.project || cookieStore.get(CURRENT_PROJECT_COOKIE)?.value,
   )
-  const [{ data: embedInstallation }, { count: boardEnabledCount }, { count: updatesEnabledCount }, { count: apiKeysCount }] = selectedProject
-    ? await Promise.all([
-        supabase
-          .from('project_embed_installations')
-          .select('last_seen_at')
-          .eq('project_id', selectedProject.id)
-          .maybeSingle(),
-        supabase
-          .from('public_board_settings')
-          .select('*', { count: 'exact', head: true })
-          .eq('project_id', selectedProject.id)
-          .eq('enabled', true),
-        supabase
-          .from('product_updates')
-          .select('*', { count: 'exact', head: true })
-          .eq('project_id', selectedProject.id)
-          .eq('status', 'published'),
-        supabase
-          .from('project_api_keys')
-          .select('*', { count: 'exact', head: true })
-          .eq('project_id', selectedProject.id)
-          .is('revoked_at', null),
-      ])
-    : [{ data: null }, { count: 0 }, { count: 0 }, { count: 0 }]
   const showingAllProjects = requestedParams.scope === 'all'
   const scopedProjectId = showingAllProjects ? undefined : selectedProject?.id
   const feedbackHref = showingAllProjects
@@ -138,19 +114,20 @@ export default async function DashboardPage({
     ? supabase.from('feedback').select('*', { count: 'exact', head: true }).is('read_at', null).eq('is_archived', false).gte('created_at', historyCutoff)
     : supabase.from('feedback').select('*', { count: 'exact', head: true }).is('read_at', null).eq('is_archived', false)
   let ratingQuery = historyCutoff
-    ? supabase.from('feedback').select('rating').not('rating', 'is', null).eq('is_archived', false).gte('created_at', historyCutoff)
-    : supabase.from('feedback').select('rating').not('rating', 'is', null).eq('is_archived', false)
+    ? supabase.from('feedback').select('rating').not('rating', 'is', null).eq('is_archived', false).gte('created_at', historyCutoff).limit(2000)
+    : supabase.from('feedback').select('rating').not('rating', 'is', null).eq('is_archived', false).limit(2000)
   let recentQuery = historyCutoff
     ? supabase.from('feedback').select('id, project_id, message, type, status, rating, agent_name, read_at, created_at, projects(id, name)').eq('is_archived', false).gte('created_at', historyCutoff).order('created_at', { ascending: false }).limit(6)
     : supabase.from('feedback').select('id, project_id, message, type, status, rating, agent_name, read_at, created_at, projects(id, name)').eq('is_archived', false).order('created_at', { ascending: false }).limit(6)
   let typeQuery = historyCutoff
-    ? supabase.from('feedback').select('type').eq('is_archived', false).gte('created_at', historyCutoff)
-    : supabase.from('feedback').select('type').eq('is_archived', false)
+    ? supabase.from('feedback').select('type').eq('is_archived', false).gte('created_at', historyCutoff).limit(2000)
+    : supabase.from('feedback').select('type').eq('is_archived', false).limit(2000)
   let sparkQuery = supabase
     .from('feedback')
     .select('created_at')
     .gte('created_at', historyCutoff && historyCutoff > sevenDaysAgoStr ? historyCutoff : sevenDaysAgoStr)
     .eq('is_archived', false)
+    .limit(2000)
 
   if (scopedProjectId) {
     totalQuery = totalQuery.eq('project_id', scopedProjectId)
@@ -167,7 +144,42 @@ export default async function DashboardPage({
     return d.toISOString().split('T')[0]
   })
 
-  const [aggregateStats, { data: recentFeedback }] = await Promise.all([
+  const [
+    { data: embedInstallation },
+    { count: boardEnabledCount },
+    { count: updatesEnabledCount },
+    { count: apiKeysCount },
+    aggregateStats,
+    { data: recentFeedback },
+  ] = await Promise.all([
+    selectedProject
+      ? supabase
+          .from('project_embed_installations')
+          .select('last_seen_at')
+          .eq('project_id', selectedProject.id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    selectedProject
+      ? supabase
+          .from('public_board_settings')
+          .select('*', { count: 'exact', head: true })
+          .eq('project_id', selectedProject.id)
+          .eq('enabled', true)
+      : Promise.resolve({ count: 0 }),
+    selectedProject
+      ? supabase
+          .from('product_updates')
+          .select('*', { count: 'exact', head: true })
+          .eq('project_id', selectedProject.id)
+          .eq('status', 'published')
+      : Promise.resolve({ count: 0 }),
+    selectedProject
+      ? supabase
+          .from('project_api_keys')
+          .select('*', { count: 'exact', head: true })
+          .eq('project_id', selectedProject.id)
+          .is('revoked_at', null)
+      : Promise.resolve({ count: 0 }),
     loadDashboardStats({
       userId: user!.id,
       projectId: scopedProjectId,

@@ -1,21 +1,29 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { escapePostgrestIlike } from '../../src/lib/postgrest-search.ts'
 
 function read(relativePath: string) {
   return readFileSync(new URL(relativePath, import.meta.url), 'utf8')
 }
 
-test('feedback inbox server-loads its first page while independent reads run concurrently', () => {
+test('feedback inbox server-loads its first page while reusing memoized projects and concurrent billing reads', () => {
   const page = read('../../src/app/(dashboard)/feedback/page.tsx')
 
   assert.doesNotMatch(page, /['"]use client['"]/)
-  assert.match(page, /const projectsPromise = supabase/)
+  assert.match(page, /getOwnedProjects\(user\.id\)/)
   assert.match(page, /const billingPromise = getCurrentUserBillingSummary\(\)/)
   assert.match(page, /Promise\.all\(\[\s*projectsPromise,\s*billingPromise,\s*earlyFeedbackPromise,/)
   assert.match(page, /queryFeedbackInbox\(/)
   assert.match(page, /initialFeedbacks=\{initialFeedback\.feedbacks\}/)
   assert.match(page, /initialHistoryCutoff=\{historyCutoff\}/)
+})
+
+test('escapePostgrestIlike escapes SQL wildcard characters and inbox selects screenshot columns', () => {
+  assert.equal(escapePostgrestIlike('50% off_plan\\test'), '50\\% off\\_plan\\\\test')
+  const querySource = read('../../src/app/(dashboard)/feedback/feedback-inbox-query.ts')
+  assert.match(querySource, /screenshot_path,\s*screenshot_url,\s*attachments/)
+  assert.match(querySource, /escapePostgrestIlike\(filters\.search\)/)
 })
 
 test('feedback inbox reuses its server snapshot without repeating billing or project queries', () => {
@@ -48,4 +56,10 @@ test('feedback inbox keeps project scope out of the empty-search filter state an
   assert.match(client, /returnTo=\{returnTo\}/)
   assert.match(client, /router\.push\(`\/feedback\/\$\{activeRowId\}\?returnTo=\$\{encodeURIComponent\(returnTo\)\}`\)/)
   assert.match(rows, /fb\.priority === ["']high["'] \|\| fb\.priority === ["']critical["']/)
+})
+
+test('POST /api/feedback parallelizes pre-checks and defers duplicate activation milestone work to after()', () => {
+  const route = read('../../src/app/api/feedback/route.ts')
+  assert.match(route, /const \[projectRate, entitlement, byoCaptchaSecret, preloadedSsoSecret\] = await Promise\.all/)
+  assert.match(route, /after\(\(\)\s*=>\s*recordActivationMilestone/)
 })

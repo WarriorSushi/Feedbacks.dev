@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 import { Loader2 } from 'lucide-react'
 import { getCurrentUserBillingSummary } from '@/lib/billing'
 import { CURRENT_PROJECT_COOKIE } from '@/lib/project-selection'
-import { createServerSupabase } from '@/lib/supabase-server'
+import { createServerSupabase, getOwnedProjects, getRequestUser } from '@/lib/supabase-server'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import { FeedbackInboxClient } from './feedback-inbox-client'
 import { SetupProgress } from '../projects/[id]/project-flow-nav'
@@ -55,14 +55,25 @@ async function FeedbackInboxData({
   searchParams: Record<string, string | string[] | undefined>
 }) {
   const filters = parseFeedbackInboxFilters(toURLSearchParams(searchParams))
-  const [cookieStore, supabase] = await Promise.all([cookies(), createServerSupabase()])
+  const [cookieStore, supabase, user] = await Promise.all([
+    cookies(),
+    createServerSupabase(),
+    getRequestUser(),
+  ])
   const storedProjectId = decodeProjectCookie(cookieStore.get(CURRENT_PROJECT_COOKIE)?.value)
   const earlyCandidate = getEarlyFeedbackProjectCandidate(filters, storedProjectId)
 
-  const projectsPromise = supabase
-    .from('projects')
-    .select('id, name, settings')
-    .order('name', { ascending: true })
+  const projectsPromise = user
+    ? getOwnedProjects(user.id).then((list) =>
+        [...(list || [])]
+          .map((p) => ({ id: p.id, name: p.name, settings: p.settings }) as FeedbackInboxProject)
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      )
+    : supabase
+        .from('projects')
+        .select('id, name, settings')
+        .order('name', { ascending: true })
+        .then((res) => (res.data as FeedbackInboxProject[] | null) || [])
   const billingPromise = getCurrentUserBillingSummary()
   const earlyFeedbackPromise = earlyCandidate.canLoadEarly
     ? billingPromise.then((billingSummary) => queryFeedbackInbox(
@@ -73,12 +84,11 @@ async function FeedbackInboxData({
       ))
     : null
 
-  const [projectsResult, billingSummary, earlyFeedback] = await Promise.all([
+  const [projects, billingSummary, earlyFeedback] = await Promise.all([
     projectsPromise,
     billingPromise,
     earlyFeedbackPromise,
   ])
-  const projects = (projectsResult.data as FeedbackInboxProject[] | null) || []
   const { defaultProjectId, projectId } = resolveFeedbackInboxProject(
     filters,
     projects,
@@ -108,7 +118,7 @@ async function FeedbackInboxData({
         initialHistoryDays={billingSummary?.entitlements.historyDays ?? null}
         initialHistoryCutoff={historyCutoff}
         initialQueryKey={getFeedbackInboxQueryKey(filters, projectId, historyCutoff)}
-        initialLoadFailed={Boolean(projectsResult.error || initialFeedback.error)}
+        initialLoadFailed={Boolean(initialFeedback.error)}
       />
     </div>
   )

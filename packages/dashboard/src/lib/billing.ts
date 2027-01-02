@@ -115,7 +115,7 @@ export function resolvePlanTier(account: Pick<BillingAccount, 'plan_tier' | 'bil
 const BILLING_ACCOUNT_COLUMNS =
   'user_id, plan_tier, billing_status, complimentary_pro_until, grace_started_at, grace_ends_at, grace_cycle_id, downgrade_finalized_at, dodo_customer_id, dodo_subscription_id, dodo_product_id, billing_email, recurring_amount, billing_currency, billing_interval, billing_interval_count, current_period_start, current_period_end, cancel_at_period_end, last_event_id, last_event_type, last_event_at, created_at, updated_at'
 
-export async function getOrCreateBillingAccount(userId: string, email?: string | null) {
+export const getOrCreateBillingAccount = cache(async (userId: string, email?: string | null) => {
   const admin = await createAdminSupabase()
   const { data: existing, error: selectError } = await admin
     .from('billing_accounts')
@@ -145,7 +145,7 @@ export async function getOrCreateBillingAccount(userId: string, email?: string |
   }
 
   return (data as BillingAccount | null) || seed
-}
+})
 
 export async function getUsageSnapshot(userId: string, entitlements: EntitlementSet): Promise<UsageSnapshot> {
   const admin = await createAdminSupabase()
@@ -223,12 +223,12 @@ export const getBillingSummaryForUser = cache(async (userId: string, email?: str
  * Lightweight 1-query entitlement lookup for hot public paths like widget
  * bootstrap that only need plan entitlements without usage counter queries.
  */
-export async function getUserEntitlementsOnly(userId: string): Promise<{ entitlements: EntitlementSet }> {
+export const getUserEntitlementsOnly = cache(async (userId: string): Promise<{ entitlements: EntitlementSet }> => {
   const account = await getOrCreateBillingAccount(userId)
   return {
     entitlements: getEntitlementsForPlan(resolvePlanTier(account)),
   }
-}
+})
 
 export const getCurrentUserBillingSummary = cache(async () => {
   const user = await getRequestUser()

@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { getHistoryWindowStart } from '@feedbacks/shared'
 import type { BillingSummary, Feedback, FeedbackPriority } from '@/lib/types'
 import { parseFeedbackReadStateFilter } from '@/lib/feedback-read-state'
+import { escapePostgrestIlike } from '@/lib/postgrest-search'
 import { getSelectedProject } from '@/lib/project-selection'
 
 export const FEEDBACK_INBOX_PAGE_SIZE = 20
@@ -109,7 +110,9 @@ export function getFeedbackInboxQueryKey(
 }
 
 const FEEDBACK_INBOX_COLUMNS =
-  'id, project_id, message, email, url, type, rating, priority, status, tags, metadata, is_archived, is_public, vote_count, agent_name, structured_data, telemetry, customer_mrr_cents, customer_plan, customer_company, signal_id, resolved_at, read_at, created_at, updated_at, projects(id, name)'
+  'id, project_id, message, email, url, type, rating, priority, status, tags, screenshot_path, screenshot_url, attachments, metadata, is_archived, is_public, vote_count, agent_name, structured_data, telemetry, customer_mrr_cents, customer_plan, customer_company, signal_id, resolved_at, read_at, created_at, updated_at, projects(id, name)'
+
+export { escapePostgrestIlike }
 
 export async function queryFeedbackInbox(
   supabase: SupabaseClient,
@@ -129,7 +132,7 @@ export async function queryFeedbackInbox(
 
   if (filters.status) query = query.eq('status', filters.status)
   if (filters.type) query = query.eq('type', filters.type)
-  if (filters.search) query = query.ilike('message', `%${filters.search}%`)
+  if (filters.search) query = query.ilike('message', `%${escapePostgrestIlike(filters.search)}%`)
   if (filters.agent) query = query.not('agent_name', 'is', null)
   if (filters.publicOnly) query = query.eq('is_public', true)
   if (filters.priority === 'high') query = query.in('priority', ['high', 'critical'])

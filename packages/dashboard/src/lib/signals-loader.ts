@@ -54,6 +54,31 @@ export async function loadProjectSignalsData(admin: any, project: { id: string; 
       if (bucket) bucket.push(item)
       else itemsBySignalId.set(item.signal_id, [item])
     }
+
+    // Backfill linked feedback rows for older high-MRR signals outside the latest 300 feedbacks
+    const missingSignalIds = (persistedSignals as FeedbackSignal[])
+      .filter((sig) => (sig.feedback_count || 0) > 0 && !itemsBySignalId.has(sig.id))
+      .map((sig) => sig.id)
+      .slice(0, 40)
+
+    if (missingSignalIds.length > 0) {
+      const { data: backfilledRows } = await admin
+        .from('feedback')
+        .select('id, project_id, message, email, url, type, rating, priority, status, tags, metadata, is_archived, is_public, vote_count, structured_data, telemetry, end_user_id, customer_mrr_cents, customer_plan, customer_company, signal_id, created_at, updated_at')
+        .eq('project_id', project.id)
+        .eq('is_archived', false)
+        .in('signal_id', missingSignalIds)
+        .order('created_at', { ascending: false })
+        .limit(200)
+
+      for (const item of (backfilledRows || []) as unknown as Feedback[]) {
+        if (!item.signal_id) continue
+        const bucket = itemsBySignalId.get(item.signal_id)
+        if (bucket) bucket.push(item)
+        else itemsBySignalId.set(item.signal_id, [item])
+      }
+    }
+
     const signals: EnrichedSignalPayload[] = (persistedSignals as FeedbackSignal[]).map((sig) => {
       const linked = itemsBySignalId.get(sig.id) || []
       const packet = linked.length > 0
