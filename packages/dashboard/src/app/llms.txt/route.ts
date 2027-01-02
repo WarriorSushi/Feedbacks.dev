@@ -52,7 +52,6 @@ const content = `# feedbacks.dev
 - Featurebase alternative comparison: ${SITE_ORIGIN}/featurebase-alternative
 - UserJot alternative comparison: ${SITE_ORIGIN}/userjot-alternative
 - Public product board directory: ${SITE_ORIGIN}/boards
-- Early Adopter Programme (up to 12 months Pro): ${SITE_ORIGIN}/early-access
 - Privacy policy: ${SITE_ORIGIN}/privacy
 - Terms of service: ${SITE_ORIGIN}/terms
 

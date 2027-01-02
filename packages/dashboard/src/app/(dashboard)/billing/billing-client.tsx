@@ -386,20 +386,12 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
               </Link>
             </Button>
             {!effectivePro && (
-              <>
-                <Button variant="ghost" asChild className="gap-1.5 text-muted-foreground hover:text-foreground">
-                  <Link href="/invites">
-                    <Gift className="h-4 w-4 text-flamingo" />
-                    Invite 5 builders for 30d Pro
-                  </Link>
-                </Button>
-                <Button variant="ghost" asChild className="gap-1.5 text-muted-foreground hover:text-foreground">
-                  <Link href="/early-access">
-                    <ShieldCheck className="h-4 w-4 text-lapis" />
-                    Early Adopter (12mo Pro)
-                  </Link>
-                </Button>
-              </>
+              <Button variant="ghost" asChild className="gap-1.5 text-muted-foreground hover:text-foreground">
+                <Link href="/invites">
+                  <Gift className="h-4 w-4 text-flamingo" />
+                  Invite 5 builders for 30d Pro
+                </Link>
+              </Button>
             )}
           </div>
         </div>

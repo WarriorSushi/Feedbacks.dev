@@ -43,7 +43,6 @@ Billing model: Flat workspace rate. Unlimited tracked voters on every plan.
 - Custom branding & branding removal: Included
 
 ## Ways to Earn Pro at $0
-- Early Adopter Programme (${SITE_ORIGIN}/early-access): 100-seat cohort. Complete guided onboarding and share one monthly product check-in to earn up to 12 months of Pro, with 5-year Pro list-price protection.
 - 5-Invite Referral Program (https://app.feedbacks.dev/invites): Invite 5 verified builders who activate their first project to unlock 1 complimentary month of Pro (once per account).
 
 ## Billing & Cancellation

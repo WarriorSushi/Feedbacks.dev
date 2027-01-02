@@ -25,6 +25,7 @@ export default function robots(): MetadataRoute.Robots {
         '/billing',
         '/board',
         '/dashboard',
+        '/early-access',
         '/early-adopter',
         '/feedback$',
         '/feedback/',

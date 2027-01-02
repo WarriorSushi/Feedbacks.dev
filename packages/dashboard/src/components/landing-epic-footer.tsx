@@ -43,12 +43,8 @@ const WORD_CHARS = ['#', '@', '%', '▓', '█']
 
 export function LandingEpicFooter({
   signupHref,
-  earlyAccessHref,
-  earlyAdopterLabel,
 }: {
   signupHref: string
-  earlyAccessHref: string
-  earlyAdopterLabel: string
 }) {
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
   const bannerRef = React.useRef<HTMLDivElement>(null)
@@ -276,7 +272,7 @@ export function LandingEpicFooter({
             </h3>
             <ul className="mt-4 space-y-2.5 text-[13.5px] text-[#C6C8D1]">
               <li><Link href="/#features" className="transition-colors hover:text-[#FAF9F5]">Features</Link></li>
-              <li><Link href="/#demo" className="transition-colors hover:text-[#FAF9F5]">Live 10s Sandbox</Link></li>
+              <li><Link href="/#demo" className="transition-colors hover:text-[#FAF9F5]">Flight-Recorder</Link></li>
               <li><Link href="/#capabilities" className="transition-colors hover:text-[#FAF9F5]">Capabilities</Link></li>
               <li><Link href="/#stack-compare" className="transition-colors hover:text-[#FAF9F5]">Stack Comparison</Link></li>
               <li><Link href="/pricing" className="transition-colors hover:text-[#FAF9F5]">Pricing</Link></li>
@@ -295,11 +291,6 @@ export function LandingEpicFooter({
               <li><Link href="/featurebase-alternative" className="transition-colors hover:text-[#FAF9F5]">vs Featurebase</Link></li>
               <li><Link href="/userjot-alternative" className="transition-colors hover:text-[#FAF9F5]">vs UserJot</Link></li>
               <li><Link href="/#pricing-calculator" className="transition-colors hover:text-[#FAF9F5]">Savings Calculator</Link></li>
-              <li>
-                <Link href={earlyAccessHref} className="font-medium text-[#F79BB2] transition-colors hover:text-[#FAF9F5]">
-                  {earlyAdopterLabel}
-                </Link>
-              </li>
             </ul>
           </div>
 

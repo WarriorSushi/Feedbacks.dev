@@ -71,7 +71,7 @@ const PRICING_FAQ = [
   ],
   [
     'Can I unlock Pro without paying upfront?',
-    'Yes. Join the 100-seat Early Adopter Programme (/early-access) to earn up to 12 months of Pro with monthly product check-ins and 5-year price protection, or invite 5 builders with your personal referral link (/invites) to unlock 1 complimentary month of Pro.',
+    'Yes. Start on the $0 Free forever tier with no card, or invite 5 builders with your personal referral link (/invites) to unlock 1 complimentary month of Pro.',
   ],
   [
     'Is there a machine-readable pricing spec for AI agents?',
@@ -127,7 +127,7 @@ export default function PricingPage() {
             $0 Free forever. ${proPlan.monthlyPrice}/mo Pro flat.
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-            Unlimited tracked voters on every plan. Pay $19/mo month-to-month or $15/mo billed annually ($180/yr).
+            Unlimited active customers on every plan. Pay $19/mo month-to-month or $15/mo billed annually ($180/yr).
           </p>
 
           <PricingCardsToggle authHref={authHref} proAuthHrefBase={proAuthHref} />
@@ -172,31 +172,17 @@ export default function PricingPage() {
             </div>
           </div>
 
-          <div className="mt-5 grid gap-5 md:grid-cols-2">
-            <div className="flex flex-col justify-between border border-border bg-surface-raised/60 p-6">
-              <div>
-                <p className="font-mono text-[11px] font-bold uppercase text-lapis">Earn Pro for $0 · 100 seats</p>
-                <h3 className="mt-1.5 text-lg font-semibold text-foreground">Early Adopter Programme (up to 12 months Pro)</h3>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Complete guided onboarding to claim a seat, share one monthly product check-in to extend Pro up to 12 months, and lock in your Pro list price for 5 years.
-                </p>
-              </div>
-              <Link href="/early-access" className="mt-4 inline-flex w-fit items-center font-mono text-xs font-semibold text-lapis hover:underline">
-                Check open seats &rarr;
-              </Link>
+          <div className="mt-5 flex flex-col justify-between gap-4 border border-border bg-surface-raised/60 p-6 sm:flex-row sm:items-center">
+            <div className="max-w-2xl">
+              <p className="font-mono text-[11px] font-bold uppercase text-[#046C3A] dark:text-live">Earn Pro for $0 · Referral loop</p>
+              <h3 className="mt-1.5 text-lg font-semibold text-foreground">Invite 5 builders, unlock 1 month of Pro</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Every workspace gets a personal 5-slot invite link. When five new builders verify their email and activate a project, 1 complimentary month of Pro unlocks automatically.
+              </p>
             </div>
-            <div className="flex flex-col justify-between border border-border bg-surface-raised/60 p-6">
-              <div>
-                <p className="font-mono text-[11px] font-bold uppercase text-[#046C3A] dark:text-live">Earn Pro for $0 · Referral loop</p>
-                <h3 className="mt-1.5 text-lg font-semibold text-foreground">Invite 5 builders, unlock 1 month of Pro</h3>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Every workspace gets a personal 5-slot invite link. When five new builders verify their email and activate a project, 1 complimentary month of Pro unlocks automatically.
-                </p>
-              </div>
-              <Link href={invitesAuthHref} className="mt-4 inline-flex w-fit items-center font-mono text-xs font-semibold text-foreground hover:text-lapis hover:underline">
-                Get your personal invite link &rarr;
-              </Link>
-            </div>
+            <Link href={invitesAuthHref} className="inline-flex shrink-0 items-center border border-border bg-card px-4 py-2.5 font-mono text-xs font-semibold text-foreground transition-colors hover:border-foreground hover:text-lapis">
+              Get your personal invite link &rarr;
+            </Link>
           </div>
         </div>
       </section>

@@ -11,7 +11,6 @@ const links = [
   ['#install', 'Remote MCP'],
   ['#pricing-calculator', 'Calculator'],
   ['#pricing', 'Pricing'],
-  ['/early-access', 'Join the Early Adopter Programme'],
   ['/docs', 'Docs'],
 ] as const
 

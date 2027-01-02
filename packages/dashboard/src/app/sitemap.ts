@@ -94,12 +94,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     ...acquisitionPages,
     ...publicBoards,
-    {
-      url: `${SITE_ORIGIN}/early-access`,
-      lastModified: SITE_CONTENT_UPDATED,
-      changeFrequency: 'monthly',
-      priority: 0.7,
-    },
     ...docs,
     {
       url: `${SITE_ORIGIN}/privacy`,

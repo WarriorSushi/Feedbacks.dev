@@ -160,7 +160,7 @@ test('marketing routes expose a crawlable acquisition foundation without indexin
   assert.match(indexNow, /keyLocation/)
   assert.match(openGraph, /ImageResponse/)
   assert.match(openGraph, /Find what users need\./)
-  assert.match(landing, /\/early-access/)
+  assert.doesNotMatch(landing, /\/early-access/)
 })
 
 test('first-run and public feedback screens keep optional work out of the main path', () => {

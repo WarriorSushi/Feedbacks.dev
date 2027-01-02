@@ -292,11 +292,7 @@ export default async function LandingPage({
         </section>
       </main>
 
-      <LandingEpicFooter
-        signupHref={signupHref}
-        earlyAccessHref="/early-access"
-        earlyAdopterLabel="Join the Early Adopter Programme"
-      />
+      <LandingEpicFooter signupHref={signupHref} />
     </div>
   )
 }

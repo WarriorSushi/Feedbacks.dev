@@ -117,15 +117,20 @@ test('programme theme follows the visitor through enrolment and sign-in', () => 
   assert.match(authPage, /setTheme\(requestedAppearance\)/)
 })
 
-test('programme marketing keeps places scarce and protects member pricing', () => {
+test('programme marketing stays invite-only (unlisted/noindex) while keeping places scarce and pricing protected', () => {
   const landing = read('../../src/app/page.tsx')
   const mobileMenu = read('../../src/components/landing-mobile-menu.tsx')
   const programmePage = read('../../src/app/early-access/page.tsx')
   const leadForm = read('../../src/app/early-access/lead-form.tsx')
   const terms = read('../../src/app/terms/page.tsx')
+  const robots = read('../../src/app/robots.ts')
+  const sitemap = read('../../src/app/sitemap.ts')
 
-  assert.match(landing, /Join the Early Adopter Programme/)
-  assert.match(mobileMenu, /Join the Early Adopter Programme/)
+  assert.doesNotMatch(landing, /Join the Early Adopter Programme/)
+  assert.doesNotMatch(mobileMenu, /Join the Early Adopter Programme/)
+  assert.match(programmePage, /robots:\s*\{\s*index:\s*false,\s*follow:\s*false\s*\}/)
+  assert.match(robots, /'\/early-access'/)
+  assert.doesNotMatch(sitemap, /\/early-access/)
   assert.match(programmePage, /Only 100 places/)
   assert.match(programmePage, /Five years of price protection/)
   assert.match(programmePage, /grandfathered for at least five years/)

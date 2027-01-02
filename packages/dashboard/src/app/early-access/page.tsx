@@ -11,8 +11,9 @@ import { LeadForm } from './lead-form'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Early Adopter Programme (Up to 12 Months Pro)',
-  description: 'Join the 100-member feedbacks.dev Early Adopter Programme. Complete guided onboarding, share monthly product feedback, and earn up to 12 months of Pro.',
+  title: 'Early Adopter Programme (Invite Only)',
+  description: 'Invite-only feedbacks.dev Early Adopter Programme.',
+  robots: { index: false, follow: false },
   alternates: { canonical: '/early-access' },
   openGraph: {
     type: 'website',

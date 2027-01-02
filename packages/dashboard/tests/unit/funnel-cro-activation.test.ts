@@ -18,7 +18,7 @@ test('Cycle 7 CRO: landing, pricing, and switcher CTAs pass signup intent and pr
   assert.match(page, /const signInHref = `\$\{authHref\}\?mode=signin`/)
   assert.match(pricingCards, /const authSeparator = authHref\.includes\('\?'\) \? '&' : '\?'/)
   assert.match(shell, /mode=signup/)
-  assert.match(shell, /href="\/early-access"/)
+  assert.doesNotMatch(shell, /href="\/early-access"/)
   assert.match(globals, /scroll-margin-top:\s*96px;/)
   assert.match(middleware, /resolvePublicRequestUrl\(request\.nextUrl, request\.headers\)/)
 
@@ -42,11 +42,11 @@ test('Cycle 7 Pricing & Switcher: Early Adopter, 5-invite referral, Dodo Payment
   const featurebase = read('src/app/featurebase-alternative/page.tsx')
   const userjot = read('src/app/userjot-alternative/page.tsx')
 
-  assert.match(pricing, /Early Adopter Programme/)
+  assert.doesNotMatch(pricing, /Early Adopter Programme/)
   assert.match(pricing, /Invite 5 builders/)
   assert.match(pricing, /Dodo Payments/)
   assert.match(pricing, /sticky left-0 z-10/)
-  assert.match(pricingMd, /Early Adopter Programme/)
+  assert.doesNotMatch(pricingMd, /Early Adopter Programme/)
   assert.match(pricingMd, /Dodo Payments/)
 
   assert.match(canny, /Drop Canny&apos;s tracked-user tax/)
@@ -77,7 +77,7 @@ test('Cycle 7 Activation & Paywalls: Vibe-Coder install MCP shortcut, deduped da
   assert.match(billing, /Private \/ internal boards/)
   assert.match(billing, /Automatic Stripe & Dodo MRR enrichment/)
   assert.match(billing, /Dodo Payments/)
-  assert.match(billing, /href="\/early-access"/)
+  assert.doesNotMatch(billing, /href="\/early-access"/)
   assert.match(boardPro, /Upgrade to Pro \(\$19\/mo or \$15\/mo annual\)/)
   assert.match(onboarding, /Create project now/)
   assert.match(onboarding, /Annual \(-21%\)/)
