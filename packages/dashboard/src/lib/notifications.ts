@@ -518,7 +518,15 @@ export async function notifyPublicBoardSubscribersOfStatusChange(input: {
     })
 
     const results = await Promise.allSettled(
-      recipients.map((to) => sendResendEmail({ to, subject, text, html })),
+      recipients.map((to) =>
+        sendResendEmail({
+          to,
+          subject,
+          text,
+          html,
+          unsubscribeUrl: buildEmailUnsubscribeUrl(to),
+        }),
+      ),
     )
     return { sent: results.filter((result) => result.status === 'fulfilled' && result.value === true).length }
   } catch (error) {
@@ -551,9 +559,17 @@ export async function notifyPublicBoardSubscribersOfTeamReply(input: {
     })
 
     const results = await Promise.allSettled(
-      recipients.map((to) => sendResendEmail({ to, subject, text, html })),
+      recipients.map((to) =>
+        sendResendEmail({
+          to,
+          subject,
+          text,
+          html,
+          unsubscribeUrl: buildEmailUnsubscribeUrl(to),
+        }),
+      ),
     )
-    return { sent: results.filter((result) => result.status === 'fulfilled').length }
+    return { sent: results.filter((result) => result.status === 'fulfilled' && result.value === true).length }
   } catch (error) {
     console.error('Failed to send public board reply notifications', error)
     return { sent: 0 }
@@ -586,10 +602,13 @@ export async function sendDailyFeedbackDigest(userId: string, windowStart: strin
     const admin = await createAdminSupabase()
     const { data: projects } = await admin
       .from('projects')
-      .select('id, name')
+      .select('id, name, settings')
       .eq('owner_user_id', userId)
+      .eq('environment', 'production')
+      .is('quarantined_at', null)
 
-    const ownedProjects = (projects || []) as DigestProjectRow[]
+    const ownedProjects = ((projects || []) as Array<DigestProjectRow & { settings?: Record<string, unknown> | null }>)
+      .filter((project) => project.settings?.internal_feedback_project !== true)
     if (ownedProjects.length === 0) {
       return { sent: false as const, count: 0 }
     }

@@ -2,6 +2,7 @@ import { PLAN_MATRIX, type BillingStatus } from '@feedbacks/shared'
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { notifyUserOfDowngradeGrace } from '@/lib/notifications'
 import { qualifyReferralSignup } from '@/lib/referrals'
+import { invalidateWidgetBootstrapCache } from '@/lib/widget-bootstrap-cache'
 
 const WARNING_WINDOW_MS = 3 * 24 * 60 * 60 * 1000
 
@@ -73,6 +74,7 @@ export async function applyBillingLifecycleEvent(input: {
       p_free_project_limit: PLAN_MATRIX.free.projectLimit || 2,
     })
     if (reconcileError) throw reconcileError
+    invalidateWidgetBootstrapCache({ ownerUserId: input.userId })
     return
   }
 
@@ -84,6 +86,7 @@ export async function applyBillingLifecycleEvent(input: {
     p_free_project_limit: PLAN_MATRIX.free.projectLimit || 2,
   })
   if (reconcileError) throw reconcileError
+  invalidateWidgetBootstrapCache({ ownerUserId: input.userId })
 
   const { error: finalizeError } = await admin
     .from('billing_accounts')
@@ -129,6 +132,7 @@ export async function processBillingLifecycle() {
             p_free_project_limit: PLAN_MATRIX.free.projectLimit || 2,
           })
           if (reconcileError) throw reconcileError
+          invalidateWidgetBootstrapCache({ ownerUserId: account.user_id })
           downgraded += 1
         }
         const { error: expiryError } = await admin
@@ -151,6 +155,7 @@ export async function processBillingLifecycle() {
           p_free_project_limit: PLAN_MATRIX.free.projectLimit || 2,
         })
         if (reconcileError) throw reconcileError
+        invalidateWidgetBootstrapCache({ ownerUserId: account.user_id })
         const { error: clearError } = await admin
           .from('billing_accounts')
           .update({
@@ -186,6 +191,7 @@ export async function processBillingLifecycle() {
           p_free_project_limit: PLAN_MATRIX.free.projectLimit || 2,
         })
         if (reconcileError) throw reconcileError
+        invalidateWidgetBootstrapCache({ ownerUserId: account.user_id })
         const { error: finalizeError } = await admin
           .from('billing_accounts')
           .update({

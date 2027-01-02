@@ -4,6 +4,7 @@ type FeedbackCursor = {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/
 
 export function encodeFeedbackCursor(value: FeedbackCursor): string {
   return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url')
@@ -15,11 +16,12 @@ export function decodeFeedbackCursor(value: string | null): FeedbackCursor | nul
     const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as Partial<FeedbackCursor>
     if (
       typeof parsed.createdAt !== 'string'
+      || !ISO_TIMESTAMP_RE.test(parsed.createdAt)
       || !Number.isFinite(Date.parse(parsed.createdAt))
       || typeof parsed.id !== 'string'
       || !UUID.test(parsed.id)
     ) return null
-    return { createdAt: new Date(parsed.createdAt).toISOString(), id: parsed.id }
+    return { createdAt: parsed.createdAt, id: parsed.id }
   } catch {
     return null
   }

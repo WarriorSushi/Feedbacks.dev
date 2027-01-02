@@ -2,23 +2,29 @@ import { readRequestBodyWithLimit, RequestBodyTooLargeError } from './request-bo
 
 const DEFAULT_JSON_BODY_LIMIT = 64 * 1024
 
-function errorResponse(request: Request, code: string, message: string, status: number) {
+function errorResponse(
+  request: Request,
+  code: string,
+  message: string,
+  status: number,
+  extraHeaders?: Record<string, string>,
+) {
   const requestId = request.headers.get('x-request-id') || crypto.randomUUID()
   return Response.json(
     { code, message, error: message, requestId },
-    { status, headers: { 'x-request-id': requestId } },
+    { status, headers: { ...(extraHeaders || {}), 'x-request-id': requestId } },
   )
 }
 
 export async function readJsonBody<T extends Record<string, unknown> = Record<string, unknown>>(
   request: Request,
-  options: { maxBytes?: number; allowEmpty?: boolean } = {},
+  options: { maxBytes?: number; allowEmpty?: boolean; headers?: Record<string, string> } = {},
 ): Promise<{ ok: true; data: T } | { ok: false; response: Response }> {
   const contentType = request.headers.get('content-type')?.toLowerCase() || ''
   if (!contentType.includes('application/json')) {
     return {
       ok: false,
-      response: errorResponse(request, 'unsupported_media_type', 'Content-Type must be application/json.', 415),
+      response: errorResponse(request, 'unsupported_media_type', 'Content-Type must be application/json.', 415, options.headers),
     }
   }
 
@@ -30,14 +36,14 @@ export async function readJsonBody<T extends Record<string, unknown> = Record<st
     if (!(error instanceof RequestBodyTooLargeError)) throw error
     return {
       ok: false,
-      response: errorResponse(request, 'request_too_large', `JSON body must be ${maxBytes} bytes or fewer.`, 413),
+      response: errorResponse(request, 'request_too_large', `JSON body must be ${maxBytes} bytes or fewer.`, 413, options.headers),
     }
   }
   if (!text.trim()) {
     if (options.allowEmpty) return { ok: true, data: {} as T }
     return {
       ok: false,
-      response: errorResponse(request, 'invalid_json', 'A JSON request body is required.', 400),
+      response: errorResponse(request, 'invalid_json', 'A JSON request body is required.', 400, options.headers),
     }
   }
 
@@ -46,14 +52,14 @@ export async function readJsonBody<T extends Record<string, unknown> = Record<st
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return {
         ok: false,
-        response: errorResponse(request, 'invalid_json', 'JSON body must be an object.', 400),
+        response: errorResponse(request, 'invalid_json', 'JSON body must be an object.', 400, options.headers),
       }
     }
     return { ok: true, data: parsed as T }
   } catch {
     return {
       ok: false,
-      response: errorResponse(request, 'invalid_json', 'Request body contains invalid JSON.', 400),
+      response: errorResponse(request, 'invalid_json', 'Request body contains invalid JSON.', 400, options.headers),
     }
   }
 }

@@ -10,6 +10,7 @@ import { normalizeWebhookConfig } from '@/lib/webhook-config'
 import { decodeFeedbackCursor, feedbackCursorFilter, nextFeedbackCursor } from '@/lib/cursor-pagination'
 import { assertCanReceiveFeedback } from '@/lib/billing'
 import { insertFeedbackWithAtomicQuota } from '@/lib/atomic-quota-writes'
+import { syncEndUserRecord } from '@/lib/mrr-enrichment'
 import { notifyProjectOwnerOfNewFeedback } from '@/lib/notifications'
 import { enqueueWebhookJobs, processWebhookJobs } from '@/lib/webhook-delivery'
 import { publicEnv } from '@/lib/public-env'
@@ -67,6 +68,8 @@ export async function executeFeedbackMcpTool(
             .eq('project_id', projectId)
             .eq('status', 'published')
             .eq('is_enabled', true)
+            .lte('published_at', new Date().toISOString())
+            .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
             .order('published_at', { ascending: false })
             .limit(5),
         ])
@@ -277,15 +280,32 @@ export async function executeFeedbackMcpTool(
               throw new Error('Failed to record duplicate upvote')
             }
 
-            const nextMrr = (best.item.customer_mrr_cents || 0) + (customer?.mrrCents || 0)
-            if (nextMrr > (best.item.customer_mrr_cents || 0)) {
-              await admin
-                .from('feedback')
-                .update({
-                  customer_mrr_cents: nextMrr,
-                  updated_at: new Date().toISOString(),
-                })
-                .eq('id', best.item.id)
+            if (!voteErr) {
+              const importedVotesRaw = Number(
+                best.item.metadata && typeof best.item.metadata === 'object' && !Array.isArray(best.item.metadata)
+                  ? (best.item.metadata as Record<string, unknown>).imported_votes ?? 0
+                  : 0,
+              )
+              const importedVotes = Number.isFinite(importedVotesRaw) && importedVotesRaw > 0 ? Math.trunc(importedVotesRaw) : 0
+              const nextMrr = (best.item.customer_mrr_cents || 0) + (customer?.mrrCents || 0)
+              const patchUpdates: Record<string, unknown> = {}
+              if (nextMrr > (best.item.customer_mrr_cents || 0)) {
+                patchUpdates.customer_mrr_cents = nextMrr
+              }
+              if (importedVotes > 0) {
+                const { count: liveVoteCount } = await admin
+                  .from('votes')
+                  .select('id', { count: 'exact', head: true })
+                  .eq('feedback_id', best.item.id)
+                patchUpdates.vote_count = importedVotes + (liveVoteCount || 0)
+              }
+              if (Object.keys(patchUpdates).length > 0) {
+                patchUpdates.updated_at = new Date().toISOString()
+                await admin
+                  .from('feedback')
+                  .update(patchUpdates)
+                  .eq('id', best.item.id)
+              }
             }
 
             const { data: refreshed } = await admin
@@ -312,7 +332,7 @@ export async function executeFeedbackMcpTool(
         if (!entitlement.allowed) throw new Error(entitlement.message)
 
         const tags = Array.isArray(rawArgs.tags)
-          ? Array.from(new Set(rawArgs.tags.map((t) => String(t).trim()).filter(Boolean))).slice(0, 10)
+          ? Array.from(new Set(rawArgs.tags.map((t) => String(t).trim().slice(0, 32)).filter(Boolean))).slice(0, 10)
           : []
 
         const now = new Date().toISOString()
@@ -368,13 +388,24 @@ export async function executeFeedbackMcpTool(
 
         const createdFeedbackId = insertResult.feedbackId
 
-        if (customer) {
+        if (customer || email) {
+          const synced = await syncEndUserRecord(admin, {
+            projectId,
+            externalId: customer?.externalId || null,
+            email,
+            name: customer?.name || null,
+            company: customer?.company || null,
+            plan: customer?.plan || null,
+            mrrCents: customer?.mrrCents || 0,
+            mrrExplicit: Boolean(customer && customer.mrrCents > 0),
+            verified: false,
+          })
           await admin
             .from('feedback')
             .update({
-              customer_mrr_cents: customer.mrrCents,
-              customer_plan: customer.plan,
-              customer_company: customer.company,
+              ...(synced.endUserId ? { end_user_id: synced.endUserId } : {}),
+              customer_mrr_cents: synced.effectiveMrrCents,
+              ...(customer ? { customer_plan: customer.plan, customer_company: customer.company } : {}),
             })
             .eq('id', createdFeedbackId)
         }

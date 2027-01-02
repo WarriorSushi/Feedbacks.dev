@@ -129,6 +129,20 @@ export async function executeMcpTool(
     }
   }
 
+  if (!tool.annotations.readOnlyHint && ctx.project.plan_frozen_at) {
+    scheduleBackground(() => logMcpToolCall(ctx, toolName, 'denied', Date.now() - startedAt, 'Project frozen due to plan limit'))
+    return {
+      isError: true,
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          error: 'This project is currently frozen while your workspace exceeds the Free project limit.',
+          next_step: 'Upgrade to Pro ($19/mo) or archive an excess project in feedbacks.dev to resume writes.',
+        }),
+      }],
+    }
+  }
+
   try {
     const admin = await createAdminSupabase()
     const projectId = ctx.project.id
@@ -143,12 +157,15 @@ export async function executeMcpTool(
     } else switch (toolName) {
       case 'get_recent_releases': {
         const limit = Math.max(1, Math.min(20, Number(rawArgs.limit) || 10))
+        const nowIso = new Date().toISOString()
         const { data: updates } = await admin
           .from('product_updates')
           .select('id, title, summary, highlights, version_label, published_at, ctas')
           .eq('project_id', projectId)
           .eq('status', 'published')
           .eq('is_enabled', true)
+          .lte('published_at', nowIso)
+          .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
           .order('published_at', { ascending: false })
           .limit(limit)
 
@@ -440,8 +457,35 @@ export async function executeMcpTool(
         if (typeof rawArgs.header_art === 'string' && !WIDGET_HEADER_ART_OPTIONS.some((h) => h.id === rawArgs.header_art)) {
           throw new Error(`Invalid header_art "${rawArgs.header_art}".`)
         }
+        if (typeof rawArgs.font_style === 'string' && !WIDGET_FONT_STYLES.some((f) => f.id === rawArgs.font_style)) {
+          throw new Error(`Invalid font_style "${rawArgs.font_style}".`)
+        }
+        if (typeof rawArgs.density === 'string' && !WIDGET_DENSITY_OPTIONS.some((d) => d.id === rawArgs.density)) {
+          throw new Error(`Invalid density "${rawArgs.density}".`)
+        }
+        if (rawArgs.header_art_url !== undefined) {
+          const rawArtUrl = typeof rawArgs.header_art_url === 'string' ? rawArgs.header_art_url.trim() : ''
+          if (rawArtUrl) {
+            let validHttps = false
+            try {
+              validHttps = new URL(rawArtUrl).protocol === 'https:'
+            } catch {
+              validHttps = false
+            }
+            if (!validHttps) throw new Error('header_art_url must be a valid https:// image URL.')
+          }
+        }
 
-        const currentConfig = (ctx.project.settings?.widget_config || {}) as SavedWidgetConfig
+        const { data: latestProjectRow } = await admin
+          .from('projects')
+          .select('settings')
+          .eq('id', projectId)
+          .maybeSingle()
+        const liveSettings =
+          latestProjectRow?.settings && typeof latestProjectRow.settings === 'object' && !Array.isArray(latestProjectRow.settings)
+            ? (latestProjectRow.settings as Record<string, unknown>)
+            : (ctx.project.settings || {})
+        const currentConfig = (liveSettings.widget_config || {}) as SavedWidgetConfig
         const patch: SavedWidgetConfig = {
           ...currentConfig,
           ...(template ? { ...template.config, customFields: template.config.customFields } : {}),
@@ -475,12 +519,13 @@ export async function executeMcpTool(
         }
 
         const mergedConfig = mergeOwnerEditableWidgetConfig(currentConfig, patch)
-        const nextSettings = { ...(ctx.project.settings || {}), widget_config: mergedConfig }
+        const nextSettings = { ...liveSettings, widget_config: mergedConfig }
         const { error: updateErr } = await admin
           .from('projects')
           .update({ settings: nextSettings, updated_at: new Date().toISOString() })
           .eq('id', projectId)
         if (updateErr) throw new Error('Failed to save feedback form configuration')
+        ctx.project.settings = nextSettings as typeof ctx.project.settings
         invalidateWidgetBootstrapCache({ projectId })
 
         const publishableKey = getProjectPublishableKey(projectId)

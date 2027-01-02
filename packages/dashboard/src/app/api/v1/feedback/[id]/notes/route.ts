@@ -34,8 +34,19 @@ export async function POST(
     const feature = await assertFeatureAccess(auth.project.owner_user_id, 'apiAccess')
     if (!feature.allowed) return apiV1Error(feature.message, 403, CORS_HEADERS)
 
-    const bodyResult = await readJsonBody<{ content?: string; is_public?: boolean }>(request)
+    if (auth.project.plan_frozen_at) {
+      return apiV1Error('This project is frozen while your workspace exceeds the Free project limit.', 403, CORS_HEADERS)
+    }
+
+    const bodyResult = await readJsonBody<{ content?: string; is_public?: boolean }>(request, { headers: CORS_HEADERS })
     if (!bodyResult.ok) return bodyResult.response
+    if (
+      bodyResult.data.is_public === true &&
+      !auth.scopes.includes('board:write') &&
+      !auth.scopes.includes('project:write')
+    ) {
+      return apiV1Error('Missing board:write scope for public reply', 403, CORS_HEADERS)
+    }
     const content = typeof bodyResult.data.content === 'string' ? bodyResult.data.content.trim().slice(0, 2000) : ''
     if (!content) return apiV1Error('content is required', 400, CORS_HEADERS)
 

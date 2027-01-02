@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
       ? Array.from(
         new Set<string>(
           body.tags
-            .map((tag: unknown) => String(tag).trim())
+            .map((tag: unknown) => String(tag).trim().slice(0, 32))
             .filter((tag: string) => tag.length > 0),
         ),
       ).slice(0, 10)
@@ -201,12 +201,23 @@ export async function POST(request: NextRequest) {
         return jsonError('Idempotency-Key must be 8–128 URL-safe characters', 400)
       }
       idempotencyKeyHash = await sha256(idempotencyKey)
-      await admin
-        .from('api_idempotency_keys')
-        .delete()
-        .eq('project_id', project.id)
-        .eq('route', 'POST /api/v1/feedback')
-        .lt('expires_at', new Date().toISOString())
+      const nowIso = new Date().toISOString()
+      const staleLockIso = new Date(Date.now() - 2 * 60 * 1000).toISOString()
+      await Promise.all([
+        admin
+          .from('api_idempotency_keys')
+          .delete()
+          .eq('project_id', project.id)
+          .eq('route', 'POST /api/v1/feedback')
+          .lt('expires_at', nowIso),
+        admin
+          .from('api_idempotency_keys')
+          .delete()
+          .eq('project_id', project.id)
+          .eq('route', 'POST /api/v1/feedback')
+          .eq('status', 'processing')
+          .lt('created_at', staleLockIso),
+      ])
       const { error: claimError } = await admin.from('api_idempotency_keys').insert({
         project_id: project.id,
         route: 'POST /api/v1/feedback',

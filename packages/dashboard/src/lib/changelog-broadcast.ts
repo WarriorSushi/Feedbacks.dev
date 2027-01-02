@@ -31,8 +31,17 @@ export async function subscribeEmailToProjectBoard(input: {
   const externalId = `board_sub:${emailHash.slice(0, 32)}`
   const now = new Date().toISOString()
 
-  // Remove prior suppression only when the visitor explicitly opts back in via form submit
-  await input.admin.from('email_suppressions').delete().eq('recipient_hash', emailHash)
+  // Clear prior voluntary unsubscribe (never clear hard bounce or spam complaint suppressions)
+  await input.admin
+    .from('email_suppressions')
+    .update({
+      reason: 'resubscribed',
+      provider_event_id: `resubscribe:${crypto.randomUUID()}`,
+      last_event_at: now,
+      updated_at: now,
+    })
+    .eq('recipient_hash', emailHash)
+    .eq('reason', 'user_unsubscribed')
 
   const { data: existing } = await input.admin
     .from('end_users')
@@ -161,6 +170,7 @@ export async function resolveProjectChangelogSubscribers(input: {
       .from('email_suppressions')
       .select('recipient_hash')
       .in('recipient_hash', hashes)
+      .neq('reason', 'resubscribed')
     const suppressedSet = new Set(((suppressions || []) as Array<{ recipient_hash: string }>).map((s) => s.recipient_hash))
     activeEmails = combined.filter((em) => !suppressedSet.has(hashEmailRecipient(em)))
   }
@@ -317,7 +327,7 @@ export async function broadcastPublishedReleaseNote(input: {
   const [{ data: note }, { data: board }, { data: projectRow }] = await Promise.all([
     input.admin
       .from('product_updates')
-      .select('id, status, is_enabled, title, summary, highlights, version_label, cta_label, cta_url')
+      .select('id, status, is_enabled, title, summary, highlights, version_label, cta_label, cta_url, published_at, expires_at')
       .eq('project_id', input.projectId)
       .eq('id', input.updateId)
       .maybeSingle(),
@@ -326,14 +336,24 @@ export async function broadcastPublishedReleaseNote(input: {
       .select('slug, enabled')
       .eq('project_id', input.projectId)
       .maybeSingle(),
-    input.admin.from('projects').select('settings').eq('id', input.projectId).maybeSingle(),
+    input.admin.from('projects').select('settings, updated_at, plan_frozen_at').eq('id', input.projectId).maybeSingle(),
   ])
 
+  if (projectRow?.plan_frozen_at) {
+    return { sent: 0, skippedReason: 'project_frozen' }
+  }
   if (!note || note.status !== 'published' || !note.is_enabled) {
     return { sent: 0, skippedReason: 'not_published' }
   }
+  const nowMs = Date.now()
+  if (note.published_at && Date.parse(String(note.published_at)) > nowMs) {
+    return { sent: 0, skippedReason: 'scheduled_for_future' }
+  }
+  if (note.expires_at && Date.parse(String(note.expires_at)) <= nowMs) {
+    return { sent: 0, skippedReason: 'expired' }
+  }
 
-  // Record idempotency marker BEFORE fanout so concurrent retries cannot double-send
+  // Record idempotency marker via optimistic CAS BEFORE fanout so concurrent retries cannot double-send
   const prevSettings =
     projectRow?.settings && typeof projectRow.settings === 'object' && !Array.isArray(projectRow.settings)
       ? (projectRow.settings as Record<string, unknown>)
@@ -345,15 +365,23 @@ export async function broadcastPublishedReleaseNote(input: {
     return { sent: 0, skippedReason: 'already_broadcast' }
   }
   const nextSent = [...prevSent, input.updateId].slice(-200)
-  await input.admin
+  let claimQuery = input.admin
     .from('projects')
     .update({
       settings: {
         ...prevSettings,
         sent_release_broadcasts: nextSent,
       },
+      updated_at: new Date().toISOString(),
     })
     .eq('id', input.projectId)
+  if (projectRow?.updated_at) {
+    claimQuery = claimQuery.eq('updated_at', projectRow.updated_at)
+  }
+  const { data: claimed } = await claimQuery.select('id').maybeSingle()
+  if (!claimed) {
+    return { sent: 0, skippedReason: 'already_broadcast' }
+  }
 
   const boardUrl = board?.enabled && board.slug
     ? `${env.NEXT_PUBLIC_APP_ORIGIN.replace(/\/$/, '')}/p/${board.slug}?tab=changelog`

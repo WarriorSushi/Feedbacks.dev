@@ -23,6 +23,9 @@ export function operationalRetentionCutoffs(now = Date.now()) {
 export interface OperationalRetentionResult {
   apiIdempotencyKeys: number
   webhookJobs: number
+  webhookDigestItems?: number
+  mcpToolLogs?: number
+  mcpOauthCodes?: number
   cronRuns: number
   warnings: string[]
 }
@@ -80,6 +83,40 @@ export async function pruneOperationalTables(
     result.cronRuns = count ?? 0
   } catch (error) {
     result.warnings.push(`cron_runs: ${errorText(error)}`)
+  }
+
+  try {
+    const { count, error } = await admin
+      .from('webhook_digest_items')
+      .delete({ count: 'exact' })
+      .in('status', ['succeeded', 'failed'])
+      .lt('updated_at', cutoffs.failedWebhookJobsBefore)
+    if (error) throw error
+    result.webhookDigestItems = count ?? 0
+  } catch (error) {
+    result.warnings.push(`webhook_digest_items: ${errorText(error)}`)
+  }
+
+  try {
+    const { count, error } = await admin
+      .from('mcp_tool_logs')
+      .delete({ count: 'exact' })
+      .lt('created_at', cutoffs.cronRunsBefore)
+    if (error) throw error
+    result.mcpToolLogs = count ?? 0
+  } catch (error) {
+    result.warnings.push(`mcp_tool_logs: ${errorText(error)}`)
+  }
+
+  try {
+    const { count, error } = await admin
+      .from('mcp_oauth_codes')
+      .delete({ count: 'exact' })
+      .lt('expires_at', nowIso)
+    if (error) throw error
+    result.mcpOauthCodes = count ?? 0
+  } catch (error) {
+    result.warnings.push(`mcp_oauth_codes: ${errorText(error)}`)
   }
 
   return result

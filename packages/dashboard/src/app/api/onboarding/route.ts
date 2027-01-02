@@ -3,6 +3,7 @@ import { WIDGET_STYLE_PRESETS, mergeOwnerEditableWidgetConfig, type SavedWidgetC
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase-server'
 import { readJsonBody } from '@/lib/api-request'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { invalidateWidgetBootstrapCache } from '@/lib/widget-bootstrap-cache'
 
 export interface OnboardingProfilePayload {
   displayName?: string
@@ -131,6 +132,7 @@ export async function POST(request: NextRequest) {
           updated_at: now,
         })
         .eq('id', proj.id)
+      invalidateWidgetBootstrapCache({ projectId: proj.id })
     }
   }
 

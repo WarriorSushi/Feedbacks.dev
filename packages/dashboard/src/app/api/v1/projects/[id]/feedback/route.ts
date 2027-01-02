@@ -135,15 +135,19 @@ export async function PATCH(
     const feature = await assertFeatureAccess(auth.project.owner_user_id, 'apiAccess')
     if (!feature.allowed) return jsonError(feature.message, 403)
 
+    if (auth.project.plan_frozen_at) return jsonError('This project is frozen while your workspace exceeds the Free project limit.', 403)
+
     const { searchParams } = new URL(request.url)
     const feedbackId = searchParams.get('feedback_id')
-    if (!feedbackId) return jsonError('feedback_id query param is required', 400)
+    if (!feedbackId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(feedbackId)) {
+      return jsonError('Valid feedback_id query param is required', 400)
+    }
 
     const bodyResult = await readJsonBody<{
       status?: FeedbackStatus
       priority?: FeedbackPriority
       tags?: unknown[]
-    }>(request)
+    }>(request, { headers: CORS_HEADERS })
     if (!bodyResult.ok) return bodyResult.response
     const body = bodyResult.data
     const updates: Record<string, unknown> = {}
@@ -158,7 +162,13 @@ export async function PATCH(
       updates.priority = body.priority
     }
     if (body.tags && Array.isArray(body.tags)) {
-      updates.tags = body.tags.map(String).slice(0, 10)
+      updates.tags = Array.from(
+        new Set(
+          body.tags
+            .map((t) => String(t).trim().toLowerCase().slice(0, 32))
+            .filter((t) => /^[a-z0-9][a-z0-9-]{0,31}$/.test(t)),
+        ),
+      ).slice(0, 10)
     }
 
     if (Object.keys(updates).length === 0) return jsonError('No valid fields to update', 400)

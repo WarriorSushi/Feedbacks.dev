@@ -27,7 +27,7 @@ async function getAuthedProject(projectId: string) {
   const admin = await createAdminSupabase()
   const { data: project, error } = await admin
     .from('projects')
-    .select('id, name, owner_user_id')
+    .select('id, name, owner_user_id, plan_frozen_at')
     .eq('id', projectId)
     .eq('owner_user_id', user.id)
     .single()
@@ -238,7 +238,13 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const { id } = await params
     const result = await getAuthedProject(id)
     if ('error' in result && !('project' in result)) return result.error
-    const { admin, user } = result as Exclude<typeof result, { error: NextResponse }>
+    const { admin, project, user } = result as Exclude<typeof result, { error: NextResponse }>
+    if (project.plan_frozen_at) {
+      return NextResponse.json(
+        { code: 'project_frozen', error: 'This project is frozen while your workspace exceeds the Free project limit.' },
+        { status: 403 },
+      )
+    }
 
     const bodyResult = await readJsonBody(request)
     if (!bodyResult.ok) return bodyResult.response
@@ -297,22 +303,23 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         { status: 400 },
       )
     }
-    if (customCss) {
-      const { entitlements } = await getUserEntitlementsOnly(user.id)
-      if (!entitlements.customBranding) {
-        return NextResponse.json(
-          {
-            code: 'feature_not_in_plan',
-            error: 'Custom board CSS requires Pro. Cover banners, brand logos, and accent colors work on all plans.',
-            fieldErrors: { custom_css: ['Upgrade to Pro to apply custom CSS rules.'] },
-          },
-          { status: 403 },
-        )
-      }
+    const { entitlements } = await getUserEntitlementsOnly(user.id)
+    if (customCss && !entitlements.customBranding) {
+      return NextResponse.json(
+        {
+          code: 'feature_not_in_plan',
+          error: 'Custom board CSS requires Pro. Cover banners, brand logos, and accent colors work on all plans.',
+          fieldErrors: { custom_css: ['Upgrade to Pro to apply custom CSS rules.'] },
+        },
+        { status: 403 },
+      )
     }
     const showTypes = sanitizeShowTypes(body.show_types)
+    const sanitizedBrandingInput = entitlements.customBranding
+      ? brandingInput
+      : { ...brandingInput, hidePoweredBy: false }
     const profile = sanitizeBoardBranding(
-      brandingInput as Parameters<typeof sanitizeBoardBranding>[0],
+      sanitizedBrandingInput as Parameters<typeof sanitizeBoardBranding>[0],
     )
     const announcements = sanitizeBoardAnnouncements(body.announcements)
     const existing = await admin
@@ -440,17 +447,25 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     }
 
     if (announcements.length > 0) {
-      const announcementRows = announcements.map((announcement, index) => ({
-        id: normalizeBoardAnnouncementId(announcement.id) || crypto.randomUUID(),
-        board_id: boardId,
-        project_id: id,
-        title: announcement.title,
-        body: announcement.body,
-        href: announcement.href || null,
-        sort_order: index,
-        published_at: normalizeAnnouncementPublishedAt(announcement.publishedAt),
-        created_by: user.id,
-      }))
+      const { data: existingAnnouncements } = await admin
+        .from('board_announcements')
+        .select('id')
+        .eq('board_id', boardId)
+      const ownedAnnouncementIds = new Set((existingAnnouncements || []).map((row) => row.id))
+      const announcementRows = announcements.map((announcement, index) => {
+        const candidateId = normalizeBoardAnnouncementId(announcement.id)
+        return {
+          id: candidateId && ownedAnnouncementIds.has(candidateId) ? candidateId : crypto.randomUUID(),
+          board_id: boardId,
+          project_id: id,
+          title: announcement.title,
+          body: announcement.body,
+          href: announcement.href || null,
+          sort_order: index,
+          published_at: normalizeAnnouncementPublishedAt(announcement.publishedAt),
+          created_by: user.id,
+        }
+      })
       const { error } = await admin.from('board_announcements').upsert(announcementRows, { onConflict: 'id' })
 
       if (error) {
@@ -459,13 +474,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       }
 
       const retainedIds = new Set(announcementRows.map((row) => row.id))
-      const { data: existingAnnouncements } = await admin
-        .from('board_announcements')
-        .select('id')
-        .eq('board_id', boardId)
-      const staleIds = (existingAnnouncements || [])
-        .map((row) => row.id)
-        .filter((existingId) => !retainedIds.has(existingId))
+      const staleIds = Array.from(ownedAnnouncementIds).filter((existingId) => !retainedIds.has(existingId))
       if (staleIds.length > 0) {
         await admin.from('board_announcements').delete().eq('board_id', boardId).in('id', staleIds)
       }

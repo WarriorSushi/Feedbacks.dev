@@ -9,16 +9,19 @@ async function suppressRecipient(email: string) {
   const recipientHash = hashEmailRecipient(email)
   const now = new Date().toISOString()
 
-  await admin.from('email_suppressions').upsert(
+  const { error: upsertError } = await admin.from('email_suppressions').upsert(
     {
       recipient_hash: recipientHash,
       reason: 'user_unsubscribed',
-      source_event_type: 'list_unsubscribe',
-      first_suppressed_at: now,
+      provider_event_id: `unsubscribe:${crypto.randomUUID()}`,
       last_event_at: now,
+      updated_at: now,
     },
     { onConflict: 'recipient_hash' },
   )
+  if (upsertError) {
+    throw new Error(`Failed to record email suppression: ${upsertError.message}`)
+  }
 
   const externalId = `board_sub:${recipientHash.slice(0, 32)}`
   const { data: rows } = await admin
@@ -76,7 +79,15 @@ export async function GET(request: NextRequest) {
     )
   }
 
-  await suppressRecipient(email)
+  try {
+    await suppressRecipient(email)
+  } catch (error) {
+    console.error('Unsubscribe GET failed:', error)
+    return new NextResponse(
+      renderUnsubscribeHtml('Could not save preference', 'A temporary error occurred. Please try again in a moment.', false),
+      { status: 500, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } },
+    )
+  }
   return new NextResponse(
     renderUnsubscribeHtml('You have been unsubscribed', 'You will no longer receive product update or board notification emails at this address.', true),
     { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } },
@@ -94,6 +105,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid unsubscribe token' }, { status: 400 })
   }
 
-  await suppressRecipient(email)
+  try {
+    await suppressRecipient(email)
+  } catch (error) {
+    console.error('Unsubscribe POST failed:', error)
+    return NextResponse.json({ error: 'Could not record unsubscribe preference' }, { status: 500 })
+  }
   return NextResponse.json({ unsubscribed: true })
 }

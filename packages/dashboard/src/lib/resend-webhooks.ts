@@ -108,6 +108,7 @@ export function shouldSuppressEmail(
   category: "service" | "optional" = "optional",
 ): boolean {
   if (!suppression) return false;
+  if (suppression.reason === "resubscribed") return false;
   if (category === "service" && suppression.reason === "user_unsubscribed") {
     return false;
   }

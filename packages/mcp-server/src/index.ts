@@ -424,16 +424,16 @@ server.tool(
 
 server.tool(
   'update_signal',
-  'Update signal status, priority, title, summary, or link a GitHub/Linear external issue',
+  'Update signal status, priority, title, summary, or link/unlink a GitHub, Linear, or Jira external issue',
   {
     signal_id: z.string().min(1),
     status: z.enum(['open', 'planned', 'in_progress', 'shipped', 'closed']).optional(),
     priority: z.enum(['low', 'medium', 'high', 'critical']).optional(),
-    title: z.string().optional(),
+    title: z.string().min(2).optional(),
     summary: z.string().optional(),
-    external_issue_provider: z.enum(['github', 'linear', 'jira']).optional(),
-    external_issue_id: z.string().optional(),
-    external_issue_url: z.string().optional(),
+    external_issue_provider: z.enum(['github', 'linear', 'jira']).nullable().optional(),
+    external_issue_id: z.string().nullable().optional(),
+    external_issue_url: z.string().nullable().optional(),
   },
   async (params) => remoteMcpCall('update_signal', params),
 )
@@ -598,6 +598,8 @@ server.tool(
     slug: z.string().optional(),
     display_name: z.string().optional(),
     tagline: z.string().optional(),
+    hero_title: z.string().optional(),
+    hero_description: z.string().optional(),
     website_url: z.string().optional(),
     accent_color: z.string().optional(),
     logo_url: z.string().optional(),
@@ -681,7 +683,7 @@ server.tool(
   'configure_webhook',
   'Enable, pause, or update category routing filters on a configured project webhook channel',
   {
-    channel: z.enum(['slack', 'discord', 'github', 'telegram', 'custom']),
+    channel: z.enum(['slack', 'discord', 'github', 'generic', 'custom']),
     endpoint_id: z.string().optional(),
     enabled: z.boolean().optional(),
     filter_types: z.array(z.enum(['bug', 'idea', 'praise', 'question'])).optional(),

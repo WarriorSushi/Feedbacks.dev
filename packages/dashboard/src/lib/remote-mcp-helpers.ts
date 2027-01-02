@@ -77,7 +77,10 @@ export function scheduleBackground(task: () => Promise<unknown>) {
 export function buildSanitizedReleaseCtas(ctaLabel: unknown, ctaUrl: unknown): Array<{ label: string; url: string }> {
   const label = typeof ctaLabel === 'string' ? ctaLabel.trim().slice(0, 40) : ''
   const rawUrl = typeof ctaUrl === 'string' ? ctaUrl.trim() : ''
-  if (!label || !rawUrl) return []
+  if (!label && !rawUrl) return []
+  if (!label || !rawUrl) {
+    throw new Error('Both cta_label and cta_url are required when setting a release note CTA.')
+  }
   const safeUrl = sanitizeProductUpdateCta(rawUrl)
   if (!safeUrl) {
     throw new Error('cta_url must be a valid https:// URL or relative /path')

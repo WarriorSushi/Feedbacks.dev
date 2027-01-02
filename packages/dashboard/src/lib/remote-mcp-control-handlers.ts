@@ -17,7 +17,9 @@ import {
   serializeBoardBranding,
 } from '@/lib/public-board'
 import { publicEnv } from '@/lib/public-env'
-import { normalizeWebhookConfig, type WebhookKind } from '@/lib/webhook-config'
+import { sanitizeWidgetOriginRestriction } from '@/lib/origin-allowlist'
+import { invalidateWidgetBootstrapCache } from '@/lib/widget-bootstrap-cache'
+import { listWebhookEndpointStates, normalizeWebhookConfig, type WebhookKind } from '@/lib/webhook-config'
 import {
   HEX_COLOR_RE,
   VALID_FEEDBACK_STATUSES,
@@ -103,7 +105,16 @@ export async function executeControlMcpTool(
     case 'update_project_settings': {
       const now = new Date().toISOString()
       const updates: Record<string, unknown> = { updated_at: now }
-      const nextSettings: Record<string, unknown> = { ...(ctx.project.settings || {}) }
+      const { data: latestProjectRow } = await admin
+        .from('projects')
+        .select('settings')
+        .eq('id', projectId)
+        .maybeSingle()
+      const baseSettings =
+        latestProjectRow?.settings && typeof latestProjectRow.settings === 'object' && !Array.isArray(latestProjectRow.settings)
+          ? (latestProjectRow.settings as Record<string, unknown>)
+          : (ctx.project.settings || {})
+      const nextSettings: Record<string, unknown> = { ...baseSettings }
       let changed = false
 
       if (typeof rawArgs.name === 'string' && rawArgs.name.trim()) {
@@ -137,27 +148,21 @@ export async function executeControlMcpTool(
           nextSettings.widget_origin_restriction && typeof nextSettings.widget_origin_restriction === 'object'
             ? (nextSettings.widget_origin_restriction as { enabled?: boolean; origins?: string[] })
             : {}
-        const origins = Array.isArray(rawArgs.allowed_origins)
+        const candidateOrigins = Array.isArray(rawArgs.allowed_origins)
           ? rawArgs.allowed_origins
-              .filter((o): o is string => typeof o === 'string')
-              .map((o) => o.trim())
-              .filter((o) => {
-                try {
-                  const u = new URL(o)
-                  return u.protocol === 'https:' || u.hostname === 'localhost' || u.hostname === '127.0.0.1'
-                } catch {
-                  return false
-                }
-              })
-              .slice(0, 20)
           : prevOrigin.origins || []
-        nextSettings.widget_origin_restriction = {
-          enabled:
-            typeof rawArgs.origin_restriction_enabled === 'boolean'
-              ? rawArgs.origin_restriction_enabled
-              : Boolean(prevOrigin.enabled),
-          origins,
+        const requestedEnabled =
+          typeof rawArgs.origin_restriction_enabled === 'boolean'
+            ? rawArgs.origin_restriction_enabled
+            : Boolean(prevOrigin.enabled)
+        const sanitizedOrigin = sanitizeWidgetOriginRestriction({
+          enabled: requestedEnabled,
+          origins: candidateOrigins,
+        })
+        if (requestedEnabled && (!sanitizedOrigin.origins || sanitizedOrigin.origins.length === 0)) {
+          throw new Error('Provide at least one valid allowed_origins entry (e.g. "https://app.example.com" or "http://localhost:3000") when enabling origin restrictions.')
         }
+        nextSettings.widget_origin_restriction = sanitizedOrigin
         changed = true
       }
 
@@ -174,6 +179,8 @@ export async function executeControlMcpTool(
         .single()
 
       if (error || !updated) throw new Error('Failed to update project settings')
+      ctx.project.settings = nextSettings as typeof ctx.project.settings
+      invalidateWidgetBootstrapCache({ projectId })
       return {
         updated: true,
         project: updated,
@@ -390,7 +397,17 @@ export async function executeControlMcpTool(
         contentUpdates.highlights = sanitizeReleaseHighlights(rawArgs.highlights)
       }
       if (rawArgs.cta_label !== undefined || rawArgs.cta_url !== undefined) {
-        const ctas = buildSanitizedReleaseCtas(rawArgs.cta_label, rawArgs.cta_url)
+        const existingFirstCta = Array.isArray(existing.ctas) && existing.ctas[0] && typeof existing.ctas[0] === 'object'
+          ? (existing.ctas[0] as { label?: string; url?: string })
+          : null
+        const mergedLabel = rawArgs.cta_label !== undefined ? rawArgs.cta_label : (existingFirstCta?.label ?? '')
+        const mergedUrl = rawArgs.cta_url !== undefined ? rawArgs.cta_url : (existingFirstCta?.url ?? '')
+        const clearingBoth =
+          (rawArgs.cta_label === '' || rawArgs.cta_label === null) &&
+          (rawArgs.cta_url === '' || rawArgs.cta_url === null || rawArgs.cta_url === undefined) ||
+          (rawArgs.cta_url === '' || rawArgs.cta_url === null) &&
+          (rawArgs.cta_label === '' || rawArgs.cta_label === null || rawArgs.cta_label === undefined)
+        const ctas = clearingBoth ? [] : buildSanitizedReleaseCtas(mergedLabel, mergedUrl)
         contentUpdates.ctas = ctas
         contentUpdates.cta_label = ctas[0]?.label || null
         contentUpdates.cta_url = ctas[0]?.url || null
@@ -405,6 +422,8 @@ export async function executeControlMcpTool(
           .eq('project_id', projectId)
         if (upErr) throw new Error('Failed to update release note content')
       }
+
+      invalidateWidgetBootstrapCache({ projectId })
 
       const { data: refreshed } = await admin
         .from('product_updates')
@@ -503,6 +522,17 @@ export async function executeControlMcpTool(
       const nextWebhooks = {
         ...normalized,
         [channel]: { endpoints },
+      }
+
+      const { entitlements } = await getUserEntitlementsOnly(ctx.project.owner_user_id)
+      const activeEndpointCount = listWebhookEndpointStates(nextWebhooks).filter((s) => s.endpoint.enabled !== false).length
+      if (
+        entitlements.webhookEndpointLimit !== null &&
+        activeEndpointCount > entitlements.webhookEndpointLimit
+      ) {
+        throw new Error(
+          `Free plan allows up to ${entitlements.webhookEndpointLimit} active outbound webhook endpoint. Disable another endpoint first or upgrade to Pro ($19/mo) for unlimited webhooks.`,
+        )
       }
 
       const { error } = await admin

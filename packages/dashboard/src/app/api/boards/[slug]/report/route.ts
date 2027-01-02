@@ -100,6 +100,26 @@ export async function POST(
     return NextResponse.json({ error: 'Board not found' }, { status: 404 })
   }
 
+  const { evaluateBoardViewerAccess } = await import('@/lib/board-access')
+  const [{ data: projectRow }, access] = await Promise.all([
+    admin.from('projects').select('plan_frozen_at').eq('id', board.project_id).maybeSingle(),
+    evaluateBoardViewerAccess({
+      admin,
+      board: board as Record<string, unknown> & { id?: string; project_id?: string; slug: string },
+      getCookie: (name) => request.cookies.get(name)?.value,
+      viewerUser: user,
+    }),
+  ])
+  if (projectRow?.plan_frozen_at) {
+    return NextResponse.json({ error: 'This board is temporarily frozen.' }, { status: 403 })
+  }
+  if (!access.allowed) {
+    return NextResponse.json(
+      { error: access.reason === 'locked' ? 'Private board authentication required' : 'Board not found' },
+      { status: access.reason === 'locked' ? 403 : 404 },
+    )
+  }
+
   let targetType: 'board' | 'feedback' = 'board'
   if (feedbackId) {
     const { data: feedback } = await admin

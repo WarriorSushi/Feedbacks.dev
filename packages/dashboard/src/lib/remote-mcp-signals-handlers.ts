@@ -115,6 +115,9 @@ export async function executeSignalsMcpTool(
           updates.priority = p
         }
         if (typeof rawArgs.title === 'string' && rawArgs.title.trim()) {
+          if (rawArgs.title.trim().length < 2) {
+            throw new Error('title must be at least 2 characters')
+          }
           updates.title = rawArgs.title.trim().slice(0, 140)
         }
         if (typeof rawArgs.summary === 'string' && rawArgs.summary.trim()) {
@@ -477,6 +480,7 @@ export async function executeSignalsMcpTool(
 
       case 'get_weekly_digest': {
         const days = Math.max(1, Math.min(30, Number(rawArgs.days) || 7))
+        const nowIso = new Date().toISOString()
         const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
         const [items, releasesRes] = await Promise.all([
           fetchProjectFeedback(projectId, 300),
@@ -487,6 +491,8 @@ export async function executeSignalsMcpTool(
             .eq('status', 'published')
             .eq('is_enabled', true)
             .gte('published_at', cutoff)
+            .lte('published_at', nowIso)
+            .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
             .order('published_at', { ascending: false })
             .limit(10),
         ])

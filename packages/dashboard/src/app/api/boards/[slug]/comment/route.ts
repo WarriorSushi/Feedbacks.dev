@@ -111,7 +111,7 @@ export async function POST(
 }
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params
@@ -127,6 +127,22 @@ export async function GET(
 
   if (!board || !isBoardPubliclyAccessible(board)) {
     return NextResponse.json({ error: 'Board not found' }, { status: 404 })
+  }
+
+  const supabase = await createServerSupabase()
+  const { data: { user: viewerUser } } = await supabase.auth.getUser()
+  const { evaluateBoardViewerAccess } = await import('@/lib/board-access')
+  const access = await evaluateBoardViewerAccess({
+    admin,
+    board: board as Record<string, unknown> & { id?: string; project_id?: string; slug: string },
+    getCookie: (name) => request.cookies.get(name)?.value,
+    viewerUser,
+  })
+  if (!access.allowed) {
+    return NextResponse.json(
+      { error: access.reason === 'locked' ? 'Private board authentication required' : 'Board not found' },
+      { status: access.reason === 'locked' ? 403 : 404 },
+    )
   }
 
   // Keep the public read project-scoped in SQL. Never load every public note

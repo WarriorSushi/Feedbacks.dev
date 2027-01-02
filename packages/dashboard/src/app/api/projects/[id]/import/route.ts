@@ -172,6 +172,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         metadata: {
           source: 'import',
           imported_from: source,
+          ...(item.votes > 0 ? { imported_votes: item.votes } : {}),
           ...(safeExternalUrl ? { external_url: safeExternalUrl } : {}),
           ...(item.title ? { imported_title: item.title } : {}),
         },
@@ -202,9 +203,11 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       if (signalPairs.length > 0) {
         const topSignals = signalPairs.map(({ item }, idx) => {
           const safeExternalUrl = sanitizeExternalHttpUrl(item.externalUrl)
+          const rawTitle = (item.title || item.message.split('\n')[0] || '').trim()
+          const safeTitle = (rawTitle.length >= 2 ? rawTitle : 'Imported signal').slice(0, 140)
           return {
             project_id: id,
-            title: (item.title || item.message.split('\n')[0] || 'Imported signal').slice(0, 140),
+            title: safeTitle,
             summary: item.message.slice(0, 320),
             category: item.type,
             status: item.status === 'closed' ? 'shipped' : item.status === 'planned' ? 'planned' : 'open',

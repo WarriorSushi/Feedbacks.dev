@@ -185,11 +185,13 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString()
     }
 
+    const nowIso = new Date().toISOString()
     const { count: activeCount } = await admin
       .from('project_api_keys')
       .select('*', { count: 'exact', head: true })
       .eq('project_id', project.id)
       .is('revoked_at', null)
+      .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
 
     const { entitlements } = await getUserEntitlementsOnly(user.id)
     const maxKeys = entitlements.mcpKeyLimit ?? MAX_ACTIVE_KEYS_PER_PROJECT

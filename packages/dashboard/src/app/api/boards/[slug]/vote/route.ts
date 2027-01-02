@@ -44,7 +44,13 @@ export async function POST(
     return NextResponse.json({ error: 'Board not found' }, { status: 404 })
   }
 
-  const viewerUser = await getRequestUser()
+  const [viewerUser, { data: projectRow }] = await Promise.all([
+    getRequestUser(),
+    admin.from('projects').select('plan_frozen_at').eq('id', board.project_id).maybeSingle(),
+  ])
+  if (projectRow?.plan_frozen_at) {
+    return NextResponse.json({ error: 'This board is temporarily frozen.' }, { status: 403 })
+  }
   const access = await evaluateBoardViewerAccess({
     admin,
     board: board as Record<string, unknown> & { id?: string; project_id?: string; slug: string },
@@ -70,7 +76,7 @@ export async function POST(
   // Verify feedback belongs to this project and is public
   const { data: feedback } = await admin
     .from('feedback')
-    .select('id, project_id, is_public')
+    .select('id, project_id, is_public, metadata')
     .eq('id', feedback_id)
     .eq('project_id', board.project_id)
     .eq('is_public', true)
@@ -78,6 +84,26 @@ export async function POST(
 
   if (!feedback) {
     return NextResponse.json({ error: 'Feedback not found' }, { status: 404 })
+  }
+
+  const importedVotes = (() => {
+    const meta = feedback.metadata && typeof feedback.metadata === 'object' && !Array.isArray(feedback.metadata)
+      ? (feedback.metadata as Record<string, unknown>)
+      : null
+    const raw = Number(meta?.imported_votes ?? 0)
+    return Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : 0
+  })()
+
+  const syncImportedVotesFloor = async () => {
+    if (importedVotes <= 0) return
+    const { count } = await admin
+      .from('votes')
+      .select('id', { count: 'exact', head: true })
+      .eq('feedback_id', feedback_id)
+    await admin
+      .from('feedback')
+      .update({ vote_count: importedVotes + (count || 0) })
+      .eq('id', feedback_id)
   }
 
   // Check if already voted
@@ -91,6 +117,7 @@ export async function POST(
   if (existingVote) {
     // Remove vote (toggle off)
     await admin.from('votes').delete().eq('id', existingVote.id)
+    await syncImportedVotesFloor()
     const response = NextResponse.json({ voted: false })
     if (voterDevice.isNew) {
       response.cookies.set(VOTER_COOKIE.name, voterDevice.cookieValue, {
@@ -128,6 +155,7 @@ export async function POST(
     return NextResponse.json({ error: 'Failed to vote' }, { status: 500 })
   }
 
+  await syncImportedVotesFloor()
   const response = NextResponse.json({ voted: true })
   if (voterDevice.isNew) {
     response.cookies.set(VOTER_COOKIE.name, voterDevice.cookieValue, {

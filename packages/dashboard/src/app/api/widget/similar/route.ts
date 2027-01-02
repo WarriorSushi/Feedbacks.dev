@@ -92,7 +92,7 @@ export async function GET(request: NextRequest) {
         .eq('project_id', project.id)
         .maybeSingle()
 
-      if (!board || !isBoardPubliclyAccessible(board)) {
+      if (!board?.enabled || !isBoardPubliclyAccessible(board)) {
         return NextResponse.json({ matches: [] }, { headers: CORS_HEADERS })
       }
       const accessCfg = await loadBoardAccessConfig(admin, board as unknown as Record<string, unknown>)
@@ -244,12 +244,12 @@ export async function POST(request: NextRequest) {
     const [{ data: board }, { data: item }] = await Promise.all([
       admin
         .from('public_board_settings')
-        .select('enabled, visibility')
+        .select('id, slug, enabled, visibility, branding')
         .eq('project_id', project.id)
         .maybeSingle(),
       admin
         .from('feedback')
-        .select('id, vote_count')
+        .select('id, vote_count, metadata')
         .eq('id', feedbackId)
         .eq('project_id', project.id)
         .eq('is_public', true)
@@ -258,8 +258,12 @@ export async function POST(request: NextRequest) {
         .maybeSingle(),
     ])
 
-    if (!board || !isBoardPubliclyAccessible(board)) {
+    if (!board?.enabled || !isBoardPubliclyAccessible(board)) {
       return NextResponse.json({ error: 'Public voting board is not enabled' }, { status: 403, headers: CORS_HEADERS })
+    }
+    const postAccessCfg = await loadBoardAccessConfig(admin, board as unknown as Record<string, unknown>)
+    if (isRestrictedBoardAccessMode(postAccessCfg.accessMode)) {
+      return NextResponse.json({ error: 'Public voting board requires authentication' }, { status: 403, headers: CORS_HEADERS })
     }
 
     if (!item) {

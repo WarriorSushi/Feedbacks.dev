@@ -1,4 +1,4 @@
-import { PRODUCT_UPDATE_LIMITS, type ProductUpdateContent, type ProductUpdatePublicSettings } from '@feedbacks/shared'
+import { PRODUCT_UPDATE_LIMITS, sanitizeProductUpdateCta, type ProductUpdateContent, type ProductUpdatePublicSettings } from '@feedbacks/shared'
 
 export const PUBLIC_PRODUCT_UPDATE_SETTINGS_COLUMNS =
   'enabled, auto_show, display_delay_ms, theme, accent_color, include_paths, exclude_paths, show_powered_by'
@@ -27,11 +27,13 @@ export function mapProductUpdate(row: Record<string, unknown>, imageUrl?: string
     ? row.ctas.flatMap((item) => {
         if (!item || typeof item !== 'object') return []
         const value = item as Record<string, unknown>
-        return typeof value.label === 'string' && typeof value.url === 'string'
-          ? [{ label: value.label, url: value.url }]
-          : []
+        if (typeof value.label !== 'string' || typeof value.url !== 'string') return []
+        const label = value.label.trim()
+        const safeUrl = sanitizeProductUpdateCta(value.url)
+        return label && safeUrl ? [{ label, url: safeUrl }] : []
       })
     : []
+  const safePrimaryCtaUrl = typeof row.cta_url === 'string' ? sanitizeProductUpdateCta(row.cta_url) : undefined
   return {
     id: String(row.id),
     ...(typeof row.version_label === 'string' ? { versionLabel: row.version_label } : {}),
@@ -39,8 +41,7 @@ export function mapProductUpdate(row: Record<string, unknown>, imageUrl?: string
     highlights: Array.isArray(row.highlights) ? row.highlights.filter((value): value is string => typeof value === 'string') : [],
     ...(imageUrl ? { imageUrl } : {}),
     ...(typeof row.image_alt_text === 'string' && row.image_alt_text ? { imageAltText: row.image_alt_text } : {}),
-    ...(typeof row.cta_label === 'string' ? { ctaLabel: row.cta_label } : {}),
-    ...(typeof row.cta_url === 'string' ? { ctaUrl: row.cta_url } : {}),
+    ...(typeof row.cta_label === 'string' && safePrimaryCtaUrl ? { ctaLabel: row.cta_label, ctaUrl: safePrimaryCtaUrl } : {}),
     ...(ctas.length ? { ctas } : {}),
     publishedAt: String(row.published_at),
     ...(typeof row.expires_at === 'string' ? { expiresAt: row.expires_at } : {}),
