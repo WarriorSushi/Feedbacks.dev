@@ -17,7 +17,7 @@ import { MarketingAcquisitionShell, MarketingFinalCta } from '@/components/marke
 import { publicEnv } from '@/lib/public-env'
 import { SITE_ORIGIN } from '@/lib/site'
 
-const authHref = `${publicEnv.NEXT_PUBLIC_APP_ORIGIN}/auth`
+const authHref = `${publicEnv.NEXT_PUBLIC_APP_ORIGIN}/auth?mode=signup`
 const canonicalPath = '/canny-alternative'
 const proPlan = PLAN_MATRIX.pro
 const installSnippet = generateInstallSnippets({
@@ -133,17 +133,17 @@ export default function CannyAlternativePage() {
           <div className="mx-auto max-w-5xl text-center">
             <p className="text-sm font-semibold text-primary">A Canny alternative for developer-led SaaS</p>
             <h1 className="mt-5 text-[2.75rem] font-semibold leading-[1.02] tracking-[-0.055em] sm:text-[4.25rem]">
-              Collect feedback where the problem happens.
+              Keep the public board. Drop Canny&apos;s tracked-user tax.
             </h1>
             <p className="mx-auto mt-6 max-w-3xl text-base leading-7 text-muted-foreground sm:text-lg">
-              feedbacks.dev combines a lightweight in-product form with automatic technical context, optional screenshots, public boards, and developer routing. Pro is ${proPlan.monthlyPrice} a month, without tracked-user pricing.
+              feedbacks.dev pairs a ~20 KB Flight-Recorder bug widget (console errors, HTTP traces, screenshots, customer MRR) with public/private voting boards, 36-tool Remote MCP, and 1-click Canny import. Pro is ${proPlan.monthlyPrice}/mo flat (${proPlan.yearlyMonthlyPrice}/mo annual) with unlimited tracked voters.
             </p>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <Button asChild size="lg" className="h-12 w-full gap-2 px-7 sm:w-auto">
-                <Link href={authHref}>Start free <ArrowRight className="h-4 w-4" /></Link>
+                <Link href={authHref}>Import from Canny free <ArrowRight className="h-4 w-4" /></Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-12 w-full px-7 sm:w-auto">
-                <Link href="#advantages">See where we win</Link>
+                <Link href="#comparison">Compare pricing &amp; telemetry</Link>
               </Button>
             </div>
             <p className="mx-auto mt-5 max-w-2xl text-xs leading-5 text-muted-foreground">Independent comparison based on public product information. feedbacks.dev is not affiliated with, endorsed by, or sponsored by Canny.</p>
@@ -151,10 +151,10 @@ export default function CannyAlternativePage() {
 
           <dl className="mx-auto mt-10 grid max-w-5xl grid-cols-2 border-y sm:grid-cols-4">
             {[
-              ['$19', 'monthly Pro'],
-              ['No', 'tracked-user pricing'],
-              ['<25KB', 'widget gzip cap'],
-              ['Free', 'API, webhooks + MCP'],
+              ['$19', 'monthly Pro flat'],
+              ['Unlimited', 'tracked voters'],
+              ['~20 KB', 'widget gzip size'],
+              ['1-Click', 'Canny JSON/CSV import'],
             ].map(([value, label], index) => (
               <div key={label} className={`px-4 py-5 text-center ${index % 2 === 1 ? 'border-l' : ''} ${index > 1 ? 'border-t sm:border-t-0' : ''} ${index > 0 ? 'sm:border-l' : ''}`}>
                 <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -213,25 +213,58 @@ export default function CannyAlternativePage() {
           <p className="mt-8 font-mono text-[11px] text-muted-foreground sm:hidden">
             Swipe table horizontally to compare all columns &rarr;
           </p>
-          <div className="mt-2 overflow-x-auto border-y sm:mt-10">
-            <table className="w-full min-w-[700px] border-collapse text-left text-sm">
+          <div className="mt-2 overflow-x-auto border-y bg-card sm:mt-10">
+            <table className="w-full min-w-[600px] border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b">
-                  <th className="w-[22%] px-3 py-3.5 font-semibold sm:px-4 sm:py-4">Decision point</th>
-                  <th className="w-[39%] bg-primary/[0.06] px-3 py-3.5 font-semibold text-primary sm:px-4 sm:py-4">feedbacks.dev advantage</th>
-                  <th className="w-[39%] px-3 py-3.5 font-semibold sm:px-4 sm:py-4">Canny today</th>
+                <tr className="border-b bg-surface-raised">
+                  <th scope="col" className="sticky left-0 z-10 w-[24%] border-r border-border/50 bg-surface-raised px-3 py-3.5 font-semibold sm:static sm:border-r-0 sm:px-4 sm:py-4">Decision point</th>
+                  <th scope="col" className="w-[38%] bg-primary/[0.06] px-3 py-3.5 font-semibold text-primary sm:px-4 sm:py-4">feedbacks.dev</th>
+                  <th scope="col" className="w-[38%] px-3 py-3.5 font-semibold sm:px-4 sm:py-4">Canny today</th>
                 </tr>
               </thead>
               <tbody>
                 {comparisonRows.map(({ label, feedbacks, canny }) => (
                   <tr key={label} className="border-b last:border-0">
-                    <th scope="row" className="px-3 py-4 align-top font-medium sm:px-4 sm:py-5">{label}</th>
+                    <th scope="row" className="sticky left-0 z-10 border-r border-border/40 bg-card px-3 py-4 align-top font-medium sm:static sm:border-r-0 sm:px-4 sm:py-5">{label}</th>
                     <td className="bg-primary/[0.06] px-3 py-4 align-top font-medium leading-6 text-foreground sm:px-4 sm:py-5"><span className="mr-2 text-primary">✓</span>{feedbacks}</td>
                     <td className="px-3 py-4 align-top leading-6 text-muted-foreground sm:px-4 sm:py-5">{canny}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+
+          <div className="mt-10 grid gap-5 md:grid-cols-2">
+            <div className="border border-border bg-card p-6">
+              <p className="font-mono text-[11px] font-bold uppercase text-muted-foreground">When Canny fits better</p>
+              <h3 className="mt-1.5 text-lg font-semibold text-foreground">Large enterprise PM orgs using Salesforce &amp; Zendesk</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Canny makes sense if you run a large non-technical product org with enterprise Salesforce account workflows and budget for tracked-user tiers starting at $99-$399+/mo.
+              </p>
+            </div>
+            <div className="border-2 border-foreground bg-card p-6">
+              <p className="font-mono text-[11px] font-bold uppercase text-primary">When feedbacks.dev wins</p>
+              <h3 className="mt-1.5 text-lg font-semibold text-foreground">Developer-led SaaS &amp; AI-first builders shipping fast</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                feedbacks.dev gives you unlimited tracked voters, console/HTTP 504 bug telemetry, annotated screenshots, Stripe/JWT MRR ranking, and 36 OAuth 2.1 MCP tools at $0 Free or $19/mo flat.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-10 border border-border bg-card p-6">
+            <h3 className="text-xl font-semibold tracking-[-0.03em]">Migrate from Canny in 2 minutes</h3>
+            <ol className="mt-4 grid gap-4 sm:grid-cols-3">
+              {[
+                ['1. Export from Canny', 'Export your boards as JSON or CSV from Canny settings.'],
+                ['2. Run 1-click Import', 'Open Feedbacks Inbox -> Import -> Canny JSON/CSV to bring over posts, vote counts, statuses, and voter emails.'],
+                ['3. Drop in ~20 KB script', 'Replace the Canny widget with one lightweight tag and connect Claude Code or Cursor over Remote MCP.'],
+              ].map(([step, desc]) => (
+                <li key={step} className="border border-border/70 bg-surface-soft/50 p-4">
+                  <p className="font-mono text-xs font-bold uppercase text-primary">{step}</p>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{desc}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </section>

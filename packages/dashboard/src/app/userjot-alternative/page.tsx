@@ -7,7 +7,7 @@ import { MarketingAcquisitionShell, MarketingFinalCta } from '@/components/marke
 import { publicEnv } from '@/lib/public-env'
 import { SITE_ORIGIN } from '@/lib/site'
 
-const authHref = `${publicEnv.NEXT_PUBLIC_APP_ORIGIN}/auth`
+const authHref = `${publicEnv.NEXT_PUBLIC_APP_ORIGIN}/auth?mode=signup`
 const proPlan = PLAN_MATRIX.pro
 const canonicalPath = '/userjot-alternative'
 
@@ -109,15 +109,15 @@ export default function UserJotAlternativePage() {
             <table className="w-full min-w-[600px] border-collapse text-left text-sm">
               <thead className="bg-surface-raised font-mono text-xs uppercase">
                 <tr>
-                  <th className="border-b border-border px-3 py-3 sm:px-4">Decision point</th>
-                  <th className="border-b border-border bg-primary/[0.06] px-3 py-3 text-primary sm:px-4">feedbacks.dev</th>
-                  <th className="border-b border-border px-3 py-3 sm:px-4">UserJot</th>
+                  <th scope="col" className="sticky left-0 z-10 border-b border-r border-border/50 bg-surface-raised px-3 py-3 sm:static sm:border-r-0 sm:px-4">Decision point</th>
+                  <th scope="col" className="border-b border-border bg-primary/[0.06] px-3 py-3 text-primary sm:px-4">feedbacks.dev</th>
+                  <th scope="col" className="border-b border-border px-3 py-3 sm:px-4">UserJot</th>
                 </tr>
               </thead>
               <tbody>
                 {ROWS.map(([label, us, them]) => (
                   <tr key={label} className="border-b border-border/30 last:border-0">
-                    <td className="px-3 py-3.5 font-medium sm:px-4 sm:py-4">{label}</td>
+                    <th scope="row" className="sticky left-0 z-10 border-r border-border/40 bg-card px-3 py-3.5 font-medium sm:static sm:border-r-0 sm:px-4 sm:py-4">{label}</th>
                     <td className="bg-primary/[0.06] px-3 py-3.5 font-medium sm:px-4 sm:py-4"><Check className="mr-1.5 inline h-4 w-4 text-primary" />{us}</td>
                     <td className="px-3 py-3.5 text-muted-foreground sm:px-4 sm:py-4">{them}</td>
                   </tr>

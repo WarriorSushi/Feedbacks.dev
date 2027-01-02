@@ -7,7 +7,9 @@ import { ThemeToggle } from '@/components/theme-toggle'
 import { PrivacyChoicesButton } from '@/components/privacy-choices-button'
 import { publicEnv } from '@/lib/public-env'
 
-const authHref = `${publicEnv.NEXT_PUBLIC_APP_ORIGIN}/auth`
+const authOrigin = publicEnv.NEXT_PUBLIC_APP_ORIGIN
+const authHref = `${authOrigin}/auth?mode=signup`
+const signInHref = `${authOrigin}/auth?mode=signin`
 
 export function MarketingAcquisitionShell({ children }: { children: ReactNode }) {
   return (
@@ -42,15 +44,16 @@ export function MarketingAcquisitionShell({ children }: { children: ReactNode })
                 <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href="/canny-alternative">vs Canny</Link>
                 <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href="/featurebase-alternative">vs Featurebase</Link>
                 <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href="/userjot-alternative">vs UserJot</Link>
+                <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href="/early-access">Early Adopter (12mo Pro)</Link>
                 <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href="/docs" prefetch={false}>Docs</Link>
-                <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href={authHref}>Sign in</Link>
+                <Link className="flex min-h-11 items-center px-3 py-2 text-sm hover:bg-accent" href={signInHref}>Sign in</Link>
                 <div className="mt-1 flex items-center justify-between border-t border-border px-3 pb-1 pt-2 sm:hidden">
                   <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Theme</span>
                   <ThemeToggle landing />
                 </div>
               </nav>
             </details>
-            <Button asChild variant="ghost" size="sm" className="hidden lg:inline-flex"><Link href={authHref}>Sign in</Link></Button>
+            <Button asChild variant="ghost" size="sm" className="hidden lg:inline-flex"><Link href={signInHref}>Sign in</Link></Button>
             <Button asChild size="sm" className="min-h-10 shrink-0 gap-1.5 whitespace-nowrap px-3 sm:min-h-9"><Link href={authHref}>Start free <ArrowRight className="hidden h-3.5 w-3.5 sm:block" /></Link></Button>
           </div>
         </div>
@@ -69,6 +72,7 @@ export function MarketingAcquisitionShell({ children }: { children: ReactNode })
             <Link href="/canny-alternative" className="hover:text-foreground">vs Canny</Link>
             <Link href="/featurebase-alternative" className="hover:text-foreground">vs Featurebase</Link>
             <Link href="/userjot-alternative" className="hover:text-foreground">vs UserJot</Link>
+            <Link href="/early-access" className="hover:text-foreground">Early Adopter</Link>
             <Link href="/docs" prefetch={false} className="hover:text-foreground">Docs</Link>
             <Link href="/docs/api/mcp" prefetch={false} className="hover:text-foreground">Remote MCP</Link>
             <Link href="/llms.txt" className="hover:text-foreground">llms.txt</Link>

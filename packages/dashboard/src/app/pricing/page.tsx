@@ -10,8 +10,9 @@ import { SITE_ORIGIN } from '@/lib/site'
 const freePlan = PLAN_MATRIX.free
 const proPlan = PLAN_MATRIX.pro
 const appOrigin = publicEnv.NEXT_PUBLIC_APP_ORIGIN
-const authHref = `${appOrigin}/auth`
-const proAuthHref = `${authHref}?redirect=${encodeURIComponent('/billing?intent=pro')}`
+const authHref = `${appOrigin}/auth?mode=signup`
+const proAuthHref = `${appOrigin}/auth?mode=signup&redirect=${encodeURIComponent('/billing?intent=pro')}`
+const invitesAuthHref = `${appOrigin}/auth?mode=signup&redirect=${encodeURIComponent('/invites')}`
 const canonicalPath = '/pricing'
 
 export const metadata: Metadata = {
@@ -65,8 +66,12 @@ const PRICING_FAQ = [
     'Yes. Free includes OAuth 2.1 one-command connect plus 1 scoped fb_live_ key per project; Pro unlocks unlimited scoped keys for bots, CI, and teams.',
   ],
   [
-    'What happens if I cancel Pro?',
-    'Paid access continues through the end of your current billing period. At expiry, your workspace returns to Free limits safely without deleting any projects or feedbacks; excess projects freeze until you upgrade again.',
+    'Who processes billing and how does cancellation work?',
+    'Checkout, subscriptions, and tax invoices are processed securely by Dodo Payments. Cancel in 1 click from the billing portal; paid access continues through the end of your current billing period and downgrades never delete projects or feedbacks.',
+  ],
+  [
+    'Can I unlock Pro without paying upfront?',
+    'Yes. Join the 100-seat Early Adopter Programme (/early-access) to earn up to 12 months of Pro with monthly product check-ins and 5-year price protection, or invite 5 builders with your personal referral link (/invites) to unlock 1 complimentary month of Pro.',
   ],
   [
     'Is there a machine-readable pricing spec for AI agents?',
@@ -131,8 +136,8 @@ export default function PricingPage() {
           <div className="mt-8 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {[
               'No credit card for Free',
-              'Cancel in 1 click anytime',
-              'Zero data deletion on downgrade',
+              'Dodo Payments checkout & invoices',
+              'Cancel in 1 click · zero data loss',
               'Agent spec at /pricing.md',
             ].map((item) => (
               <div key={item} className="border border-border bg-card px-3.5 py-2.5 text-center font-mono text-[11px] font-medium text-foreground">
@@ -166,6 +171,33 @@ export default function PricingPage() {
               </p>
             </div>
           </div>
+
+          <div className="mt-5 grid gap-5 md:grid-cols-2">
+            <div className="flex flex-col justify-between border border-border bg-surface-raised/60 p-6">
+              <div>
+                <p className="font-mono text-[11px] font-bold uppercase text-lapis">Earn Pro for $0 · 100 seats</p>
+                <h3 className="mt-1.5 text-lg font-semibold text-foreground">Early Adopter Programme (up to 12 months Pro)</h3>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  Complete guided onboarding to claim a seat, share one monthly product check-in to extend Pro up to 12 months, and lock in your Pro list price for 5 years.
+                </p>
+              </div>
+              <Link href="/early-access" className="mt-4 inline-flex w-fit items-center font-mono text-xs font-semibold text-lapis hover:underline">
+                Check open seats &rarr;
+              </Link>
+            </div>
+            <div className="flex flex-col justify-between border border-border bg-surface-raised/60 p-6">
+              <div>
+                <p className="font-mono text-[11px] font-bold uppercase text-[#046C3A] dark:text-live">Earn Pro for $0 · Referral loop</p>
+                <h3 className="mt-1.5 text-lg font-semibold text-foreground">Invite 5 builders, unlock 1 month of Pro</h3>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  Every workspace gets a personal 5-slot invite link. When five new builders verify their email and activate a project, 1 complimentary month of Pro unlocks automatically.
+                </p>
+              </div>
+              <Link href={invitesAuthHref} className="mt-4 inline-flex w-fit items-center font-mono text-xs font-semibold text-foreground hover:text-lapis hover:underline">
+                Get your personal invite link &rarr;
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -183,15 +215,15 @@ export default function PricingPage() {
             <table className="w-full min-w-[540px] border-collapse text-left text-sm">
               <thead className="bg-surface-raised font-mono text-xs uppercase tracking-[0.06em]">
                 <tr>
-                  <th className="border-b border-border px-3 py-3 font-semibold sm:px-4">Feature</th>
-                  <th className="border-b border-border px-3 py-3 font-semibold sm:px-4">Free</th>
-                  <th className="border-b border-border px-3 py-3 font-semibold sm:px-4">Pro</th>
+                  <th scope="col" className="sticky left-0 z-10 border-b border-r border-border/60 bg-surface-raised px-3 py-3 font-semibold sm:static sm:border-r-0 sm:px-4">Feature</th>
+                  <th scope="col" className="border-b border-border px-3 py-3 font-semibold sm:px-4">Free</th>
+                  <th scope="col" className="border-b border-border px-3 py-3 font-semibold sm:px-4">Pro</th>
                 </tr>
               </thead>
               <tbody>
                 {COMPARISON_ROWS.map((row) => (
                   <tr key={row.feature} className="border-b border-border/30 last:border-0">
-                    <td className="px-3 py-3 font-medium text-foreground sm:px-4">{row.feature}</td>
+                    <th scope="row" className="sticky left-0 z-10 border-r border-border/40 bg-card px-3 py-3 font-medium text-foreground sm:static sm:border-r-0 sm:px-4">{row.feature}</th>
                     <td className="px-3 py-3 text-muted-foreground sm:px-4">{row.free}</td>
                     <td className="px-3 py-3 font-medium text-foreground sm:px-4">{row.pro}</td>
                   </tr>
