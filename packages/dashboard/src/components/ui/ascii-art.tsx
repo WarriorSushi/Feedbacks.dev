@@ -5,6 +5,17 @@ import { useTheme } from 'next-themes'
 import { cn } from '@/lib/utils'
 
 const BRAILLE_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'] as const
+const SHADES = '.,-~:;=!*#$@'
+
+type Shape3D =
+  | 'torus'
+  | 'cube'
+  | 'helix'
+  | 'saturn'
+  | 'wave'
+  | 'octahedron'
+  | 'gyro'
+  | 'sphere'
 
 /**
  * Animated terminal braille spinner for crisp developer-native loading states.
@@ -64,106 +75,383 @@ export function AsciiLoader({
   )
 }
 
-const EMPTY_ART_MAP = {
-  inbox: [
-    '┌──────────────────┐',
-    '│  [ INBOX · 00 ]  │',
-    '│   ·· · ·· · ··   │',
-    '│  awaiting signal │',
-    '└──────────────────┘',
-  ].join('\n'),
-  signals: [
-    '  . · : + * + : · . ',
-    '  ──┤ SIGNAL 0 ├──  ',
-    '  · · · · · · · · · ',
-  ].join('\n'),
-  projects: [
-    '┌───┐  ┌───┐  ┌───┐',
-    '│ + │──│   │──│   │',
-    '└───┘  └───┘  └───┘',
-  ].join('\n'),
-  keys: [
-    '┌─ fb_live_•••• ──┐',
-    '│  ○─┬─┬─  scoped │',
-    '└─────────────────┘',
-  ].join('\n'),
-  updates: [
-    '┌──────────────────┐',
-    '│  [ WHATS · NEW ] │',
-    '│   + v1.0 draft   │',
-    '│  ready to ship   │',
-    '└──────────────────┘',
-  ].join('\n'),
-  webhooks: [
-    '┌──────────────────┐',
-    '│  [ HOOK · IDLE ] │',
-    '│   ○──> https://  │',
-    '│  0 events routed │',
-    '└──────────────────┘',
-  ].join('\n'),
-  boards: [
-    '┌──────────────────┐',
-    '│  [ BOARD · 00 ]  │',
-    '│   ▲ +1  idea     │',
-    '│  open for votes  │',
-    '└──────────────────┘',
-  ].join('\n'),
-  terminal: [
-    '┌──────────────────┐',
-    '│  [ MCP · TRACE ] │',
-    '│  $ tools/call _  │',
-    '│  idle · 28 live  │',
-    '└──────────────────┘',
-  ].join('\n'),
-  error: [
-    '┌──────────────────┐',
-    '│  [ ERR · HALT ]  │',
-    '│   ! connection   │',
-    '│   retry or home  │',
-    '└──────────────────┘',
-  ].join('\n'),
+/**
+ * Projects and renders 8 distinct real-time 3D ASCII sculptures onto a 2D canvas.
+ */
+function renderAscii3DFrame(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  shape: Shape3D,
+  angleA: number,
+  angleB: number,
+  isDark: boolean,
+  isError: boolean,
+  compact: boolean,
+) {
+  ctx.fillStyle = isDark ? '#181C26' : '#F1F0E9'
+  ctx.fillRect(0, 0, w, h)
+
+  const cols = compact ? 30 : Math.max(38, Math.min(58, Math.floor(w / 9)))
+  const rows = compact ? 15 : Math.max(18, Math.min(28, Math.floor(h / 12.5)))
+  const size = cols * rows
+  const zbuf = new Float32Array(size)
+  const out = new Array<string>(size).fill(' ')
+  const lumBuf = new Int8Array(size)
+
+  const cosA = Math.cos(angleA)
+  const sinA = Math.sin(angleA)
+  const cosB = Math.cos(angleB)
+  const sinB = Math.sin(angleB)
+
+  const scaleX = cols * (compact ? 0.56 : 0.54)
+  const scaleY = rows * (compact ? 0.56 : 0.54)
+  const camZ = 5.4
+
+  const plot = (x0: number, y0: number, z0: number, nx: number, ny: number, nz: number, boost = 0) => {
+    // Rotate around X (angleA) then Y (angleB)
+    const y1 = y0 * cosA - z0 * sinA
+    const z1 = y0 * sinA + z0 * cosA
+    const x2 = x0 * cosB + z1 * sinB
+    const z2 = -x0 * sinB + z1 * cosB
+
+    const ny1 = ny * cosA - nz * sinA
+    const nz1 = ny * sinA + nz * cosA
+    const nx2 = nx * cosB + nz1 * sinB
+    const nz2 = -nx * sinB + nz1 * cosB
+
+    const z = camZ + z2
+    if (z <= 0.6) return
+    const ooz = 1 / z
+    const xp = Math.floor(cols / 2 + scaleX * ooz * x2)
+    const yp = Math.floor(rows / 2 - scaleY * ooz * y1)
+    if (xp < 0 || xp >= cols || yp < 0 || yp >= rows) return
+
+    // Light vector from upper-front-right
+    const lum = Math.max(0.08, nx2 * 0.45 + ny1 * 0.55 - nz2 * 0.72 + boost)
+    const idx = xp + cols * yp
+    if (ooz > zbuf[idx]) {
+      zbuf[idx] = ooz
+      const li = Math.min(SHADES.length - 1, Math.max(1, Math.floor(lum * (SHADES.length - 1))))
+      out[idx] = SHADES[li]
+      lumBuf[idx] = li
+    }
+  }
+
+  if (shape === 'torus') {
+    for (let theta = 0; theta < Math.PI * 2; theta += compact ? 0.14 : 0.1) {
+      const ct = Math.cos(theta)
+      const st = Math.sin(theta)
+      for (let phi = 0; phi < Math.PI * 2; phi += compact ? 0.06 : 0.04) {
+        const cp = Math.cos(phi)
+        const sp = Math.sin(phi)
+        const r = 1.9 + 0.85 * ct
+        plot(r * cp, 0.85 * st, r * sp, ct * cp, st, ct * sp, 0.12)
+      }
+    }
+  } else if (shape === 'cube') {
+    const step = compact ? 0.24 : 0.17
+    const half = 1.38
+    for (let u = -half; u <= half; u += step) {
+      for (let v = -half; v <= half; v += step) {
+        const edge = Math.abs(Math.abs(u) - half) < step * 1.1 || Math.abs(Math.abs(v) - half) < step * 1.1 ? 0.35 : 0
+        plot(u, v, half, 0, 0, 1, edge)
+        plot(u, v, -half, 0, 0, -1, edge)
+        plot(half, u, v, 1, 0, 0, edge)
+        plot(-half, u, v, -1, 0, 0, edge)
+        plot(u, half, v, 0, 1, 0, edge)
+        plot(u, -half, v, 0, -1, 0, edge)
+      }
+    }
+  } else if (shape === 'helix') {
+    const strands = compact ? 42 : 68
+    for (let i = 0; i < strands; i++) {
+      const f = i / strands
+      const y = (f - 0.5) * 3.8
+      const a = f * Math.PI * 4.2
+      const r = 1.3
+      const x1 = Math.cos(a) * r
+      const z1 = Math.sin(a) * r
+      const x2 = Math.cos(a + Math.PI) * r
+      const z2 = Math.sin(a + Math.PI) * r
+      plot(x1, y, z1, Math.cos(a), 0.2, Math.sin(a), 0.32)
+      plot(x1 * 0.92, y, z1 * 0.92, Math.cos(a), 0.2, Math.sin(a), 0.22)
+      plot(x2, y, z2, -Math.cos(a), 0.2, -Math.sin(a), 0.32)
+      if (i % 5 === 0) {
+        for (let b = -1; b <= 1; b += 0.22) {
+          plot(x1 * b, y, z1 * b, 0, 0.7, 0.5, 0.15)
+        }
+      }
+    }
+  } else if (shape === 'saturn') {
+    // Core planet sphere
+    for (let lat = -1.35; lat <= 1.35; lat += compact ? 0.22 : 0.15) {
+      const cl = Math.cos(lat)
+      const sl = Math.sin(lat)
+      for (let lon = 0; lon < Math.PI * 2; lon += compact ? 0.22 : 0.14) {
+        const x = 1.05 * cl * Math.cos(lon)
+        const y = 1.05 * sl
+        const z = 1.05 * cl * Math.sin(lon)
+        plot(x, y, z, cl * Math.cos(lon), sl, cl * Math.sin(lon), 0.18)
+      }
+    }
+    // Tilted 3D ring
+    for (let rad = 1.65; rad <= 2.35; rad += compact ? 0.22 : 0.16) {
+      for (let a = 0; a < Math.PI * 2; a += compact ? 0.1 : 0.06) {
+        const rx = rad * Math.cos(a)
+        const rz = rad * Math.sin(a)
+        const ry = rx * 0.25
+        plot(rx, ry, rz, 0.2, 0.9, 0.2, 0.28)
+      }
+    }
+  } else if (shape === 'wave') {
+    const step = compact ? 0.34 : 0.24
+    for (let gx = -2.1; gx <= 2.1; gx += step) {
+      for (let gz = -2.1; gz <= 2.1; gz += step) {
+        const dist = Math.hypot(gx, gz)
+        const gy = Math.sin(dist * 2.4 - angleA * 2.2) * 0.65
+        const slope = Math.cos(dist * 2.4 - angleA * 2.2)
+        plot(gx, gy, gz, -slope * 0.4, 0.85, -slope * 0.4, 0.22)
+      }
+    }
+  } else if (shape === 'octahedron') {
+    const step = compact ? 0.16 : 0.11
+    const rad = 2.05
+    const signs = [
+      [1, 1, 1],
+      [1, 1, -1],
+      [1, -1, 1],
+      [1, -1, -1],
+      [-1, 1, 1],
+      [-1, 1, -1],
+      [-1, -1, 1],
+      [-1, -1, -1],
+    ] as const
+    for (const [sx, sy, sz] of signs) {
+      for (let u = 0; u <= 1; u += step) {
+        for (let v = 0; v <= 1 - u; v += step) {
+          const w0 = 1 - u - v
+          const edge = u < step * 1.1 || v < step * 1.1 || w0 < step * 1.1 ? 0.35 : 0
+          plot(sx * u * rad, sy * v * rad, sz * w0 * rad, sx * 0.58, sy * 0.58, sz * 0.58, edge)
+        }
+      }
+    }
+  } else if (shape === 'gyro') {
+    const radii = [2.15, 1.55, 0.98]
+    for (let ringIdx = 0; ringIdx < radii.length; ringIdx++) {
+      const r = radii[ringIdx]
+      const spin = angleA * (ringIdx + 1) * 0.55
+      for (let a = 0; a < Math.PI * 2; a += compact ? 0.08 : 0.05) {
+        let x = r * Math.cos(a)
+        let y = r * Math.sin(a)
+        let z = 0
+        if (ringIdx === 1) {
+          const ny = y * Math.cos(spin) - z * Math.sin(spin)
+          const nz = y * Math.sin(spin) + z * Math.cos(spin)
+          y = ny
+          z = nz
+        } else if (ringIdx === 2) {
+          const nx = x * Math.cos(spin) + z * Math.sin(spin)
+          const nz = -x * Math.sin(spin) + z * Math.cos(spin)
+          x = nx
+          z = nz
+        }
+        plot(x, y, z, x / r, y / r, 0.5, 0.32)
+      }
+    }
+  } else {
+    // Fibonacci-sphere 3D constellation
+    const total = compact ? 130 : 240
+    const golden = Math.PI * (3 - Math.sqrt(5))
+    for (let i = 0; i < total; i++) {
+      const y = 1 - (i / (total - 1)) * 2
+      const radius = Math.sqrt(Math.max(0, 1 - y * y))
+      const theta = golden * i
+      const x = Math.cos(theta) * radius
+      const z = Math.sin(theta) * radius
+      const starBoost = i % 7 === 0 ? 0.42 : 0.15
+      plot(x * 1.95, y * 1.95, z * 1.95, x, y, z, starBoost)
+    }
+  }
+
+  const cellW = w / cols
+  const cellH = h / rows
+  const fontSize = Math.max(8, Math.min(12.5, Math.floor(cellH * 0.92)))
+  ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const idx = c + cols * r
+      const ch = out[idx]
+      if (ch === ' ') continue
+      const l = lumBuf[idx]
+      if (isError) {
+        ctx.fillStyle = isDark
+          ? l >= 7 ? '#FDA4AF' : '#FB7185'
+          : l >= 7 ? '#B91C1C' : '#DC2626'
+      } else if (isDark) {
+        ctx.fillStyle =
+          l >= 9 ? '#F9B4C6' : l >= 6 ? '#F386A1' : l >= 3 ? '#34D399' : '#93C5FD'
+      } else {
+        ctx.fillStyle =
+          l >= 9 ? '#9E2449' : l >= 6 ? '#DB6A86' : l >= 3 ? '#047843' : '#1E40AF'
+      }
+      ctx.fillText(ch, (c + 0.5) * cellW, (r + 0.5) * cellH)
+    }
+  }
+}
+
+const EMPTY_ART_CONFIG = {
+  inbox: { shape: 'cube' as Shape3D, caption: 'INBOX · READY' },
+  signals: { shape: 'torus' as Shape3D, caption: 'SIGNALS · IDLE' },
+  projects: { shape: 'octahedron' as Shape3D, caption: 'PROJECTS · 00' },
+  keys: { shape: 'gyro' as Shape3D, caption: 'MCP KEYS · SCOPED' },
+  updates: { shape: 'saturn' as Shape3D, caption: 'WHATS NEW · READY' },
+  webhooks: { shape: 'helix' as Shape3D, caption: 'WEBHOOKS · IDLE' },
+  boards: { shape: 'sphere' as Shape3D, caption: 'BOARD · OPEN' },
+  terminal: { shape: 'wave' as Shape3D, caption: 'MCP · 36 LIVE' },
+  error: { shape: 'cube' as Shape3D, caption: 'ERR · RETRY' },
 } as const
 
 export function AsciiEmptyArt({
   variant = 'inbox',
   className,
 }: {
-  variant?: keyof typeof EMPTY_ART_MAP
+  variant?: keyof typeof EMPTY_ART_CONFIG
   className?: string
 }) {
+  const canvasRef = React.useRef<HTMLCanvasElement | null>(null)
+  const boxRef = React.useRef<HTMLDivElement | null>(null)
+  const { resolvedTheme } = useTheme()
+  const isDark = resolvedTheme === 'dark'
   const isError = variant === 'error'
+  const config = EMPTY_ART_CONFIG[variant]
+
+  React.useEffect(() => {
+    const canvas = canvasRef.current
+    const box = boxRef.current
+    if (!canvas || !box) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let reduced = motionQuery.matches
+    let visible = document.visibilityState === 'visible'
+    let inView = true
+    let raf: number | null = null
+    let last = 0
+    let a = 0.65
+    let b = 0.35
+
+    const draw = () => {
+      const w = 164
+      const h = 92
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr)
+        canvas.height = Math.round(h * dpr)
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      renderAscii3DFrame(ctx, w, h, config.shape, a, b, isDark, isError, true)
+    }
+
+    const stop = () => {
+      if (raf !== null) window.cancelAnimationFrame(raf)
+      raf = null
+      last = 0
+    }
+
+    const tick = (ts: number) => {
+      if (reduced || !visible || !inView) {
+        stop()
+        return
+      }
+      if (last) {
+        const dt = Math.min(0.05, (ts - last) / 1000)
+        a += dt * 0.55
+        b += dt * 0.3
+      }
+      last = ts
+      draw()
+      raf = window.requestAnimationFrame(tick)
+    }
+
+    const sync = () => {
+      if (!reduced && visible && inView) {
+        if (raf === null) raf = window.requestAnimationFrame(tick)
+      } else {
+        stop()
+        draw()
+      }
+    }
+
+    const io =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              inView = entries[0]?.isIntersecting ?? true
+              sync()
+            },
+            { threshold: 0.05 },
+          )
+        : null
+    io?.observe(box)
+
+    const onMotion = () => { reduced = motionQuery.matches; sync() }
+    const onVis = () => { visible = document.visibilityState === 'visible'; sync() }
+
+    draw()
+    sync()
+    motionQuery.addEventListener('change', onMotion)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      stop()
+      io?.disconnect()
+      motionQuery.removeEventListener('change', onMotion)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [config.shape, isDark, isError])
+
   return (
-    <pre
+    <div
+      ref={boxRef}
       aria-hidden="true"
       className={cn(
-        'ascii-art-box max-w-full select-none overflow-hidden whitespace-pre text-[10.5px] leading-[1.35]',
-        isError ? 'text-destructive/80' : 'text-muted-foreground/75',
+        'ascii-art-box inline-flex w-[166px] max-w-full flex-col overflow-hidden border border-border bg-surface-soft/75 select-none',
+        isError && 'border-destructive/50',
         className,
       )}
     >
-      {EMPTY_ART_MAP[variant]}
-    </pre>
+      <canvas ref={canvasRef} className="block h-[92px] w-[164px]" />
+      <div
+        className={cn(
+          'border-t border-border/70 px-2 py-1 text-center font-mono text-[9.5px] font-bold tracking-[0.06em]',
+          isError ? 'text-destructive' : 'text-muted-foreground',
+        )}
+      >
+        {config.caption}
+      </div>
+    </div>
   )
 }
 
-const SIGNAL_GLYPHS = '·:+*#@'
-
-/**
- * Lightweight, theme-aware animated ASCII signal-stream canvas for the
- * dashboard "Ship from live signals" hero panel. Respects light/dark theme,
- * prefers-reduced-motion, and tab visibility.
- */
-const ARTWORK_COLLECTION = [
-  { id: 'radar', title: '01 · Signal Radar' },
-  { id: 'blackbox', title: '02 · Flight Blackbox' },
-  { id: 'loom', title: '03 · Agent Neural Loom' },
-  { id: 'orbital', title: '04 · Orbital Dish' },
-  { id: 'spectrum', title: '05 · Harmonic Spectrum' },
-  { id: 'velocity', title: '06 · Ship Velocity' },
-  { id: 'circuit', title: '07 · Circuit Matrix' },
-  { id: 'constellation', title: '08 · Constellation' },
+const ARTWORK_COLLECTION: readonly { id: Shape3D; title: string }[] = [
+  { id: 'torus', title: '01 · 3D Signal Torus' },
+  { id: 'cube', title: '02 · 3D Flight Blackbox' },
+  { id: 'helix', title: '03 · 3D Neural Helix' },
+  { id: 'saturn', title: '04 · 3D Orbital Dish' },
+  { id: 'wave', title: '05 · 3D Signal Surface' },
+  { id: 'octahedron', title: '06 · 3D Ship Crystal' },
+  { id: 'gyro', title: '07 · 3D MCP Gyroscope' },
+  { id: 'sphere', title: '08 · 3D Constellation' },
 ] as const
 
+/**
+ * Theme-aware real-time 3D ASCII sculpture gallery for the dashboard home hero.
+ * Slow, meditative delta-time rotation with IntersectionObserver & reduced-motion support.
+ */
 export function AsciiDashboardHero({ className }: { className?: string }) {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null)
   const containerRef = React.useRef<HTMLDivElement | null>(null)
@@ -212,124 +500,16 @@ export function AsciiDashboardHero({ className }: { className?: string }) {
     let visible = document.visibilityState === 'visible'
     let inView = true
     let raf: number | null = null
-    let t = 2.4
     let last = 0
+    let angleA = 0.72
+    let angleB = 0.42
     let w = 0
     let h = 0
 
     const draw = () => {
       if (w <= 0 || h <= 0) return
-      ctx.fillStyle = isDark ? '#1E222D' : '#F1F0E9'
-      ctx.fillRect(0, 0, w, h)
-
-      const cellX = 11
-      const cellY = 14
-      const cols = Math.floor(w / cellX)
-      const rows = Math.floor(h / cellY)
-      const offsetX = Math.floor((w - cols * cellX) / 2)
-      const offsetY = Math.floor((h - rows * cellY) / 2)
-
-      ctx.font = '10.5px "Space Mono", "JetBrains Mono", ui-monospace, monospace'
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-
-      const mode = sceneRef.current % ARTWORK_COLLECTION.length
-      const centerC = (cols - 1) / 2
-      const centerR = (rows - 1) / 2
-
-      for (let r = 0; r < rows; r++) {
-        const y = offsetY + r * cellY + cellY * 0.5
-        const midDist = Math.abs(r - centerR)
-        for (let c = 0; c < cols; c++) {
-          const x = offsetX + c * cellX + cellX * 0.5
-          let energy = 0.2
-          let highlight = 0
-          let ch = '·'
-
-          if (mode === 0) {
-            const beamX = ((t * 0.22) % 1.25 - 0.12) * cols
-            const wave = Math.sin(c * 0.34 - t * 1.9 + r * 0.65)
-            const pulse = Math.cos(c * 0.18 + t * 1.2 - r * 0.45)
-            highlight = Math.max(0, 1 - Math.abs(c - beamX) / 3.2)
-            energy = Math.max(0, Math.min(1, 0.22 + (wave * 0.5 + 0.5) * 0.38 + (pulse * 0.5 + 0.5) * 0.15 + highlight * 0.55 - midDist * 0.035))
-            const idx = Math.min(SIGNAL_GLYPHS.length - 1, Math.floor(energy * SIGNAL_GLYPHS.length))
-            ch = energy > 0.28 ? SIGNAL_GLYPHS[idx] : '·'
-          } else if (mode === 1) {
-            const drop = (r * 0.42 + c * 1.37 - t * 2.1) % 6
-            const active = drop < 0 ? drop + 6 : drop
-            highlight = active < 0.85 ? 1 - active : 0
-            energy = Math.max(0.12, Math.min(1, (1 - active / 5.5) * 0.85))
-            const glyphs = '·:01=+*#@'
-            ch = glyphs[Math.min(glyphs.length - 1, Math.floor(energy * glyphs.length))]
-          } else if (mode === 2) {
-            const s1 = Math.sin(c * 0.28 + t * 1.5) * (rows * 0.26) + centerR
-            const s2 = Math.cos(c * 0.24 - t * 1.3) * (rows * 0.24) + centerR
-            const d1 = Math.abs(r - s1)
-            const d2 = Math.abs(r - s2)
-            const minD = Math.min(d1, d2)
-            highlight = d1 < 1.1 && d2 < 1.1 ? 0.95 : 0
-            energy = Math.max(0.1, Math.min(1, 1 - minD / 3.4))
-            ch = minD < 0.8 ? (d1 < d2 ? '◈' : '◇') : minD < 1.8 ? '+' : '·'
-          } else if (mode === 3) {
-            const dx = (c - centerC) * 0.85
-            const dy = r - centerR
-            const dist = Math.sqrt(dx * dx + dy * dy)
-            const angle = Math.atan2(dy, dx)
-            const sweep = ((t * 1.15) % (Math.PI * 2)) - Math.PI
-            const angDiff = Math.abs(Math.atan2(Math.sin(angle - sweep), Math.cos(angle - sweep)))
-            const ring = Math.abs(Math.sin(dist * 0.85 - t * 1.2))
-            highlight = angDiff < 0.35 && dist < Math.min(cols, rows) * 0.55 ? 0.9 : 0
-            energy = Math.max(0.12, Math.min(1, ring * 0.72 + highlight * 0.45))
-            ch = dist < 1.2 ? '◎' : ring > 0.82 ? '○' : energy > 0.45 ? '+' : '·'
-          } else if (mode === 4) {
-            const amp = (Math.sin(c * 0.45 + t * 2.1) * 0.5 + 0.5) * 0.55 + (Math.cos(c * 0.22 - t * 1.4) * 0.5 + 0.5) * 0.35
-            const barTop = rows - 1 - Math.floor(amp * (rows - 2))
-            const inBar = r >= barTop
-            highlight = r === barTop ? 0.9 : 0
-            energy = inBar ? Math.min(1, 0.45 + ((rows - r) / rows) * 0.55) : 0.14
-            ch = r === barTop ? '▲' : inBar ? (c % 2 === 0 ? '▮' : '=') : '·'
-          } else if (mode === 5) {
-            const phase = (c - t * 4.2 - Math.abs(r - centerR) * 1.35) % 7
-            const norm = phase < 0 ? phase + 7 : phase
-            highlight = norm < 0.95 ? 0.88 : 0
-            energy = norm < 2.4 ? 1 - norm / 3 : 0.15
-            ch = norm < 1.0 ? '>' : norm < 2.1 ? '-' : '·'
-          } else if (mode === 6) {
-            const onBus = r % 3 === 1 || c % 4 === 2
-            const packet = Math.sin((c + r) * 0.5 - t * 2.6)
-            highlight = onBus && packet > 0.86 ? 0.92 : 0
-            energy = onBus ? (packet > 0.4 ? 0.78 : 0.42) : 0.12
-            ch = r % 3 === 1 && c % 4 === 2 ? (packet > 0.6 ? '▣' : '┼') : r % 3 === 1 ? '─' : c % 4 === 2 ? '│' : '·'
-          } else {
-            const seed = Math.sin(c * 12.9898 + r * 78.233) * 43758.5453
-            const frac = seed - Math.floor(seed)
-            const twinkle = Math.sin(t * 2.0 + frac * 18) * 0.5 + 0.5
-            const isStar = frac > 0.91
-            const isMinor = frac > 0.82
-            highlight = isStar && twinkle > 0.65 ? 0.9 : 0
-            energy = isStar ? 0.55 + twinkle * 0.45 : isMinor ? 0.38 : 0.12
-            ch = isStar ? (twinkle > 0.55 ? '✦' : '*') : isMinor ? '+' : '·'
-          }
-
-          if (highlight > 0.52) {
-            ctx.fillStyle = isDark
-              ? `rgba(243, 134, 161, ${(0.55 + highlight * 0.4).toFixed(2)})`
-              : `rgba(219, 106, 134, ${(0.65 + highlight * 0.3).toFixed(2)})`
-          } else if (energy > 0.66) {
-            ctx.fillStyle = isDark
-              ? `rgba(147, 184, 248, ${(energy * 0.85).toFixed(2)})`
-              : `rgba(52, 107, 203, ${(energy * 0.82).toFixed(2)})`
-          } else if (energy > 0.48 && (r + c) % 5 === 0) {
-            ctx.fillStyle = isDark ? 'rgba(3, 170, 92, 0.65)' : 'rgba(3, 145, 78, 0.7)'
-          } else {
-            ctx.fillStyle = isDark
-              ? `rgba(228, 228, 231, ${(0.1 + energy * 0.28).toFixed(2)})`
-              : `rgba(24, 24, 27, ${(0.1 + energy * 0.28).toFixed(2)})`
-          }
-
-          ctx.fillText(ch, x, y)
-        }
-      }
+      const shape = ARTWORK_COLLECTION[sceneRef.current % ARTWORK_COLLECTION.length].id
+      renderAscii3DFrame(ctx, w, h, shape, angleA, angleB, isDark, false, false)
     }
 
     const resize = () => {
@@ -352,7 +532,11 @@ export function AsciiDashboardHero({ className }: { className?: string }) {
 
     const tick = (ts: number) => {
       if (reduced || !visible || !inView) { stop(); return }
-      if (last) t += Math.min(0.05, (ts - last) / 1000)
+      if (last) {
+        const dt = Math.min(0.05, (ts - last) / 1000)
+        angleA += dt * 0.62
+        angleB += dt * 0.34
+      }
       last = ts
       draw()
       raf = window.requestAnimationFrame(tick)
@@ -422,8 +606,8 @@ export function AsciiDashboardHero({ className }: { className?: string }) {
         <div className="inline-flex items-center border border-border bg-card/90 backdrop-blur-sm">
           <button
             type="button"
-            aria-label="Previous ASCII artwork"
-            title="Previous ASCII artwork"
+            aria-label="Previous 3D ASCII artwork"
+            title="Previous 3D ASCII artwork"
             onClick={() => setSceneIndex((s) => (s - 1 + ARTWORK_COLLECTION.length) % ARTWORK_COLLECTION.length)}
             className="px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-lapis-soft hover:text-lapis"
           >
@@ -431,8 +615,8 @@ export function AsciiDashboardHero({ className }: { className?: string }) {
           </button>
           <button
             type="button"
-            aria-label="Next ASCII artwork"
-            title="Next ASCII artwork (auto-rotates every 20s)"
+            aria-label="Next 3D ASCII artwork"
+            title="Next 3D ASCII artwork (auto-rotates every 20s)"
             onClick={() => setSceneIndex((s) => (s + 1) % ARTWORK_COLLECTION.length)}
             className="border-l border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-lapis-soft hover:text-lapis"
           >
@@ -443,7 +627,7 @@ export function AsciiDashboardHero({ className }: { className?: string }) {
       <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-2 border border-border bg-card/90 px-2.5 py-1.5 backdrop-blur-sm">
         <span className="inline-flex items-center gap-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] text-foreground">
           <span className="live-signal-dot relative inline-block h-1.5 w-1.5 rounded-full bg-live" />
-          Live Signal Stream
+          Live 3D Signal Engine
         </span>
         <span className="font-mono text-[9.5px] font-semibold text-lapis">
           36 MCP TOOLS

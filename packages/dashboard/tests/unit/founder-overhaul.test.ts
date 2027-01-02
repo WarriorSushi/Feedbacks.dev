@@ -293,10 +293,10 @@ test('recommended bug-flight-recorder template uses #346BCB rounded pill chat ro
   assert.ok(claudeIdx > -1 && claudeIdx < chatgptIdx && chatgptIdx < antigravityIdx && antigravityIdx < cursorIdx)
 
   const landingFeatures = read('../../src/components/landing-features-install.tsx')
-  const lClaude = landingFeatures.indexOf("['claude', 'Claude Code")
-  const lChatgpt = landingFeatures.indexOf("['chatgpt', 'ChatGPT']")
-  const lAntigravity = landingFeatures.indexOf("['antigravity', 'Antigravity']")
-  const lCursor = landingFeatures.indexOf("['cursor', 'Cursor']")
+  const lClaude = landingFeatures.indexOf('Claude Code')
+  const lChatgpt = landingFeatures.indexOf('ChatGPT', lClaude)
+  const lAntigravity = landingFeatures.indexOf('Antigravity', lChatgpt)
+  const lCursor = landingFeatures.indexOf('Cursor', lAntigravity)
   assert.ok(lClaude > -1 && lClaude < lChatgpt && lChatgpt < lAntigravity && lAntigravity < lCursor)
 
   const shell = read('../../src/components/console-workspace-shell.tsx')

@@ -1782,6 +1782,7 @@ select.appearance-none {
 }
 
 #scroll-flowchart,
+#one-tool,
 #demo,
 #features,
 #capabilities,
@@ -1792,6 +1793,42 @@ select.appearance-none {
 #faq {
   scroll-margin-top: 96px;
 }
+
+/* ─── Zero-Click Landing Story Animations (1A & 2A) ─────────────────────── */
+
+@keyframes lpSpinReel {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes lpShakeCrash {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-3px); }
+}
+
+@keyframes lpPulseArrow {
+  0%, 100% { opacity: 0.35; transform: translateX(0); }
+  50% { opacity: 1; transform: translateX(4px); }
+}
+
+@keyframes lpPiiBlurCycle {
+  0%, 22% { filter: blur(0px); opacity: 1; }
+  34%, 84% { filter: blur(4.5px); opacity: 0.65; }
+  100% { filter: blur(0px); opacity: 1; }
+}
+
+@keyframes lpPiiStampPop {
+  0%, 28% { opacity: 0; transform: scale(1.22) rotate(-6deg); }
+  38%, 84% { opacity: 1; transform: scale(1) rotate(-3deg); }
+  100% { opacity: 0; transform: scale(0.95); }
+}
+
+.lp-spin-reel { animation: lpSpinReel 2.6s linear infinite; }
+.lp-shake-crash { animation: lpShakeCrash 0.35s ease; }
+.lp-pulse-arrow { animation: lpPulseArrow 1.5s ease-in-out infinite; }
+.lp-pii-blur { animation: lpPiiBlurCycle 3.8s ease-in-out infinite; }
+.lp-pii-stamp { animation: lpPiiStampPop 3.8s ease-in-out infinite; }
 
 /* ─── Epic Super-SaaS Footer Texture ─────────────────────────────────────── */
 
@@ -1834,6 +1871,11 @@ select.appearance-none {
   .lp-term-cursor,
   .lp-fnode.is-just-hit,
   .lp-flow-hit-ring,
+  .lp-spin-reel,
+  .lp-shake-crash,
+  .lp-pulse-arrow,
+  .lp-pii-blur,
+  .lp-pii-stamp,
   .live-signal-dot::after,
   .placement-pulse-ring,
   .placement-cursor-tap {

@@ -22,8 +22,9 @@ test('Cycle 7 CRO: landing, pricing, and switcher CTAs pass signup intent and pr
   assert.match(globals, /scroll-margin-top:\s*96px;/)
   assert.match(middleware, /resolvePublicRequestUrl\(request\.nextUrl, request\.headers\)/)
 
-  // Hero Flight-Recorder Tray must prevent 390px horizontal clipping and avoid pure white tokens
-  assert.match(hero, /grid min-w-0 gap-2 border-t/)
+  // Auto-playing 1A Flight-Recorder movie & 5A receipt compare stay mobile-safe and avoid pure white tokens
+  assert.match(hero, /LandingReceiptCompare/)
+  assert.match(hero, /FLIGHT RECORDER/)
   assert.doesNotMatch(hero, /\btext-white\b|\bbg-white\b|#FFFFFF/i)
 
   // Branched mobile flowchart stays in 3-3-2-1-3-2-1 tree shape with SVG connectors & staggered Stage 1->2 levels

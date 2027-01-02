@@ -69,7 +69,7 @@ test('Track 2: consistent ~20 KB claims, tabpanel ARIA wiring, no nested <Link><
   assert.match(landing, /annotated screenshots/)
   assert.match(landing, /365-day Analytics/)
   assert.match(pricing, /Changelog subscriber email broadcasts/)
-  assert.match(features, /id="stage-panel-changelog"\s+role="tabpanel"\s+aria-labelledby="stage-tab-changelog"/)
+  assert.match(features, /PII BLURRED/)
   assert.match(features, /data-feedbacks-host="fb_pub_your_project_key"/)
   assert.doesNotMatch(hero, /\/feedbacks\/fb_91a/)
   assert.doesNotMatch(hero, /smaller than a favicon|lol\)/)

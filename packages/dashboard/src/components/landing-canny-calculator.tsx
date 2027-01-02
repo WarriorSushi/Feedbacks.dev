@@ -16,11 +16,15 @@ function estimateCannyMonthly(trackedCustomers: number): number {
 export function LandingCannyCalculator({ authHref }: { authHref: string }) {
   const [trackedCustomers, setTrackedCustomers] = React.useState(500)
   const [seats, setSeats] = React.useState(3)
+  const [autoPilot, setAutoPilot] = React.useState(true)
+  const sectionRef = React.useRef<HTMLElement>(null)
   const priceRef = React.useRef<HTMLSpanElement>(null)
   const proBarRef = React.useRef<HTMLDivElement>(null)
   const burstTimerRef = React.useRef<number>(0)
   const settleTimerRef = React.useRef<number>(0)
   const jitterDirRef = React.useRef<number>(1)
+  const phaseRef = React.useRef<number>(0.7)
+  const inViewRef = React.useRef<boolean>(false)
 
   const cannyPlusMarker = estimateCannyMonthly(trackedCustomers) + 199
   const featurebasePro = seats * 75
@@ -31,6 +35,40 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
   const legacyWidthPct = Math.min(100, Math.round((cannyPlusMarker / maxRef) * 100))
   const featurebaseWidthPct = Math.min(100, Math.round((featurebasePro / maxRef) * 100))
   const userJotWidthPct = Math.min(100, Math.round((userJotPro / maxRef) * 100))
+
+  React.useEffect(() => {
+    const el = sectionRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      inViewRef.current = true
+      return
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        inViewRef.current = entries[0]?.isIntersecting ?? false
+      },
+      { threshold: 0.08 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
+  // Self-driving slider loop (4A) - smoothly glides 100 -> 3,000 customers by itself, yields if user drags
+  React.useEffect(() => {
+    if (!autoPilot) return
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return
+    }
+    const id = window.setInterval(() => {
+      if (document.visibilityState !== 'visible' || !inViewRef.current) return
+      phaseRef.current += 0.042
+      const norm = (Math.sin(phaseRef.current - Math.PI / 2) + 1) / 2
+      const nextUsers = Math.round((100 + norm * 2900) / 50) * 50
+      const nextSeats = Math.max(2, Math.min(10, Math.round(nextUsers / 320) + 1))
+      setTrackedCustomers(nextUsers)
+      setSeats(nextSeats)
+    }, 110)
+    return () => window.clearInterval(id)
+  }, [autoPilot])
 
   React.useEffect(() => {
     return () => {
@@ -73,17 +111,20 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
   }
 
   const onSlideCustomers = (val: number) => {
+    setAutoPilot(false)
     setTrackedCustomers(val)
     triggerProJitter()
   }
 
   const onSlideSeats = (val: number) => {
+    setAutoPilot(false)
     setSeats(val)
     triggerProJitter()
   }
 
   return (
     <section
+      ref={sectionRef}
       id="pricing-calculator"
       className="v3-flamingo-desktop relative overflow-x-clip border-b-[1.5px] border-[#1A1A1A] text-[#1A1A1A]"
     >
@@ -91,38 +132,47 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
 
       <div className="mx-auto max-w-[1080px] px-4 py-14 sm:px-8 sm:py-20">
         <h2 className="font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-[#1A1A1A]">
-          Flat rate forever. Watch the gap grow.
+          Flat rate forever. Watch their bill explode.
         </h2>
         <p className="mt-3 max-w-[680px] text-[15px] leading-relaxed text-[#1A1A1A]/85">
-          Slide your active customers and team size. Legacy tools tax you every time your product grows.{' '}
+          Watch what happens as your product grows from 100 to 3,000 customers.{' '}
           <strong className="font-bold text-[#1A1A1A]">feedbacks.dev Pro</strong> stays pinned at{' '}
           <strong className="font-bold text-[#1A1A1A]">$19/mo flat</strong> ($15/mo annual).
         </p>
 
-        <div className="mt-7 border-[1.5px] border-[#1A1A1A] bg-card p-6 text-card-foreground shadow-[0_14px_36px_-14px_rgba(26,26,26,0.18)] sm:p-8 dark:border-border">
+        <div className="mt-7 border-2 border-[#1A1A1A] bg-card p-6 text-card-foreground shadow-[0_14px_36px_-14px_rgba(26,26,26,0.18)] sm:p-8 dark:border-border">
           <div className="grid gap-8 lg:grid-cols-[1.45fr_0.75fr] lg:items-stretch">
             <div>
               {/* Header + Live Savings Badge */}
               <div className="flex flex-wrap items-end justify-between gap-3.5">
                 <div>
-                  <div className="font-mono text-[11px] font-bold uppercase text-muted-foreground">
-                    Your product scale
+                  <div className="flex items-center gap-2 font-mono text-[10.5px] font-bold uppercase text-muted-foreground">
+                    <span>{autoPilot ? 'Auto-simulating your growth' : 'Custom scale selected'}</span>
+                    {!autoPilot && (
+                      <button
+                        type="button"
+                        onClick={() => setAutoPilot(true)}
+                        className="border border-border px-1.5 py-0.5 text-[9.5px] text-foreground hover:bg-surface-raised"
+                      >
+                        Resume loop
+                      </button>
+                    )}
                   </div>
                   <div className="mt-0.5 text-[24px] font-bold tabular-nums tracking-[-0.03em] sm:text-[30px]">
                     {trackedCustomers.toLocaleString('en-US')} customers · {seats} {seats === 1 ? 'seat' : 'seats'}
                   </div>
                 </div>
-                <span className="border-[1.5px] border-[#046C3A] bg-[#03A658]/15 px-3 py-1.5 font-mono text-xs font-bold text-[#046C3A] dark:border-emerald-400/50 dark:text-emerald-300">
+                <span className="border-[1.5px] border-[#046C3A] bg-[#03A658]/15 px-3 py-1.5 font-mono text-xs font-bold tabular-nums text-[#046C3A] dark:border-emerald-400/50 dark:text-emerald-300">
                   SAVE ${annualSavings.toLocaleString('en-US')}/YR
                 </span>
               </div>
 
-              {/* 2 Sliders */}
+              {/* 2 Sliders (auto-gliding by default, draggable anytime) */}
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 <label className="block space-y-1.5">
                   <span className="flex justify-between font-mono text-[11px] font-bold text-muted-foreground">
                     <span>Active Customers</span>
-                    <span className="text-foreground">{trackedCustomers.toLocaleString('en-US')}</span>
+                    <span className="tabular-nums text-foreground">{trackedCustomers.toLocaleString('en-US')}</span>
                   </span>
                   <input
                     type="range"
@@ -130,6 +180,7 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
                     max={3000}
                     step={50}
                     value={trackedCustomers}
+                    onPointerDown={() => setAutoPilot(false)}
                     onChange={(e) => onSlideCustomers(Number(e.target.value))}
                     aria-label="Active customers"
                     className="h-6 w-full cursor-pointer accent-lapis"
@@ -144,7 +195,7 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
                 <label className="block space-y-1.5">
                   <span className="flex justify-between font-mono text-[11px] font-bold text-muted-foreground">
                     <span>Team Seats</span>
-                    <span className="text-foreground">{seats}</span>
+                    <span className="tabular-nums text-foreground">{seats}</span>
                   </span>
                   <input
                     type="range"
@@ -152,6 +203,7 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
                     max={10}
                     step={1}
                     value={seats}
+                    onPointerDown={() => setAutoPilot(false)}
                     onChange={(e) => onSlideSeats(Number(e.target.value))}
                     aria-label="Team seats"
                     className="h-6 w-full cursor-pointer accent-lapis"
@@ -165,14 +217,14 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
               </div>
 
               {/* feedbacks.dev Pro AT THE TOP with thin bar */}
-              <div className="mt-6 border-[1.5px] border-[#047843]/45 bg-[#03A658]/8 p-3.5 dark:border-emerald-400/40 dark:bg-emerald-500/10">
+              <div className="mt-6 border-[1.5px] border-[#047843]/55 bg-[#03A658]/10 p-3.5 dark:border-emerald-400/45 dark:bg-emerald-500/12">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[clamp(15px,1.75vw,19px)] font-bold tracking-[-0.02em]">
                   <span className="inline-flex items-center gap-2">
                     <span>
                       <span className="font-extrabold text-[#B82552] dark:text-flamingo">feedbacks</span>.dev Pro
                     </span>
-                    <span className="border border-[#047843]/40 bg-background px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-[#046C3A] dark:text-emerald-300">
-                      All-in-one
+                    <span className="border border-[#047843]/45 bg-background px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase text-[#046C3A] dark:text-emerald-300">
+                      Still $19
                     </span>
                   </span>
                   <span ref={priceRef} className="lp-pro-pulse-price tabular-nums">
@@ -180,7 +232,7 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
                   </span>
                 </div>
                 <div className="lp-bar-track">
-                  <div ref={proBarRef} className="lp-bar-fill lp-pro-pulse-bar" style={{ width: '6%' }} />
+                  <div ref={proBarRef} className="lp-bar-fill lp-pro-pulse-bar" style={{ width: '5%' }} />
                 </div>
               </div>
 
@@ -244,7 +296,7 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
                 </p>
                 <div className="mt-3 space-y-2.5 border-b border-border/60 pb-4 font-mono text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-muted-foreground">Legacy 2-tool stack</span>
+                    <span className="text-muted-foreground">Canny + Marker.io</span>
                     <span className="font-bold tabular-nums text-[#C92A2A] line-through dark:text-rose-400">
                       ${(cannyPlusMarker * 12).toLocaleString('en-US')}/yr
                     </span>
@@ -281,7 +333,7 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
                   Lock in $19/mo Flat &rarr;
                 </Link>
                 <Link href="#stack-compare" className="lp-btn-3d lp-btn-sm w-full">
-                  See everything it replaces &darr;
+                  Compare vs Canny &amp; Marker &darr;
                 </Link>
               </div>
             </div>

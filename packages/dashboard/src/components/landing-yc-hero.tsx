@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
+import { LandingReceiptCompare } from '@/components/landing-receipt-compare'
 
 const ROTATOR_WORDS = [
   'feedbacks',
@@ -166,37 +167,54 @@ function orthoPath(a: { x: number; y: number }, b: { x: number; y: number }, mid
   return `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} L ${a.x.toFixed(1)} ${midY} L ${b.x.toFixed(1)} ${midY} L ${b.x.toFixed(1)} ${b.y.toFixed(1)}`
 }
 
-const SAMPLE_PACKET = `{
-  "tool": "get_agent_fix_packet",
-  "signal": "Large CSV export timed out",
-  "priority": "critical",
-  "mrr_impact_usd": 6800,
-  "merged_reports": 14,
-  "telemetry": {
-    "console_error": "TypeError: rows.map is not a function",
-    "failed_request": "POST /api/export -> HTTP 504 (30.1s)",
-    "breadcrumbs": ["/billing", "click: Export CSV"],
-    "screenshot": "annotated_blur_pii.webp"
-  },
-  "customer": { "company": "Acme Corp", "mrr": "$2,400/mo", "verified": "jwt" }
-}`
+const MOVIE_CAPTIONS = [
+  '1. Customer uses your app normally...',
+  '1. Customer clicks Export CSV...',
+  '2. Button breaks -> Flight Recorder wakes up automatically!',
+  '2. Capturing console error + failed HTTP 504...',
+  '2. Blurring PII screenshot + attaching $2,400/mo MRR...',
+  '3. Claude / Cursor receives exact get_agent_fix_packet...',
+  '4. PR merged & 14 paying customers notified automatically ✓',
+  '4. PR merged & 14 paying customers notified automatically ✓',
+] as const
+
+const MOVIE_PROGRESS = [10, 24, 42, 58, 74, 88, 100, 100] as const
 
 export function LandingYcHero({ authHref }: { authHref: string }) {
   const [tickerIdx, setTickerIdx] = React.useState(0)
-  const [sandboxStep, setSandboxStep] = React.useState<0 | 1 | 2>(1)
-  const [sandboxOutputTab, setSandboxOutputTab] = React.useState<'signal' | 'mcp'>('signal')
-  const [sandboxCopied, setSandboxCopied] = React.useState(false)
+  const [movieStep, setMovieStep] = React.useState(4)
+  const demoRef = React.useRef<HTMLElement>(null)
 
-  const handleCopyPrompt = async () => {
-    const prompt = `Use feedbacks-dev MCP tool get_agent_fix_packet to fix "Large CSV export timed out" ($6,800/mo MRR impact).\n\n${SAMPLE_PACKET}`
-    try {
-      await navigator.clipboard.writeText(prompt)
-    } catch {
-      // Clipboard unavailable
+  React.useEffect(() => {
+    const el = demoRef.current
+    let inView = true
+    const io =
+      el && typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              inView = entries[0]?.isIntersecting ?? true
+            },
+            { threshold: 0.08 },
+          )
+        : null
+    if (io && el) io.observe(el)
+
+    const motionMedia = window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (motionMedia.matches) {
+      setMovieStep(6)
+      return () => io?.disconnect()
     }
-    setSandboxCopied(true)
-    window.setTimeout(() => setSandboxCopied(false), 1600)
-  }
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible' || !inView) return
+      setMovieStep((prev) => (prev + 1) % 8)
+    }, 1050)
+
+    return () => {
+      window.clearInterval(timer)
+      io?.disconnect()
+    }
+  }, [])
 
   const heroShellRef = React.useRef<HTMLDivElement>(null)
   const heroBridgeSvgRef = React.useRef<SVGSVGElement>(null)
@@ -1496,228 +1514,172 @@ sync:    updated live via CDN`}</pre>
         </div>
       </section>
 
-      {/* ADDITIVE INTERACTIVE 10-SECOND FLIGHT-RECORDER SANDBOX */}
-      <section id="demo" className="border-b-[1.5px] border-border bg-background px-4 py-14 sm:px-8 sm:py-20">
-        <div className="mx-auto grid max-w-[1080px] grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-10">
-          <div className="min-w-0">
-            <h2 className="font-display text-[clamp(1.85rem,3.6vw,2.75rem)] font-bold leading-[1.03] tracking-[-0.04em] text-foreground">
-              See what happens when a user hits a bug.
-            </h2>
-            <p className="mt-2.5 text-[14.5px] leading-relaxed text-muted-foreground">
-              Click any step below to try it yourself. Zero technical jargon required from your users.
-            </p>
+      {/* 5A: 4 OVERPRICED RECEIPTS VS 1 ALL-IN-ONE BOX (RIGHT BELOW FLOWCHART) */}
+      <LandingReceiptCompare authHref={authHref} />
 
-            {/* Interactive 3-Step Plain-English Guide synced with Sandbox */}
-            <div className="mt-5 grid gap-2">
-              {(
-                [
-                  [0, '1', 'A button breaks in your app', 'User clicks Export CSV and gets stuck.'],
-                  [1, '2', 'Proof attaches itself silently', 'Error logs, failed request, screenshot & customer value ride along.'],
-                  [2, '3', 'Your AI gets the exact fix spec', '14 duplicate reports become 1 ranked issue ready for Claude or Cursor.'],
-                ] as const
-              ).map(([idx, num, title, desc]) => {
-                const active = sandboxStep === idx
-                return (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => setSandboxStep(idx)}
-                    className={`flex w-full cursor-pointer items-start gap-3 border p-3 text-left transition-colors ${
-                      active
-                        ? 'border-foreground bg-card shadow-[3px_3px_0_#1A1A1A] dark:border-[#F386A1] dark:shadow-[3px_3px_0_#F386A1]'
-                        : 'border-border/70 bg-surface-soft/50 hover:border-foreground/50 hover:bg-card'
-                    }`}
-                  >
-                    <span
-                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border font-mono text-[11px] font-bold ${
-                        active
-                          ? 'border-[#1A1A1A] bg-[#F386A1] text-[#1A1A1A]'
-                          : 'border-border bg-background text-muted-foreground'
-                      }`}
-                    >
-                      {num}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-[13px] font-bold text-foreground">{title}</span>
-                      <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">{desc}</span>
-                    </span>
-                  </button>
-                )
-              })}
+      {/* 1A: AUTO-PLAYING AIRPLANE BLACK BOX MINI-MOVIE (ZERO CLICKING NEEDED) */}
+      <section ref={demoRef} id="demo" className="border-b-[1.5px] border-border bg-[#F2F2EC] px-4 py-14 dark:bg-surface-soft sm:px-8 sm:py-20">
+        <div className="mx-auto max-w-[1080px]">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-[660px]">
+              <div className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#9E2449] dark:text-[#F79BB2]">
+                <span className="h-2 w-2 rounded-full bg-[#F97316]" aria-hidden="true" />
+                Zero clicking required · auto-playing loop
+              </div>
+              <h2 className="mt-2 font-display text-[clamp(1.9rem,4vw,3.05rem)] font-bold leading-[1.03] tracking-[-0.04em] text-foreground">
+                Like an airplane black box for your app.
+              </h2>
+              <p className="mt-2.5 text-[15px] leading-relaxed text-muted-foreground">
+                Watch the whole loop happen by itself. Zero screenshots asked. Zero back-and-forth emails.
+              </p>
             </div>
-
-            <div className="mt-5 flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-3">
               <Link href={authHref} className="lp-btn-3d lp-btn-sm lp-btn-primary min-h-10">
                 Try on your app &rarr;
               </Link>
               <Link href="#install" className="lp-btn-3d lp-btn-sm min-h-10">
-                Copy snippet &amp; MCP
+                See 60-second setup
               </Link>
             </div>
           </div>
 
-          <div className="min-w-0 border-[1.5px] border-border bg-card shadow-[0_18px_46px_-18px_rgba(26,26,26,0.22)] dark:shadow-[0_22px_52px_-16px_rgba(0,0,0,0.72)]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b-[1.5px] border-border bg-[#F2F2EC] px-3.5 py-2.5 dark:bg-surface-soft">
-              <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.06em] text-foreground">
-                Live 10-Second Sandbox
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
-                <button
-                  type="button"
-                  onClick={() => setSandboxStep(0)}
-                  className={`min-h-8 border px-2.5 py-1 font-bold transition-colors ${sandboxStep === 0 ? 'border-border bg-foreground text-background' : 'border-border/50 text-muted-foreground hover:text-foreground'}`}
+          <div className="mt-8 border-2 border-border bg-card p-5 shadow-[0_18px_46px_-18px_rgba(26,26,26,0.22)] dark:shadow-[0_22px_52px_-16px_rgba(0,0,0,0.72)] sm:p-7">
+            <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1.08fr_auto_0.98fr]">
+              {/* Frame 1: Mini App with Automated Cursor */}
+              <div className="relative min-h-[196px] overflow-hidden border-[1.5px] border-border bg-background p-4">
+                <div className="mb-3 flex items-center gap-1.5 border-b border-border/60 pb-2 font-mono text-[10px] text-muted-foreground">
+                  <span className="h-2 w-2 rounded-full bg-[#EF4444]" aria-hidden="true" />
+                  <span className="h-2 w-2 rounded-full bg-[#F59E0B]" aria-hidden="true" />
+                  <span className="h-2 w-2 rounded-full bg-[#10B981]" aria-hidden="true" />
+                  <span className="ml-1.5 truncate">yourapp.com/billing</span>
+                </div>
+                <div className="text-[12.5px] font-bold text-foreground">Monthly Invoice Export</div>
+                <div className="mt-1 font-mono text-[10px] text-muted-foreground">Customer: Acme Corp ($2,400/mo)</div>
+                <div className="mt-3">
+                  <span
+                    className={`inline-flex items-center gap-1.5 border-[1.5px] px-3.5 py-2 font-mono text-[11px] font-extrabold transition-colors ${
+                      movieStep >= 2
+                        ? 'lp-shake-crash border-[#C92A2A] bg-[#C92A2A]/12 text-[#C92A2A] dark:border-rose-400 dark:text-rose-300'
+                        : 'border-border bg-card text-foreground'
+                    }`}
+                  >
+                    Export CSV
+                  </span>
+                </div>
+                <div
+                  className={`mt-2.5 font-mono text-[10.5px] font-bold text-[#C92A2A] transition-opacity duration-200 dark:text-rose-400 ${
+                    movieStep >= 2 ? 'opacity-100' : 'opacity-0'
+                  }`}
                 >
-                  1. Trigger Bug
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSandboxStep(1)}
-                  className={`min-h-8 border px-2.5 py-1 font-bold transition-colors ${sandboxStep === 1 ? 'border-[#9E2449] bg-[#9E2449] text-paper' : 'border-border/50 text-muted-foreground hover:text-foreground'}`}
+                  ! HTTP 504 Timeout (30.1s)
+                </div>
+
+                {/* Automated Ghost Cursor */}
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  className="pointer-events-none absolute z-10 h-5 w-5 transition-all duration-500 ease-out"
+                  style={{
+                    left: movieStep === 0 ? '156px' : '58px',
+                    top: movieStep === 0 ? '138px' : '106px',
+                    transform: movieStep === 2 ? 'scale(0.82)' : 'scale(1)',
+                  }}
                 >
-                  2. Capture
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSandboxStep(2)}
-                  className={`min-h-8 border px-2.5 py-1 font-bold transition-colors ${sandboxStep === 2 ? 'border-[#047843] bg-[#047843] text-paper' : 'border-border/50 text-muted-foreground hover:text-foreground'}`}
+                  <path d="M4 2L20 11L12 13L9 21L4 2Z" fill="#1A1A1A" stroke="#FAF9F5" strokeWidth="1.6" />
+                </svg>
+              </div>
+
+              <div className="lp-pulse-arrow mx-auto rotate-90 font-mono text-xl font-extrabold text-foreground lg:rotate-0" aria-hidden="true">
+                &rarr;
+              </div>
+
+              {/* Frame 2: Spinning Black Box Flight Recorder */}
+              <div className="min-h-[196px] border-2 border-[#1A1A1A] bg-[#15171E] p-4 text-[#FAF9F5] shadow-[4px_4px_0_#F97316]">
+                <div className="flex items-center justify-between gap-2 border-b border-[#FAF9F5]/14 pb-2 font-mono text-[10px] font-extrabold text-[#FB923C]">
+                  <span>● FLIGHT RECORDER</span>
+                  <span>
+                    {movieStep < 2 ? 'STANDBY' : movieStep < 5 ? 'RECORDING!' : 'SENT TO AI ✓'}
+                  </span>
+                </div>
+
+                <div className="my-2.5 flex justify-center gap-6" aria-hidden="true">
+                  <div className="lp-spin-reel flex h-8 w-8 items-center justify-center rounded-full border-2 border-dashed border-[#FB923C] font-mono text-xs font-extrabold text-[#FB923C]">
+                    +
+                  </div>
+                  <div className="lp-spin-reel flex h-8 w-8 items-center justify-center rounded-full border-2 border-dashed border-[#FB923C] font-mono text-xs font-extrabold text-[#FB923C]">
+                    +
+                  </div>
+                </div>
+
+                <div className="grid gap-1.5 font-mono text-[10.5px]">
+                  {[
+                    ['console.error', 'rows.map()', movieStep >= 3, false],
+                    ['failed call', 'POST /export 504', movieStep >= 3, false],
+                    ['screenshot', 'PII blurred ✓', movieStep >= 4, false],
+                    ['customer MRR', '$2,400/mo', movieStep >= 4, true],
+                  ].map(([k, v, lit, green]) => (
+                    <div
+                      key={String(k)}
+                      className={`flex items-center justify-between gap-2 border-l-2 border-[#34D399] bg-[#FAF9F5]/6 px-2 py-1 transition-all duration-300 ${
+                        lit ? 'translate-x-0 opacity-100' : '-translate-x-1.5 opacity-25'
+                      }`}
+                    >
+                      <span className="text-[#B8BCC6]">{String(k)}</span>
+                      <span className={green ? 'font-bold text-[#34D399]' : 'text-[#FAF9F5]'}>{String(v)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="lp-pulse-arrow mx-auto rotate-90 font-mono text-xl font-extrabold text-foreground lg:rotate-0" aria-hidden="true">
+                &rarr;
+              </div>
+
+              {/* Frame 3: Claude / Cursor AI Fix Packet */}
+              <div
+                className={`flex min-h-[196px] flex-col justify-between border-2 bg-background p-4 transition-all duration-300 ${
+                  movieStep >= 5
+                    ? 'border-[#047843] shadow-[4px_4px_0_#047843] dark:border-emerald-400'
+                    : 'border-border'
+                }`}
+              >
+                <div>
+                  <div className="font-mono text-[10px] font-extrabold uppercase text-[#046C3A] dark:text-emerald-400">
+                    Claude / Cursor Ready
+                  </div>
+                  <div className="mt-1 text-[14.5px] font-extrabold text-foreground">
+                    Fix #1: CSV Timeout
+                  </div>
+                  <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
+                    Exact file, 504 trace, and 14 paying customers packed via <code className="font-mono text-[11px] text-foreground">get_agent_fix_packet</code>.
+                  </p>
+                </div>
+
+                <div
+                  className={`mt-3 border-[1.5px] border-[#047843] bg-[#03A658]/12 px-2.5 py-2 font-mono text-[10.5px] font-extrabold text-[#046C3A] transition-opacity duration-300 dark:border-emerald-400 dark:text-emerald-300 ${
+                    movieStep >= 6 ? 'opacity-100' : 'opacity-25'
+                  }`}
                 >
-                  3. Agent Output
-                </button>
+                  ✓ PR Merged · 14 Customers Notified
+                </div>
               </div>
             </div>
 
-            <div className="p-4 sm:p-5">
-              {sandboxStep === 0 && (
-                <div className="space-y-4">
-                  <div className="border border-border bg-background p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
-                      <div className="min-w-0">
-                        <p className="truncate font-mono text-[10px] uppercase text-muted-foreground">app.acme.io/billing/reports</p>
-                        <p className="text-sm font-bold text-foreground">Q4 Revenue Export</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setSandboxStep(1)}
-                        className="min-h-9 shrink-0 border-[1.5px] border-[#DC2626] bg-[#DC2626] px-3 py-1.5 font-mono text-[11px] font-bold text-paper transition-opacity hover:opacity-90"
-                      >
-                        Simulate 504 Bug &rarr;
-                      </button>
-                    </div>
-                    <div className="mt-3 space-y-1.5 font-mono text-[11px] text-muted-foreground">
-                      <div className="flex justify-between gap-2"><span>Enterprise Accounts</span><span className="shrink-0">142 rows</span></div>
-                      <div className="flex justify-between gap-2"><span>Current Customer</span><span className="shrink-0 font-semibold text-foreground">Acme Corp ($2,400/mo)</span></div>
-                    </div>
-                  </div>
-                  <p className="font-mono text-[11px] text-muted-foreground">
-                    Click &ldquo;Simulate 504 Bug&rdquo; to watch the Flight-Recorder capture the error, network trace, and MRR automatically.
-                  </p>
-                </div>
-              )}
-
-              {sandboxStep === 1 && (
-                <div className="min-w-0 space-y-3.5">
-                  <div className="flex flex-wrap items-start justify-between gap-2 border border-[#DC2626]/40 bg-[#DC2626]/8 px-3 py-2 font-mono text-[11px] text-[#991B1B] dark:text-[#FCA5A5]">
-                    <span className="min-w-0 break-words">POST /api/export failed with HTTP 504 (30.1s)</span>
-                    <span className="shrink-0 font-bold">AUTO-CAPTURED</span>
-                  </div>
-
-                  <div className="min-w-0 overflow-hidden border border-border bg-background p-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="min-w-0 text-xs font-bold text-foreground">Feedbacks Widget · Flight-Recorder Tray</p>
-                      <span className="shrink-0 border border-[#047843]/40 bg-[#03A658]/10 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[#046C3A] dark:text-emerald-300">
-                        JWT VERIFIED
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-xs text-muted-foreground">
-                      &ldquo;Export CSV froze again and never downloaded the report.&rdquo;
-                    </p>
-                    <div className="mt-3 grid min-w-0 gap-2 border-t border-border/60 pt-2.5 font-mono text-[10.5px]">
-                      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                        <span className="shrink-0 text-[#B45309] dark:text-amber-300">console.error</span>
-                        <span className="min-w-0 max-w-full truncate text-right text-foreground">TypeError: rows.map is not a function</span>
-                      </div>
-                      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                        <span className="shrink-0 text-[#DC2626] dark:text-rose-400">network.504</span>
-                        <span className="min-w-0 max-w-full truncate text-right text-foreground">POST /api/export · 30.1s</span>
-                      </div>
-                      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                        <span className="shrink-0 text-lapis">breadcrumbs</span>
-                        <span className="min-w-0 max-w-full truncate text-right text-foreground">/billing &rarr; click: Export CSV (3)</span>
-                      </div>
-                      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                        <span className="shrink-0 text-[#047843] dark:text-emerald-400">customer.mrr</span>
-                        <span className="min-w-0 max-w-full truncate text-right font-bold text-foreground">Acme Corp · $2,400/mo</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] text-muted-foreground">
-                      + Screenshot annotated (PII blurred) · JWT scrubbed
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setSandboxStep(2)}
-                      className="lp-btn-3d lp-btn-sm lp-btn-primary"
-                    >
-                      Capture &amp; Send Feedbacks &rarr;
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {sandboxStep === 2 && (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="inline-flex border border-border bg-surface-raised p-0.5 font-mono text-[10.5px]">
-                      <button
-                        type="button"
-                        onClick={() => setSandboxOutputTab('signal')}
-                        className={`px-2.5 py-1 font-bold ${sandboxOutputTab === 'signal' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'}`}
-                      >
-                        MRR Signal (#1 · $6.8k/mo)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSandboxOutputTab('mcp')}
-                        className={`px-2.5 py-1 font-bold ${sandboxOutputTab === 'mcp' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'}`}
-                      >
-                        MCP Fix Packet (JSON)
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyPrompt()}
-                      className="border border-border bg-background px-2.5 py-1 font-mono text-[10.5px] font-bold text-foreground hover:border-foreground"
-                    >
-                      {sandboxCopied ? 'Copied!' : 'Copy for Claude Code'}
-                    </button>
-                  </div>
-
-                  {sandboxOutputTab === 'signal' ? (
-                    <div className="space-y-2.5 border border-border bg-background p-3.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-foreground">Large CSV export timed out</span>
-                        <span className="border border-[#047843]/40 bg-[#03A658]/10 px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#046C3A] dark:text-emerald-300">
-                          $6,800/mo MRR
-                        </span>
-                      </div>
-                      <p className="text-xs leading-relaxed text-muted-foreground">
-                        Auto-merged <strong>14 duplicate feedbacks</strong> from 8 paying teams. Ranked #1 critical bug with console error, HTTP 504 trace, and verified Stripe/JWT revenue attached.
-                      </p>
-                      <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
-                        <span className="border border-border px-2 py-0.5">GitHub / Linear / Jira Sync</span>
-                        <span className="border border-border px-2 py-0.5">Auto What&apos;s New Draft</span>
-                        <span className="border border-border px-2 py-0.5">14 Customers Queued</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <pre className="overflow-x-auto border border-border bg-[#0F0F12] p-3 font-mono text-[10.5px] leading-relaxed text-[#E4E4E7]">
-                      {SAMPLE_PACKET}
-                    </pre>
-                  )}
-                </div>
-              )}
+            {/* Auto-Loop Timeline Bar */}
+            <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-border/60 pt-3.5 font-mono text-[11px]">
+              <span className="font-extrabold text-foreground">
+                {MOVIE_CAPTIONS[movieStep]}
+              </span>
+              <div className="h-2 min-w-[120px] flex-1 overflow-hidden border border-border bg-surface-soft">
+                <div
+                  className="h-full transition-[width] duration-300 ease-linear"
+                  style={{
+                    width: `${MOVIE_PROGRESS[movieStep]}%`,
+                    background: 'linear-gradient(90deg, #F386A1, #047843)',
+                  }}
+                />
+              </div>
+              <span className="shrink-0 text-[10px] font-bold uppercase text-muted-foreground">Auto-Loop</span>
             </div>
           </div>
         </div>

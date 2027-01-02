@@ -2,43 +2,6 @@
 
 import * as React from 'react'
 
-type StageTab = 'context' | 'revenue' | 'mcp' | 'changelog'
-type StackTab = 'nextjs' | 'html' | 'identify' | 'rn' | 'flutter'
-type McpTab = 'claude' | 'cursor' | 'antigravity' | 'chatgpt' | 'codex' | 'claude_desktop'
-
-const RANKS = [
-  {
-    id: 'sso',
-    title: 'Enterprise Single Sign-On',
-    mrr: '$11.2k/mo',
-    pct: 94,
-    color: '#DB6A86',
-    note: '8 paying teams · Verified via Stripe / JWT SSO',
-  },
-  {
-    id: 'csv',
-    title: 'Large Export Timeout',
-    mrr: '$6.8k/mo',
-    pct: 62,
-    color: '#2B5EC2',
-    note: '14 bug reports · Failed HTTP 504 trace attached',
-  },
-  {
-    id: 'hook',
-    title: 'Webhook Retry Burst',
-    mrr: '$2.9k/mo',
-    pct: 34,
-    color: '#09AEA1',
-    note: '6 bug reports · Synced to GitHub / Linear / Jira',
-  },
-] as const
-
-const PINGS = [
-  `// 200 OK · 34ms (OAuth 2.1 or scoped fb_live_)\n{\n  "tool": "get_agent_fix_packet",\n  "issue": "Large Export Timeout",\n  "revenue_usd": 6800,\n  "http_504": "POST /api/export (30.1s)"\n}`,
-  `// 200 OK · 19ms\n{\n  "tool": "list_top_signals",\n  "top_request": "Enterprise Single Sign-On",\n  "mrr_verified": true\n}`,
-  `// 200 OK · 27ms\n{\n  "tool": "draft_release_note",\n  "customers_notified": 14\n}`,
-] as const
-
 const MOAT_CARDS = [
   {
     eyebrow: 'Remote MCP Hub',
@@ -78,6 +41,30 @@ const MOAT_CARDS = [
   },
 ] as const
 
+const AI_CODE_FRAMES = [
+  {
+    lines: '> get_agent_fix_packet(signal_1)',
+    pill: '● READING 504 TRACE...',
+  },
+  {
+    lines: '> get_agent_fix_packet(signal_1)\n+ fix: guard null rows in export.ts',
+    pill: '● WRITING FIX...',
+  },
+  {
+    lines: '> get_agent_fix_packet(signal_1)\n+ fix: guard null rows in export.ts\n✓ 447 tests passing',
+    pill: '✓ PR MERGED · SHIPPED',
+  },
+] as const
+
+const CUSTOMERS_TO_PING = [
+  { name: 'Acme', mrr: '$2.4k' },
+  { name: 'Linear', mrr: '$1.8k' },
+  { name: 'Nova', mrr: '$900' },
+  { name: 'Bolt', mrr: '$600' },
+  { name: 'Peak', mrr: '$500' },
+  { name: '+9 more', mrr: 'emailed' },
+] as const
+
 export function LandingFeaturesInstall({
   appOrigin,
   htmlSnippet,
@@ -85,263 +72,293 @@ export function LandingFeaturesInstall({
   appOrigin: string
   htmlSnippet: string
 }) {
-  const [stageTab, setStageTab] = React.useState<StageTab>('context')
-  const [selectedRank, setSelectedRank] = React.useState<string>('sso')
-  const [pingIdx, setPingIdx] = React.useState(0)
-  const [shipped, setShipped] = React.useState(false)
-  const [stackTab, setStackTab] = React.useState<StackTab>('nextjs')
-  const [mcpTab, setMcpTab] = React.useState<McpTab>('claude')
+  const featuresRef = React.useRef<HTMLElement>(null)
+  const installRef = React.useRef<HTMLElement>(null)
+  const [mrrSorted, setMrrSorted] = React.useState(true)
+  const [codeFrame, setCodeFrame] = React.useState(1)
+  const [shippedPulse, setShippedPulse] = React.useState(true)
+  const [watchSec, setWatchSec] = React.useState(10)
   const [copiedId, setCopiedId] = React.useState<'widget' | 'mcp' | null>(null)
 
-  const widgetSnippets: Record<StackTab, string> = {
-    nextjs: `<div data-feedbacks-host="fb_pub_your_project_key" />\n<Script\n  src="${appOrigin}/widget/latest.js"\n  data-project="fb_pub_your_project_key"\n  strategy="afterInteractive"\n/>`,
-    html:
-      htmlSnippet ||
-      `<div data-feedbacks-host="fb_pub_your_project_key"></div>\n<script\n  src="${appOrigin}/widget/latest.js"\n  data-project="fb_pub_your_project_key"\n  defer\n></script>`,
-    identify: `// Pro: pass server-signed HS256 JWT for verified MRR + 1-click board SSO\nwindow.Feedbacks?.identify({\n  token: signedCustomerJwt,\n  userId: user.id,\n  email: user.email,\n  mrr: org.mrrDollars,\n});`,
-    rn: `await fetch('${appOrigin}/api/feedback', {\n  method: 'POST',\n  headers: { 'Content-Type': 'application/json' },\n  body: JSON.stringify({\n    apiKey: 'fb_pub_your_project_key',\n    message,\n    type: 'bug',\n    mobile: { platform: Platform.OS },\n  }),\n});`,
-    flutter: `await http.post(\n  Uri.parse('${appOrigin}/api/feedback'),\n  headers: {'Content-Type': 'application/json'},\n  body: jsonEncode({\n    'apiKey': 'fb_pub_your_project_key',\n    'message': message,\n    'type': 'bug',\n    'mobile': {'platform': 'ios'},\n  }),\n);`,
-  }
+  const quickWidgetSnippet =
+    htmlSnippet ||
+    `<div data-feedbacks-host="fb_pub_your_project_key"></div>\n<script src="${appOrigin}/widget/latest.js" data-project="fb_pub_your_project_key" defer></script>`
 
-  const mcpSnippets: Record<McpTab, string> = {
-    claude: `# One-command OAuth 2.1 connect (zero manual key copying)\nclaude mcp add --transport http feedbacks \\\n  ${appOrigin}/api/mcp`,
-    chatgpt: `Remote MCP URL: ${appOrigin}/api/mcp\nAuth: OAuth 2.1 or Authorization: Bearer fb_live_YOUR_KEY\n\nPrompt: "Summarize our top 5 MRR bugs and pull fix specs"`,
-    antigravity: `// mcp_config.json\n{\n  "mcpServers": {\n    "feedbacks": {\n      "serverUrl": "${appOrigin}/api/mcp",\n      "headers": { "Authorization": "Bearer fb_live_YOUR_KEY" }\n    }\n  }\n}`,
-    cursor: `// .cursor/mcp.json (OAuth auto-discovery or Bearer fb_live_...)\n{\n  "mcpServers": {\n    "feedbacks": {\n      "url": "${appOrigin}/api/mcp"\n    }\n  }\n}`,
-    codex: `# Codex App & CLI (~/.codex/config.toml)\n[mcp_servers.feedbacks]\nurl = "${appOrigin}/api/mcp"\nhttp_headers = { Authorization = "Bearer fb_live_YOUR_KEY" }`,
-    claude_desktop: `// claude_desktop_config.json\n{\n  "mcpServers": {\n    "feedbacks": {\n      "command": "npx",\n      "args": ["-y", "mcp-remote", "${appOrigin}/api/mcp"]\n    }\n  }\n}`,
-  }
+  const quickMcpCommand = `claude mcp add --transport http feedbacks ${appOrigin}/api/mcp`
 
-  const copyCode = async (target: 'widget' | 'mcp', text: string) => {
+  // Auto-playing 2A animations (pause when scrolled offscreen or reduced-motion)
+  React.useEffect(() => {
+    const el = featuresRef.current
+    let inView = true
+    const io =
+      el && typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              inView = entries[0]?.isIntersecting ?? true
+            },
+            { threshold: 0.06 },
+          )
+        : null
+    if (io && el) io.observe(el)
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setMrrSorted(true)
+      setCodeFrame(2)
+      setShippedPulse(true)
+      return () => io?.disconnect()
+    }
+
+    const raceTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && inView) {
+        setMrrSorted((prev) => !prev)
+      }
+    }, 2400)
+
+    const codeTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && inView) {
+        setCodeFrame((prev) => (prev + 1) % AI_CODE_FRAMES.length)
+      }
+    }, 1850)
+
+    const shipTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && inView) {
+        setShippedPulse((prev) => !prev)
+      }
+    }, 2600)
+
+    return () => {
+      window.clearInterval(raceTimer)
+      window.clearInterval(codeTimer)
+      window.clearInterval(shipTimer)
+      io?.disconnect()
+    }
+  }, [])
+
+  // Auto-ticking 3B 60-second stopwatch
+  React.useEffect(() => {
+    const el = installRef.current
+    let inView = true
+    const io =
+      el && typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              inView = entries[0]?.isIntersecting ?? true
+            },
+            { threshold: 0.06 },
+          )
+        : null
+    if (io && el) io.observe(el)
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setWatchSec(45)
+      return () => io?.disconnect()
+    }
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && inView) {
+        setWatchSec((prev) => (prev + 1) % 54)
+      }
+    }, 145)
+
+    return () => {
+      window.clearInterval(timer)
+      io?.disconnect()
+    }
+  }, [])
+
+  const shownSec = Math.min(45, watchSec)
+  const activeMilestone = shownSec < 18 ? 0 : shownSec < 34 ? 1 : 2
+
+  const copyQuick = async (target: 'widget' | 'mcp', text: string) => {
     try {
       await navigator.clipboard.writeText(text)
     } catch {
       // Clipboard unavailable
     }
     setCopiedId(target)
-    window.setTimeout(() => setCopiedId((curr) => (curr === target ? null : curr)), 1400)
+    window.setTimeout(() => setCopiedId((curr) => (curr === target ? null : curr)), 1500)
   }
 
   return (
     <>
-      {/* SECTION 4: FOCUSED 4-TAB INTERACTIVE PRODUCT STAGE */}
-      <section id="features" className="border-b-[1.5px] border-border bg-[#F2F2EC] px-4 py-14 dark:bg-surface-soft sm:px-8 sm:py-20">
+      {/* 2A: FOUR LIVING MINI-STORIES (ZERO HIDDEN TABS, ALL 4 ANIMATING LIVE) */}
+      <section
+        ref={featuresRef}
+        id="features"
+        className="border-b-[1.5px] border-border bg-background px-4 py-14 sm:px-8 sm:py-20"
+      >
         <div className="mx-auto max-w-[1080px]">
-          <h2 className="font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-foreground">
-            How it saves you hours every week.
+          <div className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#9E2449] dark:text-[#F79BB2]">
+            <span className="h-2 w-2 rounded-full bg-[#34D399]" aria-hidden="true" />
+            Four living superpowers · zero clicks needed
+          </div>
+          <h2 className="mt-2 font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-foreground">
+            Four big headaches. Solved automatically.
           </h2>
-          <p className="mt-2 max-w-[560px] text-[15px] leading-relaxed text-muted-foreground">
-            Four plain problems, solved in one lightweight tool. Click any tab to see the difference.
+          <p className="mt-2.5 max-w-[600px] text-[15px] leading-relaxed text-muted-foreground">
+            Everything runs in the background while you ship: auto-proof, dollar-first priority, direct AI coding fixes, and customer notifications.
           </p>
 
-          <div className="mt-7 border-[1.5px] border-border bg-card shadow-[0_14px_36px_-14px_rgba(26,26,26,0.16)] dark:shadow-[0_18px_42px_-14px_rgba(0,0,0,0.65)]">
-            <div
-              role="tablist"
-              aria-label="Platform capabilities"
-              className="flex flex-wrap gap-2.5 border-b-[1.5px] border-border bg-[#F6F6F1] px-4 py-4 dark:bg-surface-canvas sm:px-5"
-            >
-              {(
-                [
-                  ['context', 'Flight-Recorder + Blur'],
-                  ['revenue', 'MRR Signals + Stripe'],
-                  ['mcp', '36-Tool Remote MCP'],
-                  ['changelog', 'Closed-Loop Shipping'],
-                ] as const
-              ).map(([tab, label], idx, arr) => {
-                const active = stageTab === tab
-                return (
-                  <button
-                    key={tab}
-                    id={`stage-tab-${tab}`}
-                    type="button"
-                    role="tab"
-                    tabIndex={active ? 0 : -1}
-                    aria-selected={active}
-                    aria-controls={`stage-panel-${tab}`}
-                    onClick={() => setStageTab(tab)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                        e.preventDefault()
-                        const next = e.key === 'ArrowRight' ? (idx + 1) % arr.length : (idx - 1 + arr.length) % arr.length
-                        setStageTab(arr[next][0])
-                      }
-                    }}
-                    className={`lp-btn-3d lp-btn-sm ${active ? 'lp-btn-pink is-pressed' : ''}`}
+          <div className="mt-8 grid gap-5 md:grid-cols-2">
+            {/* Story 1: Auto-Proof + PII Blur */}
+            <article className="flex flex-col justify-between gap-4 border-[1.5px] border-border bg-card p-5 shadow-[0_12px_30px_-16px_rgba(26,26,26,0.18)]">
+              <div>
+                <div className="font-mono text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#1E40AF] dark:text-sky-300">
+                  01 · Auto-Proof + Privacy Blur
+                </div>
+                <h3 className="mt-1 text-[19px] font-extrabold leading-tight tracking-[-0.025em] text-foreground">
+                  Captures the crash. Blurs the secrets.
+                </h3>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
+                  Screenshots and error logs attach automatically while emails &amp; tokens get hidden before leaving the browser.
+                </p>
+              </div>
+              <div className="relative min-h-[148px] overflow-hidden border-[1.5px] border-border bg-background p-4">
+                <span className="lp-pii-stamp absolute right-3 top-3 border-[1.5px] border-[#047843] bg-[#03A658]/15 px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#046C3A] dark:border-emerald-400 dark:text-emerald-300">
+                  PII BLURRED ✓
+                </span>
+                <div className="font-mono text-[10px] font-bold uppercase text-muted-foreground">
+                  Captured Screenshot
+                </div>
+                <div className="mt-2.5 space-y-2 text-[12.5px] text-foreground">
+                  <div>
+                    Customer:{' '}
+                    <span className="lp-pii-blur inline-block border border-[#C92A2A]/40 bg-[#C92A2A]/12 px-1.5 py-0.5 font-mono text-[11px] text-[#991B1B] dark:text-rose-300">
+                      ceo@acme.io
+                    </span>
+                  </div>
+                  <div>
+                    Auth Key:{' '}
+                    <span className="lp-pii-blur inline-block border border-[#C92A2A]/40 bg-[#C92A2A]/12 px-1.5 py-0.5 font-mono text-[11px] text-[#991B1B] dark:text-rose-300">
+                      Bearer eyJhbGci...
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-3 font-mono text-[10.5px] font-bold text-[#C92A2A] dark:text-rose-400">
+                  + Console error &amp; 504 trace kept crystal clear
+                </div>
+              </div>
+            </article>
+
+            {/* Story 2: Money-First Priority (Live Sorting Race) */}
+            <article className="flex flex-col justify-between gap-4 border-[1.5px] border-border bg-card p-5 shadow-[0_12px_30px_-16px_rgba(26,26,26,0.18)]">
+              <div>
+                <div className="font-mono text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#047843] dark:text-emerald-400">
+                  02 · Money-First Priority
+                </div>
+                <h3 className="mt-1 text-[19px] font-extrabold leading-tight tracking-[-0.025em] text-foreground">
+                  Biggest paying customers float to #1.
+                </h3>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
+                  Duplicate reports merge and race to the top based on real Stripe &amp; Dodo revenue, not loud free users.
+                </p>
+              </div>
+              <div className="border-[1.5px] border-border bg-background p-4">
+                <div className="relative h-[124px]">
+                  <div
+                    className={`absolute inset-x-0 flex h-[34px] items-center justify-between border-[1.5px] px-3 font-mono text-[11px] font-bold transition-[top,border-color,background-color] duration-700 ease-out ${
+                      mrrSorted
+                        ? 'border-[#047843] bg-[#03A658]/14 text-foreground dark:border-emerald-400'
+                        : 'border-border bg-card text-foreground'
+                    }`}
+                    style={{ top: mrrSorted ? '0px' : '88px' }}
                   >
-                    {label}
-                  </button>
-                )
-              })}
-            </div>
-
-            {stageTab === 'context' && (
-              <div id="stage-panel-context" role="tabpanel" aria-labelledby="stage-tab-context" className="grid items-center gap-7 p-5 sm:p-9 md:grid-cols-[0.9fr_1.15fr]">
-                <div className="min-w-0">
-                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#2B5EC2] dark:text-[#93C5FD]">
-                    Like an airplane black box
-                  </p>
-                  <h3 className="mt-2 font-display text-2xl font-bold leading-[1.08] tracking-[-0.03em] sm:text-[1.95rem]">
-                    Stop asking &ldquo;what browser were you on?&rdquo;
-                  </h3>
-                  <p className="mt-3 text-[14.5px] leading-relaxed text-muted-foreground">
-                    When someone reports a bug, we automatically pack the errors, failed API call, recent clicks, and a screenshot with private text blurred out.
-                  </p>
-                </div>
-                <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-                  <div className="border border-border/70 bg-[#F6F6F1] p-4 dark:bg-surface-canvas">
-                    <span className="font-mono text-[10px] font-bold uppercase text-muted-foreground">Without feedbacks.dev</span>
-                    <p className="mt-2.5 text-sm font-semibold text-foreground">&ldquo;Export is broken :(&rdquo;</p>
-                    <p className="mt-2 font-mono text-[11px] text-[#DC2626] dark:text-rose-400">
-                      ✗ No URL · No error log<br />
-                      ✗ 3 follow-up emails wasted
-                    </p>
-                  </div>
-                  <div className="border-[1.5px] border-[#047843] bg-card p-4 shadow-[3px_3px_0_#047843]">
-                    <span className="font-mono text-[10px] font-bold uppercase text-[#046C3A] dark:text-emerald-400">With feedbacks.dev</span>
-                    <p className="mt-2.5 text-sm font-semibold text-foreground">&ldquo;Export is broken&rdquo;</p>
-                    <ul className="mt-2 space-y-1 font-mono text-[11px] text-foreground">
-                      <li><span className="text-[#047843]">✓</span> console: rows.map error</li>
-                      <li><span className="text-[#047843]">✓</span> POST /api/export 504</li>
-                      <li><span className="text-[#047843]">✓</span> Screenshot (PII blurred)</li>
-                      <li><span className="text-[#047843]">✓</span> Secrets auto-scrubbed</li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {stageTab === 'revenue' && (
-              <div id="stage-panel-revenue" role="tabpanel" aria-labelledby="stage-tab-revenue" className="grid items-center gap-7 p-5 sm:p-9 md:grid-cols-[0.9fr_1.15fr]">
-                <div className="min-w-0">
-                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#9E2449] dark:text-[#F79BB2]">
-                    Fix paying pain first
-                  </p>
-                  <h3 className="mt-2 font-display text-2xl font-bold leading-[1.08] tracking-[-0.03em] sm:text-[1.95rem]">
-                    14 messy reports become 1 dollar-ranked priority.
-                  </h3>
-                  <p className="mt-3 text-[14.5px] leading-relaxed text-muted-foreground">
-                    We group duplicate requests automatically and sort them by how much those customers pay you each month via Stripe, Dodo, or JWT.
-                  </p>
-                </div>
-                <div className="flex min-w-0 flex-col gap-2.5">
-                  {RANKS.map((r) => {
-                    const active = selectedRank === r.id
-                    return (
-                      <button
-                        key={r.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setSelectedRank(r.id)}
-                        className={`lp-btn-3d w-full flex-col items-stretch gap-2 px-4 py-3 text-left ${active ? 'lp-btn-pink is-pressed' : ''}`}
-                      >
-                        <div className="flex w-full justify-between gap-2 text-[12.5px]">
-                          <span className="truncate">{r.title}</span>
-                          <span className="shrink-0">{r.mrr}</span>
-                        </div>
-                        <div className="h-2 w-full border border-[#1A1A1A]/20 bg-[#FCFCFA] dark:bg-surface-inset">
-                          <div className="h-full transition-[width] duration-300" style={{ width: `${r.pct}%`, background: r.color }} />
-                        </div>
-                        <div className="whitespace-normal text-[11px] font-medium opacity-80">{r.note}</div>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-
-            {stageTab === 'mcp' && (
-              <div id="stage-panel-mcp" role="tabpanel" aria-labelledby="stage-tab-mcp" className="grid items-center gap-7 p-5 sm:p-9 md:grid-cols-[0.9fr_1.15fr]">
-                <div className="min-w-0">
-                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#6D28D9] dark:text-[#C4B5FD]">
-                    Like a direct plug into your AI editor
-                  </p>
-                  <h3 className="mt-2 font-display text-2xl font-bold leading-[1.08] tracking-[-0.03em] sm:text-[1.95rem]">
-                    Let Claude Code or Cursor read your inbox for you.
-                  </h3>
-                  <p className="mt-3 text-[14.5px] leading-relaxed text-muted-foreground">
-                    Connect once with 1 command. Ask your AI &ldquo;what&apos;s our biggest paying bug?&rdquo; and it pulls the exact logs and writes the fix.
-                  </p>
-                  <div className="mt-4">
-                    <button
-                      type="button"
-                      onClick={() => setPingIdx((prev) => (prev + 1) % PINGS.length)}
-                      className="lp-btn-3d lp-btn-teal min-h-10"
-                    >
-                      Try Live AI Query [{pingIdx + 1}/{PINGS.length}] &rarr;
-                    </button>
-                  </div>
-                </div>
-                <div className="min-w-0 space-y-2">
-                  <div className="border border-border bg-[#F6F6F1] px-3.5 py-2 font-mono text-[11px] text-foreground dark:bg-surface-canvas">
-                    <span className="font-bold text-[#6D28D9] dark:text-[#C4B5FD]">You:</span>{' '}
-                    {pingIdx === 0
-                      ? '"Pull the fix spec for our CSV export bug"'
-                      : pingIdx === 1
-                        ? '"What feature do our highest-paying customers want?"'
-                        : '"Draft a release note for the fix we just shipped"'}
-                  </div>
-                  <pre className="min-h-[148px] overflow-x-auto whitespace-pre-wrap border-[1.5px] border-border bg-[#0F0F12] p-4 font-mono text-[11.5px] leading-relaxed text-[#E4E4E7]">
-                    {PINGS[pingIdx]}
-                  </pre>
-                </div>
-              </div>
-            )}
-
-            {stageTab === 'changelog' && (
-              <div id="stage-panel-changelog" role="tabpanel" aria-labelledby="stage-tab-changelog" className="grid items-center gap-7 p-5 sm:p-9 md:grid-cols-[0.9fr_1.15fr]">
-                <div className="min-w-0">
-                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#046C3A] dark:text-[#86EFAC]">
-                    Close the loop automatically
-                  </p>
-                  <h3 className="mt-2 font-display text-2xl font-bold leading-[1.08] tracking-[-0.03em] sm:text-[1.95rem]">
-                    Ship the fix. Everyone who asked hears back.
-                  </h3>
-                  <p className="mt-3 text-[14.5px] leading-relaxed text-muted-foreground">
-                    Close your GitHub, Linear, or Jira issue (or press Mark Shipped) and we show an in-app What&apos;s New update and email every customer who reported it.
-                  </p>
-                </div>
-                <div className="flex min-w-0 flex-col gap-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-border/25 bg-[#F6F6F1] p-4 dark:bg-surface-canvas">
-                    <div>
-                      <div className="text-[15px] font-bold">Export Timeout Fixed</div>
-                      <div className="mt-0.5 font-mono text-[11.5px] text-muted-foreground">
-                        14 affected customers · $6.8k/mo MRR
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      aria-pressed={shipped}
-                      onClick={() => setShipped((prev) => !prev)}
-                      className={`lp-btn-3d lp-btn-sm min-h-9 ${shipped ? 'lp-btn-green is-pressed' : ''}`}
-                    >
-                      {shipped ? 'Shipped ✓' : 'Mark Shipped'}
-                    </button>
+                    <span className="truncate">Enterprise SSO login</span>
+                    <span className="shrink-0 font-extrabold text-[#046C3A] dark:text-emerald-300">$11,200/mo</span>
                   </div>
                   <div
-                    className={`border-[1.5px] p-4 font-mono text-xs leading-relaxed transition-colors ${
-                      shipped
-                        ? 'border-[#03A658] bg-[#03A658]/10 text-[#046C3A] dark:text-[#86EFAC]'
-                        : 'border-dashed border-border/35 bg-[#F6F6F1] text-muted-foreground dark:bg-surface-canvas'
-                    }`}
+                    className="absolute inset-x-0 flex h-[34px] items-center justify-between border-[1.5px] border-border bg-card px-3 font-mono text-[11px] font-bold text-foreground transition-[top] duration-700 ease-out"
+                    style={{ top: '44px' }}
                   >
-                    {shipped ? (
-                      <ul className="space-y-1">
-                        <li>✓ Issue marked Shipped across inbox &amp; board</li>
-                        <li>✓ In-app What&apos;s New card published automatically</li>
-                        <li>✓ 14 customers queued for &ldquo;we fixed it!&rdquo; email</li>
-                      </ul>
-                    ) : (
-                      'Click "Mark Shipped" to see everything that fires automatically.'
-                    )}
+                    <span className="truncate">CSV export 504 (14x)</span>
+                    <span className="shrink-0 font-extrabold text-[#046C3A] dark:text-emerald-300">$6,800/mo</span>
+                  </div>
+                  <div
+                    className="absolute inset-x-0 flex h-[34px] items-center justify-between border-[1.5px] border-border/75 bg-surface-soft px-3 font-mono text-[11px] font-bold text-muted-foreground transition-[top] duration-700 ease-out"
+                    style={{ top: mrrSorted ? '88px' : '0px' }}
+                  >
+                    <span className="truncate">Dark mode tweak</span>
+                    <span className="shrink-0">$49/mo</span>
                   </div>
                 </div>
               </div>
-            )}
+            </article>
+
+            {/* Story 3: Plugs Into Your AI Editor (36-Tool Remote MCP) */}
+            <article className="flex flex-col justify-between gap-4 border-[1.5px] border-border bg-card p-5 shadow-[0_12px_30px_-16px_rgba(26,26,26,0.18)]">
+              <div>
+                <div className="font-mono text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#6D28D9] dark:text-violet-300">
+                  03 · 36-Tool Remote MCP
+                </div>
+                <h3 className="mt-1 text-[19px] font-extrabold leading-tight tracking-[-0.025em] text-foreground">
+                  Claude &amp; Cursor fix bugs without guessing.
+                </h3>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
+                  Ask your coding AI &ldquo;fix the #1 bug&rdquo; and it pulls the exact error, stack trace, and repro steps over Remote MCP.
+                </p>
+              </div>
+              <div className="flex min-h-[148px] flex-col justify-between border-[1.5px] border-border bg-[#12141A] p-4 font-mono text-[11px] text-[#EAE8DF]">
+                <div>
+                  <div className="text-[#9BA1AE]">you: &ldquo;Fix the top bug costing us MRR.&rdquo;</div>
+                  <div className="mt-2.5 whitespace-pre-line leading-relaxed text-[#34D399]">
+                    {AI_CODE_FRAMES[codeFrame].lines}
+                  </div>
+                </div>
+                <div className="mt-3 inline-flex w-fit items-center gap-1.5 border border-[#34D399]/60 bg-[#34D399]/12 px-2.5 py-1 text-[10px] font-extrabold text-[#34D399]">
+                  {AI_CODE_FRAMES[codeFrame].pill}
+                </div>
+              </div>
+            </article>
+
+            {/* Story 4: Closed-Loop Auto Notifications */}
+            <article className="flex flex-col justify-between gap-4 border-[1.5px] border-border bg-card p-5 shadow-[0_12px_30px_-16px_rgba(26,26,26,0.18)]">
+              <div>
+                <div className="font-mono text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#9E2449] dark:text-[#F79BB2]">
+                  04 · Automatic &ldquo;We Fixed It&rdquo;
+                </div>
+                <h3 className="mt-1 text-[19px] font-extrabold leading-tight tracking-[-0.025em] text-foreground">
+                  Ship the fix. Everyone gets told.
+                </h3>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
+                  Merge the PR and feedbacks.dev writes the What&apos;s New note and emails every customer who asked for it.
+                </p>
+              </div>
+              <div className="flex min-h-[148px] flex-wrap items-center justify-between gap-3 border-[1.5px] border-border bg-background p-4">
+                <div
+                  className={`border-[1.5px] px-3 py-2 font-mono text-[11px] font-extrabold transition-colors duration-300 ${
+                    shippedPulse
+                      ? 'border-[#047843] bg-[#047843] text-[#FAF9F5]'
+                      : 'border-border bg-card text-foreground'
+                  }`}
+                >
+                  {shippedPulse ? 'Shipped ✓' : 'PR Open...'}
+                </div>
+                <span className="font-mono text-base font-extrabold text-muted-foreground" aria-hidden="true">
+                  &rarr;
+                </span>
+                <div className="grid flex-1 grid-cols-3 gap-2">
+                  {CUSTOMERS_TO_PING.map((cust, idx) => (
+                    <div
+                      key={cust.name}
+                      className={`border-[1.5px] px-2 py-1.5 text-center font-mono text-[10px] leading-tight transition-all duration-300 ${
+                        shippedPulse
+                          ? 'scale-[1.03] border-[#047843] bg-[#03A658]/14 text-[#046C3A] dark:border-emerald-400 dark:text-emerald-300'
+                          : 'border-border/60 bg-card text-muted-foreground'
+                      }`}
+                      style={{ transitionDelay: `${idx * 65}ms` }}
+                    >
+                      <div className="font-bold">{cust.name}</div>
+                      <div className="opacity-85">{cust.mrr}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </article>
           </div>
         </div>
       </section>
 
-      {/* RESTORED 6-CARD #capabilities GRID (Warm Cream Band + Vibrant Accents) */}
+      {/* RESTORED 6-CARD #capabilities GRID (UNTOUCHED) */}
       <section id="capabilities" className="border-b-[1.5px] border-border bg-[#F1F0E9] px-4 py-14 dark:bg-surface-canvas sm:px-8 sm:py-20">
         <div className="mx-auto max-w-[1080px]">
           <p className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#9E2449] dark:text-[#F79BB2]">
@@ -375,115 +392,103 @@ export function LandingFeaturesInstall({
         </div>
       </section>
 
-      {/* SECTION 5: 2-MINUTE SETUP + ZERO-TRUST PROOF BAR */}
-      <section id="install" className="border-b-[1.5px] border-border bg-background px-4 py-14 sm:px-8 sm:py-20">
+      {/* 3B: LIVE 60-SECOND STOPWATCH SETUP STRIP */}
+      <section ref={installRef} id="install" className="border-b-[1.5px] border-border bg-background px-4 py-14 sm:px-8 sm:py-20">
         <div className="mx-auto max-w-[1080px]">
-          <h2 className="font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-foreground">
-            Set up in 2 simple steps.
-          </h2>
-          <p className="mt-2.5 max-w-[600px] text-[15px] leading-relaxed text-muted-foreground">
-            Step 1 puts the lightweight widget inside your app. Step 2 plugs your coding AI straight into your inbox.
-          </p>
-
-          <div className="mt-7 grid gap-5 lg:grid-cols-2">
-            <div className="flex min-w-0 flex-col border-[1.5px] border-border bg-card shadow-[0_14px_36px_-14px_rgba(26,26,26,0.16)] dark:shadow-[0_18px_42px_-14px_rgba(0,0,0,0.65)]">
-              <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-card px-4 py-2.5">
-                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.05em] text-[#9E2449] dark:text-[#F79BB2]">
-                  Step 1 · Add widget to your app
-                </span>
-                <span className="font-mono text-[10px] text-muted-foreground">~20 KB gzip</span>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#047843] dark:text-emerald-400">
+                <span className="h-2 w-2 rounded-full bg-[#34D399]" aria-hidden="true" />
+                Zero config headaches
               </div>
-              <div className="flex flex-wrap items-center gap-2 border-b-[1.5px] border-border bg-[#F2F2EC] p-3 dark:bg-surface-soft">
-                {(
-                  [
-                    ['nextjs', 'Next.js'],
-                    ['html', 'HTML'],
-                    ['identify', 'Identify + JWT'],
-                    ['rn', 'React Native'],
-                    ['flutter', 'Flutter'],
-                  ] as const
-                ).map(([key, label]) => {
-                  const active = stackTab === key
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setStackTab(key)}
-                      className={`lp-btn-3d lp-btn-xs min-h-8 ${active ? 'lp-btn-pink is-pressed' : ''}`}
-                    >
-                      {label}
-                    </button>
-                  )
-                })}
-              </div>
-              <div className="flex flex-1 flex-col justify-between gap-4 bg-[#F6F6F1] p-4 dark:bg-surface-canvas sm:p-5">
-                <pre className="overflow-x-auto whitespace-pre font-mono text-xs leading-relaxed text-foreground">
-                  {widgetSnippets[stackTab]}
-                </pre>
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => void copyCode('widget', widgetSnippets[stackTab])}
-                    className={`lp-btn-3d lp-btn-sm ${copiedId === 'widget' ? 'lp-btn-green' : 'lp-btn-primary'}`}
-                  >
-                    {copiedId === 'widget' ? 'Copied!' : 'Copy Snippet'}
-                  </button>
-                </div>
-              </div>
+              <h2 className="mt-1.5 font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-foreground">
+                Live in under 60 seconds.
+              </h2>
             </div>
 
-            <div className="flex min-w-0 flex-col border-[1.5px] border-border bg-card shadow-[0_14px_36px_-14px_rgba(26,26,26,0.16)] dark:shadow-[0_18px_42px_-14px_rgba(0,0,0,0.65)]">
-              <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-card px-4 py-2.5">
-                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.05em] text-[#046C3A] dark:text-[#34D399]">
-                  Step 2 · Connect your AI editor (optional)
-                </span>
-                <span className="font-mono text-[10px] text-muted-foreground">36 MCP tools</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5 border-b-[1.5px] border-border bg-[#F2F2EC] p-3 dark:bg-surface-soft">
-                {(
-                  [
-                    ['claude', 'Claude Code'],
-                    ['chatgpt', 'ChatGPT'],
-                    ['antigravity', 'Antigravity'],
-                    ['cursor', 'Cursor'],
-                    ['codex', 'Codex'],
-                    ['claude_desktop', 'Desktop'],
-                  ] as const
-                ).map(([key, label]) => {
-                  const active = mcpTab === key
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setMcpTab(key)}
-                      className={`lp-btn-3d lp-btn-xs min-h-8 ${active ? 'lp-btn-primary is-pressed' : ''}`}
-                    >
-                      {label}
-                    </button>
-                  )
-                })}
-              </div>
-              <div className="flex flex-1 flex-col justify-between gap-4 bg-[#F6F6F1] p-4 dark:bg-surface-canvas sm:p-5">
-                <pre className="overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-foreground">
-                  {mcpSnippets[mcpTab]}
-                </pre>
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => void copyCode('mcp', mcpSnippets[mcpTab])}
-                    className={`lp-btn-3d lp-btn-sm ${copiedId === 'mcp' ? 'lp-btn-green' : 'lp-btn-primary'}`}
-                  >
-                    {copiedId === 'mcp' ? 'Copied!' : 'Copy MCP'}
-                  </button>
-                </div>
-              </div>
+            <div
+              aria-live="off"
+              className="border-2 border-[#1A1A1A] bg-[#15171E] px-4 py-2 font-mono text-2xl font-extrabold tabular-nums tracking-[0.04em] text-[#34D399] shadow-[4px_4px_0_#F386A1]"
+            >
+              00:{String(shownSec).padStart(2, '0')}
+            </div>
+          </div>
+
+          <div className="mt-7 grid gap-4 md:grid-cols-3">
+            {[
+              {
+                idx: 0,
+                stamp: '00:10 · PASTE 1 TAG',
+                accent: 'text-[#9E2449] dark:text-[#F79BB2]',
+                title: 'Drop 1 line into your app',
+                desc: 'Tiny ~20 KB script for Next.js, React, Vue & HTML (or POST /api/feedback from React Native & Flutter). Never slows down your site.',
+              },
+              {
+                idx: 1,
+                stamp: '00:25 · CONNECT AI',
+                accent: 'text-[#1E40AF] dark:text-sky-300',
+                title: 'Snap into Claude or Cursor',
+                desc: 'One-command OAuth sign-in connects all 36 Remote MCP tools to Claude Code, ChatGPT, Antigravity, Cursor, or Codex.',
+              },
+              {
+                idx: 2,
+                stamp: '00:45 · FIRST BUG FIXED',
+                accent: 'text-[#047843] dark:text-emerald-400',
+                title: 'Watch real bugs fix themselves',
+                desc: 'Console errors, blurred screenshots, and verified Stripe MRR stream straight into your inbox and coding agent.',
+              },
+            ].map((step) => {
+              const lit = activeMilestone === step.idx
+              return (
+                <article
+                  key={step.stamp}
+                  className={`flex flex-col justify-between border-[1.5px] bg-card p-5 transition-all duration-300 ${
+                    lit
+                      ? '-translate-y-1 border-[#9E2449] shadow-[5px_5px_0_#9E2449] dark:border-[#F386A1] dark:shadow-[5px_5px_0_#F386A1]'
+                      : 'border-border shadow-[0_8px_22px_-14px_rgba(26,26,26,0.16)]'
+                  }`}
+                >
+                  <div>
+                    <div className={`font-mono text-[11px] font-extrabold uppercase tracking-[0.05em] ${step.accent}`}>
+                      {step.stamp}
+                    </div>
+                    <h3 className="mt-2 font-display text-[19px] font-extrabold tracking-[-0.02em] text-foreground">
+                      {step.title}
+                    </h3>
+                    <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
+                      {step.desc}
+                    </p>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+
+          {/* Optional 1-Click Quick-Copy Bar (clean, zero wall of code) */}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-border bg-[#F2F2EC] px-4 py-3.5 dark:bg-surface-soft">
+            <span className="font-mono text-[11px] font-semibold text-muted-foreground">
+              Want to try the exact commands right now?
+            </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => void copyQuick('widget', quickWidgetSnippet)}
+                className={`lp-btn-3d lp-btn-sm ${copiedId === 'widget' ? 'lp-btn-green' : 'lp-btn-primary'}`}
+              >
+                {copiedId === 'widget' ? 'Script Copied ✓' : 'Copy 1-Line Script'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void copyQuick('mcp', quickMcpCommand)}
+                className={`lp-btn-3d lp-btn-sm ${copiedId === 'mcp' ? 'lp-btn-green' : ''}`}
+              >
+                {copiedId === 'mcp' ? 'MCP Copied ✓' : 'Copy Claude MCP Command'}
+              </button>
             </div>
           </div>
 
           {/* Tight 4-Pill Zero-Trust & Performance Proof Bar */}
-          <div className="mt-6 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {[
               'CI-enforced lightweight widget (~20 KB gzip)',
               'Secret-scrubbed telemetry (strips JWTs & tokens)',
