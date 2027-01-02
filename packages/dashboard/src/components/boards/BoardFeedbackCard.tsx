@@ -119,11 +119,11 @@ export function BoardFeedbackCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <button type="button" onClick={onToggle} className="min-w-0 flex-1 text-left">
-              <h3 className="font-display text-[15px] font-semibold leading-snug tracking-[-0.015em] text-foreground hover:text-lapis">
+              <h3 className="break-words [overflow-wrap:anywhere] font-display text-[15px] font-semibold leading-snug tracking-[-0.015em] text-foreground hover:text-lapis">
                 {getTitle(item.message)}
               </h3>
               {!isExpanded && preview && (
-                <p className="mt-0.5 line-clamp-1 max-w-3xl text-xs leading-5 text-muted-foreground">
+                <p className="mt-0.5 line-clamp-1 max-w-3xl break-words [overflow-wrap:anywhere] text-xs leading-5 text-muted-foreground">
                   {preview}
                 </p>
               )}
@@ -187,7 +187,7 @@ export function BoardFeedbackCard({
           {isExpanded && (
             <div className="mt-3 space-y-3 border-t border-border/70 pt-3">
               {details && (
-                <p className="whitespace-pre-wrap text-sm leading-6 text-foreground/90">
+                <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-6 text-foreground/90">
                   {details}
                 </p>
               )}
@@ -207,7 +207,7 @@ export function BoardFeedbackCard({
                           {relativeTime(comment.created_at)}
                         </span>
                       </div>
-                      <p className="mt-1.5 whitespace-pre-wrap text-xs leading-5 text-foreground/90">
+                      <p className="mt-1.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-5 text-foreground/90">
                         {comment.content}
                       </p>
                     </div>

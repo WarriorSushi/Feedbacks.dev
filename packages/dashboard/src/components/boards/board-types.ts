@@ -22,6 +22,7 @@ export interface PublicReleaseNoteItem {
   publishedAt: string
   ctaLabel: string | null
   ctaUrl: string | null
+  ctas?: Array<{ label: string; url: string }>
   imageUrl: string | null
   imageAlt: string | null
 }

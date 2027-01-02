@@ -21,6 +21,7 @@ import { sanitizeCustomBoardCss } from '@/lib/board-custom-css'
 import { SITE_ORIGIN } from '@/lib/site'
 import { getUserEntitlementsOnly } from '@/lib/billing'
 import { getPublicBoardCaptchaConfiguration } from '@/lib/captcha'
+import { sanitizeProductUpdateCta } from '@feedbacks/shared'
 
 interface PageProps {
   params: Promise<{ slug: string }>
@@ -111,7 +112,7 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
 
   const { data: projectInfo } = await admin
     .from('projects')
-    .select('id, owner_user_id')
+    .select('id, owner_user_id, plan_frozen_at')
     .eq('id', board.project_id)
     .maybeSingle()
 
@@ -125,7 +126,7 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
   })
 
   if (!accessState.allowed) {
-    if (accessState.reason === 'not_found') notFound()
+    if (accessState.reason === 'not_found' || projectInfo?.plan_frozen_at) notFound()
     return (
       <BoardAccessGate
         slug={board.slug}
@@ -133,6 +134,10 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
         mode={accessState.accessMode}
       />
     )
+  }
+
+  if (projectInfo?.plan_frozen_at && !accessState.isOwner) {
+    notFound()
   }
 
   const branding = parseBoardBranding(board)
@@ -167,11 +172,12 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
       .order('published_at', { ascending: false }),
     admin
       .from('product_updates')
-      .select('id, title, summary, highlights, version_label, published_at, cta_label, cta_url, image_path, image_alt_text')
+      .select('id, title, summary, highlights, version_label, published_at, cta_label, cta_url, ctas, image_path, image_alt_text')
       .eq('project_id', board.project_id)
       .eq('status', 'published')
       .eq('is_enabled', true)
       .lte('published_at', nowIso)
+      .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
       .order('published_at', { ascending: false })
       .limit(25),
     loadBoardDirectoryEntries(),
@@ -218,6 +224,17 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
     const publicImageUrl = u.image_path
       ? admin.storage.from('product_update_images').getPublicUrl(u.image_path).data.publicUrl
       : null
+    const safePrimaryCtaUrl = u.cta_url ? sanitizeProductUpdateCta(u.cta_url) || null : null
+    const safeCtas = Array.isArray(u.ctas)
+      ? (u.ctas as Array<{ label?: unknown; url?: unknown }>)
+          .map((entry) => {
+            const label = typeof entry?.label === 'string' ? entry.label.trim() : ''
+            const rawUrl = typeof entry?.url === 'string' ? entry.url : ''
+            const url = rawUrl ? sanitizeProductUpdateCta(rawUrl) : undefined
+            return label && url ? { label, url } : null
+          })
+          .filter((entry): entry is { label: string; url: string } => Boolean(entry))
+      : []
     return {
       id: u.id,
       title: u.title,
@@ -225,8 +242,9 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
       highlights: Array.isArray(u.highlights) ? u.highlights : [],
       versionLabel: u.version_label,
       publishedAt: u.published_at || new Date().toISOString(),
-      ctaLabel: u.cta_label,
-      ctaUrl: u.cta_url,
+      ctaLabel: safePrimaryCtaUrl ? u.cta_label : null,
+      ctaUrl: safePrimaryCtaUrl,
+      ...(safeCtas.length > 0 ? { ctas: safeCtas } : {}),
       imageUrl: publicImageUrl,
       imageAlt: u.image_alt_text,
     }

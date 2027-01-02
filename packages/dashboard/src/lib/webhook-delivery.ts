@@ -18,159 +18,53 @@ import {
   type WebhookDeliveryPayload,
   type WebhookPayload,
 } from './webhook-payloads'
+import {
+  buildDiscordBody,
+  buildGitHubIssuePayload,
+  buildSlackBody,
+  clampWebhookText,
+  parseGitHubRepoSlug,
+} from './webhook-formatters'
 
-function buildSlackBody(payload: WebhookDeliveryPayload) {
-  if (isDigestPayload(payload)) {
-    const sample = payload.feedbacks.slice(0, 5)
-    return {
-      text: `${payload.count} feedback items on ${payload.project.name}`,
-      blocks: [
-        {
-          type: 'section',
-          text: {
-            type: 'mrkdwn',
-            text: `*${payload.count} feedback items* on *${payload.project.name}*`,
-          },
-        },
-        ...sample.map((item) => ({
-          type: 'section',
-          text: {
-            type: 'mrkdwn',
-            text: `• *${item.type ?? 'feedback'}*${item.priority ? ` [${item.priority}]` : ''}: ${item.message ?? ''}`,
-          },
-        })),
-      ],
-    }
-  }
-
-  const f = payload.feedback
-  return {
-    text: `New ${f.type ?? 'feedback'} on ${payload.project.name}`,
-    blocks: [
-      {
-        type: 'section',
-        text: {
-          type: 'mrkdwn',
-          text: `*New ${f.type ?? 'feedback'}* on *${payload.project.name}*\n${f.message ?? ''}`,
-        },
-      },
-      ...(f.email ? [{ type: 'context', elements: [{ type: 'mrkdwn', text: `From: ${f.email}` }] }] : []),
-      ...(f.rating ? [{ type: 'context', elements: [{ type: 'mrkdwn', text: `Rating: ${'⭐'.repeat(f.rating)}` }] }] : []),
-    ],
-  }
-}
-
-function buildDiscordBody(payload: WebhookDeliveryPayload) {
-  if (isDigestPayload(payload)) {
-    return {
-      content: `${payload.count} feedback items on **${payload.project.name}**`,
-      embeds: [
-        {
-          title: 'Feedback digest',
-          description: payload.feedbacks
-            .slice(0, 8)
-            .map((item) => `• **${item.type ?? 'feedback'}**: ${item.message ?? ''}`)
-            .join('\n'),
-          color: 0x22c55e,
-          fields: [
-            { name: 'Items', value: String(payload.count), inline: true },
-            { name: 'Window', value: `${payload.window.start} to ${payload.window.end}`, inline: false },
-          ],
-          timestamp: payload.timestamp,
-        },
-      ],
-    }
-  }
-
-  const f = payload.feedback
-  return {
-    content: `New ${f.type ?? 'feedback'} on **${payload.project.name}**`,
-    embeds: [
-      {
-        title: `${f.type ?? 'Feedback'}${f.priority ? ` [${f.priority}]` : ''}`,
-        description: f.message ?? '',
-        color: f.type === 'bug' ? 0xff0000 : f.type === 'idea' ? 0x00bfff : 0x00cc00,
-        fields: [
-          ...(f.email ? [{ name: 'Email', value: f.email, inline: true }] : []),
-          ...(f.rating ? [{ name: 'Rating', value: '⭐'.repeat(f.rating), inline: true }] : []),
-          ...(f.url ? [{ name: 'URL', value: f.url, inline: false }] : []),
-        ],
-        timestamp: payload.timestamp,
-      },
-    ],
-  }
+const GITHUB_API_HEADERS = {
+  Accept: 'application/vnd.github+json',
+  'Content-Type': 'application/json',
+  'User-Agent': 'feedbacks.dev-webhook/2.0',
+  'X-GitHub-Api-Version': '2022-11-28',
 }
 
 async function createGitHubIssue(endpoint: GitHubEndpoint, payload: WebhookDeliveryPayload) {
-  if (isDigestPayload(payload)) {
-    const [owner, repo] = endpoint.repo.split('/')
-    const labels = endpoint.labels ? endpoint.labels.split(',').map((l) => l.trim()).filter(Boolean) : []
-    labels.push('feedback')
+  const { owner, repo } = parseGitHubRepoSlug(endpoint.repo)
+  const issuePayload = buildGitHubIssuePayload(payload, endpoint.labels)
 
-    const body = [
-      `**Feedback digest from ${payload.project.name}**`,
-      '',
-      `Window: ${payload.window.start} to ${payload.window.end}`,
-      '',
-      ...payload.feedbacks.map((item, index) => (
-        `${index + 1}. **${item.type ?? 'feedback'}**${item.priority ? ` [${item.priority}]` : ''}: ${item.message ?? ''}`
-      )),
-    ].join('\n')
+  if (!isDigestPayload(payload)) {
+    const e2eSecret = getE2EBypassSecret()
+    const e2eTarget = buildE2ETestWebhookUrl('github')
+    if (e2eSecret && e2eTarget && endpoint.token === e2eSecret) {
+      return fetch(`${e2eTarget}?repo=${encodeURIComponent(endpoint.repo)}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-feedbacks-e2e-bypass': e2eSecret,
+        },
+        body: JSON.stringify(issuePayload),
+        signal: AbortSignal.timeout(WEBHOOK_REQUEST_TIMEOUT_MS),
+      })
+    }
+  }
 
-    return fetch(`https://api.github.com/repos/${owner}/${repo}/issues`, {
+  return fetch(
+    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues`,
+    {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${endpoint.token}`,
-        Accept: 'application/vnd.github+json',
-        'Content-Type': 'application/json',
+        ...GITHUB_API_HEADERS,
       },
-      body: JSON.stringify({
-        title: `[feedback digest] ${payload.count} items from ${payload.project.name}`,
-        body,
-        labels,
-      }),
+      body: JSON.stringify(issuePayload),
       signal: AbortSignal.timeout(WEBHOOK_REQUEST_TIMEOUT_MS),
-    })
-  }
-
-  const f = payload.feedback
-  const [owner, repo] = endpoint.repo.split('/')
-  const labels = endpoint.labels ? endpoint.labels.split(',').map((l) => l.trim()).filter(Boolean) : []
-  if (f.type) labels.push(f.type)
-
-  const e2eSecret = getE2EBypassSecret()
-  const e2eTarget = buildE2ETestWebhookUrl('github')
-  if (e2eSecret && e2eTarget && endpoint.token === e2eSecret) {
-    return fetch(`${e2eTarget}?repo=${encodeURIComponent(endpoint.repo)}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-feedbacks-e2e-bypass': e2eSecret,
-      },
-      body: JSON.stringify({
-        title: `[${f.type ?? 'feedback'}] ${(f.message ?? '').slice(0, 80)}`,
-        body: `**Feedback from ${payload.project.name}**\n\n${f.message}\n\n${f.email ? `- Email: ${f.email}` : ''}\n${f.url ? `- URL: ${f.url}` : ''}\n${f.rating ? `- Rating: ${f.rating}/5` : ''}`,
-        labels,
-      }),
-      signal: AbortSignal.timeout(WEBHOOK_REQUEST_TIMEOUT_MS),
-    })
-  }
-
-  const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/issues`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${endpoint.token}`,
-      Accept: 'application/vnd.github+json',
-      'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      title: `[${f.type ?? 'feedback'}] ${(f.message ?? '').slice(0, 80)}`,
-      body: `**Feedback from ${payload.project.name}**\n\n${f.message}\n\n${f.email ? `- Email: ${f.email}` : ''}\n${f.url ? `- URL: ${f.url}` : ''}\n${f.rating ? `- Rating: ${f.rating}/5` : ''}`,
-      labels,
-    }),
-    signal: AbortSignal.timeout(WEBHOOK_REQUEST_TIMEOUT_MS),
-  })
-  return res
+  )
 }
 
 export function matchesWebhookRules(endpoint: WebhookEndpoint, feedback: Partial<Feedback>): boolean {
@@ -314,7 +208,7 @@ async function deliverSingle(
     }
   }
 
-  return { deliveryId, status }
+    return { deliveryId, status, statusCode, errorSummary: status === 'failed' ? clampWebhookText([statusCode ? `HTTP ${statusCode}` : null, responseBody ? responseBody.replace(/\s+/g, ' ') : null].filter(Boolean).join(': '), 240) || 'Delivery failed' : null }
 }
 
 interface QueuedWebhookPayload {
@@ -594,7 +488,7 @@ export async function processWebhookDigests({ limit = 100 }: { limit?: number } 
           status: delivery.status === 'success' ? 'succeeded' : exhausted ? 'failed' : 'retrying',
           next_attempt_at: delivery.status === 'success' ? new Date().toISOString() : exhausted ? new Date().toISOString() : nextAttemptAt(nextAttempt),
           locked_at: null,
-          last_error: delivery.status === 'success' ? null : 'Digest delivery failed',
+          last_error: delivery.status === 'success' ? null : (delivery.errorSummary || 'Digest delivery failed'),
           last_delivery_id: delivery.deliveryId,
           updated_at: new Date().toISOString(),
         })
@@ -691,7 +585,7 @@ export async function processWebhookJobs({
           status: delivery.status === 'success' ? 'succeeded' : exhausted ? 'failed' : 'retrying',
           next_attempt_at: delivery.status === 'success' ? new Date().toISOString() : exhausted ? new Date().toISOString() : nextAttemptAt(claimed.attempt),
           locked_at: null,
-          last_error: delivery.status === 'success' ? null : 'Delivery failed',
+          last_error: delivery.status === 'success' ? null : (delivery.errorSummary || 'Delivery failed'),
           last_delivery_id: delivery.deliveryId,
           updated_at: new Date().toISOString(),
         })

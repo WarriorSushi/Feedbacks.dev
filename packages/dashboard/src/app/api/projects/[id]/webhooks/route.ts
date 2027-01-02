@@ -75,6 +75,13 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     if ('error' in result && !('admin' in result)) return result.error
     const { admin, summary, project } = result as Exclude<typeof result, { error: NextResponse }>
 
+    if (!hasE2EBypass(request) && project.plan_frozen_at) {
+      return NextResponse.json(
+        { error: 'This project is frozen on the Free plan. Upgrade to Pro to update webhook endpoints.' },
+        { status: 403 },
+      )
+    }
+
     const requestBodyResult = await readJsonBody(request)
     if (!requestBodyResult.ok) return requestBodyResult.response
     const requestBody = requestBodyResult.data

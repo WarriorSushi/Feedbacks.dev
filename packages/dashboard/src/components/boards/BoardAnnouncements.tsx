@@ -31,17 +31,17 @@ export function BoardAnnouncements({ announcements }: BoardAnnouncementsProps) {
             className="rounded-xl border border-border/70 bg-background px-4 py-4"
           >
             <div className="flex items-start justify-between gap-3">
-              <p className="text-sm font-semibold text-foreground">{announcement.title}</p>
+              <p className="min-w-0 break-words [overflow-wrap:anywhere] text-sm font-semibold text-foreground">{announcement.title}</p>
               <span className="shrink-0 text-xs text-muted-foreground">
                 {formatDate(announcement.publishedAt)}
               </span>
             </div>
-            <p className="mt-3 text-sm leading-7 text-foreground/72">{announcement.body}</p>
-            {announcement.href && (
+            <p className="mt-3 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-7 text-foreground/72">{announcement.body}</p>
+            {announcement.href && /^(https?:\/\/|\/(?!\/))/i.test(announcement.href) && (
               <a
                 href={announcement.href}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="mt-3 inline-flex text-sm font-medium text-foreground transition-colors hover:text-primary"
               >
                 Read update

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase, getRequestUser } from '@/lib/supabase-server'
 import { evaluateBoardViewerAccess } from '@/lib/board-access'
+import { getUserEntitlementsOnly } from '@/lib/billing'
 import { isBoardPubliclyAccessible, parseBoardBranding } from '@/lib/public-board'
 import { sanitizeCustomBoardCss } from '@/lib/board-custom-css'
 
@@ -34,11 +35,19 @@ export async function GET(
     return NextResponse.json({ error: 'Board not found' }, { status: 404 })
   }
 
+  const { data: projectInfo } = await admin
+    .from('projects')
+    .select('owner_user_id, plan_frozen_at')
+    .eq('id', board.project_id)
+    .maybeSingle()
+
+  const ownerUserId = projectInfo?.owner_user_id || null
   const access = await evaluateBoardViewerAccess({
     admin,
     board: board as Record<string, unknown> & { id?: string; project_id?: string; slug: string },
     getCookie: (name) => req.cookies.get(name)?.value,
     viewerUser,
+    ownerUserId,
   })
   if (!access.allowed) {
     return NextResponse.json(
@@ -46,7 +55,14 @@ export async function GET(
       { status: access.reason === 'locked' ? 403 : 404 },
     )
   }
-  const branding = parseBoardBranding(board)
+  if (projectInfo?.plan_frozen_at && !access.isOwner) {
+    return NextResponse.json({ error: 'Board not found' }, { status: 404 })
+  }
+  const [branding, ownerBilling] = await Promise.all([
+    Promise.resolve(parseBoardBranding(board)),
+    ownerUserId ? getUserEntitlementsOnly(ownerUserId) : Promise.resolve(null),
+  ])
+  const canCustomBrand = Boolean(ownerBilling?.entitlements.customBranding)
 
   // Get public feedback for this project (capped at 100)
   const { data: feedback, error: feedbackError } = await admin
@@ -57,6 +73,7 @@ export async function GET(
     .eq('is_archived', false)
     .in('type', board.show_types || ['idea', 'bug'])
     .order('vote_count', { ascending: false })
+    .order('created_at', { ascending: false })
     .limit(100)
 
   if (feedbackError) {
@@ -86,7 +103,7 @@ export async function GET(
       allow_submissions: board.allow_submissions,
       show_types: board.show_types,
       branding,
-      custom_css: safeCustomCss(board.custom_css),
+      custom_css: canCustomBrand ? safeCustomCss(board.custom_css) : null,
       display_name: board.display_name || null,
     },
     feedback: safeFeedback,

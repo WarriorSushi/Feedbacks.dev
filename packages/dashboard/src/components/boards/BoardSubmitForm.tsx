@@ -356,7 +356,7 @@ export function BoardSubmitForm({
                         className={cn(
                           'inline-flex shrink-0 items-center gap-1 border border-border px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase transition-colors',
                           voted
-                            ? 'bg-live text-paper border-ink'
+                            ? 'border-emerald-900 bg-emerald-700 text-[#FAF9F5]'
                             : 'bg-background text-foreground hover:bg-flamingo hover:text-ink',
                         )}
                       >
@@ -452,7 +452,7 @@ export function BoardSubmitForm({
             <Button
               type="submit"
               disabled={submitting || title.trim().length < 5}
-              className="px-5 font-mono text-xs uppercase tracking-[0.06em]"
+              className="px-5 font-mono text-xs uppercase tracking-[0.06em] disabled:opacity-65"
             >
               {submitting ? 'Posting...' : 'Post to board'}
             </Button>

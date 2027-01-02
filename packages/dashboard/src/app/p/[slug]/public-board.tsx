@@ -65,6 +65,7 @@ export function PublicBoard({
   )
   const [feedback, setFeedback] = React.useState(initialFeedback)
   const [comments, setComments] = React.useState(initialComments)
+  const [localTotalFeedback, setLocalTotalFeedback] = React.useState(totalFeedback)
   const [filter, setFilter] = React.useState<FilterType>('all')
   const [sort, setSort] = React.useState<SortMode>('votes')
   const [search, setSearch] = React.useState('')
@@ -98,6 +99,18 @@ export function PublicBoard({
   React.useEffect(() => {
     setVotedIds(readSetStorage(votesKey))
   }, [votesKey])
+
+  React.useEffect(() => {
+    setFeedback(initialFeedback)
+  }, [initialFeedback])
+
+  React.useEffect(() => {
+    setComments(initialComments)
+  }, [initialComments])
+
+  React.useEffect(() => {
+    setLocalTotalFeedback(totalFeedback)
+  }, [totalFeedback])
 
   React.useEffect(() => {
     setReady(true)
@@ -289,6 +302,7 @@ export function PublicBoard({
   const handleSubmitted = async () => {
     setShowSubmit(false)
     setJustSubmitted(true)
+    setLocalTotalFeedback((count) => count + 1)
     setTimeout(() => setJustSubmitted(false), 4000)
     await refreshBoard()
   }
@@ -341,9 +355,10 @@ export function PublicBoard({
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || 'Failed to update board item')
-      if (action === 'hide')
-        setFeedback((prev) => prev.filter((entry) => entry.id !== feedbackId))
-      else if (action === 'status' && value)
+        if (action === 'hide') {
+          setFeedback((prev) => prev.filter((entry) => entry.id !== feedbackId))
+          setLocalTotalFeedback((count) => Math.max(0, count - 1))
+        } else if (action === 'status' && value)
         setFeedback((prev) =>
           prev.map((entry) =>
             entry.id === feedbackId ? { ...entry, status: value } : entry,
@@ -437,7 +452,7 @@ export function PublicBoard({
       )}
       <BoardHero
         board={board}
-        feedbackCount={totalFeedback}
+        feedbackCount={localTotalFeedback}
         totalVotes={totalVotes}
         changelogCount={initialUpdates.length}
         canModerate={canModerate}
@@ -480,7 +495,7 @@ export function PublicBoard({
                     : 'border-transparent text-muted-foreground hover:text-foreground'
                 }`}
               >
-                Ideas &amp; Bugs ({totalFeedback})
+                Ideas &amp; Bugs ({localTotalFeedback})
               </button>
               <button
                 type="button"
@@ -516,10 +531,10 @@ export function PublicBoard({
                       </span>
                       <span>{formatDate(note.publishedAt)}</span>
                     </div>
-                    <h3 className="mt-2 font-display text-lg font-bold tracking-tight text-foreground">
+                    <h3 className="mt-2 break-words [overflow-wrap:anywhere] font-display text-lg font-bold tracking-tight text-foreground">
                       {note.title}
                     </h3>
-                    <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{note.summary}</p>
+                    <p className="mt-1.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-6 text-muted-foreground">{note.summary}</p>
                     {note.imageUrl && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -528,28 +543,41 @@ export function PublicBoard({
                         onError={(e) => {
                           e.currentTarget.style.display = 'none'
                         }}
-                        className="mt-3 max-h-72 w-auto border border-border object-contain"
+                        className="mt-3 max-h-72 max-w-full w-auto border border-border object-contain"
                       />
                     )}
                     {note.highlights.length > 0 && (
                       <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-5 text-foreground/90">
                         {note.highlights.map((h, i) => (
-                          <li key={i}>{h}</li>
+                          <li key={i} className="break-words [overflow-wrap:anywhere]">{h}</li>
                         ))}
                       </ul>
                     )}
-                    {note.ctaUrl && note.ctaLabel && (
-                      <div className="mt-3">
-                        <a
-                          href={note.ctaUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex h-8 items-center border border-primary bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-95"
-                        >
-                          {note.ctaLabel}
-                        </a>
-                      </div>
-                    )}
+                    {(() => {
+                      const ctas = note.ctas && note.ctas.length > 0
+                        ? note.ctas
+                        : note.ctaUrl && note.ctaLabel
+                          ? [{ label: note.ctaLabel, url: note.ctaUrl }]
+                          : []
+                      if (ctas.length === 0) return null
+                      return (
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          {ctas.map((cta, idx) => (
+                            <a
+                              key={`${cta.url}-${idx}`}
+                              href={cta.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={idx === 0
+                                ? 'inline-flex h-8 items-center border border-primary bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-95'
+                                : 'inline-flex h-8 items-center border border-border bg-surface-raised px-3 text-xs font-semibold text-foreground hover:border-lapis'}
+                            >
+                              {cta.label}
+                            </a>
+                          ))}
+                        </div>
+                      )
+                    })()}
                   </article>
                 ))
               )}

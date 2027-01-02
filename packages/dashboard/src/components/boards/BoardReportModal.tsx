@@ -200,7 +200,7 @@ export function BoardReportModal({ slug, target, captchaConfig = null, onClose }
               <Button
                 type="submit"
                 disabled={submitting || reason.trim().length === 0}
-                className="px-4 font-semibold"
+                className="px-4 font-semibold disabled:opacity-65"
               >
                 {submitting ? 'Saving...' : 'Submit report'}
               </Button>
