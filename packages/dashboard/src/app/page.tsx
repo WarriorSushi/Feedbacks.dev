@@ -55,27 +55,27 @@ export const metadata: Metadata = {
 const FAQ_ITEMS = [
   [
     'How is this different from UserJot, Featurebase, or Canny MCP?',
-    'Board-only MCP servers give your coding agent vague user prose. feedbacks.dev combines a Flight-Recorder widget (scrubbed console errors, HTTP 504 traces, breadcrumbs, annotated screenshots with PII blur) with MRR-ranked Signals and executable Agent Fix Packets, so Claude Code, Cursor, ChatGPT, and Antigravity get the stack trace AND the revenue priority behind every request.',
+    'Board-only MCP = vague user text. feedbacks.dev = black-box stack trace + HTTP 504 + PII-blurred screenshot + paying MRR, delivered straight into Claude Code, Cursor, ChatGPT, or Antigravity.',
   ],
   [
     'Will the widget slow down my app or leak auth tokens?',
-    'No. Core widget.js stays ~20 KB gzip (CI-enforced under 25 KB), loads asynchronously inside Shadow DOM, lazy-loads screenshot capture & annotation only on click, and scrubs Bearer tokens, JWTs, API keys, and query secrets before anything leaves the browser.',
+    '~20 KB gzip (<25 KB CI cap), async Shadow DOM, lazy screenshot chunk, and client-side secret scrubbing (strips Bearer tokens & JWTs before send).',
   ],
   [
     'Why is pricing flat ($19/mo or $15/mo annual) instead of per tracked user or seat?',
-    'Metered boards raise your bill as adoption grows, and seat-based suites punish teams for inviting engineers. Flat pricing lets unlimited tracked voters participate with zero surprise invoices.',
+    'Unlimited tracked voters and seats on every tier. Popularity should grow your product, never your feedback bill.',
   ],
   [
     'Can I auto-log customers into my public board or make it private?',
-    'Yes. Pro includes Seamless HS256 JWT End-User SSO (auto-login voters and cryptographically verify customer MRR) plus Private/Internal Boards with password, email domain allowlist, or JWT-only access.',
+    'Yes. Pro includes HS256 JWT End-User SSO (1-click auto-login + verified MRR) and Private Boards (password, email domain OTP, or JWT-only).',
   ],
   [
     'Can we migrate from Canny or Featurebase and sync GitHub, Linear, or Jira?',
-    'Yes. Use the 1-click Switcher Importer to bring over posts, vote counts, statuses, and emails from Canny JSON/CSV, Featurebase CSV, or GitHub Issues. Per-project encrypted closed-loop webhooks auto-ship linked signals when GitHub, Linear, or Jira Cloud issues close, and Slack /feedbacks capture files items straight into Inbox.',
+    'Yes. 1-click Switcher Importer (Canny JSON/CSV, Featurebase CSV, GitHub Issues) + closed-loop auto-ship webhooks for GitHub, Linear, Jira Cloud, and Slack /feedbacks.',
   ],
   [
     'Is there a machine-readable pricing spec for AI agents?',
-    'Yes. Read https://www.feedbacks.dev/pricing.md and https://www.feedbacks.dev/llms.txt for plain-Markdown specs generated directly from our canonical plan matrix.',
+    'Yes: https://www.feedbacks.dev/pricing.md and https://www.feedbacks.dev/llms.txt (generated straight from our plan matrix).',
   ],
 ] as const
 
@@ -259,6 +259,15 @@ export default async function LandingPage({
 
         {/* Final Flamingo CTA (Secondary swapped to Read Quickstart Docs) */}
         <section className="v3-flamingo-desktop border-b-[1.5px] border-[#1A1A1A] px-4 py-16 text-center text-[#1A1A1A] sm:px-8 sm:py-22">
+          <div className="lp-float-slow mx-auto mb-5 inline-flex max-w-full flex-wrap items-center justify-center gap-2 border-[1.5px] border-[#1A1A1A] bg-[#FAF9F5] px-3.5 py-1.5 font-mono text-[11px] font-bold text-[#1A1A1A] shadow-[3px_3px_0_#1A1A1A]">
+            <span>[ 1 SCRIPT ]</span>
+            <span aria-hidden="true">&rarr;</span>
+            <span className="text-[#1E40AF]">[ BLACK BOX ]</span>
+            <span aria-hidden="true">&rarr;</span>
+            <span className="text-[#6D28D9]">[ AI FIX ]</span>
+            <span aria-hidden="true">&rarr;</span>
+            <span className="text-[#046C3A]">[ USERS NOTIFIED ✓ ]</span>
+          </div>
           <h2 className="mx-auto max-w-[740px] font-display text-[clamp(2rem,4.5vw,3.5rem)] font-bold leading-[0.98] tracking-[-0.045em] text-[#1A1A1A]">
             Ship what your paying users actually ask for.
           </h2>

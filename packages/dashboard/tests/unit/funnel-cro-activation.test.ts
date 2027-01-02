@@ -25,6 +25,12 @@ test('Cycle 7 CRO: landing, pricing, and switcher CTAs pass signup intent and pr
   // Hero Flight-Recorder Tray must prevent 390px horizontal clipping and avoid pure white tokens
   assert.match(hero, /grid min-w-0 gap-2 border-t/)
   assert.doesNotMatch(hero, /\btext-white\b|\bbg-white\b|#FFFFFF/i)
+
+  // Branched mobile flowchart stays in 3-3-2-1-3-2-1 tree shape with SVG connectors & Stage 1 port offsets
+  assert.doesNotMatch(globals, /\.lp-flow-svg\s*\{\s*display:\s*none/)
+  assert.match(globals, /\.lp-flow-row-3\s*\{\s*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/)
+  assert.match(hero, /fromPort:\s*-1,\s*toPort:\s*-1/)
+  assert.match(hero, /portStep = isCompact \? 7 : 18/)
 })
 
 test('Cycle 7 Pricing & Switcher: Early Adopter, 5-invite referral, Dodo Payments clarity, and modernized Canny page', () => {

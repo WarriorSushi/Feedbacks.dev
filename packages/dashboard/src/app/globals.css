@@ -1105,6 +1105,11 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
   100% { r: 30; opacity: 0; stroke-width: 0.8; }
 }
 
+@keyframes lpHitRingExpandMobile {
+  0% { r: 3; opacity: 0.95; stroke-width: 2; }
+  100% { r: 16; opacity: 0; stroke-width: 0.7; }
+}
+
 .lp-flow-hit-ring {
   fill: none;
   pointer-events: none;
@@ -1113,28 +1118,10 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
 
 .lp-flow-mobile-spine {
   display: none;
-  position: absolute;
-  left: 50%;
-  top: 16px;
-  bottom: 16px;
-  width: 3px;
-  margin-left: -1.5px;
-  background: rgba(26, 26, 26, 0.22);
-  z-index: 0;
 }
 
 .lp-flow-mobile-spine-fill {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 0%;
-  background: linear-gradient(180deg, #1A1A1A 0%, #1E40AF 36%, #065F5B 72%, #046C3A 100%);
-}
-
-@media (max-width: 900px) {
-  .lp-flow-svg { display: none; }
-  .lp-flow-mobile-spine { display: block; }
+  display: none;
 }
 
 .lp-flow-stage-row {
@@ -1151,9 +1138,38 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
 .lp-flow-row-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 @media (max-width: 900px) {
-  .lp-flow-row-2,
-  .lp-flow-row-3 { grid-template-columns: 1fr; }
-  .lp-flow-stage-row { margin-bottom: 56px; }
+  .lp-flow-sec {
+    padding: 56px 10px 68px;
+  }
+  .lp-flow-stage-row {
+    gap: 8px;
+    margin-bottom: 64px;
+  }
+  .lp-flow-row-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lp-flow-row-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: 7%;
+    gap: 12px;
+  }
+  .lp-flow-row-center {
+    grid-template-columns: minmax(0, 68%);
+    justify-content: center;
+  }
+  .lp-flow-bg-path {
+    stroke-width: 1.4;
+    stroke-dasharray: 3.5 4.5;
+  }
+  .lp-flow-draw-path {
+    stroke-width: 2.2;
+  }
+  .lp-flow-frontier-dot {
+    stroke-width: 1.6;
+  }
+  .lp-flow-hit-ring {
+    animation-name: lpHitRingExpandMobile;
+  }
 }
 
 @keyframes lpNodeHitRecoil {
@@ -1174,10 +1190,6 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
   text-align: left;
   opacity: 0.72;
   transition: transform 280ms ease, border-color 280ms ease, box-shadow 280ms ease, opacity 280ms ease;
-}
-
-@media (max-width: 480px) {
-  .lp-fnode { padding: 12px; }
 }
 
 .lp-fnode.accent-pink { --hit-rgb: 26, 26, 26; }
@@ -1321,6 +1333,60 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
   color: #F386A1;
   border-color: rgba(255, 255, 255, 0.14);
   text-align: left;
+}
+
+@media (max-width: 900px) {
+  .lp-fnode {
+    padding: 7px 6px;
+    border-width: 1.25px;
+  }
+  .lp-fnode.is-lit,
+  .dark .lp-fnode.is-lit {
+    box-shadow: 2.5px 2.5px 0 #1A1A1A;
+  }
+  .lp-fnode.is-dwelling {
+    box-shadow:
+      2.5px 2.5px 0 #1A1A1A,
+      0 -3px 10px -2px rgba(var(--hit-rgb), 0.55);
+  }
+  .lp-fnode.accent-pink.is-lit,
+  .lp-fnode.accent-blue.is-lit,
+  .lp-fnode.accent-teal.is-lit,
+  .lp-fnode.accent-amber.is-lit,
+  .lp-fnode.accent-purple.is-lit,
+  .lp-fnode.accent-green.is-lit {
+    border-top-width: 3px;
+  }
+  .lp-fnode-title {
+    font-size: clamp(8.2px, 8.2cqi, 12px) !important;
+    line-height: 1.16 !important;
+    letter-spacing: -0.025em;
+  }
+  .lp-fnode-tag {
+    font-size: clamp(5.1px, 4.8cqi, 8px);
+    padding: 0.5px 3px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lp-fnode-dot {
+    width: 5px;
+    height: 5px;
+  }
+  .lp-fnode-ascii {
+    padding: 3.5px 3px;
+    font-size: clamp(3.9px, 4.15cqi, 9px);
+    line-height: 1.32;
+  }
+  .lp-flow-row-2 .lp-fnode-ascii {
+    font-size: clamp(4.6px, 4.05cqi, 9.5px);
+  }
+  .lp-flow-row-3 .lp-fnode-ascii {
+    font-size: clamp(3.9px, 4.15cqi, 9px);
+  }
+  .lp-flow-row-center .lp-fnode-ascii {
+    font-size: clamp(4.9px, 3.35cqi, 10px);
+  }
 }
 
 .lp-flow-frontier-dot {
@@ -1680,6 +1746,49 @@ select.appearance-none {
   scroll-margin-top: 96px;
 }
 
+/* ─── Animated Visual Packets & ASCII Conveyor Motion ─────────────────────── */
+
+@keyframes lpSignalTravel {
+  0% { transform: translateX(-12%); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateX(112%); opacity: 0; }
+}
+
+@keyframes lpScanSweep {
+  0%, 100% { transform: translateX(0%); opacity: 0.85; }
+  50% { transform: translateX(85%); opacity: 1; }
+}
+
+@keyframes lpFloatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+
+.lp-packet-track {
+  position: relative;
+  overflow: hidden;
+}
+
+.lp-packet-dot {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 28px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 999px;
+  animation: lpSignalTravel 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.lp-scan-beam {
+  animation: lpScanSweep 2.8s ease-in-out infinite;
+}
+
+.lp-float-slow {
+  animation: lpFloatSlow 3.2s ease-in-out infinite;
+}
+
 /* ─── Reduced Motion ──────────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
@@ -1699,6 +1808,9 @@ select.appearance-none {
   .lp-term-cursor,
   .lp-fnode.is-just-hit,
   .lp-flow-hit-ring,
+  .lp-packet-dot,
+  .lp-scan-beam,
+  .lp-float-slow,
   .live-signal-dot::after,
   .placement-pulse-ring,
   .placement-cursor-tap {

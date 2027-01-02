@@ -73,16 +73,18 @@ type FlowLinkDef = {
   e: number
   pow: number
   midRatio?: number
+  fromPort?: number
+  toPort?: number
 }
 
 const FLOW_LINKS: FlowLinkDef[] = [
-  // Stage 1 (0,1,2) -> Stage 2 (3,4,5)
-  { from: 0, to: 3, color: '#1E40AF', s: 0.04, e: 0.15, pow: 0.90, midRatio: 0.36 },
-  { from: 1, to: 3, color: '#B45309', s: 0.05, e: 0.15, pow: 1.02, midRatio: 0.56 },
-  { from: 0, to: 4, color: '#1A1A1A', s: 0.06, e: 0.18, pow: 0.95, midRatio: 0.46 },
-  { from: 1, to: 4, color: '#B45309', s: 0.07, e: 0.18, pow: 1.08, midRatio: 0.64 },
-  { from: 2, to: 4, color: '#065F5B', s: 0.08, e: 0.18, pow: 1.00, midRatio: 0.36 },
-  { from: 2, to: 5, color: '#065F5B', s: 0.09, e: 0.21, pow: 1.12, midRatio: 0.56 },
+  // Stage 1 (0,1,2) -> Stage 2 (3,4,5): dedicated port offsets prevent vertical stem overlap
+  { from: 0, to: 3, color: '#1E40AF', s: 0.04, e: 0.15, pow: 0.90, midRatio: 0.50, fromPort: -1, toPort: -1 },
+  { from: 0, to: 4, color: '#1A1A1A', s: 0.05, e: 0.18, pow: 0.95, midRatio: 0.34, fromPort: 1, toPort: -1.8 },
+  { from: 1, to: 3, color: '#B45309', s: 0.06, e: 0.16, pow: 1.02, midRatio: 0.68, fromPort: -0.9, toPort: 1 },
+  { from: 1, to: 4, color: '#B45309', s: 0.07, e: 0.18, pow: 1.06, midRatio: 0.50, fromPort: 0, toPort: 0 },
+  { from: 2, to: 4, color: '#065F5B', s: 0.08, e: 0.18, pow: 1.00, midRatio: 0.34, fromPort: -1, toPort: 1.8 },
+  { from: 2, to: 5, color: '#065F5B', s: 0.09, e: 0.21, pow: 1.12, midRatio: 0.50, fromPort: 1, toPort: 1 },
   // Stage 2 (3,4,5) -> Stage 3 (6,7)
   { from: 3, to: 6, color: '#1E40AF', s: 0.23, e: 0.34, pow: 0.92, midRatio: 0.42 },
   { from: 4, to: 6, color: '#1A1A1A', s: 0.25, e: 0.34, pow: 1.00, midRatio: 0.58 },
@@ -617,12 +619,17 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       if (!flowWrap) return
       const rect = flowWrap.getBoundingClientRect()
       const vh = window.innerHeight || 800
+      const isCompact = window.innerWidth <= 900
+      const anchorY = isCompact ? vh * 0.68 : vh * 0.52
+      const span = Math.max(1, rect.height - (isCompact ? vh * 0.28 : vh * 0.02))
       flowTargetProgress = reducedMotion
         ? 1
-        : Math.max(0, Math.min(1, (vh * 0.52 - rect.top) / Math.max(1, rect.height - vh * 0.02)))
+        : Math.max(0, Math.min(1, (anchorY - rect.top) / span))
       if (reducedMotion) {
         flowCurrentProgress = 1
         renderFlowProgress(1)
+      } else if (Math.abs(flowTargetProgress - flowCurrentProgress) > 0.001) {
+        syncTick()
       }
     }
 
@@ -630,6 +637,12 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       if (!flowWrap || !flowSvg || flowNodes.length < 15) return
       const base = flowWrap.getBoundingClientRect()
       if (base.width <= 0 || base.height <= 0) return
+      const isCompact = base.width < 720
+      const tipHalf = isCompact ? 3.2 : 5
+      const tipDepth = isCompact ? 5.2 : 8
+      const tipStroke = isCompact ? '1.8' : '2.6'
+      const dotRadius = isCompact ? '3.3' : '4.8'
+
       flowSvg.setAttribute('viewBox', `0 0 ${base.width} ${base.height}`)
       flowSvg.innerHTML = ''
       flowPathMeta = []
@@ -638,9 +651,12 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         flowNodeHitCoords[idx] = centerTop(n, base)
       })
 
+      const portStep = isCompact ? 7 : 18
       for (const lk of FLOW_LINKS) {
-        const startPt = centerBottom(flowNodes[lk.from], base)
-        const endPt = centerTop(flowNodes[lk.to], base)
+        const rawStart = centerBottom(flowNodes[lk.from], base)
+        const rawEnd = centerTop(flowNodes[lk.to], base)
+        const startPt = { x: rawStart.x + (lk.fromPort ?? 0) * portStep, y: rawStart.y }
+        const endPt = { x: rawEnd.x + (lk.toPort ?? 0) * portStep, y: rawEnd.y }
         const d = orthoPath(startPt, endPt, lk.midRatio ?? 0.5)
         const bg = document.createElementNS(SVG_NS, 'path')
         bg.setAttribute('d', d)
@@ -660,11 +676,11 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         const tip = document.createElementNS(SVG_NS, 'path')
         tip.setAttribute(
           'd',
-          `M ${(endPt.x - 5).toFixed(1)} ${(endPt.y - 8).toFixed(1)} L ${endPt.x.toFixed(1)} ${(endPt.y - 1).toFixed(1)} L ${(endPt.x + 5).toFixed(1)} ${(endPt.y - 8).toFixed(1)}`,
+          `M ${(endPt.x - tipHalf).toFixed(1)} ${(endPt.y - tipDepth).toFixed(1)} L ${endPt.x.toFixed(1)} ${(endPt.y - 1).toFixed(1)} L ${(endPt.x + tipHalf).toFixed(1)} ${(endPt.y - tipDepth).toFixed(1)}`,
         )
         tip.setAttribute('fill', 'none')
         tip.setAttribute('stroke', lk.color)
-        tip.setAttribute('stroke-width', '2.6')
+        tip.setAttribute('stroke-width', tipStroke)
         tip.setAttribute('stroke-linecap', 'square')
         tip.setAttribute('stroke-linejoin', 'miter')
         tip.style.opacity = '0'
@@ -672,7 +688,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         flowSvg.appendChild(tip)
 
         const dot = document.createElementNS(SVG_NS, 'circle')
-        dot.setAttribute('r', '4.8')
+        dot.setAttribute('r', dotRadius)
         dot.setAttribute('class', 'lp-flow-frontier-dot')
         dot.style.opacity = '0'
         flowSvg.appendChild(dot)
@@ -680,11 +696,13 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         flowPathMeta.push({ fg, tip, dot, len, s: lk.s, e: lk.e, pow: lk.pow })
       }
 
-      if (base.width > 980) {
+      if (base.width > 340) {
         const entryR = flowNodes[2].getBoundingClientRect()
         const endR = flowNodes[14].getBoundingClientRect()
         const rightEdge = Math.max(entryR.right, endR.right) - base.left
-        const marginX = Math.min(base.width - 8, rightEdge + 22)
+        const marginX = isCompact
+          ? Math.min(base.width - 2, rightEdge + 7)
+          : Math.min(base.width - 8, rightEdge + 22)
         const endY = endR.top - base.top + endR.height / 2
         const entryY = entryR.top - base.top + entryR.height / 2
         const entryX = entryR.right - base.left
@@ -695,14 +713,16 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         loopPath.setAttribute('stroke', '#046C3A')
         flowSvg.appendChild(loopPath)
 
+        const loopTipSize = isCompact ? 4.2 : 7
+        const loopTipHalf = isCompact ? 3.2 : 5
         const loopTip = document.createElementNS(SVG_NS, 'path')
         loopTip.setAttribute(
           'd',
-          `M ${(entryX + 7).toFixed(1)} ${(entryY - 5).toFixed(1)} L ${(entryX + 1).toFixed(1)} ${entryY.toFixed(1)} L ${(entryX + 7).toFixed(1)} ${(entryY + 5).toFixed(1)}`,
+          `M ${(entryX + loopTipSize).toFixed(1)} ${(entryY - loopTipHalf).toFixed(1)} L ${(entryX + 1).toFixed(1)} ${entryY.toFixed(1)} L ${(entryX + loopTipSize).toFixed(1)} ${(entryY + loopTipHalf).toFixed(1)}`,
         )
         loopTip.setAttribute('fill', 'none')
         loopTip.setAttribute('stroke', '#046C3A')
-        loopTip.setAttribute('stroke-width', '2.6')
+        loopTip.setAttribute('stroke-width', tipStroke)
         loopTip.setAttribute('stroke-linecap', 'square')
         flowSvg.appendChild(loopTip)
       }
@@ -760,7 +780,10 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       setTickerIdx((prev) => (prev + 1) % TICKER_ITEMS.length)
     }, 3800)
 
-    const shouldRunLoop = () => !reducedMotion && pageVisible && (heroInView || flowInView)
+    const shouldRunLoop = () =>
+      !reducedMotion &&
+      pageVisible &&
+      (heroInView || flowInView || Math.abs(flowTargetProgress - flowCurrentProgress) > 0.001)
 
     const stopTick = () => {
       if (rafId) {
@@ -790,8 +813,9 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
 
       const diff = flowTargetProgress - flowCurrentProgress
       if (Math.abs(diff) > 0.0005) {
-        const maxStep = (diff > 0 ? 0.22 : 0.46) * dt
-        const easeStep = diff * Math.min(1, dt * 3.2)
+        const isCompact = window.innerWidth <= 900
+        const maxStep = (diff > 0 ? (isCompact ? 0.85 : 0.36) : (isCompact ? 1.1 : 0.58)) * dt
+        const easeStep = diff * Math.min(1, dt * (isCompact ? 7.5 : 4.2))
         const step = diff > 0 ? Math.min(easeStep, maxStep) : Math.max(easeStep, -maxStep)
         flowCurrentProgress += step
         if (Math.abs(flowTargetProgress - flowCurrentProgress) <= 0.0005) {
@@ -845,6 +869,13 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
     if (io && flowWrapRef.current) io.observe(flowWrapRef.current)
     document.addEventListener('visibilitychange', onVisibilityChange)
     motionMedia.addEventListener('change', onMotionChange)
+
+    const ro = typeof ResizeObserver !== 'undefined' && flowWrap
+      ? new ResizeObserver(() => {
+          buildFlowSvg()
+        })
+      : null
+    if (ro && flowWrap) ro.observe(flowWrap)
 
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onResize)
@@ -910,6 +941,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
       document.removeEventListener('visibilitychange', onVisibilityChange)
       motionMedia.removeEventListener('change', onMotionChange)
       io?.disconnect()
+      ro?.disconnect()
       themeObserver.disconnect()
       if (heroCanvas) {
         heroCanvas.removeEventListener('mousemove', onMouseMove)
@@ -1076,7 +1108,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
           </div>
         </div>
 
-        <div ref={flowWrapRef} id="flowCanvasWrap" className="relative mx-auto max-w-[1060px]">
+        <div ref={flowWrapRef} id="flowCanvasWrap" className="relative mx-auto max-w-[1060px] px-2 md:px-0">
           <div className="lp-flow-mobile-spine" aria-hidden="true">
             <div ref={flowMobileFillRef} className="lp-flow-mobile-spine-fill" />
           </div>
@@ -1105,7 +1137,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             <article className="lp-fnode accent-pink is-lit" data-threshold="0" data-exit="0.06">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Web Widget + Mobile SDKs</span>
+                  <span className="lp-fnode-title block text-[14px] font-bold leading-tight tracking-[-0.02em]">Web Widget + Mobile SDKs</span>
                   <span className="lp-fnode-tag mt-1">~20 KB · Web/RN/Flutter</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1119,7 +1151,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             <article className="lp-fnode accent-amber is-lit" data-threshold="0" data-exit="0.07">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Zero-Install Capture Links</span>
+                  <span className="lp-fnode-title block text-[14px] font-bold leading-tight tracking-[-0.02em]">Zero-Install Capture Links</span>
                   <span className="lp-fnode-tag mt-1">/report/&lt;token&gt;</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1133,7 +1165,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             <article className="lp-fnode accent-teal is-lit" data-threshold="0" data-exit="0.08">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Slack /feedbacks &amp; Importer</span>
+                  <span className="lp-fnode-title block text-[14px] font-bold leading-tight tracking-[-0.02em]">Slack /feedbacks &amp; Importer</span>
                   <span className="lp-fnode-tag mt-1">Canny · GitHub · CSV</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1174,7 +1206,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             <article className="lp-fnode accent-blue" data-threshold="0.15" data-exit="0.24">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Flight Recorder + PII Blur</span>
+                  <span className="lp-fnode-title block text-[14px] font-bold leading-tight tracking-[-0.02em]">Flight Recorder + PII Blur</span>
                   <span className="lp-fnode-tag mt-1">Lazy capture.mjs</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1188,7 +1220,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             <article className="lp-fnode accent-pink" data-threshold="0.18" data-exit="0.27">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Stripe / Dodo Auto-MRR</span>
+                  <span className="lp-fnode-title block text-[14px] font-bold leading-tight tracking-[-0.02em]">Stripe / Dodo Auto-MRR</span>
                   <span className="lp-fnode-tag mt-1">Verified Revenue</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1202,7 +1234,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             <article className="lp-fnode accent-teal" data-threshold="0.21" data-exit="0.30">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Public Board + JWT SSO</span>
+                  <span className="lp-fnode-title block text-[14px] font-bold leading-tight tracking-[-0.02em]">Public Board + JWT SSO</span>
                   <span className="lp-fnode-tag mt-1">Public · Private</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1243,7 +1275,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             <article className="lp-fnode accent-blue" data-threshold="0.34" data-exit="0.43">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">AI Triage Inbox &amp; Fix Packets</span>
+                  <span className="lp-fnode-title block text-[14px] font-bold leading-tight tracking-[-0.02em]">AI Triage Inbox &amp; Fix Packets</span>
                   <span className="lp-fnode-tag mt-1">1-Click Prompt</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1257,7 +1289,7 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
             <article className="lp-fnode accent-amber" data-threshold="0.37" data-exit="0.46">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">365-Day Revenue Analytics</span>
+                  <span className="lp-fnode-title block text-[14px] font-bold leading-tight tracking-[-0.02em]">365-Day Revenue Analytics</span>
                   <span className="lp-fnode-tag mt-1">Heatmaps · CTR</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1297,7 +1329,7 @@ avg triage: 4.2h   CTR: 18.4%`}</pre>
             <article className="lp-fnode lp-fnode-hub accent-purple" data-threshold="0.50" data-exit="0.60">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2 text-left">
                 <div className="min-w-0">
-                  <span className="block text-[14.5px] font-bold leading-tight tracking-[-0.02em] text-paper">Hosted Remote MCP Hub</span>
+                  <span className="lp-fnode-title block text-[14.5px] font-bold leading-tight tracking-[-0.02em] text-paper">Hosted Remote MCP Hub</span>
                   <span className="lp-fnode-tag mt-1">OAuth 2.1 · 36 Tools</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1325,7 +1357,7 @@ triage · forms · boards · analytics · ship`}</pre>
             <article className="lp-fnode accent-purple" data-threshold="0.63" data-exit="0.72">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Claude Code, ChatGPT, Antigravity &amp; Cursor</span>
+                  <span className="lp-fnode-title block text-[14px] font-bold leading-tight tracking-[-0.02em]">Claude Code, ChatGPT, Antigravity &amp; Cursor</span>
                   <span className="lp-fnode-tag mt-1">Direct MCP Fix</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1339,7 +1371,7 @@ triage · forms · boards · analytics · ship`}</pre>
             <article className="lp-fnode accent-blue" data-threshold="0.66" data-exit="0.75">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">GitHub, Linear &amp; Jira Auto-Ship</span>
+                  <span className="lp-fnode-title block text-[14px] font-bold leading-tight tracking-[-0.02em]">GitHub, Linear &amp; Jira Auto-Ship</span>
                   <span className="lp-fnode-tag mt-1">Two-Way Sync</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1352,7 +1384,7 @@ merged: PR #419 -> auto-ship!`}</pre>
             <article className="lp-fnode accent-teal" data-threshold="0.69" data-exit="0.78">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Slack, Discord &amp; Support Bots</span>
+                  <span className="lp-fnode-title block text-[14px] font-bold leading-tight tracking-[-0.02em]">Slack, Discord &amp; Support Bots</span>
                   <span className="lp-fnode-tag mt-1">Alerts + Digests</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1380,7 +1412,7 @@ link: /feedback/fb_91a`}</pre>
             <article className="lp-fnode accent-pink" data-threshold="0.79" data-exit="0.88">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">Form Studio &amp; Live Widget Sync</span>
+                  <span className="lp-fnode-title block text-[14px] font-bold leading-tight tracking-[-0.02em]">Form Studio &amp; Live Widget Sync</span>
                   <span className="lp-fnode-tag mt-1">8 Styles · 12 Tmpl</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1393,7 +1425,7 @@ sync:    updated live via CDN`}</pre>
             <article className="lp-fnode accent-teal" data-threshold="0.82" data-exit="0.90">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block text-[14px] font-bold leading-tight tracking-[-0.02em]">In-App What&apos;s New Drawer</span>
+                  <span className="lp-fnode-title block text-[14px] font-bold leading-tight tracking-[-0.02em]">In-App What&apos;s New Drawer</span>
                   <span className="lp-fnode-tag mt-1">Changelog Widget</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1434,7 +1466,7 @@ sync:    updated live via CDN`}</pre>
             <article className="lp-fnode accent-green" data-threshold="0.92" data-exit="1.01">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block text-[14.5px] font-bold leading-tight tracking-[-0.02em]">Shipped &amp; Every Voter Notified</span>
+                  <span className="lp-fnode-title block text-[14.5px] font-bold leading-tight tracking-[-0.02em]">Shipped &amp; Every Voter Notified</span>
                   <span className="lp-fnode-tag mt-1">Closed Loop</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1463,17 +1495,37 @@ sync:    updated live via CDN`}</pre>
 
       {/* ADDITIVE INTERACTIVE 10-SECOND FLIGHT-RECORDER SANDBOX */}
       <section id="demo" className="border-b-[1.5px] border-border bg-background px-4 py-14 sm:px-8 sm:py-20">
-        <div className="mx-auto grid max-w-[1080px] grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-10">
-          <div>
-            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#9E2449] dark:text-[#F79BB2]">
-              Interactive Walkthrough
+        <div className="mx-auto grid max-w-[1080px] grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:gap-10">
+          <div className="min-w-0">
+            <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#9E2449] dark:text-[#F79BB2]">
+              <span className="lp-term-live-dot h-2 w-2 rounded-full bg-[#DC2626]" aria-hidden="true" />
+              Dashcam For Your App
             </p>
             <h2 className="mt-2 font-display text-[clamp(1.85rem,3.6vw,2.75rem)] font-bold leading-[1.03] tracking-[-0.04em] text-foreground">
-              Click through the loop in 10 seconds.
+              Click a crash. Watch the black box rewind it.
             </h2>
-            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-              Trigger a mock HTTP 504 export failure, inspect what our Flight-Recorder attaches automatically, and copy the exact Remote MCP Fix Packet your coding agent reads.
+            <p className="mt-2.5 text-[14.5px] leading-relaxed text-muted-foreground">
+              No &ldquo;can you send a screenshot?&rdquo; emails. Like a plane&apos;s black box, the last errors, 504s, and customer MRR ride along automatically.
             </p>
+
+            {/* Animated Moving ASCII Black-Box Strip */}
+            <div className="mt-4 overflow-hidden border-[1.5px] border-border bg-[#0F0F12] p-3 text-[#E4E4E7]">
+              <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                <span className="font-bold text-[#F87171]">[ 504 CRASH ]</span>
+                <div className="lp-packet-track relative h-3 flex-1">
+                  <div className="absolute inset-x-0 top-1/2 h-px bg-[#3F3F46]" />
+                  <div className="lp-packet-dot bg-[#F386A1]" />
+                </div>
+                <span className="font-bold text-[#93C5FD]">[ BLACK BOX ]</span>
+                <div className="lp-packet-track relative h-3 flex-1">
+                  <div className="absolute inset-x-0 top-1/2 h-px bg-[#3F3F46]" />
+                  <div className="lp-packet-dot bg-[#34D399]" style={{ animationDelay: '0.7s' }} />
+                </div>
+                <span className="font-bold text-[#34D399]">[ AI PR ✓ ]</span>
+              </div>
+              <pre className="ascii-art-box mt-2 whitespace-pre-wrap break-words text-[9.5px] leading-[1.35] text-[#A1A1AA] sm:text-[10px]">{`[REC ●] console.err + 504 + $2.4k MRR -> /api/mcp`}</pre>
+            </div>
+
             <div className="mt-5 flex flex-wrap gap-3">
               <Link href={authHref} className="lp-btn-3d lp-btn-sm lp-btn-primary min-h-10">
                 Try on your app &rarr;

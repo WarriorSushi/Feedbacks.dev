@@ -128,10 +128,10 @@ export function LandingFeaturesInstall({
       <section id="features" className="border-b-[1.5px] border-border bg-[#F2F2EC] px-4 py-14 dark:bg-surface-soft sm:px-8 sm:py-20">
         <div className="mx-auto max-w-[1080px]">
           <h2 className="font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-foreground">
-            One complete loop. Zero bloat.
+            See each step in motion.
           </h2>
-          <p className="mt-2.5 max-w-[640px] text-[15px] leading-relaxed text-muted-foreground">
-            Everything from bug telemetry and annotated screenshots to revenue-ranked Signals, Remote MCP, and closed-loop changelogs.
+          <p className="mt-2 max-w-[540px] text-[14.5px] leading-relaxed text-muted-foreground">
+            4 live analogies. Click a tab to watch how bugs turn into shipped updates.
           </p>
 
           <div className="mt-7 border-[1.5px] border-border bg-card shadow-[0_14px_36px_-14px_rgba(26,26,26,0.16)] dark:shadow-[0_18px_42px_-14px_rgba(0,0,0,0.65)]">
@@ -175,47 +175,71 @@ export function LandingFeaturesInstall({
             </div>
 
             {stageTab === 'context' && (
-              <div id="stage-panel-context" role="tabpanel" aria-labelledby="stage-tab-context" className="grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_1.15fr]">
-                <div>
-                  <h3 className="font-display text-2xl font-bold leading-[1.1] tracking-[-0.03em] sm:text-[1.95rem]">
-                    Every bug arrives ready to reproduce.
+              <div id="stage-panel-context" role="tabpanel" aria-labelledby="stage-tab-context" className="grid items-center gap-7 p-5 sm:p-9 md:grid-cols-[0.95fr_1.15fr]">
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-1.5 border border-[#2B5EC2]/40 bg-[#2B5EC2]/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#2B5EC2] dark:text-[#93C5FD]">
+                    <span className="lp-term-live-dot h-1.5 w-1.5 rounded-full bg-[#DC2626]" aria-hidden="true" />
+                    Analogy: Airplane Black Box
+                  </span>
+                  <h3 className="mt-2.5 font-display text-2xl font-bold leading-[1.08] tracking-[-0.03em] sm:text-[1.95rem]">
+                    Users click once. Logs pack themselves.
                   </h3>
-                  <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                    Console errors, failed requests, breadcrumbs, and customer MRR attach automatically. Lazy-loaded screenshot annotation lets users draw boxes, arrows, or blur PII before sending.
-                  </p>
+                  <pre className="ascii-art-box mt-4 overflow-x-auto border border-border bg-[#0F0F12] p-3.5 text-[11px] leading-[1.45] text-[#E4E4E7]">{`[REC ●] FLIGHT RECORDER (~20 KB)
+├─ click: Export CSV   (0ms)
+├─ console.err         (12ms)
+├─ HTTP 504 /export    (30.1s)
+└─ screenshot: [████ PII BLURRED]`}</pre>
                 </div>
-                <div className="flex flex-col gap-3.5">
-                  {[
-                    ['User clicked Export CSV', '0ms', '22%', '#2B5EC2'],
-                    ['Console error captured', '12ms', '38%', '#D97706'],
-                    ['Failed request (HTTP 504)', '30.1s', '94%', '#D93829'],
-                    ['Annotated screenshot (PII blurred)', 'Lazy chunk', '68%', '#03A658'],
-                  ].map(([label, meta, width, color]) => (
-                    <div key={label} className="flex flex-col gap-1.5 font-mono text-xs">
-                      <div className="flex justify-between gap-2 font-bold">
-                        <span>{label}</span>
-                        <span className="font-medium text-muted-foreground">{meta}</span>
-                      </div>
-                      <div className="h-2.5 border border-border/20 bg-[#F2F2EC] dark:bg-surface-canvas">
-                        <div className="h-full" style={{ width, background: color }} />
-                      </div>
+                <div className="flex min-w-0 flex-col gap-3.5">
+                  <div className="relative overflow-hidden border border-border bg-[#F6F6F1] p-3.5 dark:bg-surface-canvas">
+                    <div className="mb-2 flex items-center justify-between font-mono text-[10px] font-bold uppercase text-muted-foreground">
+                      <span>Auto-Scrubbed Telemetry Timeline</span>
+                      <span className="text-[#046C3A] dark:text-emerald-400">JWT STRIPPED ✓</span>
                     </div>
-                  ))}
+                    <div className="relative mb-3 h-1.5 overflow-hidden bg-border/30">
+                      <div className="lp-scan-beam h-full w-1/4 bg-[#2B5EC2]" />
+                    </div>
+                    <div className="flex flex-col gap-3">
+                      {[
+                        ['User clicked Export CSV', '0ms', '24%', '#2B5EC2'],
+                        ['Console error captured', '12ms', '42%', '#D97706'],
+                        ['Failed request (HTTP 504)', '30.1s', '94%', '#D93829'],
+                        ['Annotated screenshot (PII blurred)', 'Lazy chunk', '72%', '#03A658'],
+                      ].map(([label, meta, width, color]) => (
+                        <div key={label} className="flex flex-col gap-1 font-mono text-[11px]">
+                          <div className="flex justify-between gap-2 font-bold">
+                            <span className="truncate">{label}</span>
+                            <span className="shrink-0 font-medium text-muted-foreground">{meta}</span>
+                          </div>
+                          <div className="h-2 border border-border/20 bg-card">
+                            <div className="h-full transition-[width] duration-500" style={{ width, background: color }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
 
             {stageTab === 'revenue' && (
-              <div id="stage-panel-revenue" role="tabpanel" aria-labelledby="stage-tab-revenue" className="grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_1.15fr]">
-                <div>
-                  <h3 className="font-display text-2xl font-bold leading-[1.1] tracking-[-0.03em] sm:text-[1.95rem]">
-                    Fix what moves revenue first.
+              <div id="stage-panel-revenue" role="tabpanel" aria-labelledby="stage-tab-revenue" className="grid items-center gap-7 p-5 sm:p-9 md:grid-cols-[0.95fr_1.15fr]">
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-1.5 border border-[#DB6A86]/50 bg-[#F386A1]/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#9E2449] dark:text-[#F79BB2]">
+                    Analogy: Noise Funnel -&gt; Money Board
+                  </span>
+                  <h3 className="mt-2.5 font-display text-2xl font-bold leading-[1.08] tracking-[-0.03em] sm:text-[1.95rem]">
+                    14 chaotic tickets become 1 dollar-ranked row.
                   </h3>
-                  <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                    Duplicate feedbacks merge into Signals ranked by real paying MRR, enriched automatically via Stripe/Dodo read-only keys or signed JWT SSO tokens.
-                  </p>
+                  <pre className="ascii-art-box mt-4 overflow-x-auto border border-border bg-[#0F0F12] p-3.5 text-[11px] leading-[1.45] text-[#E4E4E7]">{`  "sso?"  "export 504"  "need sso"
+     \\         |          /
+      ▼        ▼         ▼
+   [  STRIPE + JWT MRR FUNNEL  ]
+               │
+               ▼
+   #1 SSO Login  ██████  $11.2k/mo`}</pre>
                 </div>
-                <div className="flex flex-col gap-2.5">
+                <div className="flex min-w-0 flex-col gap-2.5">
                   {RANKS.map((r) => {
                     const active = selectedRank === r.id
                     return (
@@ -231,7 +255,7 @@ export function LandingFeaturesInstall({
                           <span className="shrink-0">{r.mrr}</span>
                         </div>
                         <div className="h-2.5 w-full border border-[#1A1A1A]/20 bg-[#FCFCFA] dark:bg-surface-inset">
-                          <div className="h-full" style={{ width: `${r.pct}%`, background: r.color }} />
+                          <div className="h-full transition-[width] duration-300" style={{ width: `${r.pct}%`, background: r.color }} />
                         </div>
                         <div className="whitespace-normal text-[11px] font-medium opacity-80">{r.note}</div>
                       </button>
@@ -242,41 +266,69 @@ export function LandingFeaturesInstall({
             )}
 
             {stageTab === 'mcp' && (
-              <div id="stage-panel-mcp" role="tabpanel" aria-labelledby="stage-tab-mcp" className="grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_1.15fr]">
-                <div>
-                  <h3 className="font-display text-2xl font-bold leading-[1.1] tracking-[-0.03em] sm:text-[1.95rem]">
-                    One-command OAuth for AI editors.
+              <div id="stage-panel-mcp" role="tabpanel" aria-labelledby="stage-tab-mcp" className="grid items-center gap-7 p-5 sm:p-9 md:grid-cols-[0.95fr_1.15fr]">
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-1.5 border border-[#7C3AED]/40 bg-[#7C3AED]/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#6D28D9] dark:text-[#C4B5FD]">
+                    Analogy: USB-C Plug For Your AI
+                  </span>
+                  <h3 className="mt-2.5 font-display text-2xl font-bold leading-[1.08] tracking-[-0.03em] sm:text-[1.95rem]">
+                    Plug in once. Claude &amp; Cursor read live bugs.
                   </h3>
-                  <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                    Connect Claude Code, Cursor, ChatGPT, or Antigravity via browser OAuth 2.1, or mint SHA-256 scoped <code className="font-mono">fb_live_</code> keys for CI and support bots.
-                  </p>
-                  <div className="mt-5">
+                  <div className="mt-4 border border-border bg-[#0F0F12] p-3 font-mono text-[10.5px] text-[#E4E4E7]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#F386A1]">[feedbacks.dev]</span>
+                      <div className="lp-packet-track relative h-3 flex-1">
+                        <div className="absolute inset-x-0 top-1/2 h-px bg-[#52525B]" />
+                        <div className="lp-packet-dot bg-[#A78BFA]" />
+                      </div>
+                      <span className="font-bold text-[#34D399]">[Claude / Cursor]</span>
+                    </div>
+                    <p className="mt-2 text-[10px] text-[#A1A1AA]">
+                      36 tools · OAuth 2.1 · Zero copy-paste
+                    </p>
+                  </div>
+                  <div className="mt-4">
                     <button
                       type="button"
                       onClick={() => setPingIdx((prev) => (prev + 1) % PINGS.length)}
-                      className="lp-btn-3d lp-btn-teal"
+                      className="lp-btn-3d lp-btn-teal min-h-10"
                     >
-                      Test Live Ping &rarr;
+                      Send Live Ping [{pingIdx + 1}/{PINGS.length}] &rarr;
                     </button>
                   </div>
                 </div>
-                <pre className="min-h-[140px] overflow-x-auto whitespace-pre-wrap border-[1.5px] border-border bg-[#0F0F12] p-4 font-mono text-[11.5px] leading-relaxed text-[#E4E4E7]">
+                <pre className="min-h-[168px] overflow-x-auto whitespace-pre-wrap border-[1.5px] border-border bg-[#0F0F12] p-4 font-mono text-[11.5px] leading-relaxed text-[#E4E4E7]">
                   {PINGS[pingIdx]}
                 </pre>
               </div>
             )}
 
             {stageTab === 'changelog' && (
-              <div id="stage-panel-changelog" role="tabpanel" aria-labelledby="stage-tab-changelog" className="grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_1.15fr]">
-                <div>
-                  <h3 className="font-display text-2xl font-bold leading-[1.1] tracking-[-0.03em] sm:text-[1.95rem]">
-                    Close the loop automatically.
+              <div id="stage-panel-changelog" role="tabpanel" aria-labelledby="stage-tab-changelog" className="grid items-center gap-7 p-5 sm:p-9 md:grid-cols-[0.95fr_1.15fr]">
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-1.5 border border-[#046C3A]/40 bg-[#03A658]/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#046C3A] dark:text-[#86EFAC]">
+                    Analogy: Merge PR -&gt; Ring Doorbell
+                  </span>
+                  <h3 className="mt-2.5 font-display text-2xl font-bold leading-[1.08] tracking-[-0.03em] sm:text-[1.95rem]">
+                    Ship the fix. Everyone who asked hears back.
                   </h3>
-                  <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                    Close the linked GitHub, Linear, or Jira issue (or press Mark Shipped) to draft an in-app What&apos;s New release note and notify every affected voter automatically.
-                  </p>
+                  <div className="mt-4 border border-border bg-[#0F0F12] p-3 font-mono text-[10.5px] text-[#E4E4E7]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={shipped ? 'font-bold text-[#34D399]' : 'text-[#A1A1AA]'}>[PR #419]</span>
+                      <div className="lp-packet-track relative h-3 flex-1">
+                        <div className="absolute inset-x-0 top-1/2 h-px bg-[#52525B]" />
+                        <div className={`lp-packet-dot ${shipped ? 'bg-[#34D399]' : 'bg-[#F386A1]'}`} />
+                      </div>
+                      <span className={shipped ? 'font-bold text-[#34D399]' : 'text-[#A1A1AA]'}>[What&apos;s New]</span>
+                      <div className="lp-packet-track relative h-3 flex-1">
+                        <div className="absolute inset-x-0 top-1/2 h-px bg-[#52525B]" />
+                        <div className={`lp-packet-dot ${shipped ? 'bg-[#34D399]' : 'bg-[#93C5FD]'}`} style={{ animationDelay: '0.8s' }} />
+                      </div>
+                      <span className={shipped ? 'font-bold text-[#34D399]' : 'text-[#A1A1AA]'}>[14 Users ✓]</span>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex flex-col gap-4">
+                <div className="flex min-w-0 flex-col gap-4">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-border/20 bg-[#F6F6F1] p-4 dark:bg-surface-canvas">
                     <div>
                       <div className="text-[15px] font-bold">Export Timeout Fixed</div>
@@ -288,7 +340,7 @@ export function LandingFeaturesInstall({
                       type="button"
                       aria-pressed={shipped}
                       onClick={() => setShipped((prev) => !prev)}
-                      className={`lp-btn-3d lp-btn-sm ${shipped ? 'lp-btn-green is-pressed' : ''}`}
+                      className={`lp-btn-3d lp-btn-sm min-h-9 ${shipped ? 'lp-btn-green is-pressed' : ''}`}
                     >
                       {shipped ? 'Shipped ✓' : 'Mark Shipped'}
                     </button>
@@ -301,8 +353,8 @@ export function LandingFeaturesInstall({
                     }`}
                   >
                     {shipped
-                      ? "WHAT'S NEW PUBLISHED · Export timeouts fixed. 14 voters queued for automatic notification."
-                      : 'Press "Mark Shipped" to preview the automatic What\'s New announcement.'}
+                      ? "WHAT'S NEW LIVE · Export timeouts fixed · 14 voters auto-notified ✓"
+                      : 'Click "Mark Shipped" to ring the automatic What\'s New bell.'}
                   </div>
                 </div>
               </div>
@@ -349,11 +401,26 @@ export function LandingFeaturesInstall({
       <section id="install" className="border-b-[1.5px] border-border bg-background px-4 py-14 sm:px-8 sm:py-20">
         <div className="mx-auto max-w-[1080px]">
           <h2 className="font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-foreground">
-            One snippet. One MCP URL.
+            Two wires. Connected in 60 seconds.
           </h2>
-          <p className="mt-3 max-w-[660px] text-[15px] leading-relaxed text-muted-foreground">
-            Paste the script once, then manage form presets, Capture Links, private boards, and OAuth/scoped MCP access remotely.
-          </p>
+          {/* Animated ASCII Wiring Diagram */}
+          <div className="mt-5 border-[1.5px] border-border bg-[#0F0F12] px-4 py-3 font-mono text-[11px] text-[#E4E4E7]">
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
+              <span className="shrink-0 font-bold text-[#93C5FD]">[ 1. YOUR APP ]</span>
+              <div className="lp-packet-track relative hidden h-3 flex-1 sm:block">
+                <div className="absolute inset-x-0 top-1/2 h-px bg-[#3F3F46]" />
+                <div className="lp-packet-dot bg-[#F386A1]" />
+              </div>
+              <span className="shrink-0 text-[10px] text-[#A1A1AA]">~20 KB script</span>
+              <span className="shrink-0 font-bold text-[#F386A1]">[ feedbacks.dev ]</span>
+              <span className="shrink-0 text-[10px] text-[#A1A1AA]">OAuth MCP</span>
+              <div className="lp-packet-track relative hidden h-3 flex-1 sm:block">
+                <div className="absolute inset-x-0 top-1/2 h-px bg-[#3F3F46]" />
+                <div className="lp-packet-dot bg-[#34D399]" style={{ animationDelay: '0.6s' }} />
+              </div>
+              <span className="shrink-0 font-bold text-[#34D399]">[ 2. YOUR AI ]</span>
+            </div>
+          </div>
 
           <div className="mt-7 grid gap-5 lg:grid-cols-2">
             <div className="flex min-w-0 flex-col border-[1.5px] border-border bg-card shadow-[0_14px_36px_-14px_rgba(26,26,26,0.16)] dark:shadow-[0_18px_42px_-14px_rgba(0,0,0,0.65)]">
