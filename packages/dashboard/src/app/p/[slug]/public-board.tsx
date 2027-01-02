@@ -22,6 +22,7 @@ import { BoardFilters } from '@/components/boards/BoardFilters'
 import { BoardFeedbackList } from '@/components/boards/BoardFeedbackList'
 import { BoardFeedbackCard } from '@/components/boards/BoardFeedbackCard'
 import { BoardSubmitForm } from '@/components/boards/BoardSubmitForm'
+import { BoardQuickVerifyModal } from '@/components/boards/BoardQuickVerifyModal'
 import { BoardReportModal } from '@/components/boards/BoardReportModal'
 import { BoardAnnouncements } from '@/components/boards/BoardAnnouncements'
 import { BoardFooter } from '@/components/boards/BoardFooter'
@@ -35,6 +36,7 @@ export function PublicBoard({
   initialAnnouncements = [],
   canModerate = false,
   viewerSignedIn = false,
+  initialVerifiedEmail = null,
   initialFollowed = false,
   initialWatchedIds = [],
   recommendations = [],
@@ -50,6 +52,7 @@ export function PublicBoard({
   initialAnnouncements?: BoardAnnouncement[]
   canModerate?: boolean
   viewerSignedIn?: boolean
+  initialVerifiedEmail?: string | null
   initialFollowed?: boolean
   initialWatchedIds?: string[]
   recommendations?: BoardRecommendation[]
@@ -75,6 +78,16 @@ export function PublicBoard({
   const [votingId, setVotingId] = React.useState<string | null>(null)
   const [expandedId, setExpandedId] = React.useState<string | null>(null)
   const [showSubmit, setShowSubmit] = React.useState(false)
+  const [verifiedEmail, setVerifiedEmail] = React.useState<string | null>(initialVerifiedEmail)
+  const [verifyModal, setVerifyModal] = React.useState<{
+    pendingAction: { type: 'vote'; feedbackId: string } | { type: 'submit' }
+    initialEmail?: string
+  } | null>(null)
+  const [postVoteNudge, setPostVoteNudge] = React.useState<{ feedbackId: string } | null>(null)
+  const [nudgeEmail, setNudgeEmail] = React.useState('')
+  const [nudgeStatus, setNudgeStatus] = React.useState<'idle' | 'submitting' | 'done' | 'error'>('idle')
+  const [nudgeMessage, setNudgeMessage] = React.useState('')
+  const [nudgeDismissed, setNudgeDismissed] = React.useState(false)
   const [reportTarget, setReportTarget] = React.useState<ReportTarget | null>(null)
   const [justSubmitted, setJustSubmitted] = React.useState(false)
   const [replyDrafts, setReplyDrafts] = React.useState<Record<string, string>>({})
@@ -201,8 +214,12 @@ export function PublicBoard({
     }
   }
 
-  const handleVote = async (feedbackId: string) => {
+  const handleVote = async (feedbackId: string, options?: { bypassVerifyCheck?: boolean }) => {
     if (votingId) return
+    if (board.require_email_to_vote && !verifiedEmail && !canModerate && !options?.bypassVerifyCheck) {
+      setVerifyModal({ pendingAction: { type: 'vote', feedbackId } })
+      return
+    }
     const wasVoted = votedIds.has(feedbackId)
     const optimisticVoted = !wasVoted
     const delta = optimisticVoted ? 1 : -1
@@ -246,6 +263,10 @@ export function PublicBoard({
           else next.delete(feedbackId)
           return next
         })
+        if (response.status === 401 && data.code === 'email_verification_required') {
+          setVerifyModal({ pendingAction: { type: 'vote', feedbackId } })
+          return
+        }
         setVoteError(data.error || 'Your vote could not be saved. Please try again.')
         return
       }
@@ -267,6 +288,17 @@ export function PublicBoard({
         writeSetStorage(votesKey, next)
         return next
       })
+      if (
+        serverVoted &&
+        !verifiedEmail &&
+        !viewerSignedIn &&
+        !nudgeDismissed &&
+        !board.require_email_to_vote
+      ) {
+        setPostVoteNudge({ feedbackId })
+        setNudgeStatus('idle')
+        setNudgeMessage('')
+      }
     } catch {
       setFeedback((curr) =>
         curr.map((entry) =>
@@ -284,6 +316,49 @@ export function PublicBoard({
       setVoteError('Your vote could not be saved. Check your connection and try again.')
     } finally {
       setVotingId(null)
+    }
+  }
+
+  const handleNudgeSubscribe = async (event: React.FormEvent) => {
+    event.preventDefault()
+    const clean = nudgeEmail.trim().toLowerCase()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      setNudgeStatus('error')
+      setNudgeMessage('Enter a valid email address.')
+      return
+    }
+    setNudgeStatus('submitting')
+    setNudgeMessage('')
+    // Open the quick verify modal when a captcha is active or visitor wants verified identity
+    if (captchaConfig) {
+      setPostVoteNudge(null)
+      setNudgeDismissed(true)
+      setVerifyModal({
+        pendingAction: { type: 'vote', feedbackId: postVoteNudge?.feedbackId || '' },
+        initialEmail: clean,
+      })
+      return
+    }
+    try {
+      const response = await fetch(`/api/boards/${board.slug}/subscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: clean }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        setNudgeStatus('error')
+        setNudgeMessage(data.error || 'Could not subscribe right now.')
+        return
+      }
+      setNudgeStatus('done')
+      setNudgeMessage('Subscribed! We will email you when updates ship.')
+      setNudgeEmail('')
+      setNudgeDismissed(true)
+      window.setTimeout(() => setPostVoteNudge(null), 3000)
+    } catch {
+      setNudgeStatus('error')
+      setNudgeMessage('Network error. Please try again.')
     }
   }
 
@@ -461,7 +536,13 @@ export function PublicBoard({
         projectId={board.projectId}
         viewerSignedIn={viewerSignedIn}
         captchaConfig={captchaConfig}
-        onSubmitClick={() => setShowSubmit(true)}
+        onSubmitClick={() => {
+          if (board.require_email_to_vote && !verifiedEmail && !canModerate) {
+            setVerifyModal({ pendingAction: { type: 'submit' } })
+            return
+          }
+          setShowSubmit(true)
+        }}
         onToggleFollow={() => void toggleFollow()}
       />
 
@@ -600,6 +681,54 @@ export function PublicBoard({
               </div>
             )}
 
+            {postVoteNudge && (
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 border border-border bg-card px-3.5 py-2.5 shadow-[var(--shadow-card)]">
+                <div className="min-w-0">
+                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-foreground">
+                    Upvoted! Want a heads-up when this ships?
+                  </p>
+                  {nudgeMessage && (
+                    <p
+                      className={`mt-0.5 text-xs ${
+                        nudgeStatus === 'error' ? 'text-destructive' : 'text-emerald-800 dark:text-live'
+                      }`}
+                    >
+                      {nudgeMessage}
+                    </p>
+                  )}
+                </div>
+                {nudgeStatus !== 'done' && (
+                  <form onSubmit={handleNudgeSubscribe} className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="email"
+                      value={nudgeEmail}
+                      onChange={(event) => setNudgeEmail(event.target.value)}
+                      placeholder="you@company.com"
+                      aria-label="Email for shipped notifications"
+                      className="h-8 w-48 rounded-none border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-foreground"
+                    />
+                    <button
+                      type="submit"
+                      disabled={nudgeStatus === 'submitting'}
+                      className="h-8 border border-border bg-primary px-3 font-mono text-[11px] font-bold uppercase tracking-[0.05em] text-primary-foreground transition-colors hover:bg-flamingo hover:text-ink disabled:opacity-60"
+                    >
+                      {nudgeStatus === 'submitting' ? 'Saving...' : 'Notify me'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPostVoteNudge(null)
+                        setNudgeDismissed(true)
+                      }}
+                      className="font-mono text-[11px] text-muted-foreground hover:text-foreground"
+                    >
+                      No thanks
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+
             <h2 className="sr-only">Feedback requests</h2>
             <BoardFeedbackList
               emptyTitle={board.branding.emptyStateTitle || 'No public requests yet'}
@@ -720,6 +849,7 @@ export function PublicBoard({
           slug={board.slug}
           showTypes={board.show_types}
           initialVotedIds={votedIds}
+          verifiedEmail={verifiedEmail}
           captchaConfig={captchaConfig}
           onClose={() => setShowSubmit(false)}
           onSubmitted={() => void handleSubmitted()}
@@ -736,6 +866,25 @@ export function PublicBoard({
             else next.delete(feedbackId)
             setVotedIds(next)
             writeSetStorage(votesKey, next)
+          }}
+        />
+      )}
+      {verifyModal && (
+        <BoardQuickVerifyModal
+          slug={board.slug}
+          boardName={board.displayName || board.title || board.slug}
+          actionLabel={verifyModal.pendingAction.type === 'vote' ? 'vote on this request' : 'post to this board'}
+          initialEmail={verifyModal.initialEmail}
+          onClose={() => setVerifyModal(null)}
+          onVerified={(nextEmail) => {
+            const pending = verifyModal.pendingAction
+            setVerifiedEmail(nextEmail)
+            setVerifyModal(null)
+            if (pending.type === 'submit') {
+              setShowSubmit(true)
+            } else if (pending.type === 'vote' && pending.feedbackId && !votedIds.has(pending.feedbackId)) {
+              void handleVote(pending.feedbackId, { bypassVerifyCheck: true })
+            }
           }}
         />
       )}

@@ -1162,6 +1162,32 @@ export function BoardVisualInspector({
               </label>
               <label className="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5">
                 <span>
+                  <span className="block font-medium text-foreground">Quick email verification</span>
+                  <span className="text-[11px] text-muted-foreground">Require 6-digit code to vote or post (enables verified MRR)</span>
+                </span>
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-primary"
+                  checked={settings.require_email_to_vote}
+                  onChange={(e) => onSettingsChange({ require_email_to_vote: e.target.checked })}
+                />
+              </label>
+              {settings.allow_submissions && !settings.require_email_to_vote && (
+                <label className="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5">
+                  <span>
+                    <span className="block font-medium text-foreground">Hold anonymous posts</span>
+                    <span className="text-[11px] text-muted-foreground">Approve unverified submissions in inbox before showing</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-primary"
+                    checked={settings.branding.moderateAnonymousPosts === true}
+                    onChange={(e) => onBrandingChange({ moderateAnonymousPosts: e.target.checked })}
+                  />
+                </label>
+              )}
+              <label className="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5">
+                <span>
                   <span className="block font-medium text-foreground">Public Changelog tab</span>
                   <span className="text-[11px] text-muted-foreground">Sync shipped Updates onto this board</span>
                 </span>

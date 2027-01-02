@@ -12,6 +12,7 @@ interface BoardContentSettings {
   description: string
   show_types: string[]
   allow_submissions: boolean
+  require_email_to_vote?: boolean
   branding: BoardBranding
   announcements: BoardAnnouncement[]
 }
@@ -146,7 +147,20 @@ export function BoardContentSection({
             </span>
           </label>
 
-          {settings.allow_submissions && (
+          <label className="flex min-h-12 items-center gap-3 rounded-lg border bg-muted/10 px-3 text-sm">
+            <input
+              type="checkbox"
+              checked={settings.require_email_to_vote === true}
+              onChange={(e) => onSettingsChange({ require_email_to_vote: e.target.checked })}
+              className="h-4 w-4 rounded border"
+            />
+            <span>
+              <span className="block font-medium text-foreground">Require quick email verification</span>
+              <span className="text-muted-foreground">Ask visitors for a 6-digit email code once (no password) before voting or posting.</span>
+            </span>
+          </label>
+
+          {settings.allow_submissions && !settings.require_email_to_vote && (
             <label className="flex min-h-12 items-center gap-3 rounded-lg border bg-muted/10 px-3 text-sm">
               <input
                 type="checkbox"

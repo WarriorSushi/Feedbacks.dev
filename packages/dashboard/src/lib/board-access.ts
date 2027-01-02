@@ -3,6 +3,7 @@ import {
   boardPasswordFingerprint,
   boardSsoCookieName,
   boardUnlockCookieName,
+  boardVoterCookieName,
   isEmailDomainAllowed,
   verifyBoardCookiePayload,
 } from './jwt-sso.ts'
@@ -155,7 +156,7 @@ export async function evaluateBoardViewerAccess(input: {
 
 export interface VerifiedBoardSubmitterResult {
   verifiedEmail: string | null
-  method: 'jwt_sso' | 'domain_allowlist_otp' | 'authenticated_user' | null
+  method: 'jwt_sso' | 'domain_allowlist_otp' | 'verified_email_otp' | 'authenticated_user' | null
   ssoIdentity?: {
     externalId?: string
     name?: string
@@ -230,7 +231,29 @@ export function resolveVerifiedBoardSubmitterEmail(input: {
     }
   }
 
-  // 3. Confirmed signed-in feedbacks.dev account whose email matches the submitted email
+  // 3. Signed quick-verify voter email OTP cookie (30-day board-scoped cookie)
+  const voterPayload = verifyBoardCookiePayload<{
+    purpose?: string
+    slug?: string
+    email?: string
+    verified?: boolean
+  }>(input.getCookie(boardVoterCookieName(input.boardSlug)), input.boardSlug)
+
+  if (
+    voterPayload?.purpose === 'verified_voter' &&
+    voterPayload.verified === true &&
+    typeof voterPayload.email === 'string'
+  ) {
+    const voterEmail = voterPayload.email.trim().toLowerCase()
+    if (voterEmail.includes('@') && (!cleanSubmitted || cleanSubmitted === voterEmail)) {
+      return {
+        verifiedEmail: voterEmail,
+        method: 'verified_email_otp',
+      }
+    }
+  }
+
+  // 4. Confirmed signed-in feedbacks.dev account whose email matches the submitted email
   if (
     cleanSubmitted &&
     input.viewerUser?.email &&
@@ -244,4 +267,36 @@ export function resolveVerifiedBoardSubmitterEmail(input: {
   }
 
   return { verifiedEmail: null, method: null }
+}
+
+/**
+ * Returns the current viewer's cryptographically verified email on a board, if any
+ * (JWT SSO cookie -> domain allowlist OTP cookie -> quick-verify OTP cookie -> confirmed account).
+ */
+export function getVerifiedBoardVoterEmail(input: {
+  boardSlug: string
+  getCookie: (name: string) => string | undefined
+  viewerUser?: { id: string; email?: string | null; email_confirmed_at?: string | null } | null
+}): {
+  email: string | null
+  method: VerifiedBoardSubmitterResult['method']
+} {
+  const fromCookies = resolveVerifiedBoardSubmitterEmail({
+    boardSlug: input.boardSlug,
+    getCookie: input.getCookie,
+    viewerUser: null,
+    submittedEmail: null,
+  })
+  if (fromCookies.verifiedEmail) {
+    return { email: fromCookies.verifiedEmail, method: fromCookies.method }
+  }
+
+  if (input.viewerUser?.email && input.viewerUser.email_confirmed_at) {
+    const userEmail = input.viewerUser.email.trim().toLowerCase()
+    if (userEmail.includes('@')) {
+      return { email: userEmail, method: 'authenticated_user' }
+    }
+  }
+
+  return { email: null, method: null }
 }

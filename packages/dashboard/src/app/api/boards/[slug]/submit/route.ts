@@ -207,6 +207,19 @@ export async function POST(
     viewerUser,
     submittedEmail: trimmedEmail,
   })
+  if (
+    board.require_email_to_vote === true &&
+    !verifiedIdentity.verifiedEmail &&
+    !access.isOwner
+  ) {
+    return NextResponse.json(
+      {
+        code: 'email_verification_required',
+        error: 'Quickly verify your email to post on this board.',
+      },
+      { status: 401 },
+    )
+  }
   const boardBranding = parseBoardBranding(board as Record<string, unknown>)
   const holdForModeration = Boolean(
     boardBranding.moderateAnonymousPosts &&

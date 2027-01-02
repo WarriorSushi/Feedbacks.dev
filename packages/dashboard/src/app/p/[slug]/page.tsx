@@ -14,6 +14,7 @@ import { PublicBoard } from './public-board'
 import { BoardAccessGate } from '@/components/boards/BoardAccessGate'
 import {
   evaluateBoardViewerAccess,
+  getVerifiedBoardVoterEmail,
   isRestrictedBoardAccessMode,
   loadBoardAccessConfig,
 } from '@/lib/board-access'
@@ -276,6 +277,11 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
   const captchaConfig = captchaRaw
     ? { provider: captchaRaw.provider, siteKey: captchaRaw.siteKey }
     : null
+  const verifiedVoter = getVerifiedBoardVoterEmail({
+    boardSlug: board.slug,
+    getCookie: (name) => cookieStore.get(name)?.value,
+    viewerUser: user,
+  })
 
   return (
     <>
@@ -299,6 +305,7 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
           description: board.description,
           slug: board.slug,
           allow_submissions: board.allow_submissions,
+          require_email_to_vote: Boolean(board.require_email_to_vote),
           show_types: board.show_types || ['idea', 'bug'],
           branding,
           customCss: (() => {
@@ -329,6 +336,7 @@ export default async function PublicBoardPage({ params, searchParams }: PageProp
         }))}
         canModerate={canModerate}
         viewerSignedIn={Boolean(user)}
+        initialVerifiedEmail={verifiedVoter.email}
         initialFollowed={initialFollowed}
         initialWatchedIds={initialWatchedIds}
         recommendations={recommendations}

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase, getRequestUser } from '@/lib/supabase-server'
-import { evaluateBoardViewerAccess } from '@/lib/board-access'
+import { evaluateBoardViewerAccess, getVerifiedBoardVoterEmail } from '@/lib/board-access'
 import { checkRateLimit, checkScopedRateLimit } from '@/lib/rate-limit'
 import {
   BOARD_VOTE_GLOBAL_LIMIT,
@@ -36,7 +36,6 @@ export async function POST(
     return NextResponse.json({ error: 'Vote hashing is not configured' }, { status: 500 })
   }
   const voterDevice = await getOrCreateVoterDevice(req, salt)
-  const voterIdentifier = await getVoterIdentifier(voterDevice.id, slug, salt)
 
   // Validate board exists
   const { data: board } = await admin
@@ -84,6 +83,27 @@ export async function POST(
       { status: access.reason === 'locked' ? 403 : 404 },
     )
   }
+
+  const verifiedVoter = getVerifiedBoardVoterEmail({
+    boardSlug: slug,
+    getCookie: (name) => req.cookies.get(name)?.value,
+    viewerUser,
+  })
+  if (board.require_email_to_vote === true && !verifiedVoter.email && !access.isOwner) {
+    return NextResponse.json(
+      {
+        code: 'email_verification_required',
+        error: 'Quickly verify your email to vote on this board.',
+      },
+      { status: 401 },
+    )
+  }
+
+  const voterIdentifier = await getVoterIdentifier(
+    verifiedVoter.email ? `email:${verifiedVoter.email}` : voterDevice.id,
+    slug,
+    salt,
+  )
 
   const bodyResult = await readJsonBody<{ feedback_id?: string }>(req)
   if (!bodyResult.ok) return bodyResult.response

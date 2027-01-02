@@ -6,6 +6,7 @@ export interface BoardInfo {
   description: string | null
   slug: string
   allow_submissions: boolean
+  require_email_to_vote?: boolean
   show_types: string[]
   branding: BoardBranding
   customCss?: string | null

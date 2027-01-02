@@ -120,6 +120,7 @@ export async function GET(
       description: board.description,
       slug: board.slug,
       allow_submissions: board.allow_submissions,
+      require_email_to_vote: Boolean(board.require_email_to_vote),
       show_types: board.show_types,
       branding,
       custom_css: canCustomBrand ? safeCustomCss(board.custom_css) : null,

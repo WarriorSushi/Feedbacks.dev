@@ -15,6 +15,7 @@ interface BoardSubmitFormProps {
   slug: string
   showTypes: string[]
   initialVotedIds?: Set<string>
+  verifiedEmail?: string | null
   captchaConfig?: { provider: 'turnstile' | 'hcaptcha'; siteKey: string } | null
   onClose: () => void
   onSubmitted: () => void
@@ -44,6 +45,7 @@ export function BoardSubmitForm({
   slug,
   showTypes,
   initialVotedIds,
+  verifiedEmail = null,
   captchaConfig = null,
   onClose,
   onSubmitted,
@@ -217,7 +219,7 @@ export function BoardSubmitForm({
         body: JSON.stringify({
           message,
           type,
-          email: email || undefined,
+          email: verifiedEmail || email || undefined,
           hp,
           ...(token ? { captchaToken: token } : {}),
         }),
@@ -421,28 +423,37 @@ export function BoardSubmitForm({
             <FieldError id="board-post-details-error">{fieldErrors.details}</FieldError>
           </div>
 
-          <div>
-            <label htmlFor="board-post-email" className="mb-2 block text-sm font-semibold text-foreground">
-              Email <span className="font-normal text-muted-foreground">Optional</span>
-            </label>
-            <input
-              id="board-post-email"
-              type="email"
-              value={email}
-              onChange={(event) => {
-                setEmail(event.target.value)
-                setFieldErrors((current) => ({ ...current, email: '' }))
-              }}
-              placeholder="you@example.com"
-              aria-invalid={Boolean(fieldErrors.email)}
-              aria-describedby={fieldErrors.email ? 'board-post-email-error' : 'board-post-email-help'}
-              className="h-11 w-full rounded-none border border-border bg-background px-3 text-sm text-foreground aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-destructive"
-            />
-            <p id="board-post-email-help" className="mt-1.5 text-xs text-muted-foreground">
-              The team can use this to ask a question. It is not shown on the board.
-            </p>
-            <FieldError id="board-post-email-error" className="mt-1.5">{fieldErrors.email}</FieldError>
-          </div>
+          {verifiedEmail ? (
+            <div className="border border-border bg-surface-raised px-3 py-2 text-xs text-foreground">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-emerald-800 dark:text-live">
+                Verified email
+              </span>
+              <span className="ml-2 font-medium">{verifiedEmail}</span>
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="board-post-email" className="mb-2 block text-sm font-semibold text-foreground">
+                Email <span className="font-normal text-muted-foreground">Optional</span>
+              </label>
+              <input
+                id="board-post-email"
+                type="email"
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value)
+                  setFieldErrors((current) => ({ ...current, email: '' }))
+                }}
+                placeholder="you@example.com"
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? 'board-post-email-error' : 'board-post-email-help'}
+                className="h-11 w-full rounded-none border border-border bg-background px-3 text-sm text-foreground aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-destructive"
+              />
+              <p id="board-post-email-help" className="mt-1.5 text-xs text-muted-foreground">
+                The team can use this to ask a question. It is not shown on the board.
+              </p>
+              <FieldError id="board-post-email-error" className="mt-1.5">{fieldErrors.email}</FieldError>
+            </div>
+          )}
 
           <input
             value={hp}

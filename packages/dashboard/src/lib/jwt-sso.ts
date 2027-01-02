@@ -169,6 +169,10 @@ export function boardUnlockCookieName(slug: string): string {
   return `fb_board_unlock_${slugCookieKey(slug)}`
 }
 
+export function boardVoterCookieName(slug: string): string {
+  return `fb_board_voter_${slugCookieKey(slug)}`
+}
+
 export function resolveSharedCookieDomain(hostname: string | null | undefined): string | undefined {
   const clean = (hostname || '').trim().toLowerCase().replace(/:\d+$/, '')
   if (clean === 'feedbacks.dev' || clean.endsWith('.feedbacks.dev')) {
@@ -258,6 +262,52 @@ export function verifyDomainUnlockChallenge(
   }
   const expectedDigest = createHmac('sha256', getBoardCookieSecret())
     .update(`domain-otp:${slug}:${cleanEmail}:${cleanCode}`)
+    .digest('hex')
+  return safeEqualString(payload.digest, expectedDigest)
+}
+
+export function createVoterVerifyChallenge(
+  slug: string,
+  email: string,
+  ttlSeconds = 600,
+): { code: string; challengeToken: string } {
+  const cleanEmail = email.trim().toLowerCase()
+  const code = String(randomInt(100000, 1000000))
+  const codeDigest = createHmac('sha256', getBoardCookieSecret())
+    .update(`voter-otp:${slug}:${cleanEmail}:${code}`)
+    .digest('hex')
+  const challengeToken = signBoardCookiePayload(
+    {
+      purpose: 'voter_otp',
+      slug,
+      email: cleanEmail,
+      digest: codeDigest,
+    },
+    ttlSeconds,
+  )
+  return { code, challengeToken }
+}
+
+export function verifyVoterVerifyChallenge(
+  slug: string,
+  email: string,
+  code: string,
+  challengeToken: string,
+): boolean {
+  const cleanEmail = email.trim().toLowerCase()
+  const cleanCode = code.trim()
+  if (!/^\d{6}$/.test(cleanCode)) return false
+  const payload = verifyBoardCookiePayload<{
+    purpose?: string
+    slug?: string
+    email?: string
+    digest?: string
+  }>(challengeToken, slug)
+  if (!payload || payload.purpose !== 'voter_otp' || payload.email !== cleanEmail || !payload.digest) {
+    return false
+  }
+  const expectedDigest = createHmac('sha256', getBoardCookieSecret())
+    .update(`voter-otp:${slug}:${cleanEmail}:${cleanCode}`)
     .digest('hex')
   return safeEqualString(payload.digest, expectedDigest)
 }
