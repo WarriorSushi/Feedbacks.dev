@@ -7,6 +7,11 @@ import type { Feedback, NotificationSettings, Project } from '@/lib/types'
 import { hashEmailRecipient, shouldSuppressEmail } from './resend-webhooks'
 import { classifyResendFailure } from './email-delivery-capability'
 import { canUserReceiveEmailAlerts } from './billing'
+import { checkScopedRateLimit } from './rate-limit'
+import {
+  OWNER_INSTANT_EMAIL_LIMIT,
+  OWNER_INSTANT_EMAIL_WINDOW_SECONDS,
+} from './board-anti-abuse'
 import {
   buildPublicBoardReplyEmail,
   buildPublicBoardStatusEmail,
@@ -173,6 +178,29 @@ export async function notifyProjectOwnerOfNewFeedback(
     const { notificationSettings, emailAddress } = await getUserNotificationSettings(project.owner_user_id)
     if (!notificationSettings.email || !emailAddress) return
 
+    const burst = await checkScopedRateLimit({
+      route: 'owner-email-burst',
+      scopeKey: project.id,
+      limit: OWNER_INSTANT_EMAIL_LIMIT,
+      windowSeconds: OWNER_INSTANT_EMAIL_WINDOW_SECONDS,
+    })
+    if (!burst.allowed) {
+      await checkScopedRateLimit({
+        route: 'owner-email-digest-pending',
+        scopeKey: project.owner_user_id,
+        limit: 100,
+        windowSeconds: 86400,
+      })
+      return
+    }
+
+    const burstNoticeText = burst.remaining === 0
+      ? '\n\nNote: To protect your inbox during traffic spikes, additional alerts for this project this hour will be bundled into your digest.'
+      : ''
+    const burstNoticeHtml = burst.remaining === 0
+      ? '<p style="margin:18px 0 0;color:#585D6E;font-size:12px;line-height:1.5;">To protect your inbox during traffic spikes, additional alerts for this project this hour will be bundled into your digest.</p>'
+      : ''
+
     const subject = `[feedbacks.dev] New ${feedback.type || 'feedback'} on ${project.name}`
     const safeProjectName = escapeEmailHtml(project.name)
     const safeType = escapeEmailHtml(feedback.type || 'feedback')
@@ -192,7 +220,8 @@ export async function notifyProjectOwnerOfNewFeedback(
     await sendResendEmail({
       to: emailAddress,
       subject,
-      text: lines.join('\n'),
+      text: `${lines.join('\n')}${burstNoticeText}`,
+      unsubscribeUrl: buildEmailUnsubscribeUrl(emailAddress),
       html: `
         <h2 style="margin:0 0 12px;color:#171923;font-size:28px;line-height:1.18;">New feedback, ready to triage</h2>
         <p style="margin:0 0 24px;color:#585D6E;font-size:15px;line-height:1.6;">A new ${safeType} arrived on <strong style="color:#171923;">${safeProjectName}</strong>.</p>
@@ -207,6 +236,7 @@ export async function notifyProjectOwnerOfNewFeedback(
           ${safeUrl ? `<tr><td style="padding:12px 0;border-bottom:1px solid #DDDCD4;color:#585D6E;font-size:12px;">Page</td><td align="right" style="max-width:340px;padding:12px 0;border-bottom:1px solid #DDDCD4;color:#171923;font-size:12px;word-break:break-all;">${safeUrl}</td></tr>` : ''}
         </table>
         <p style="margin:0;"><a href="${escapeEmailHtml(`${env.NEXT_PUBLIC_APP_ORIGIN}/feedback`)}" style="display:inline-block;padding:12px 18px;border-radius:1px;background:#346BCB;color:#FAF9F5;text-decoration:none;font-size:14px;font-weight:700;">Open feedback inbox</a></p>
+        ${burstNoticeHtml}
       `,
     })
   } catch (error) {
@@ -589,13 +619,22 @@ interface DigestProjectRow {
   name: string
 }
 
-export async function sendDailyFeedbackDigest(userId: string, windowStart: string, windowEnd: string) {
+export async function sendDailyFeedbackDigest(
+  userId: string,
+  windowStart: string,
+  windowEnd: string,
+  options?: { allowBurstFallback?: boolean },
+) {
   try {
     if (!await canUserReceiveEmailAlerts(userId)) {
       return { sent: false as const, count: 0 }
     }
     const { notificationSettings, emailAddress } = await getUserNotificationSettings(userId)
-    if (!notificationSettings.dailyDigest || !emailAddress) {
+    const digestEligible = Boolean(
+      notificationSettings.dailyDigest ||
+      (options?.allowBurstFallback === true && notificationSettings.email === true),
+    )
+    if (!digestEligible || !emailAddress) {
       return { sent: false as const, count: 0 }
     }
 
@@ -663,6 +702,7 @@ export async function sendDailyFeedbackDigest(userId: string, windowStart: strin
     await sendResendEmail({
       to: emailAddress,
       subject: `[feedbacks.dev] Daily feedback digest (${feedback.length})`,
+      unsubscribeUrl: buildEmailUnsubscribeUrl(emailAddress),
       text: `Feedback received between ${windowStart} and ${windowEnd}\n\n${textSections}`,
       html: `
         <div style="font-family: Arial, sans-serif; line-height: 1.5;">

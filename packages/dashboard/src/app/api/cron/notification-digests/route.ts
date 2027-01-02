@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { finishCronRun, startCronRun } from '@/lib/cron-runs'
 import { sendDailyFeedbackDigest } from '@/lib/notifications'
+import { peekScopedRateLimitCount } from '@/lib/rate-limit'
 import { verifyBearerSecret } from '@/lib/secret-auth'
 
 function isAuthorized(request: NextRequest) {
@@ -45,12 +46,19 @@ export async function GET(request: NextRequest) {
     let sent = 0
 
     for (const row of settingsRows || []) {
-      const notificationSettings = row.notification_settings as { dailyDigest?: boolean } | null
-      if (!notificationSettings?.dailyDigest) continue
+      const notificationSettings = row.notification_settings as { dailyDigest?: boolean; email?: boolean } | null
       if (sentUsers.has(row.user_id)) continue
 
+      let allowBurstFallback = false
+      if (!notificationSettings?.dailyDigest) {
+        if (notificationSettings?.email !== true) continue
+        const burstHits = await peekScopedRateLimitCount(admin, 'owner-email-digest-pending', row.user_id, 86400)
+        if (burstHits <= 0) continue
+        allowBurstFallback = true
+      }
+
       processed += 1
-      const digestResult = await sendDailyFeedbackDigest(row.user_id, windowStart, windowEnd)
+      const digestResult = await sendDailyFeedbackDigest(row.user_id, windowStart, windowEnd, { allowBurstFallback })
       if (!digestResult.sent) continue
 
       sent += 1

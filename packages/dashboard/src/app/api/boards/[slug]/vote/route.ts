@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase, getRequestUser } from '@/lib/supabase-server'
 import { evaluateBoardViewerAccess } from '@/lib/board-access'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { checkRateLimit, checkScopedRateLimit } from '@/lib/rate-limit'
+import {
+  BOARD_VOTE_GLOBAL_LIMIT,
+  BOARD_VOTE_GLOBAL_WINDOW_SECONDS,
+  BOARD_VOTE_ITEM_IP_LIMIT,
+  BOARD_VOTE_ITEM_IP_WINDOW_MINUTES,
+} from '@/lib/board-anti-abuse'
 import { isBoardPubliclyAccessible } from '@/lib/public-board'
 import { getPrivacySalt } from '@/lib/privacy-salts'
 import { readJsonBody } from '@/lib/api-request'
@@ -44,6 +50,21 @@ export async function POST(
     return NextResponse.json({ error: 'Board not found' }, { status: 404 })
   }
 
+  const globalVoteRate = await checkScopedRateLimit({
+    request: req,
+    admin,
+    route: 'board-vote-global',
+    scopeKey: board.project_id,
+    limit: BOARD_VOTE_GLOBAL_LIMIT,
+    windowSeconds: BOARD_VOTE_GLOBAL_WINDOW_SECONDS,
+  })
+  if (!globalVoteRate.allowed) {
+    return NextResponse.json(
+      { error: 'Too many votes on this board right now. Please try again in a minute.' },
+      { status: 429, headers: { 'Retry-After': String(BOARD_VOTE_GLOBAL_WINDOW_SECONDS) } },
+    )
+  }
+
   const [viewerUser, { data: projectRow }] = await Promise.all([
     getRequestUser(),
     admin.from('projects').select('plan_frozen_at').eq('id', board.project_id).maybeSingle(),
@@ -71,6 +92,21 @@ export async function POST(
 
   if (!feedback_id) {
     return NextResponse.json({ error: 'feedback_id required' }, { status: 400 })
+  }
+
+  // Defeat cookie-clearing vote stuffing from a single IP against one item.
+  const itemIpRate = await checkRateLimit(
+    req,
+    'vote-item',
+    BOARD_VOTE_ITEM_IP_LIMIT,
+    BOARD_VOTE_ITEM_IP_WINDOW_MINUTES,
+    `${slug}:${feedback_id}`,
+  )
+  if (!itemIpRate.allowed) {
+    return NextResponse.json(
+      { error: 'Too many vote changes on this item. Try again later.' },
+      { status: 429, headers: { 'Retry-After': '3600' } },
+    )
   }
 
   // Verify feedback belongs to this project and is public

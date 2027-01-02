@@ -145,6 +145,21 @@ export function BoardContentSection({
               <span className="text-muted-foreground">Visitors can post new requests directly on the board.</span>
             </span>
           </label>
+
+          {settings.allow_submissions && (
+            <label className="flex min-h-12 items-center gap-3 rounded-lg border bg-muted/10 px-3 text-sm">
+              <input
+                type="checkbox"
+                checked={settings.branding.moderateAnonymousPosts === true}
+                onChange={(e) => onBrandingChange({ moderateAnonymousPosts: e.target.checked })}
+                className="h-4 w-4 rounded border"
+              />
+              <span>
+                <span className="block font-medium text-foreground">Hold anonymous public posts for approval</span>
+                <span className="text-muted-foreground">Keep unverified public board submissions private in your inbox until you publish them.</span>
+              </span>
+            </label>
+          )}
       </WorkspaceSection>
 
       <WorkspaceSection

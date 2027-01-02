@@ -4,6 +4,11 @@ import { evaluateBoardViewerAccess } from '@/lib/board-access'
 import { getUserEntitlementsOnly } from '@/lib/billing'
 import { isBoardPubliclyAccessible, parseBoardBranding } from '@/lib/public-board'
 import { sanitizeCustomBoardCss } from '@/lib/board-custom-css'
+import { checkRateLimit } from '@/lib/rate-limit'
+import {
+  BOARD_READ_IP_LIMIT,
+  BOARD_READ_IP_WINDOW_MINUTES,
+} from '@/lib/board-anti-abuse'
 
 function safeCustomCss(css: string | null | undefined): string | null {
   try {
@@ -18,6 +23,20 @@ export async function GET(
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params
+  const rate = await checkRateLimit(
+    req,
+    'board-read',
+    BOARD_READ_IP_LIMIT,
+    BOARD_READ_IP_WINDOW_MINUTES,
+    slug,
+  )
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a minute.' },
+      { status: 429, headers: { 'Retry-After': '60' } },
+    )
+  }
+
   const [admin, viewerUser] = await Promise.all([
     createAdminSupabase(),
     getRequestUser(),

@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase, getRequestUser } from '@/lib/supabase-server'
 import { evaluateBoardViewerAccess } from '@/lib/board-access'
 import { readJsonBody } from '@/lib/api-request'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { checkRateLimit, checkScopedRateLimit } from '@/lib/rate-limit'
+import {
+  BOARD_SUBSCRIBE_GLOBAL_LIMIT,
+  BOARD_SUBSCRIBE_GLOBAL_WINDOW_SECONDS,
+} from '@/lib/board-anti-abuse'
 import { subscribeEmailToProjectBoard } from '@/lib/changelog-broadcast'
 import { hasE2EBypass } from '@/lib/e2e'
 import { verifyPublicBoardCaptcha } from '@/lib/captcha'
@@ -76,6 +80,21 @@ export async function POST(
 
   if (!project || project.plan_frozen_at) {
     return NextResponse.json({ error: 'This board is currently paused.' }, { status: 403 })
+  }
+
+  const globalSubRate = await checkScopedRateLimit({
+    request,
+    admin,
+    route: 'board-subscribe-global',
+    scopeKey: board.project_id,
+    limit: BOARD_SUBSCRIBE_GLOBAL_LIMIT,
+    windowSeconds: BOARD_SUBSCRIBE_GLOBAL_WINDOW_SECONDS,
+  })
+  if (!globalSubRate.allowed) {
+    return NextResponse.json(
+      { error: 'Too many subscription requests right now. Please try again in a few minutes.' },
+      { status: 429, headers: { 'Retry-After': String(BOARD_SUBSCRIBE_GLOBAL_WINDOW_SECONDS) } },
+    )
   }
 
   const sub = await subscribeEmailToProjectBoard({

@@ -6,7 +6,15 @@ import { notifyProjectOwnerOfNewFeedback } from '@/lib/notifications'
 import { isWidgetRequestOriginAllowed } from '@/lib/origin-allowlist'
 import { getPublicProjectLookup } from '@/lib/project-api-keys'
 import { publicEnv } from '@/lib/public-env'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { checkRateLimit, checkScopedRateLimit, evaluateSignalAutoClusterGuard } from '@/lib/rate-limit'
+import { extractClientIp } from '@/lib/client-ip'
+import {
+  MEDIA_UPLOAD_IP_LIMIT,
+  MEDIA_UPLOAD_IP_WINDOW_MINUTES,
+  MEDIA_UPLOAD_PROJECT_LIMIT,
+  MEDIA_UPLOAD_PROJECT_WINDOW_SECONDS,
+  buildSignalActorFingerprint,
+} from '@/lib/board-anti-abuse'
 import { enqueueWebhookJobs, processWebhookJobs } from '@/lib/webhook-delivery'
 import type { FeedbackType, FeedbackPriority, Project } from '@/lib/types'
 import { readRequestBodyWithLimit, RequestBodyTooLargeError } from '@/lib/request-body-limit'
@@ -17,7 +25,7 @@ import {
   validateAndSanitizeFeedbackImage,
 } from '@/lib/feedback-media-validation'
 import { insertFeedbackWithAtomicQuota } from '@/lib/atomic-quota-writes'
-import { verifyCaptchaToken } from '@/lib/captcha'
+import { getTrustedClientIp, verifyCaptchaToken } from '@/lib/captcha'
 import { getProjectCaptchaSecret } from '@/lib/integration-secrets'
 import { HOSTED_VERIFICATION_SUBMISSION_CONTEXT } from '@feedbacks/shared'
 import {
@@ -389,6 +397,7 @@ export async function POST(request: NextRequest) {
         token: captchaTokenInput!,
         secretKey: resolvedSecret,
         siteKey: resolvedSiteKey,
+        remoteIp: getTrustedClientIp(request),
       })
       if (!verification.ok) return jsonError('Captcha verification failed', 400)
     }
@@ -407,6 +416,31 @@ export async function POST(request: NextRequest) {
       uploadedObjects.map((object) => admin.storage.from(object.bucket).remove([object.path])),
     )
     let screenshotPath: string | null = null
+
+    const hasMediaUpload = Boolean(
+      screenshotFile ||
+      (fields.screenshot && fields.screenshot.startsWith('data:image/')) ||
+      attachmentFile,
+    )
+    if (hasMediaUpload) {
+      const [ipMediaRate, projectMediaRate] = await Promise.all([
+        checkRateLimit(request, 'feedback-media-upload', MEDIA_UPLOAD_IP_LIMIT, MEDIA_UPLOAD_IP_WINDOW_MINUTES),
+        checkScopedRateLimit({
+          request,
+          admin,
+          route: 'project-media-upload',
+          scopeKey: project.id,
+          limit: MEDIA_UPLOAD_PROJECT_LIMIT,
+          windowSeconds: MEDIA_UPLOAD_PROJECT_WINDOW_SECONDS,
+        }),
+      ])
+      if (!ipMediaRate.allowed || !projectMediaRate.allowed) {
+        return NextResponse.json(
+          { error: 'Too many file uploads right now. Please wait a few minutes and try again.' },
+          { status: 429, headers: { ...CORS_HEADERS, 'Retry-After': String(MEDIA_UPLOAD_PROJECT_WINDOW_SECONDS) } },
+        )
+      }
+    }
 
     // Screenshots and attachments are validated, metadata-stripped, and stored privately.
     if (screenshotFile) {
@@ -738,12 +772,21 @@ export async function POST(request: NextRequest) {
     if (project.webhooks) {
       after(async () => {
         try {
+          const instantWebhookCheck = await checkScopedRateLimit({
+            request,
+            admin,
+            route: 'widget-webhook-instant',
+            scopeKey: project.id,
+            limit: 10,
+            windowSeconds: 600,
+          })
           const jobIds = await enqueueWebhookJobs(
             project.webhooks,
             feedbackRow,
             { id: project.id, name: project.name },
             'feedback.new',
             webhookEndpointLimit,
+            { forceDigest: !instantWebhookCheck.allowed },
           )
           if (jobIds.length > 0) {
             await processWebhookJobs({ jobIds, limit: jobIds.length })
@@ -816,26 +859,38 @@ export async function POST(request: NextRequest) {
 
               if (linkedRow) {
                 linkedSignalId = match.signal.id
-                const nextFeedbackCount = (match.signal.feedback_count || 0) + 1
-                const nextTotalMrrCents = (match.signal.total_mrr_cents || 0) + (customer?.mrrCents || 0)
-                const nextImpact = computeImpactScore({
-                  feedbackCount: nextFeedbackCount,
-                  voteCount: match.signal.vote_count || 0,
-                  totalMrrCents: nextTotalMrrCents,
-                  priority: match.signal.priority || 'medium',
-                  lastActivityIso: feedbackRow.created_at,
+                const actorFingerprint = buildSignalActorFingerprint({
+                  ip: extractClientIp(request),
+                  email: feedbackRow.email,
                 })
-
-                await admin
-                  .from('feedback_signals')
-                  .update({
-                    feedback_count: nextFeedbackCount,
-                    total_mrr_cents: nextTotalMrrCents,
-                    impact_score: nextImpact,
-                    updated_at: new Date().toISOString(),
+                const signalGuard = await evaluateSignalAutoClusterGuard({
+                  admin,
+                  request,
+                  signalId: match.signal.id,
+                  actorFingerprint,
+                })
+                if (signalGuard.allowIncrement) {
+                  const nextFeedbackCount = (match.signal.feedback_count || 0) + 1
+                  const nextTotalMrrCents = (match.signal.total_mrr_cents || 0) + (customer?.mrrCents || 0)
+                  const nextImpact = computeImpactScore({
+                    feedbackCount: nextFeedbackCount,
+                    voteCount: match.signal.vote_count || 0,
+                    totalMrrCents: nextTotalMrrCents,
+                    priority: match.signal.priority || 'medium',
+                    lastActivityIso: feedbackRow.created_at,
                   })
-                  .eq('id', match.signal.id)
-                  .eq('project_id', project.id)
+
+                  await admin
+                    .from('feedback_signals')
+                    .update({
+                      feedback_count: nextFeedbackCount,
+                      total_mrr_cents: nextTotalMrrCents,
+                      impact_score: nextImpact,
+                      updated_at: new Date().toISOString(),
+                    })
+                    .eq('id', match.signal.id)
+                    .eq('project_id', project.id)
+                }
               }
             }
           }

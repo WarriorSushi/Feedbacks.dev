@@ -18,6 +18,7 @@ import {
   type WebhookDeliveryPayload,
   type WebhookPayload,
 } from './webhook-payloads'
+import { getNextEightHourDigestIso } from './board-anti-abuse'
 import {
   buildDiscordBody,
   buildGitHubIssuePayload,
@@ -279,12 +280,14 @@ export async function enqueueWebhookJobs(
   project: Pick<Project, 'id' | 'name'>,
   event: WebhookPayload['event'] = 'feedback.new',
   endpointLimit: number | null = null,
+  options?: { forceDigest?: boolean },
 ) {
   const payload = buildPayload(feedback, project, event)
   const admin = await createAdminSupabase()
   const normalizedWebhooks = normalizeWebhookConfig(webhooks)
   const rows: Array<Record<string, unknown>> = []
   const digestRows: Array<Record<string, unknown>> = []
+  const forceDigest = Boolean(options?.forceDigest && event === 'feedback.new')
   let enabledEndpointCount = 0
 
   for (const type of ['slack', 'discord', 'generic'] as const) {
@@ -309,7 +312,7 @@ export async function enqueueWebhookJobs(
         max_attempts: event === 'feedback.test' ? 1 : 4,
         next_attempt_at: new Date().toISOString(),
       }
-      if (endpoint.delivery === 'digest' && event === 'feedback.new') digestRows.push(row)
+      if ((endpoint.delivery === 'digest' || forceDigest) && event === 'feedback.new') digestRows.push(row)
       else rows.push(row)
     }
   }
@@ -333,20 +336,25 @@ export async function enqueueWebhookJobs(
         max_attempts: event === 'feedback.test' ? 1 : 4,
         next_attempt_at: new Date().toISOString(),
       }
-      if (endpoint.delivery === 'digest' && event === 'feedback.new') digestRows.push(row)
+      if ((endpoint.delivery === 'digest' || forceDigest) && event === 'feedback.new') digestRows.push(row)
       else rows.push(row)
     }
   }
 
   if (digestRows.length > 0) {
     const digestDate = new Date().toISOString().slice(0, 10)
-    // Schedule daily digests for the next 09:00 UTC window instead of flushing on the 5-min cron tick.
-    const nextDigestAt = new Date()
-    nextDigestAt.setUTCHours(9, 0, 0, 0)
-    if (nextDigestAt.getTime() <= Date.now()) {
-      nextDigestAt.setUTCDate(nextDigestAt.getUTCDate() + 1)
+    // Burst-forced digests flush at the next 8-hour UTC boundary; scheduled digests run at 09:00 UTC.
+    let nextDigestIso: string
+    if (forceDigest) {
+      nextDigestIso = getNextEightHourDigestIso()
+    } else {
+      const nextDigestAt = new Date()
+      nextDigestAt.setUTCHours(9, 0, 0, 0)
+      if (nextDigestAt.getTime() <= Date.now()) {
+        nextDigestAt.setUTCDate(nextDigestAt.getUTCDate() + 1)
+      }
+      nextDigestIso = nextDigestAt.toISOString()
     }
-    const nextDigestIso = nextDigestAt.toISOString()
     const { error } = await admin
       .from('webhook_digest_items')
       .insert(digestRows.map((row) => ({ ...row, digest_date: digestDate, next_attempt_at: nextDigestIso })))

@@ -60,6 +60,7 @@ export function BoardSubmitForm({
   const [captchaToken, setCaptchaToken] = React.useState<string | null>(null)
   const [captchaResetKey, setCaptchaResetKey] = React.useState(0)
   const [submitting, setSubmitting] = React.useState(false)
+  const [pendingApproval, setPendingApproval] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({})
   const [suggestions, setSuggestions] = React.useState<BoardSuggestion[]>([])
@@ -232,6 +233,10 @@ export function BoardSubmitForm({
         throw new Error(readErrorMessage(data, 'Your request could not be posted. Check your connection and try again.'))
       }
       window.sessionStorage.removeItem(draftKey)
+      if (data.pendingApproval === true) {
+        setPendingApproval(true)
+        return
+      }
       onSubmitted()
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Your request could not be posted. Check your connection and try again.')
@@ -275,6 +280,25 @@ export function BoardSubmitForm({
           </p>
         </div>
 
+        {pendingApproval ? (
+          <div className="space-y-4 bg-card p-6">
+            <div className="border border-border bg-surface-raised p-4">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-foreground">
+                Received for review
+              </p>
+              <p className="mt-1.5 text-sm text-muted-foreground">
+                Thanks for sharing! Because this board holds unverified public posts for approval, your request is in the team inbox and will appear publicly once approved.
+              </p>
+            </div>
+            <Button
+              type="button"
+              onClick={onClose}
+              className="px-5 font-mono text-xs uppercase tracking-[0.06em]"
+            >
+              Done
+            </Button>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} aria-busy={submitting} className="space-y-5 bg-card p-5">
           <div>
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -461,6 +485,7 @@ export function BoardSubmitForm({
             </Button>
           </div>
         </form>
+        )}
       </div>
     </div>
     </ModalPortal>

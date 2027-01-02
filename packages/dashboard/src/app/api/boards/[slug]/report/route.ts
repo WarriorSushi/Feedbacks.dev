@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase-server'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { checkRateLimit, checkScopedRateLimit } from '@/lib/rate-limit'
+import {
+  BOARD_REPORT_GLOBAL_LIMIT,
+  BOARD_REPORT_GLOBAL_WINDOW_SECONDS,
+} from '@/lib/board-anti-abuse'
 import { extractClientIp } from '@/lib/client-ip'
 import { readJsonBody } from '@/lib/api-request'
 import { isBoardPubliclyAccessible } from '@/lib/public-board'
@@ -117,6 +121,21 @@ export async function POST(
     return NextResponse.json(
       { error: access.reason === 'locked' ? 'Private board authentication required' : 'Board not found' },
       { status: access.reason === 'locked' ? 403 : 404 },
+    )
+  }
+
+  const globalReportRate = await checkScopedRateLimit({
+    request,
+    admin,
+    route: 'board-report-global',
+    scopeKey: board.project_id,
+    limit: BOARD_REPORT_GLOBAL_LIMIT,
+    windowSeconds: BOARD_REPORT_GLOBAL_WINDOW_SECONDS,
+  })
+  if (!globalReportRate.allowed) {
+    return NextResponse.json(
+      { error: 'Too many reports on this board right now. Please try again later.' },
+      { status: 429, headers: { 'Retry-After': String(BOARD_REPORT_GLOBAL_WINDOW_SECONDS) } },
     )
   }
 

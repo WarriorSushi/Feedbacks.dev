@@ -1,7 +1,17 @@
 import { after, NextRequest, NextResponse } from 'next/server'
-import { createAdminSupabase } from '@/lib/supabase-server'
+import { createAdminSupabase, getRequestUser } from '@/lib/supabase-server'
 import { readJsonBody } from '@/lib/api-request'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { checkRateLimit, checkScopedRateLimit } from '@/lib/rate-limit'
+import {
+  CAPTURE_LINK_GLOBAL_LIMIT,
+  CAPTURE_LINK_GLOBAL_WINDOW_SECONDS,
+  MEDIA_UPLOAD_IP_LIMIT,
+  MEDIA_UPLOAD_IP_WINDOW_MINUTES,
+  MEDIA_UPLOAD_PROJECT_LIMIT,
+  MEDIA_UPLOAD_PROJECT_WINDOW_SECONDS,
+  BOARD_WEBHOOK_INSTANT_LIMIT,
+  BOARD_WEBHOOK_INSTANT_WINDOW_SECONDS,
+} from '@/lib/board-anti-abuse'
 import { insertFeedbackWithAtomicQuota } from '@/lib/atomic-quota-writes'
 import { validateAndSanitizeFeedbackImage, MAX_SCREENSHOT_SIZE } from '@/lib/feedback-media-validation'
 import { enrichFeedbackMrrFromProviders } from '@/lib/mrr-enrichment'
@@ -86,12 +96,52 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: 'Project is currently unavailable.' }, { status: 404 })
   }
 
+  const globalLinkRate = await checkScopedRateLimit({
+    request,
+    admin,
+    route: 'capture-link-global',
+    scopeKey: link.id,
+    limit: CAPTURE_LINK_GLOBAL_LIMIT,
+    windowSeconds: CAPTURE_LINK_GLOBAL_WINDOW_SECONDS,
+  })
+  if (!globalLinkRate.allowed) {
+    return NextResponse.json(
+      { error: 'This capture link is receiving too many submissions. Please try again in a few minutes.' },
+      { status: 429, headers: { 'Retry-After': String(CAPTURE_LINK_GLOBAL_WINDOW_SECONDS) } },
+    )
+  }
+
+  const viewerUser = await getRequestUser()
+  const emailVerified = Boolean(
+    safeEmail &&
+    viewerUser?.email &&
+    viewerUser.email_confirmed_at &&
+    viewerUser.email.trim().toLowerCase() === safeEmail,
+  )
+
   const feedbackId = crypto.randomUUID()
   let screenshotPath: string | null = null
   const mediaRows: CaptureLinkMediaRow[] = []
 
   const dataUrl = bodyResult.data.screenshotDataUrl
   if (typeof dataUrl === 'string' && dataUrl.trim().length > 0) {
+    const [ipMediaRate, projectMediaRate] = await Promise.all([
+      checkRateLimit(request, 'capture-upload', MEDIA_UPLOAD_IP_LIMIT, MEDIA_UPLOAD_IP_WINDOW_MINUTES),
+      checkScopedRateLimit({
+        request,
+        admin,
+        route: 'project-media-upload',
+        scopeKey: project.id,
+        limit: MEDIA_UPLOAD_PROJECT_LIMIT,
+        windowSeconds: MEDIA_UPLOAD_PROJECT_WINDOW_SECONDS,
+      }),
+    ])
+    if (!ipMediaRate.allowed || !projectMediaRate.allowed) {
+      return NextResponse.json(
+        { error: 'Too many screenshot uploads right now. Please wait a few minutes and try again.' },
+        { status: 429, headers: { 'Retry-After': String(MEDIA_UPLOAD_PROJECT_WINDOW_SECONDS) } },
+      )
+    }
     if (!dataUrl.startsWith('data:image/')) {
       return NextResponse.json({ error: 'Screenshot must be a PNG, JPEG, or WebP image.' }, { status: 400 })
     }
@@ -284,18 +334,27 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       }
       const { entitlements } = await getUserEntitlementsOnly(project.owner_user_id)
       if (project.webhooks && entitlements.webhooks) {
+        const instantOk = await checkScopedRateLimit({
+          request,
+          admin,
+          route: 'capture-webhook-instant',
+          scopeKey: project.id,
+          limit: BOARD_WEBHOOK_INSTANT_LIMIT,
+          windowSeconds: BOARD_WEBHOOK_INSTANT_WINDOW_SECONDS,
+        })
         const jobIds = await enqueueWebhookJobs(
           project.webhooks as WebhookConfig,
           feedbackPayload as unknown as Feedback,
           { id: project.id, name: project.name },
           'feedback.new',
           entitlements.webhookEndpointLimit,
+          { forceDigest: !instantOk.allowed },
         )
         if (jobIds.length > 0) {
           await processWebhookJobs({ jobIds, limit: jobIds.length })
         }
       }
-      if (safeEmail && entitlements.mrrEnrichment) {
+      if (safeEmail && emailVerified && entitlements.mrrEnrichment) {
         await enrichFeedbackMrrFromProviders({
           admin,
           projectId: project.id,

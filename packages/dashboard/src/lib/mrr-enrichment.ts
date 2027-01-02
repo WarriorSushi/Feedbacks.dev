@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { loadProjectExtraSecret } from '@/lib/integration-secrets'
 import { computeImpactScore } from '@/lib/signals-engine'
+import { checkScopedRateLimit } from '@/lib/rate-limit'
+import { MRR_PROVIDER_LOOKUP_LIMIT_PER_HOUR } from '@/lib/board-anti-abuse'
 
 export type MrrProvider = 'stripe' | 'dodo'
 
@@ -340,6 +342,15 @@ export async function enrichFeedbackMrrFromProviders({
       source: cached.mrr_source,
     }
   } else {
+    const lookupBudget = await checkScopedRateLimit({
+      admin,
+      route: 'mrr-provider-lookup',
+      scopeKey: projectId,
+      limit: MRR_PROVIDER_LOOKUP_LIMIT_PER_HOUR,
+      windowSeconds: 3600,
+    })
+    if (!lookupBudget.allowed) return null
+
     const [stripeKey, dodoKey] = await Promise.all([
       loadProjectExtraSecret(admin, projectId, 'stripe_mrr'),
       loadProjectExtraSecret(admin, projectId, 'dodo_mrr'),

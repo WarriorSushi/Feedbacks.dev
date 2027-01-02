@@ -128,6 +128,7 @@ export interface BoardBranding {
   cardDensity?: BoardCardDensity
   showChangelogTab?: boolean
   hidePoweredBy?: boolean
+  moderateAnonymousPosts?: boolean
   heroEyebrow?: string
   heroTitle?: string
   heroDescription?: string
@@ -334,6 +335,12 @@ function parseLegacyBranding(input: Record<string, unknown> | undefined): BoardB
     cardDensity: sanitizeCardDensity(input.cardDensity ?? input.card_density),
     showChangelogTab: typeof input.showChangelogTab === 'boolean' ? input.showChangelogTab : undefined,
     hidePoweredBy: typeof input.hidePoweredBy === 'boolean' ? input.hidePoweredBy : undefined,
+    moderateAnonymousPosts:
+      typeof input.moderateAnonymousPosts === 'boolean'
+        ? input.moderateAnonymousPosts
+        : typeof input.moderate_anonymous_posts === 'boolean'
+          ? input.moderate_anonymous_posts
+          : undefined,
     heroEyebrow: sanitizeString(input.heroEyebrow ?? input.hero_eyebrow, 80),
     heroTitle: sanitizeString(input.heroTitle ?? input.hero_title, 120),
     heroDescription: sanitizeString(input.heroDescription ?? input.hero_description, 280),
@@ -379,6 +386,7 @@ export function sanitizeBoardBranding(input: BoardBrandingInput | null | undefin
     cardDensity: sanitizeCardDensity(input.cardDensity),
     showChangelogTab: typeof input.showChangelogTab === 'boolean' ? input.showChangelogTab : undefined,
     hidePoweredBy: input.hidePoweredBy === true ? true : undefined,
+    moderateAnonymousPosts: input.moderateAnonymousPosts === true ? true : undefined,
     heroEyebrow: sanitizeString(input.heroEyebrow, 80),
     heroTitle: sanitizeString(input.heroTitle, 120),
     heroDescription: sanitizeString(input.heroDescription, 280),
@@ -433,6 +441,8 @@ export function parseBoardBranding(
     cardDensity: (record as Record<string, unknown>).cardDensity ?? legacy.cardDensity,
     showChangelogTab: (record as Record<string, unknown>).showChangelogTab ?? legacy.showChangelogTab,
     hidePoweredBy: (record as Record<string, unknown>).hidePoweredBy ?? legacy.hidePoweredBy,
+    moderateAnonymousPosts:
+      (record as Record<string, unknown>).moderateAnonymousPosts ?? legacy.moderateAnonymousPosts,
     heroEyebrow: record.hero_eyebrow ?? record.heroEyebrow ?? legacy.heroEyebrow,
     heroTitle: record.hero_title ?? record.heroTitle ?? legacy.heroTitle,
     heroDescription: record.hero_description ?? record.heroDescription ?? legacy.heroDescription,
@@ -493,6 +503,7 @@ export function serializeBoardBranding(
   if (sanitized.cardDensity) next.cardDensity = sanitized.cardDensity
   if (typeof sanitized.showChangelogTab === 'boolean') next.showChangelogTab = sanitized.showChangelogTab
   if (sanitized.hidePoweredBy) next.hidePoweredBy = true
+  if (sanitized.moderateAnonymousPosts) next.moderateAnonymousPosts = true
   if (sanitized.heroEyebrow) next.heroEyebrow = sanitized.heroEyebrow
   if (sanitized.heroTitle) next.heroTitle = sanitized.heroTitle
   if (sanitized.heroDescription) next.heroDescription = sanitized.heroDescription
