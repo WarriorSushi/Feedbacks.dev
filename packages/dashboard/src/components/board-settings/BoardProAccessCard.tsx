@@ -163,18 +163,35 @@ export function BoardProAccessCard({
     <div className="space-y-4 border-t border-border pt-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold text-foreground">Pro Access &amp; JWT SSO</p>
-        <Badge variant="outline" className="font-mono text-[10px] text-[#9E2449] dark:text-[#F79BB2]">
-          Pro · $19/mo flat
-        </Badge>
+        <Link href="/billing?intent=pro" className="hover:opacity-85">
+          <Badge variant="outline" className="font-mono text-[10px] text-[#9E2449] dark:text-[#F79BB2]">
+            Pro · $19/mo flat
+          </Badge>
+        </Link>
       </div>
 
       {error && (
-        <div className="border border-destructive/40 bg-destructive/10 p-2.5 text-[11px] text-destructive">
-          <p>{error}</p>
+        <div
+          role="alert"
+          className={
+            /pro/i.test(error)
+              ? 'space-y-2 border border-lapis/45 bg-lapis-soft/45 p-3 text-[11px] text-foreground'
+              : 'border border-destructive/40 bg-destructive/10 p-2.5 text-[11px] text-destructive'
+          }
+        >
+          <p className="font-medium leading-4">{error}</p>
           {/pro/i.test(error) && (
-            <Link href="/billing?intent=pro" className="mt-1 inline-block font-semibold underline">
-              Upgrade to Pro &rarr;
-            </Link>
+            <div className="flex flex-wrap items-center gap-3 pt-0.5">
+              <Link
+                href="/billing?intent=pro"
+                className="inline-flex items-center border border-primary bg-primary px-2.5 py-1 font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+              >
+                Upgrade to Pro ($19/mo or $15/mo annual) &rarr;
+              </Link>
+              <Link href="/invites" className="font-medium text-lapis hover:underline">
+                Or invite 5 builders for 30d Pro
+              </Link>
+            </div>
           )}
         </div>
       )}

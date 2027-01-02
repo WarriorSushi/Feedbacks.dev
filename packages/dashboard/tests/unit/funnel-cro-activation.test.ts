@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import test from 'node:test'
+
+const dashboardRoot = path.resolve(import.meta.dirname, '../..')
+const read = (relPath: string) => readFileSync(path.join(dashboardRoot, relPath), 'utf8')
+
+test('Cycle 7 CRO: landing, pricing, and switcher CTAs pass signup intent and preserve mobile 390px layout safety', () => {
+  const page = read('src/app/page.tsx')
+  const hero = read('src/components/landing-yc-hero.tsx')
+  const pricingCards = read('src/components/pricing-cards-toggle.tsx')
+  const shell = read('src/components/marketing-acquisition-shell.tsx')
+  const globals = read('src/app/globals.css')
+  const middleware = read('src/middleware.ts')
+
+  assert.match(page, /const signupHref = `\$\{authHref\}\?mode=signup`/)
+  assert.match(page, /const signInHref = `\$\{authHref\}\?mode=signin`/)
+  assert.match(pricingCards, /const authSeparator = authHref\.includes\('\?'\) \? '&' : '\?'/)
+  assert.match(shell, /mode=signup/)
+  assert.match(shell, /href="\/early-access"/)
+  assert.match(globals, /scroll-margin-top:\s*96px;/)
+  assert.match(middleware, /resolvePublicRequestUrl\(request\.nextUrl, request\.headers\)/)
+
+  // Hero Flight-Recorder Tray must prevent 390px horizontal clipping and avoid pure white tokens
+  assert.match(hero, /grid min-w-0 gap-2 border-t/)
+  assert.doesNotMatch(hero, /\btext-white\b|\bbg-white\b|#FFFFFF/i)
+})
+
+test('Cycle 7 Pricing & Switcher: Early Adopter, 5-invite referral, Dodo Payments clarity, and modernized Canny page', () => {
+  const pricing = read('src/app/pricing/page.tsx')
+  const pricingMd = read('src/app/pricing.md/route.ts')
+  const canny = read('src/app/canny-alternative/page.tsx')
+  const featurebase = read('src/app/featurebase-alternative/page.tsx')
+  const userjot = read('src/app/userjot-alternative/page.tsx')
+
+  assert.match(pricing, /Early Adopter Programme/)
+  assert.match(pricing, /Invite 5 builders/)
+  assert.match(pricing, /Dodo Payments/)
+  assert.match(pricing, /sticky left-0 z-10/)
+  assert.match(pricingMd, /Early Adopter Programme/)
+  assert.match(pricingMd, /Dodo Payments/)
+
+  assert.match(canny, /Drop Canny&apos;s tracked-user tax/)
+  assert.match(canny, /Migrate from Canny in 2 minutes/)
+  assert.match(canny, /When Canny fits better/)
+  assert.match(canny, /sticky left-0 z-10/)
+  assert.doesNotMatch(canny, /'<25KB'/)
+  assert.match(featurebase, /sticky left-0 z-10/)
+  assert.match(userjot, /sticky left-0 z-10/)
+})
+
+test('Cycle 7 Activation & Paywalls: Vibe-Coder install MCP shortcut, deduped dashboard test CTA, synced Billing Pro table, and Onboarding guardrails', () => {
+  const installTab = read('src/app/(dashboard)/projects/[id]/install-tab.tsx')
+  const apiDocs = read('src/app/(dashboard)/projects/[id]/api-docs.tsx')
+  const dashboard = read('src/app/(dashboard)/dashboard/page.tsx')
+  const rail = read('src/components/setup-activation-rail.tsx')
+  const billing = read('src/app/(dashboard)/billing/billing-client.tsx')
+  const boardPro = read('src/components/board-settings/BoardProAccessCard.tsx')
+  const onboarding = read('src/app/onboarding/onboarding-client.tsx')
+
+  assert.match(installTab, /Copy AI Prompt/)
+  assert.match(installTab, /claude mcp add --transport http feedbacks/)
+  assert.match(apiDocs, /Open Connect AI snippets/)
+  assert.match(dashboard, /hideHeaderTestAction=\{total === 0\}/)
+  assert.doesNotMatch(rail, /\btext-white\b|\bbg-white\b|#FFFFFF/i)
+
+  assert.match(billing, /Seamless JWT End-User SSO & verified MRR/)
+  assert.match(billing, /Private \/ internal boards/)
+  assert.match(billing, /Automatic Stripe & Dodo MRR enrichment/)
+  assert.match(billing, /Dodo Payments/)
+  assert.match(billing, /href="\/early-access"/)
+  assert.match(boardPro, /Upgrade to Pro \(\$19\/mo or \$15\/mo annual\)/)
+  assert.match(onboarding, /Create project now/)
+  assert.match(onboarding, /Annual \(-21%\)/)
+  assert.match(onboarding, /Dodo Payments/)
+})

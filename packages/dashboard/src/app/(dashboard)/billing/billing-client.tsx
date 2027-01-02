@@ -386,12 +386,20 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
               </Link>
             </Button>
             {!effectivePro && (
-              <Button variant="ghost" asChild className="gap-1.5 text-muted-foreground hover:text-foreground">
-                <Link href="/invites">
-                  <Gift className="h-4 w-4 text-flamingo" />
-                  Invite 5 builders for 30d Pro
-                </Link>
-              </Button>
+              <>
+                <Button variant="ghost" asChild className="gap-1.5 text-muted-foreground hover:text-foreground">
+                  <Link href="/invites">
+                    <Gift className="h-4 w-4 text-flamingo" />
+                    Invite 5 builders for 30d Pro
+                  </Link>
+                </Button>
+                <Button variant="ghost" asChild className="gap-1.5 text-muted-foreground hover:text-foreground">
+                  <Link href="/early-access">
+                    <ShieldCheck className="h-4 w-4 text-lapis" />
+                    Early Adopter (12mo Pro)
+                  </Link>
+                </Button>
+              </>
             )}
           </div>
         </div>
@@ -421,14 +429,17 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
             <tbody className="divide-y">
               {[
                 ['Live projects', '2 projects', 'Unlimited projects'],
-                ['Feedbacks volume & history', '500 / month · Full history', 'Unlimited · Full history'],
+                ['Feedbacks volume & tracked voters', '500 / month · Unlimited voters', 'Unlimited feedbacks & tracked voters'],
+                ['Seamless JWT End-User SSO & verified MRR', 'Not included', 'Included (HS256 auto-login + verified MRR)'],
+                ['Private / internal boards', 'Public & unlisted boards', 'Password, email-domain OTP, or JWT-only access'],
+                ['Automatic Stripe & Dodo MRR enrichment', 'Manual identify() only', 'Server-side Stripe & Dodo MRR enrichment'],
                 ['Product Analytics & MRR insights', '7-day overview + exports', '365-day trends, MRR at risk & URL heatmaps'],
+                ['36-tool Remote MCP & Capture Links', 'OAuth 2.1 + 1 scoped key · 3 links', 'Unlimited scoped MCP keys & Capture Links'],
                 ['Changelog & closed-loop emails', 'In-app + public board', 'Subscriber email broadcasts + status alerts'],
                 ['Owner email alerts & daily digests', 'Not included', 'Instant alerts + daily digest'],
-                ['8 Form styles & custom branding', '8 styles · feedbacks.dev badge', 'Your brand only (white-label + custom CSS)'],
+                ['Custom branding & white-label', '8 styles · feedbacks.dev badge', 'Hide badge + custom CSS on board & widget'],
                 ['Webhooks & GitHub / Linear / Jira sync', '1 endpoint, 10 logs', 'Unlimited endpoints & full delivery logs'],
                 ['Product updates ("What\'s new")', '3 active, 7-day metrics', 'Unlimited active, scheduling, 90-day CTR'],
-                ['36-tool Remote MCP, API & Notion boards', 'Included (Codex, Claude, Cursor)', 'Included + custom CSS & white-label'],
               ].map(([feature, free, pro]) => (
                 <tr key={feature}>
                   <th scope="row" className="px-4 py-3 font-medium text-foreground">{feature}</th>
@@ -440,7 +451,7 @@ export function BillingClient({ initialSummary, billingMode }: BillingClientProp
               ))}
             </tbody>
           </table>
-          <p className="mt-4 text-xs leading-5 text-muted-foreground">Cancel any time in the billing portal. You keep Pro through the paid period and receive reminders on its final three days. Downgrades preserve all data and freeze only projects above the Free limit.</p>
+          <p className="mt-4 text-xs leading-5 text-muted-foreground">Checkout, subscriptions, and tax invoices are processed securely by Dodo Payments. Cancel any time in the billing portal. You keep Pro through the paid period and receive reminders on its final three days. Downgrades preserve all data and freeze only projects above the Free limit.</p>
         </div>
       </section>
     </div>

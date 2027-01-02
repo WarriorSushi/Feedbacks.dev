@@ -154,6 +154,7 @@ export function OnboardingClient({
   )
   const [saving, setSaving] = useState(false)
   const [checkoutLoading, setCheckoutLoading] = useState(false)
+  const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>('monthly')
   const [copiedPrompt, setCopiedPrompt] = useState(false)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
 
@@ -236,7 +237,7 @@ export function OnboardingClient({
       const res = await fetch('/api/billing/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ billingPeriod: 'monthly' }),
+        body: JSON.stringify({ billingPeriod }),
       })
       const payload = (await res.json().catch(() => ({}))) as { url?: string; checkoutUrl?: string; error?: string; message?: string }
       const redirectUrl = payload.url || payload.checkoutUrl
@@ -740,6 +741,17 @@ export function OnboardingClient({
                 </pre>
               </div>
 
+              {!activeProject ? (
+                <div className="flex flex-col gap-3 rounded-sm border border-lapis/40 bg-lapis-soft/35 p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+                  <p className="leading-5 text-foreground">
+                    <strong className="font-semibold">Heads up:</strong> The prompt above uses a placeholder key until you create your first project. Create it now to get your real <code className="font-mono">fb_pub_...</code> key.
+                  </p>
+                  <Button asChild size="sm" className="shrink-0">
+                    <Link href="/projects/new">Create project now</Link>
+                  </Button>
+                </div>
+              ) : null}
+
               <p className="text-xs text-muted-foreground">
                 You can also find this prompt anytime in the right-hand <strong className="text-foreground">Agent Dock</strong> inside your console.
               </p>
@@ -775,9 +787,35 @@ export function OnboardingClient({
                       </span>
                     </div>
 
-                    <div className="mt-3 flex items-baseline gap-1.5">
-                      <span className="text-3xl font-bold tracking-tight">$19</span>
-                      <span className="text-xs text-muted-foreground">/ month flat · unlimited voters & seats</span>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-3xl font-bold tracking-tight tabular-nums">
+                          ${billingPeriod === 'yearly' ? '15' : '19'}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {billingPeriod === 'yearly' ? '/ mo billed annually ($180/yr)' : '/ month flat · unlimited voters & seats'}
+                        </span>
+                      </div>
+                      <div role="tablist" aria-label="Pro billing period" className="segmented-track">
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={billingPeriod === 'monthly'}
+                          onClick={() => setBillingPeriod('monthly')}
+                          className="segmented-item h-7 px-2.5 text-[11px]"
+                        >
+                          Monthly
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={billingPeriod === 'yearly'}
+                          onClick={() => setBillingPeriod('yearly')}
+                          className="segmented-item h-7 px-2.5 text-[11px]"
+                        >
+                          Annual (-21%)
+                        </button>
+                      </div>
                     </div>
 
                     <ul className="mt-4 space-y-2 text-xs text-foreground">
@@ -812,12 +850,16 @@ export function OnboardingClient({
                         disabled={checkoutLoading}
                         className="w-full border border-primary bg-primary text-primary-foreground hover:bg-primary/90"
                       >
-                        {checkoutLoading ? 'Opening secure checkout...' : 'Unlock Pro - $19/mo flat'}
+                        {checkoutLoading
+                          ? 'Opening Dodo checkout...'
+                          : billingPeriod === 'yearly'
+                            ? 'Unlock Pro - $15/mo ($180/yr)'
+                            : 'Unlock Pro - $19/mo flat'}
                         <ArrowRight className="ml-2 h-4 w-4" />
                       </Button>
                     )}
                     <p className="text-center text-[11px] text-muted-foreground">
-                      Cancel anytime in 1 click. Downgrades never delete your data.
+                      Secure checkout via Dodo Payments. Cancel anytime in 1 click; downgrades never delete data.
                     </p>
                   </div>
                 </div>

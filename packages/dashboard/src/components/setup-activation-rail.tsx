@@ -13,6 +13,7 @@ interface SetupActivationRailProps {
   hasFeedback: boolean
   hasCustomizedForm?: boolean
   hasConnectedLoop?: boolean
+  hideHeaderTestAction?: boolean
 }
 
 export function SetupActivationRail({
@@ -22,6 +23,7 @@ export function SetupActivationRail({
   hasFeedback,
   hasCustomizedForm = false,
   hasConnectedLoop = false,
+  hideHeaderTestAction = false,
 }: SetupActivationRailProps) {
   const storageKey = `fb_activation_dismissed:${projectId}`
   const [dismissed, setDismissed] = React.useState(false)
@@ -130,7 +132,7 @@ export function SetupActivationRail({
               Open test in Inbox
               <ArrowRight className="h-3.5 w-3.5 text-live" />
             </Link>
-          ) : !feedbackDone ? (
+          ) : !feedbackDone && !hideHeaderTestAction ? (
             <SendTestFeedbackButton
               projectId={projectId}
               variant="compact"
@@ -168,7 +170,7 @@ export function SetupActivationRail({
                     className={cn(
                       'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-[10px] font-semibold',
                       step.done
-                        ? 'border-live bg-live text-white'
+                        ? 'border-live bg-live text-paper'
                         : isNext
                           ? 'border-primary bg-primary text-primary-foreground'
                           : 'border-border bg-background text-muted-foreground',

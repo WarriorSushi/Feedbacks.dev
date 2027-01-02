@@ -622,11 +622,47 @@ export function FeedbacksWidgetScript() {
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <CopyButton
+              value={agentSetupPrompt}
+              label="Copy AI Prompt"
+              copiedLabel="Prompt copied"
+              variant="outline"
+              size="sm"
+              className="h-9 text-xs"
+            />
             <SendTestFeedbackButton projectId={project.id} variant="compact" />
             <Button asChild size="sm" className="h-9 shrink-0 gap-2">
               <Link href={`/projects/${project.id}/verify`}>
                 {hasCopiedSnippet ? 'Test in your product' : 'Continue to product test'}
                 <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2.5 border border-border bg-flamingo/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-0.5">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+              <Bot className="h-3.5 w-3.5 text-lapis" />
+              Using Claude Code or Cursor? Connect 36 MCP tools in 1 command
+            </p>
+            <code className="block truncate font-mono text-[11px] text-muted-foreground">
+              claude mcp add --transport http feedbacks {appOrigin}/api/mcp
+            </code>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <CopyButton
+              value={`claude mcp add --transport http feedbacks ${appOrigin}/api/mcp`}
+              label="Copy MCP"
+              copiedLabel="Copied"
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs"
+            />
+            <Button asChild size="sm" variant="ghost" className="h-8 text-xs text-lapis hover:text-lapis">
+              <Link href={`/projects/${project.id}/api`}>
+                All AI clients
+                <ArrowRight className="ml-1 h-3 w-3" />
               </Link>
             </Button>
           </div>

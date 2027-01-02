@@ -510,14 +510,24 @@ export function ApiDocs({
               <AsciiEmptyArt variant="keys" />
               <div>
                 <p className="text-sm font-medium">No active scoped keys yet</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Create a dedicated key for Claude Code, ChatGPT, Antigravity, Cursor, or a support chatbot.
+                <p className="mt-1 max-w-md text-xs leading-5 text-muted-foreground">
+                  Using Claude Code or Cursor? Skip manual keys and run the 1-command OAuth connect above. Create a scoped <code className="font-mono">fb_live_</code> key for CI, support bots, or Codex/ChatGPT.
                 </p>
               </div>
-              <Button size="sm" onClick={() => setShowCreateForm(true)} className="gap-1.5">
-                <Plus className="h-4 w-4" />
-                Create your first scoped key
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button size="sm" onClick={() => setShowCreateForm(true)} className="gap-1.5">
+                  <Plus className="h-4 w-4" />
+                  Create your first scoped key
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setActiveTab('clients')}
+                >
+                  Open Connect AI snippets
+                </Button>
+              </div>
               <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
                 <Button
                   type="button"

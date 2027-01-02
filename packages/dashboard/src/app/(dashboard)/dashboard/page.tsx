@@ -490,6 +490,7 @@ export default async function DashboardPage({
           hasFeedback={total > 0}
           hasCustomizedForm={Boolean(primaryProject.settings?.widget_config?.templateId)}
           hasConnectedLoop={hasConnectedLoop}
+          hideHeaderTestAction={total === 0}
         />
       ) : null}
 

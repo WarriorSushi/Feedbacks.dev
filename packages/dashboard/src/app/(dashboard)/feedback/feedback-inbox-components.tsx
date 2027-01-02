@@ -758,12 +758,12 @@ export function FeedbackInboxEmptyState({
       <AsciiEmptyArt variant="inbox" />
       <p className="mt-4 text-sm font-medium">
         {hasProjects
-          ? "Your inbox is empty"
+          ? "Your inbox is ready for its first signal"
           : "No feedback path is installed yet"}
       </p>
-      <p className="mt-1.5 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
+      <p className="mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground">
         {hasProjects
-          ? "Open a project, finish Setup, then send one test from your site. New feedback will appear here with page and browser context."
+          ? "Send a 1-click sample HTTP 504 bug ($2,400/mo MRR + console trace) to preview triage and Agent Fix Specs immediately, verify your installed widget, or use Import above to bring over Canny/Featurebase CSVs."
           : "Create one project first. Then choose the form style, install the code, and send one test."}
       </p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">

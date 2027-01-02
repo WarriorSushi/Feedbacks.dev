@@ -618,8 +618,8 @@ export function SignalsClient({
             <AsciiEmptyArt variant="signals" />
             <div>
               <p className="text-sm font-semibold">No signals in this view yet</p>
-              <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                As feedbacks arrive via the widget, public board, or Remote MCP chatbots, clusters appear here ranked by customer MRR.
+              <p className="mt-1 max-w-md text-xs leading-5 text-muted-foreground">
+                Send a 1-click test telemetry report (sample HTTP 504 bug + $2,400/mo Acme Corp MRR) to see MRR ranking and copy an Agent Fix Spec right now, or connect your widget and <code className="font-mono">identify()</code>.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
