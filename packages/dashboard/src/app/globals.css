@@ -855,7 +855,7 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
   gap: 7px;
   border: 1.5px solid #1A1A1A;
   border-radius: var(--radius);
-  background: #FAF9F5;
+  background: linear-gradient(180deg, #F6F1E5 0%, #ECE2CF 100%);
   color: #1A1A1A;
   font-family: var(--font-space-mono), ui-monospace, Menlo, monospace;
   font-size: 12px;
@@ -872,8 +872,9 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
     2px 2px 0 #1A1A1A,
     3px 3px 0 #1A1A1A,
     4px 4px 0 #1A1A1A,
-    inset 1px 1px 0 rgba(255, 255, 255, 0.55);
-  transition: transform 90ms ease, box-shadow 90ms ease, background-color 140ms ease, color 140ms ease;
+    inset 0 2px 0 rgba(250, 249, 245, 0.96),
+    inset 0 -1.5px 0 rgba(26, 26, 26, 0.14);
+  transition: transform 90ms ease, box-shadow 90ms ease, background 140ms ease, color 140ms ease;
 }
 
 .lp-btn-3d:focus-visible {
@@ -882,6 +883,7 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
 }
 
 .lp-btn-3d:hover {
+  background: linear-gradient(180deg, #FDF7EC 0%, #F2E7D4 100%);
   transform: translate(-1px, -1px);
   box-shadow:
     1px 1px 0 #1A1A1A,
@@ -889,7 +891,8 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
     3px 3px 0 #1A1A1A,
     4px 4px 0 #1A1A1A,
     5px 5px 0 #1A1A1A,
-    inset 1px 1px 0 rgba(255, 255, 255, 0.65);
+    inset 0 2px 0 rgba(250, 249, 245, 0.98),
+    inset 0 -1.5px 0 rgba(26, 26, 26, 0.16);
 }
 
 .lp-btn-3d:active,
@@ -906,18 +909,19 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
 .lp-btn-3d.lp-btn-xs { padding: 4px 9px; font-size: 10.5px; }
 
 .lp-btn-3d.lp-btn-primary {
-  background: #1A1A1A;
+  background: linear-gradient(180deg, #2D2D34 0%, #17171B 100%);
   color: #FAF9F5;
   box-shadow:
     1px 1px 0 #F386A1,
     2px 2px 0 #F386A1,
     3px 3px 0 #1A1A1A,
     4px 4px 0 #1A1A1A,
-    inset 1px 1px 0 rgba(255, 255, 255, 0.22);
+    inset 0 2px 0 rgba(250, 249, 245, 0.28),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.45);
 }
 
 .lp-btn-3d.lp-btn-primary:hover {
-  background: #F386A1;
+  background: linear-gradient(180deg, #F89EB4 0%, #EE7493 100%);
   color: #1A1A1A;
   box-shadow:
     1px 1px 0 #1A1A1A,
@@ -925,7 +929,8 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
     3px 3px 0 #1A1A1A,
     4px 4px 0 #1A1A1A,
     5px 5px 0 #1A1A1A,
-    inset 1px 1px 0 rgba(255, 255, 255, 0.55);
+    inset 0 2px 0 rgba(250, 249, 245, 0.72),
+    inset 0 -1.5px 0 rgba(158, 36, 73, 0.28);
 }
 
 .lp-btn-3d.lp-btn-primary:active {
@@ -935,9 +940,39 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
     inset 2px 3px 6px rgba(0, 0, 0, 0.38);
 }
 
-.lp-btn-3d.lp-btn-pink { background: #F386A1; color: #1A1A1A; }
-.lp-btn-3d.lp-btn-teal { background: #067A70; color: #FAF9F5; }
-.lp-btn-3d.lp-btn-green { background: #047843; color: #FAF9F5; }
+.lp-btn-3d.lp-btn-pink {
+  background: linear-gradient(180deg, #F89EB4 0%, #F07A98 100%);
+  color: #1A1A1A;
+  box-shadow:
+    1px 1px 0 #1A1A1A,
+    2px 2px 0 #1A1A1A,
+    3px 3px 0 #1A1A1A,
+    4px 4px 0 #1A1A1A,
+    inset 0 2px 0 rgba(250, 249, 245, 0.65),
+    inset 0 -1.5px 0 rgba(158, 36, 73, 0.22);
+}
+.lp-btn-3d.lp-btn-teal {
+  background: linear-gradient(180deg, #0A9286 0%, #056C63 100%);
+  color: #FAF9F5;
+  box-shadow:
+    1px 1px 0 #1A1A1A,
+    2px 2px 0 #1A1A1A,
+    3px 3px 0 #1A1A1A,
+    4px 4px 0 #1A1A1A,
+    inset 0 2px 0 rgba(250, 249, 245, 0.35),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.28);
+}
+.lp-btn-3d.lp-btn-green {
+  background: linear-gradient(180deg, #079353 0%, #046B3B 100%);
+  color: #FAF9F5;
+  box-shadow:
+    1px 1px 0 #1A1A1A,
+    2px 2px 0 #1A1A1A,
+    3px 3px 0 #1A1A1A,
+    4px 4px 0 #1A1A1A,
+    inset 0 2px 0 rgba(250, 249, 245, 0.35),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.28);
+}
 .lp-btn-3d.lp-btn-pink.is-pressed,
 .lp-btn-3d.lp-btn-pink[aria-pressed="true"] {
   background: #9E2449;
@@ -946,31 +981,37 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
 
 .dark .lp-btn-3d {
   border-color: #09090B;
-  background: #27272E;
+  background: linear-gradient(180deg, #2F3039 0%, #23242B 100%);
   color: #F5F5F0;
   box-shadow:
     1px 1px 0 #09090B,
     2px 2px 0 #09090B,
     3px 3px 0 #09090B,
     4px 4px 0 #09090B,
-    inset 1px 1px 0 rgba(255, 255, 255, 0.14);
+    inset 0 2px 0 rgba(250, 249, 245, 0.16),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.35);
 }
 
 .dark .lp-btn-3d.lp-btn-primary {
-  background: #F5F5F0;
+  background: linear-gradient(180deg, #FAF9F5 0%, #E7E3D7 100%);
   color: #121214;
   box-shadow:
     1px 1px 0 #F386A1,
     2px 2px 0 #F386A1,
     3px 3px 0 #09090B,
-    4px 4px 0 #09090B;
+    4px 4px 0 #09090B,
+    inset 0 2px 0 rgba(250, 249, 245, 0.96),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.16);
 }
 
-.dark .lp-btn-3d.lp-btn-primary:hover { background: #F386A1; color: #1A1A1A; }
-.dark .lp-btn-3d.lp-btn-pink { background: #F386A1; color: #1A1A1A; }
+.dark .lp-btn-3d.lp-btn-primary:hover {
+  background: linear-gradient(180deg, #F89EB4 0%, #EE7493 100%);
+  color: #1A1A1A;
+}
+.dark .lp-btn-3d.lp-btn-pink { background: linear-gradient(180deg, #F89EB4 0%, #F07A98 100%); color: #1A1A1A; }
 .dark .lp-btn-3d.lp-btn-pink.is-pressed { background: #9E2449; color: #FAF9F5; }
-.dark .lp-btn-3d.lp-btn-teal { background: #067A70; color: #FAF9F5; }
-.dark .lp-btn-3d.lp-btn-green { background: #047843; color: #FAF9F5; }
+.dark .lp-btn-3d.lp-btn-teal { background: linear-gradient(180deg, #0A9286 0%, #056C63 100%); color: #FAF9F5; }
+.dark .lp-btn-3d.lp-btn-green { background: linear-gradient(180deg, #079353 0%, #046B3B 100%); color: #FAF9F5; }
 
 .lp-hero-textured {
   position: relative;
@@ -1460,13 +1501,18 @@ body > :where([role="listbox"], [role="dialog"], [role="menu"]):not(.widget-them
 }
 
 .lp-bar-track {
-  height: 28px;
-  padding: 2px;
+  height: 15px;
+  padding: 1.5px;
   border: 1.5px solid #1A1A1A;
   border-radius: 999px;
   background: #F2F2EC;
   width: 100%;
   overflow: visible;
+}
+
+.dark .lp-bar-track {
+  border-color: #3A3F4B;
+  background: #1B1E24;
 }
 
 .lp-bar-fill {
@@ -1741,52 +1787,32 @@ select.appearance-none {
 #capabilities,
 #install,
 #pricing-calculator,
+#stack-compare,
 #pricing,
 #faq {
   scroll-margin-top: 96px;
 }
 
-/* ─── Animated Visual Packets & ASCII Conveyor Motion ─────────────────────── */
+/* ─── Epic Super-SaaS Footer Texture ─────────────────────────────────────── */
 
-@keyframes lpSignalTravel {
-  0% { transform: translateX(-12%); opacity: 0; }
-  15% { opacity: 1; }
-  85% { opacity: 1; }
-  100% { transform: translateX(112%); opacity: 0; }
-}
-
-@keyframes lpScanSweep {
-  0%, 100% { transform: translateX(0%); opacity: 0.85; }
-  50% { transform: translateX(85%); opacity: 1; }
-}
-
-@keyframes lpFloatSlow {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-3px); }
-}
-
-.lp-packet-track {
+.lp-epic-footer {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
+  background-color: #111318;
+  background-image:
+    radial-gradient(circle at 14% 12%, rgba(243, 134, 161, 0.14), transparent 42%),
+    radial-gradient(circle at 86% 22%, rgba(52, 211, 153, 0.10), transparent 38%),
+    radial-gradient(rgba(250, 249, 245, 0.085) 0.9px, transparent 0.9px);
+  background-size: 100% 100%, 100% 100%, 18px 18px;
+  color: #EAE8DF;
 }
 
-.lp-packet-dot {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 28px;
-  height: 4px;
-  margin-top: -2px;
-  border-radius: 999px;
-  animation: lpSignalTravel 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-.lp-scan-beam {
-  animation: lpScanSweep 2.8s ease-in-out infinite;
-}
-
-.lp-float-slow {
-  animation: lpFloatSlow 3.2s ease-in-out infinite;
+.lp-epic-footer-grid {
+  background-image:
+    linear-gradient(to right, rgba(250, 249, 245, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(250, 249, 245, 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
 
 /* ─── Reduced Motion ──────────────────────────────────────────────────────── */
@@ -1808,9 +1834,6 @@ select.appearance-none {
   .lp-term-cursor,
   .lp-fnode.is-just-hit,
   .lp-flow-hit-ring,
-  .lp-packet-dot,
-  .lp-scan-beam,
-  .lp-float-slow,
   .live-signal-dot::after,
   .placement-pulse-ring,
   .placement-cursor-tap {

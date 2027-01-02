@@ -13,6 +13,7 @@ interface BrandWordmarkProps {
   hideMark?: boolean
   uppercase?: boolean
   pinkBrand?: boolean
+  onDark?: boolean
 }
 
 export function BrandWordmark({
@@ -27,6 +28,7 @@ export function BrandWordmark({
   hideMark = false,
   uppercase = false,
   pinkBrand = false,
+  onDark = false,
 }: BrandWordmarkProps) {
   return (
     <span className={cn('inline-flex items-center gap-2 font-logo font-bold tracking-[-0.03em]', className)}>
@@ -49,15 +51,19 @@ export function BrandWordmark({
       <span className={cn(uppercase ? 'uppercase tracking-[0.04em]' : 'tracking-[-0.03em]', intro && 'animate-fade-in', textClassName)}>
         {pinkBrand ? (
           <>
-            <span className="text-[#B82552] dark:text-[#F7A1B7]">
+            <span className={onDark ? 'text-[#F7A1B7]' : 'text-[#B82552] dark:text-[#F7A1B7]'}>
               {uppercase ? 'FEEDBACKS.' : 'feedbacks.'}
             </span>
-            <span className={cn('text-foreground', dotClassName)}>{uppercase ? 'DEV' : 'dev'}</span>
+            <span className={cn(onDark ? 'text-[#FAF9F5]' : 'text-foreground', dotClassName)}>
+              {uppercase ? 'DEV' : 'dev'}
+            </span>
           </>
         ) : (
           <>
             {uppercase ? 'FEEDBACKS' : 'feedbacks'}
-            <span className={cn('text-foreground', dotClassName)}>{uppercase ? '.DEV' : '.dev'}</span>
+            <span className={cn(onDark ? 'text-[#FAF9F5]' : 'text-foreground', dotClassName)}>
+              {uppercase ? '.DEV' : '.dev'}
+            </span>
           </>
         )}
       </span>

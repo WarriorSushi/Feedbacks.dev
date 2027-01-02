@@ -53,7 +53,7 @@ test('landing page explains the agent-native feedback loop, Remote MCP, and Cann
   assert.match(hero, /Live 10-Second Sandbox/)
   assert.match(hero, /Simulate 504 Bug/)
   assert.match(hero, /get_agent_fix_packet/)
-  assert.match(calculator, /Tracked Voters/)
+  assert.match(calculator, /Active Customers/)
   assert.match(calculator, /Team Seats/)
   assert.match(calculator, /feedbacks(<\/span>)?\.dev Pro/)
   assert.doesNotMatch(source, /createServerSupabase/)

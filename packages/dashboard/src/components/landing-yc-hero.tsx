@@ -1498,35 +1498,52 @@ sync:    updated live via CDN`}</pre>
 
       {/* ADDITIVE INTERACTIVE 10-SECOND FLIGHT-RECORDER SANDBOX */}
       <section id="demo" className="border-b-[1.5px] border-border bg-background px-4 py-14 sm:px-8 sm:py-20">
-        <div className="mx-auto grid max-w-[1080px] grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:gap-10">
+        <div className="mx-auto grid max-w-[1080px] grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-10">
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#9E2449] dark:text-[#F79BB2]">
-              <span className="lp-term-live-dot h-2 w-2 rounded-full bg-[#DC2626]" aria-hidden="true" />
-              Dashcam For Your App
-            </p>
-            <h2 className="mt-2 font-display text-[clamp(1.85rem,3.6vw,2.75rem)] font-bold leading-[1.03] tracking-[-0.04em] text-foreground">
-              Click a crash. Watch the black box rewind it.
+            <h2 className="font-display text-[clamp(1.85rem,3.6vw,2.75rem)] font-bold leading-[1.03] tracking-[-0.04em] text-foreground">
+              See what happens when a user hits a bug.
             </h2>
             <p className="mt-2.5 text-[14.5px] leading-relaxed text-muted-foreground">
-              No &ldquo;can you send a screenshot?&rdquo; emails. Like a plane&apos;s black box, the last errors, 504s, and customer MRR ride along automatically.
+              Click any step below to try it yourself. Zero technical jargon required from your users.
             </p>
 
-            {/* Animated Moving ASCII Black-Box Strip */}
-            <div className="mt-4 overflow-hidden border-[1.5px] border-border bg-[#0F0F12] p-3 text-[#E4E4E7]">
-              <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
-                <span className="font-bold text-[#F87171]">[ 504 CRASH ]</span>
-                <div className="lp-packet-track relative h-3 flex-1">
-                  <div className="absolute inset-x-0 top-1/2 h-px bg-[#3F3F46]" />
-                  <div className="lp-packet-dot bg-[#F386A1]" />
-                </div>
-                <span className="font-bold text-[#93C5FD]">[ BLACK BOX ]</span>
-                <div className="lp-packet-track relative h-3 flex-1">
-                  <div className="absolute inset-x-0 top-1/2 h-px bg-[#3F3F46]" />
-                  <div className="lp-packet-dot bg-[#34D399]" style={{ animationDelay: '0.7s' }} />
-                </div>
-                <span className="font-bold text-[#34D399]">[ AI PR ✓ ]</span>
-              </div>
-              <pre className="ascii-art-box mt-2 whitespace-pre-wrap break-words text-[9.5px] leading-[1.35] text-[#A1A1AA] sm:text-[10px]">{`[REC ●] console.err + 504 + $2.4k MRR -> /api/mcp`}</pre>
+            {/* Interactive 3-Step Plain-English Guide synced with Sandbox */}
+            <div className="mt-5 grid gap-2">
+              {(
+                [
+                  [0, '1', 'A button breaks in your app', 'User clicks Export CSV and gets stuck.'],
+                  [1, '2', 'Proof attaches itself silently', 'Error logs, failed request, screenshot & customer value ride along.'],
+                  [2, '3', 'Your AI gets the exact fix spec', '14 duplicate reports become 1 ranked issue ready for Claude or Cursor.'],
+                ] as const
+              ).map(([idx, num, title, desc]) => {
+                const active = sandboxStep === idx
+                return (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => setSandboxStep(idx)}
+                    className={`flex w-full cursor-pointer items-start gap-3 border p-3 text-left transition-colors ${
+                      active
+                        ? 'border-foreground bg-card shadow-[3px_3px_0_#1A1A1A] dark:border-[#F386A1] dark:shadow-[3px_3px_0_#F386A1]'
+                        : 'border-border/70 bg-surface-soft/50 hover:border-foreground/50 hover:bg-card'
+                    }`}
+                  >
+                    <span
+                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border font-mono text-[11px] font-bold ${
+                        active
+                          ? 'border-[#1A1A1A] bg-[#F386A1] text-[#1A1A1A]'
+                          : 'border-border bg-background text-muted-foreground'
+                      }`}
+                    >
+                      {num}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[13px] font-bold text-foreground">{title}</span>
+                      <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">{desc}</span>
+                    </span>
+                  </button>
+                )
+              })}
             </div>
 
             <div className="mt-5 flex flex-wrap gap-3">
@@ -1691,7 +1708,7 @@ sync:    updated live via CDN`}</pre>
                       <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
                         <span className="border border-border px-2 py-0.5">GitHub / Linear / Jira Sync</span>
                         <span className="border border-border px-2 py-0.5">Auto What&apos;s New Draft</span>
-                        <span className="border border-border px-2 py-0.5">14 Voters Queued</span>
+                        <span className="border border-border px-2 py-0.5">14 Customers Queued</span>
                       </div>
                     </div>
                   ) : (

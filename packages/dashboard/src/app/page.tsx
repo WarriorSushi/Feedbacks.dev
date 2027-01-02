@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
-import { Github } from 'lucide-react'
 import { PLAN_MATRIX, generateInstallSnippets } from '@feedbacks/shared'
 import { AuthenticatedRedirect } from './authenticated-redirect'
 import { BrandWordmark } from '@/components/brand-wordmark'
@@ -10,8 +9,10 @@ import { LandingYcHero } from '@/components/landing-yc-hero'
 import { LandingPoweredByBanner } from '@/components/landing-powered-by-banner'
 import { LandingFeaturesInstall } from '@/components/landing-features-install'
 import { LandingCannyCalculator } from '@/components/landing-canny-calculator'
+import { LandingStackReplacement } from '@/components/landing-stack-replacement'
+import { LandingFaqFlair } from '@/components/landing-faq-flair'
+import { LandingEpicFooter } from '@/components/landing-epic-footer'
 import { PricingCardsToggle } from '@/components/pricing-cards-toggle'
-import { PrivacyChoicesButton } from '@/components/privacy-choices-button'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { publicEnv } from '@/lib/public-env'
 import { SITE_ORIGIN } from '@/lib/site'
@@ -62,8 +63,8 @@ const FAQ_ITEMS = [
     '~20 KB gzip (<25 KB CI cap), async Shadow DOM, lazy screenshot chunk, and client-side secret scrubbing (strips Bearer tokens & JWTs before send).',
   ],
   [
-    'Why is pricing flat ($19/mo or $15/mo annual) instead of per tracked user or seat?',
-    'Unlimited tracked voters and seats on every tier. Popularity should grow your product, never your feedback bill.',
+    'Why is pricing flat ($19/mo or $15/mo annual) instead of per customer or seat?',
+    'Unlimited active customers, feedbacks, and team seats on every tier. Popularity should grow your product, never your feedback bill.',
   ],
   [
     'Can I auto-log customers into my public board or make it private?',
@@ -221,55 +222,64 @@ export default async function LandingPage({
         {/* 4-Tab Interactive Product Stage + 6-Card Capabilities Grid + Install & Remote MCP Setup */}
         <LandingFeaturesInstall appOrigin={appOrigin} htmlSnippet={installSnippet} />
 
-        {/* Signature Flamingo Band: 2-Slider Real-Stack Pricing Calculator & 3-Column Matrix */}
+        {/* Signature Flamingo Band: 2-Slider Real-Stack Pricing Calculator */}
         <LandingCannyCalculator authHref={signupHref} />
+
+        {/* Dedicated Stack Consolidation & Full-Capability Comparison Section */}
+        <LandingStackReplacement authHref={signupHref} />
 
         {/* Transparent Flat Pricing with Monthly / Annual Toggle */}
         <section id="pricing" className="border-b-[1.5px] border-border bg-[#F1F0E9] px-4 py-14 dark:bg-surface-canvas sm:px-8 sm:py-20">
           <div className="mx-auto max-w-[1080px]">
             <h2 className="font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-foreground">
-              Unlimited tracked voters on every plan.
+              Simple flat pricing. Zero per-user taxes.
             </h2>
             <p className="mt-3 max-w-[660px] text-[15px] leading-relaxed text-muted-foreground">
-              Start free with no card and no trial timer. Upgrade to Pro for JWT SSO, private boards, Stripe auto-MRR, branding removal, 365-day Analytics, and unlimited scale.
+              Start free with no card and no trial timer. Upgrade to Pro for JWT SSO, private boards, Stripe auto-MRR, branding removal, 365-day Analytics, and unlimited customers.
             </p>
             <PricingCardsToggle authHref={signupHref} proAuthHrefBase={proAuthHref} />
           </div>
         </section>
 
-        {/* Objection-Handling Developer FAQ */}
+        {/* Objection-Handling Developer FAQ + Animated ASCII Companion */}
         <section id="faq" className="border-b-[1.5px] border-border bg-background px-4 py-14 sm:px-8 sm:py-20">
-          <div className="mx-auto max-w-[860px]">
+          <div className="mx-auto max-w-[1080px]">
             <h2 className="font-display text-[clamp(1.9rem,4vw,3.1rem)] font-bold leading-[1.02] tracking-[-0.04em] text-foreground">
               Developer FAQ
             </h2>
-            <div className="mt-7 divide-y divide-border/15 border-[1.5px] border-border bg-card">
-              {FAQ_ITEMS.map(([q, a]) => (
-                <details key={q} className="group px-5 py-4">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[14.5px] font-semibold text-foreground">
-                    <span>{q}</span>
-                    <span className="inline-block shrink-0 font-mono text-base font-bold transition-transform group-open:rotate-45">+</span>
-                  </summary>
-                  <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">{a}</p>
-                </details>
-              ))}
+            <p className="mt-2.5 max-w-[580px] text-[15px] leading-relaxed text-muted-foreground">
+              Straight answers on performance, security, pricing, and switching from legacy tools.
+            </p>
+            <div className="mt-7 grid gap-6 lg:grid-cols-[1.45fr_0.75fr] lg:items-start">
+              <div className="divide-y divide-border/15 border-[1.5px] border-border bg-card">
+                {FAQ_ITEMS.map(([q, a]) => (
+                  <details key={q} className="group px-5 py-4">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[14.5px] font-semibold text-foreground">
+                      <span>{q}</span>
+                      <span className="inline-block shrink-0 font-mono text-base font-bold transition-transform group-open:rotate-45">+</span>
+                    </summary>
+                    <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">{a}</p>
+                  </details>
+                ))}
+              </div>
+              <LandingFaqFlair />
             </div>
           </div>
         </section>
 
-        {/* Final Flamingo CTA (Secondary swapped to Read Quickstart Docs) */}
+        {/* Final Flamingo CTA */}
         <section className="v3-flamingo-desktop border-b-[1.5px] border-[#1A1A1A] px-4 py-16 text-center text-[#1A1A1A] sm:px-8 sm:py-22">
-          <div className="lp-float-slow mx-auto mb-5 inline-flex max-w-full flex-wrap items-center justify-center gap-2 border-[1.5px] border-[#1A1A1A] bg-[#FAF9F5] px-3.5 py-1.5 font-mono text-[11px] font-bold text-[#1A1A1A] shadow-[3px_3px_0_#1A1A1A]">
+          <div className="mx-auto mb-5 inline-flex max-w-full flex-wrap items-center justify-center gap-2 border-[1.5px] border-[#1A1A1A] bg-[#FAF9F5] px-3.5 py-1.5 font-mono text-[11px] font-bold text-[#1A1A1A] shadow-[3px_3px_0_#1A1A1A]">
             <span>[ 1 SCRIPT ]</span>
             <span aria-hidden="true">&rarr;</span>
             <span className="text-[#1E40AF]">[ BLACK BOX ]</span>
             <span aria-hidden="true">&rarr;</span>
             <span className="text-[#6D28D9]">[ AI FIX ]</span>
             <span aria-hidden="true">&rarr;</span>
-            <span className="text-[#046C3A]">[ USERS NOTIFIED ✓ ]</span>
+            <span className="text-[#046C3A]">[ CUSTOMERS NOTIFIED ✓ ]</span>
           </div>
           <h2 className="mx-auto max-w-[740px] font-display text-[clamp(2rem,4.5vw,3.5rem)] font-bold leading-[0.98] tracking-[-0.045em] text-[#1A1A1A]">
-            Ship what your paying users actually ask for.
+            Ship what your paying customers actually ask for.
           </h2>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <Link href={signupHref} className="lp-btn-3d lp-btn-primary">
@@ -282,39 +292,11 @@ export default async function LandingPage({
         </section>
       </main>
 
-      <footer className="bg-card px-4 py-7 sm:px-8">
-        <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-x-6 gap-y-4 font-mono text-[11.5px] text-muted-foreground">
-          <div className="flex flex-wrap items-center gap-4">
-            <BrandWordmark className="text-[13.5px] text-foreground" markClassName="h-5 w-5" />
-            <span>&copy; {new Date().getFullYear()} feedbacks.dev</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <Link href="/pricing" className="hover:text-foreground hover:underline">Pricing</Link>
-            <Link href="/canny-alternative" className="hover:text-foreground hover:underline">vs Canny</Link>
-            <Link href="/featurebase-alternative" className="hover:text-foreground hover:underline">vs Featurebase</Link>
-            <Link href="/userjot-alternative" className="hover:text-foreground hover:underline">vs UserJot</Link>
-            <Link href="/feedback-widget" className="hover:text-foreground hover:underline">Feedbacks Widget</Link>
-            <Link href="/docs" className="hover:text-foreground hover:underline">Docs</Link>
-            <Link href="/docs/api/mcp" className="hover:text-foreground hover:underline">Remote MCP</Link>
-            <Link href="/boards" className="hover:text-foreground hover:underline">Public Boards</Link>
-            <Link href="/early-access" className="hover:text-foreground hover:underline">Join the Early Adopter Programme</Link>
-            <Link href="/llms.txt" className="hover:text-foreground hover:underline">llms.txt</Link>
-            <Link href="/pricing.md" className="hover:text-foreground hover:underline">pricing.md</Link>
-            <Link href="/privacy" className="hover:text-foreground hover:underline">Privacy</Link>
-            <PrivacyChoicesButton />
-            <Link href="/terms" className="hover:text-foreground hover:underline">Terms</Link>
-            <a
-              href="https://github.com/WarriorSushi/Feedbacks.dev"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 hover:text-foreground hover:underline"
-            >
-              <Github className="h-3.5 w-3.5" />
-              GitHub
-            </a>
-          </div>
-        </div>
-      </footer>
+      <LandingEpicFooter
+        signupHref={signupHref}
+        earlyAccessHref="/early-access"
+        earlyAdopterLabel="Join the Early Adopter Programme"
+      />
     </div>
   )
 }
