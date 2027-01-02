@@ -26,11 +26,12 @@ test('Cycle 7 CRO: landing, pricing, and switcher CTAs pass signup intent and pr
   assert.match(hero, /grid min-w-0 gap-2 border-t/)
   assert.doesNotMatch(hero, /\btext-white\b|\bbg-white\b|#FFFFFF/i)
 
-  // Branched mobile flowchart stays in 3-3-2-1-3-2-1 tree shape with SVG connectors & Stage 1 port offsets
+  // Branched mobile flowchart stays in 3-3-2-1-3-2-1 tree shape with SVG connectors & staggered Stage 1->2 levels
   assert.doesNotMatch(globals, /\.lp-flow-svg\s*\{\s*display:\s*none/)
   assert.match(globals, /\.lp-flow-row-3\s*\{\s*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/)
-  assert.match(hero, /fromPort:\s*-1,\s*toPort:\s*-1/)
-  assert.match(hero, /portStep = isCompact \? 7 : 18/)
+  assert.match(hero, /from:\s*0,\s*to:\s*4,\s*color:\s*'#1A1A1A'[\s\S]*midRatio:\s*0\.36/)
+  assert.match(hero, /from:\s*2,\s*to:\s*4,\s*color:\s*'#065F5B'[\s\S]*midRatio:\s*0\.64/)
+  assert.doesNotMatch(hero, /from:\s*1,\s*to:\s*3/)
 })
 
 test('Cycle 7 Pricing & Switcher: Early Adopter, 5-invite referral, Dodo Payments clarity, and modernized Canny page', () => {

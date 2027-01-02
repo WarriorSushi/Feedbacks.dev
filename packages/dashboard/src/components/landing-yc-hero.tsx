@@ -73,18 +73,15 @@ type FlowLinkDef = {
   e: number
   pow: number
   midRatio?: number
-  fromPort?: number
-  toPort?: number
 }
 
 const FLOW_LINKS: FlowLinkDef[] = [
-  // Stage 1 (0,1,2) -> Stage 2 (3,4,5): dedicated port offsets prevent vertical stem overlap
-  { from: 0, to: 3, color: '#1E40AF', s: 0.04, e: 0.15, pow: 0.90, midRatio: 0.50, fromPort: -1, toPort: -1 },
-  { from: 0, to: 4, color: '#1A1A1A', s: 0.05, e: 0.18, pow: 0.95, midRatio: 0.34, fromPort: 1, toPort: -1.8 },
-  { from: 1, to: 3, color: '#B45309', s: 0.06, e: 0.16, pow: 1.02, midRatio: 0.68, fromPort: -0.9, toPort: 1 },
-  { from: 1, to: 4, color: '#B45309', s: 0.07, e: 0.18, pow: 1.06, midRatio: 0.50, fromPort: 0, toPort: 0 },
-  { from: 2, to: 4, color: '#065F5B', s: 0.08, e: 0.18, pow: 1.00, midRatio: 0.34, fromPort: -1, toPort: 1.8 },
-  { from: 2, to: 5, color: '#065F5B', s: 0.09, e: 0.21, pow: 1.12, midRatio: 0.50, fromPort: 1, toPort: 1 },
+  // Stage 1 (0,1,2) -> Stage 2 (3,4,5): single center stems connecting at staggered levels
+  { from: 0, to: 3, color: '#1E40AF', s: 0.04, e: 0.15, pow: 0.90, midRatio: 0.50 },
+  { from: 1, to: 4, color: '#B45309', s: 0.05, e: 0.17, pow: 1.00, midRatio: 0.50 },
+  { from: 0, to: 4, color: '#1A1A1A', s: 0.06, e: 0.18, pow: 0.95, midRatio: 0.36 },
+  { from: 2, to: 4, color: '#065F5B', s: 0.08, e: 0.19, pow: 1.04, midRatio: 0.64 },
+  { from: 2, to: 5, color: '#065F5B', s: 0.09, e: 0.21, pow: 1.12, midRatio: 0.50 },
   // Stage 2 (3,4,5) -> Stage 3 (6,7)
   { from: 3, to: 6, color: '#1E40AF', s: 0.23, e: 0.34, pow: 0.92, midRatio: 0.42 },
   { from: 4, to: 6, color: '#1A1A1A', s: 0.25, e: 0.34, pow: 1.00, midRatio: 0.58 },
@@ -651,12 +648,9 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
         flowNodeHitCoords[idx] = centerTop(n, base)
       })
 
-      const portStep = isCompact ? 7 : 18
       for (const lk of FLOW_LINKS) {
-        const rawStart = centerBottom(flowNodes[lk.from], base)
-        const rawEnd = centerTop(flowNodes[lk.to], base)
-        const startPt = { x: rawStart.x + (lk.fromPort ?? 0) * portStep, y: rawStart.y }
-        const endPt = { x: rawEnd.x + (lk.toPort ?? 0) * portStep, y: rawEnd.y }
+        const startPt = centerBottom(flowNodes[lk.from], base)
+        const endPt = centerTop(flowNodes[lk.to], base)
         const d = orthoPath(startPt, endPt, lk.midRatio ?? 0.5)
         const bg = document.createElementNS(SVG_NS, 'path')
         bg.setAttribute('d', d)
