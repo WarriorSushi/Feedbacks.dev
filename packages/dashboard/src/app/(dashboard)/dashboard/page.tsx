@@ -352,9 +352,9 @@ export default async function DashboardPage({
                     data-testid="dashboard-current-project-scope"
                     aria-current={!showingAllProjects ? 'page' : undefined}
                     data-active={!showingAllProjects ? 'true' : undefined}
-                    className="segmented-item h-6 max-w-[180px] truncate px-2.5"
+                    className="segmented-item h-6 min-w-0 max-w-[180px] px-2.5"
                   >
-                    {selectedProject.name}
+                    <span className="block truncate">{selectedProject.name}</span>
                   </Link>
                   <Link
                     href="/dashboard?scope=all"

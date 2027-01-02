@@ -4,6 +4,7 @@ import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { ModalPortal } from '@/components/ui/modal-portal'
+import { useDialogFocusTrap } from '@/hooks/use-dialog-focus-trap'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -55,8 +56,16 @@ export default function NewProjectPage() {
   const [limitMessage, setLimitMessage] = React.useState('')
   const [limitDialogOpen, setLimitDialogOpen] = React.useState(false)
   const [planSnapshot, setPlanSnapshot] = React.useState<PlanCapabilitySnapshot | null>(null)
+  const limitDialogRef = React.useRef<HTMLDivElement>(null)
   const creationRequestId = React.useRef('')
   const router = useRouter()
+
+  useDialogFocusTrap({
+    open: limitDialogOpen,
+    containerRef: limitDialogRef,
+    onClose: () => setLimitDialogOpen(false),
+    lockBodyScroll: true,
+  })
 
   React.useEffect(() => {
     let cancelled = false
@@ -304,7 +313,7 @@ export default function NewProjectPage() {
                               selected ? 'border-lapis bg-lapis' : 'border-muted-foreground/45 bg-background group-hover:border-lapis/70',
                             )}
                           >
-                            {selected ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
+                            {selected ? <span className="h-1.5 w-1.5 rounded-full bg-[#FAF9F5]" /> : null}
                           </span>
                         </div>
                         <p className="mt-2.5 text-xs font-semibold text-foreground">{label}</p>
@@ -512,7 +521,9 @@ export default function NewProjectPage() {
           onClick={() => setLimitDialogOpen(false)}
         >
           <div
-            className="relative w-full max-w-md border border-border bg-card p-6 shadow-[var(--shadow-float)]"
+            ref={limitDialogRef}
+            tabIndex={-1}
+            className="relative w-full max-w-md border border-border bg-card p-6 shadow-[var(--shadow-float)] focus:outline-none"
             onClick={(e) => e.stopPropagation()}
           >
             <button

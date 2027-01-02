@@ -247,7 +247,7 @@ export default async function FeedbackDetailPage({
               </div>
             </CardHeader>
             <CardContent className="pt-6">
-              <p className="max-w-[72ch] whitespace-pre-wrap text-lg font-medium leading-8 text-foreground">
+              <p className="max-w-[72ch] whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-lg font-medium leading-8 text-foreground">
                 {fb.message}
               </p>
               <div className="mt-4 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -344,7 +344,7 @@ export default async function FeedbackDetailPage({
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-sm">
                 <StickyNote className="h-4 w-4 text-muted-foreground" />
-                Triage and internal notes
+                Triage, notes &amp; replies
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-5">
@@ -357,10 +357,12 @@ export default async function FeedbackDetailPage({
                 suggestedTags={suggestedTags}
                 currentVersion={fb.updated_at}
                 inboxHref={inboxHref}
+                initialArchived={Boolean(fb.is_archived)}
+                feedbackMessage={fb.message}
               />
               <Separator />
               <div className="space-y-3">
-                <h3 className="text-sm font-semibold">Internal notes</h3>
+                <h3 className="text-sm font-semibold">Notes &amp; replies</h3>
                 <FeedbackNotesList />
               </div>
             </CardContent>

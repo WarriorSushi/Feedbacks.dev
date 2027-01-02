@@ -708,7 +708,7 @@ export function Sidebar({
       )}
 
       {/* Primary TypeSafe Console Navigation */}
-      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-2.5">
+      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-4 pt-2">
         <div>
           {primaryNavGroups.map((group, groupIndex) => {
             const groupLabel = group.label
@@ -722,8 +722,8 @@ export function Sidebar({
                     aria-hidden="true"
                     className={cn(
                       collapsed
-                        ? 'mx-auto my-2.5 h-px w-5 bg-border/80'
-                        : 'mx-2 my-3 h-px bg-border/70',
+                        ? 'mx-auto my-2 h-px w-5 bg-border/80'
+                        : 'mx-2 my-2 h-px bg-border/70',
                     )}
                   />
                 ) : null}

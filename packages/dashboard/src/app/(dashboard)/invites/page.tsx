@@ -45,7 +45,7 @@ export default async function InvitesPage() {
         </div>
         <div className="border-t bg-muted/20 px-5 py-4 sm:px-6">
           {program.reward_granted_at ? (
-            <p className="flex items-start gap-2 text-sm"><Gift className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span><strong>Reward unlocked.</strong> Complimentary Pro is available through {program.reward_expires_at ? new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(program.reward_expires_at)) : 'the end of your reward period'}.</span></p>
+            <p className="flex items-start gap-2 text-sm"><Gift className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span><strong>Reward unlocked.</strong> Complimentary Pro is available through {program.reward_expires_at ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(program.reward_expires_at)) : 'the end of your reward period'}.</span></p>
           ) : (
             <p className="flex items-start gap-2 text-sm text-muted-foreground"><Gift className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span><strong className="text-foreground">{5 - count} {5 - count === 1 ? 'qualified account' : 'qualified accounts'} to go.</strong> The one-month reward is added automatically after the fifth genuine activation.</span></p>
           )}

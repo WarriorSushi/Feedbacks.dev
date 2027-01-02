@@ -14,6 +14,7 @@ import Link from 'next/link'
 import { AlertCircle, Archive, ArrowRight, CheckCircle2, Loader2, Megaphone, RotateCcw, Trash2, X } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { mutationVersionHeaders } from '@/lib/optimistic-concurrency'
+import { setPendingChangelogDraft } from '@/lib/console-context-bridge'
 import { useFeedbackLiveActions, type FeedbackActivity } from './feedback-live-state'
 
 const statuses: FeedbackStatus[] = ['new', 'reviewed', 'planned', 'in_progress', 'closed']
@@ -27,6 +28,8 @@ interface FeedbackActionsProps {
   suggestedTags: string[]
   currentVersion: string
   inboxHref: string
+  initialArchived?: boolean
+  feedbackMessage?: string
 }
 
 function normalizeTag(value: string): string {
@@ -52,6 +55,8 @@ export function FeedbackActions({
   suggestedTags,
   currentVersion,
   inboxHref,
+  initialArchived = false,
+  feedbackMessage = '',
 }: FeedbackActionsProps) {
   const [status, setStatus] = React.useState(currentStatus)
   const [priority, setPriority] = React.useState<FeedbackPriority>(currentPriority || 'low')
@@ -61,7 +66,7 @@ export function FeedbackActions({
   const [saving, setSaving] = React.useState(false)
   const [tagSaving, setTagSaving] = React.useState(false)
   const [archiving, setArchiving] = React.useState(false)
-  const [archived, setArchived] = React.useState(false)
+  const [archived, setArchived] = React.useState(Boolean(initialArchived))
   const [confirmingDelete, setConfirmingDelete] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
   const [saveState, setSaveState] = React.useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
@@ -80,6 +85,10 @@ export function FeedbackActions({
   React.useEffect(() => {
     feedbackVersionRef.current = currentVersion
   }, [currentVersion])
+
+  React.useEffect(() => {
+    setArchived(Boolean(initialArchived))
+  }, [initialArchived])
 
   const patchFeedback = React.useCallback(async (changes: {
     status?: FeedbackStatus
@@ -221,11 +230,21 @@ export function FeedbackActions({
     const {
       data: { user },
     } = await supabase.auth.getUser()
+    if (!user) {
+      setSaving(false)
+      const message = 'Your session expired. Sign in again to save this note.'
+      toast({ title: 'Could not add note', description: message, variant: 'destructive' })
+      markError(message, async () => {
+        const form = document.querySelector<HTMLFormElement>('[data-note-form]')
+        form?.requestSubmit()
+      })
+      return
+    }
     const { data: createdNote, error } = await supabase
       .from('feedback_notes')
       .insert({
         feedback_id: feedbackId,
-        user_id: user!.id,
+        user_id: user.id,
         content: note.trim(),
       })
       .select('*')
@@ -372,6 +391,15 @@ export function FeedbackActions({
           </span>
           <Link
             href={`/projects/${encodeURIComponent(projectId)}/release-notes/new`}
+            onClick={() => {
+              const firstLine = (feedbackMessage.split('\n').find((line) => line.trim()) || 'User-reported issue').trim()
+              setPendingChangelogDraft({
+                title: `Resolved: ${firstLine.slice(0, 78)}`,
+                summary: `We shipped an update addressing "${firstLine.slice(0, 120)}". Thank you for reporting this.`,
+                highlights: [firstLine.slice(0, 110)],
+                sourceFeedbackIds: [feedbackId],
+              })
+            }}
             className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-lapis hover:underline"
           >
             Draft changelog note

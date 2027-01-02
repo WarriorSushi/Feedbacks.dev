@@ -128,16 +128,31 @@ export function FeedbackTagsState() {
 
 export function FeedbackNotesList() {
   const { notes } = useFeedbackLiveState()
-  if (!notes.length) return <p className="text-sm text-muted-foreground">No notes yet.</p>
+  if (!notes.length) return <p className="text-sm text-muted-foreground">No notes or replies yet.</p>
   return (
     <div className="space-y-3" aria-live="polite">
       {notes.map((note) => (
-        <div key={note.id} className="animate-route-enter rounded-lg border border-primary/20 bg-primary/[0.04] p-3">
-          <p className="text-sm leading-relaxed">{note.content}</p>
-          <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
-            <Clock className="h-2.5 w-2.5" />
-            {formatDate(note.created_at)}
+        <div
+          key={note.id}
+          className={cn(
+            'animate-route-enter rounded-lg border p-3',
+            note.is_public
+              ? 'border-emerald-500/30 bg-emerald-500/[0.05]'
+              : 'border-primary/20 bg-primary/[0.04]',
+          )}
+        >
+          <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed">
+            {note.content}
           </p>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <Clock className="h-2.5 w-2.5" />
+              {formatDate(note.created_at)}
+            </span>
+            <Badge variant="outline" className="text-[10px] font-medium">
+              {note.is_public ? 'Public reply' : 'Internal note'}
+            </Badge>
+          </div>
         </div>
       ))}
     </div>

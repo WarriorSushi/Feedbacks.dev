@@ -51,7 +51,7 @@ export default async function EarlyAccessPage() {
       </header>
 
       <main className="relative z-10 mx-auto grid max-w-7xl gap-9 px-5 py-8 sm:px-8 sm:py-10 lg:grid-cols-[minmax(0,1fr)_460px] lg:items-start lg:gap-16 lg:py-12">
-        <section>
+        <section className="min-w-0">
           <h1 className="max-w-4xl text-4xl font-semibold leading-[0.98] tracking-[-0.05em] sm:text-5xl lg:text-6xl">Use Pro for a year by helping us make it better.</h1>
           <p className="mt-5 max-w-2xl text-base leading-7 text-foreground/75 sm:text-lg">Complete guided onboarding, then share one honest check-in near each month&apos;s end. Each completed check-in earns the next Pro month, up to 12.</p>
 
@@ -71,7 +71,7 @@ export default async function EarlyAccessPage() {
           </div>
         </section>
 
-        <aside className="relative lg:sticky lg:top-6">
+        <aside className="relative min-w-0 lg:sticky lg:top-6">
           <MascotSpotlight variant="early-adopter" className="absolute -right-2 -top-7 h-28 w-24 sm:h-32 sm:w-28" sizes="112px" priority />
           <div className="mb-4 pr-24 sm:pr-28">
             <div>

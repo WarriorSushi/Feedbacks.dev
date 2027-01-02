@@ -26,6 +26,7 @@ import { WIDGET_STYLE_PRESETS, type WidgetStylePreset } from '@feedbacks/shared'
 import { Button } from '@/components/ui/button'
 import { BrandWordmark } from '@/components/brand-wordmark'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { toast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
 interface OnboardingClientProps {
@@ -260,17 +261,23 @@ export function OnboardingClient({
             <BrandWordmark className="text-sm" />
           </Link>
 
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-[11px] font-medium text-muted-foreground">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <span className="shrink-0 whitespace-nowrap font-mono text-[11px] font-medium text-muted-foreground">
               STEP {step} OF {TOTAL_SCREENS}
             </span>
-            <ThemeToggle className="h-8" />
+            <div className="sm:hidden">
+              <ThemeToggle collapsed />
+            </div>
+            <div className="hidden sm:block">
+              <ThemeToggle className="h-8" />
+            </div>
             <button
               type="button"
               onClick={handleFinishFree}
-              className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="shrink-0 whitespace-nowrap text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
-              Skip to console
+              <span className="sm:hidden">Skip</span>
+              <span className="hidden sm:inline">Skip to console</span>
             </button>
           </div>
         </div>
@@ -715,7 +722,11 @@ export function OnboardingClient({
                         setCopiedPrompt(true)
                         window.setTimeout(() => setCopiedPrompt(false), 2000)
                       } catch {
-                        // Ignore
+                        toast({
+                          title: 'Could not copy prompt',
+                          description: 'Select and copy the prompt text manually.',
+                          variant: 'destructive',
+                        })
                       }
                     }}
                     className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground transition-transform active:scale-95"

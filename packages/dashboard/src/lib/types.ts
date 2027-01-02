@@ -207,6 +207,7 @@ export interface FeedbackNote {
   feedback_id: string
   user_id: string
   content: string
+  is_public?: boolean
   created_at: string
 }
 

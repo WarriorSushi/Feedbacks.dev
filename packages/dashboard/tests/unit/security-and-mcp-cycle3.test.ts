@@ -6,6 +6,7 @@ import { decodeFeedbackCursor, encodeFeedbackCursor } from '../../src/lib/cursor
 import { sanitizeProductUpdateCta } from '../../../shared/src/product-updates.ts'
 import { shouldSuppressEmail } from '../../src/lib/resend-webhooks.ts'
 import { readJsonBody } from '../../src/lib/api-request.ts'
+import { formatDate } from '../../src/lib/utils.ts'
 
 const dashboardRoot = path.resolve(import.meta.dirname, '../..')
 
@@ -111,4 +112,38 @@ test('WidgetPreviewSurface uses textContent instead of innerHTML and Updates/For
   assert.match(customize, /hasRawInvalidOrPendingDraft/)
   assert.match(customize, /saveCaptchaSecret\(\)/)
   assert.match(customize, /moveCustomField/)
+})
+
+test('formatDate renders deterministic UTC timestamps and Commit 10 detail/mobile/palette/tutorial fixes stay intact', () => {
+  assert.equal(formatDate('2026-12-31T21:15:00.000Z'), 'Dec 31, 2026, 09:15 PM')
+
+  const fbPage = read('src/app/(dashboard)/feedback/[id]/page.tsx')
+  assert.match(fbPage, /initialArchived=\{Boolean\(fb\.is_archived\)\}/)
+  assert.match(fbPage, /feedbackMessage=\{fb\.message\}/)
+
+  const fbActions = read('src/app/(dashboard)/feedback/[id]/feedback-actions.tsx')
+  assert.match(fbActions, /setPendingChangelogDraft\(\{/)
+  assert.match(fbActions, /if \(!user\)/)
+
+  const fbLive = read('src/app/(dashboard)/feedback/[id]/feedback-live-state.tsx')
+  assert.match(fbLive, /note\.is_public \? 'Public reply' : 'Internal note'/)
+
+  const earlyAccess = read('src/app/early-access/page.tsx')
+  const leadForm = read('src/app/early-access/lead-form.tsx')
+  assert.match(earlyAccess, /section className="min-w-0"/)
+  assert.match(earlyAccess, /aside className="relative min-w-0/)
+  assert.match(leadForm, /v3-os-window max-w-full overflow-hidden/)
+
+  const palette = read('src/components/command-palette.tsx')
+  assert.match(palette, /role="combobox"/)
+  assert.match(palette, /role="listbox"/)
+  assert.match(palette, /scrollIntoView\(\{\s*block:\s*'nearest'\s*\}\)/)
+  assert.match(palette, /CURRENT_PROJECT_COOKIE/)
+  assert.match(palette, /dl-capture-links/)
+
+  const tutorialsPage = read('src/app/(dashboard)/tutorials/page.tsx')
+  const tutorialCenter = read('src/app/(dashboard)/tutorials/tutorial-center.tsx')
+  assert.match(tutorialsPage, /getOwnedProjects\(user\.id\)/)
+  assert.match(tutorialsPage, /getSelectedProject\(projects,/)
+  assert.match(tutorialCenter, /tutorial\.steps\[resumeStepIndex\]\.href/)
 })

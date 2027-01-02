@@ -17,6 +17,7 @@ import {
   House,
   Inbox,
   Keyboard,
+  Link2,
   Megaphone,
   Moon,
   Palette,
@@ -30,11 +31,13 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  Upload,
   Webhook,
   X,
   Zap,
 } from 'lucide-react'
 import { getProjectPublishableKey } from '@/lib/project-api-keys'
+import { CURRENT_PROJECT_COOKIE } from '@/lib/project-selection'
 import { persistSharedAppearance } from '@/lib/appearance'
 import { dispatchOpenShortcutsModal } from '@/lib/console-context-bridge'
 import { toast } from '@/hooks/use-toast'
@@ -302,19 +305,19 @@ export function CommandPalette({
     const navigation: CommandItem[] = [
       { id: 'dashboard', group: 'Navigation', label: 'Home', hint: 'Metrics, setup checklist & rotating ASCII signal stream', href: '/dashboard', icon: House, keywords: 'home dashboard overview' },
       { id: 'inbox', group: 'Navigation', label: 'Inbox', hint: 'Keyboard-first triage & Flight-Recorder telemetry', href: encodedProjectId ? `/feedback?projectId=${encodedProjectId}` : '/feedback', icon: Inbox, keywords: 'inbox feedback bugs ideas triage' },
-      { id: 'signals', group: 'Navigation', label: 'AI Signals', hint: 'MRR-ranked clusters & Agent Fix Specs', href: '/signals', icon: Sparkles, keywords: 'signals clusters ai mrr agent fix spec' },
+      { id: 'signals', group: 'Navigation', label: 'AI Signals', hint: 'MRR-ranked clusters & Agent Fix Specs', href: encodedProjectId ? `/signals?projectId=${encodedProjectId}` : '/signals', icon: Sparkles, keywords: 'signals clusters ai mrr agent fix spec top issues' },
       { id: 'analytics', group: 'Navigation', label: 'Product Analytics', hint: '7d-365d velocity, URL bug heatmaps, MRR & CSV/JSON export', href: encodedProjectId ? `/analytics?projectId=${encodedProjectId}` : '/analytics', icon: Sparkles, keywords: 'analytics stats charts trends export csv json mrr' },
       { id: 'onboarding', group: 'Navigation', label: 'Personalized Setup (9 Steps)', hint: 'Tailor AI prompts, widget style & workspace', href: '/onboarding', icon: Sparkles, keywords: 'onboarding welcome setup quiz personalize' },
-      { id: 'tutorials', group: 'Navigation', label: 'Interactive Tutorials', hint: '7 real-product spotlight lessons', href: '/tutorials', icon: House, keywords: 'tutorials guides checklist learn' },
+      { id: 'tutorials', group: 'Navigation', label: 'Interactive Tutorials', hint: '8 real-product spotlight lessons', href: '/tutorials', icon: House, keywords: 'tutorials guides checklist learn' },
       ...(encodedProjectId
         ? [
             { id: 'form', group: 'Navigation' as const, label: 'Form Studio', hint: '12 templates, live preview, colors & custom fields', href: `/projects/${encodedProjectId}/feedback-form`, icon: ClipboardPenLine, keywords: 'form studio customize templates design preview' },
             { id: 'board', group: 'Navigation' as const, label: 'Board Designer', hint: 'Design hero, cover, blocks & publishing', href: `/projects/${encodedProjectId}/board`, icon: Globe, keywords: 'board designer roadmap voting public' },
             { id: 'board-manage', group: 'Navigation' as const, label: 'Manage Public Board', hint: 'See upvotes, posts, replies & moderation', href: `/projects/${encodedProjectId}/board?panel=manage`, icon: Globe, keywords: 'board manage upvotes posts replies moderation' },
             { id: 'updates', group: 'Navigation' as const, label: 'Changelog', hint: 'Publish What’s New release notes', href: `/projects/${encodedProjectId}/release-notes`, icon: Megaphone, keywords: 'changelog updates release notes' },
-            { id: 'install', group: 'Navigation' as const, label: 'Install & SDKs', hint: 'Embed snippet, Mobile SDKs & verify', href: `/projects/${encodedProjectId}/install`, icon: Code2, keywords: 'install snippet widget sdk' },
-            { id: 'mcp', group: 'Navigation' as const, label: 'Remote MCP & API', hint: '36 tools, scoped keys & live playground', href: `/projects/${encodedProjectId}/api`, icon: Bot, keywords: 'mcp api key chatbot claude cursor codex antigravity' },
-            { id: 'integrations', group: 'Navigation' as const, label: 'Integrations', hint: 'Slack, Discord, GitHub & Linear webhooks', href: `/projects/${encodedProjectId}/integrations`, icon: Webhook, keywords: 'webhooks slack discord github linear' },
+            { id: 'install', group: 'Navigation' as const, label: 'Install & SDKs', hint: 'Embed snippet, Capture Links, Mobile SDKs & verify', href: `/projects/${encodedProjectId}/install`, icon: Code2, keywords: 'install snippet widget sdk capture link' },
+            { id: 'mcp', group: 'Navigation' as const, label: 'Remote MCP & API', hint: '36 tools, OAuth 2.1, scoped keys & live playground', href: `/projects/${encodedProjectId}/api`, icon: Bot, keywords: 'mcp api key oauth 2.1 chatbot claude cursor codex antigravity' },
+            { id: 'integrations', group: 'Navigation' as const, label: 'Integrations', hint: 'Slack, Discord, GitHub, Linear, Jira & Stripe/Dodo MRR', href: `/projects/${encodedProjectId}/integrations`, icon: Webhook, keywords: 'webhooks slack discord github linear jira stripe dodo mrr' },
             { id: 'project-settings', group: 'Navigation' as const, label: 'Project Settings', hint: 'Domain, keys & lifecycle', href: `/projects/${encodedProjectId}/settings`, icon: SlidersHorizontal, keywords: 'project settings' },
           ]
         : []),
@@ -333,6 +336,8 @@ export function CommandPalette({
           { id: 'dl-delete', group: 'Settings & Deep Links', label: 'Delete Project (Danger Zone)', hint: 'Permanently delete project & feedback', href: `/projects/${encodedProjectId}/settings#delete-project`, icon: Trash2, keywords: 'delete remove danger zone archive' },
           { id: 'dl-new-key', group: 'Settings & Deep Links', label: 'Create Scoped MCP / API Key', hint: 'Issue least-privilege key for agents', href: `/projects/${encodedProjectId}/api?newKey=1`, icon: Bot, keywords: 'create api key mcp secret token new' },
           { id: 'dl-playground', group: 'Settings & Deep Links', label: 'Open MCP Playground (36 tools)', hint: 'Test live Remote MCP tools in browser', href: `/projects/${encodedProjectId}/api?playground=1`, icon: Play, keywords: 'playground mcp test tool run' },
+          { id: 'dl-capture-links', group: 'Settings & Deep Links', label: 'Zero-Install Capture Links', hint: 'Shareable /report/[token] links with screenshot paste', href: `/projects/${encodedProjectId}/install?section=capture`, icon: Link2, keywords: 'capture link shareable report screenshot zero install qa' },
+          { id: 'dl-import', group: 'Settings & Deep Links', label: 'Import Feedbacks (Canny, Featurebase, CSV, GitHub)', hint: 'Migrate existing posts, votes & statuses into Inbox', href: `/feedback?projectId=${encodedProjectId}`, icon: Upload, keywords: 'import migrate canny featurebase userjot csv json github issues' },
           { id: 'dl-draft-note', group: 'Settings & Deep Links', label: 'Draft New Changelog Release Note', hint: 'Open composer for What’s New popup', href: `/projects/${encodedProjectId}/release-notes/new`, icon: Megaphone, keywords: 'draft new release note changelog update' },
         ]
       : []
@@ -342,9 +347,14 @@ export function CommandPalette({
       group: 'Switch Project',
       label: `Switch to ${p.name}`,
       hint: 'Open project workspace',
-      href: `/projects/${encodeURIComponent(p.id)}`,
       icon: House,
       keywords: `project switch ${p.name.toLowerCase()}`,
+      action: () => {
+        document.cookie = `${CURRENT_PROJECT_COOKIE}=${encodeURIComponent(p.id)}; path=/; max-age=31536000; samesite=lax`
+        setActiveProjectId(p.id)
+        window.dispatchEvent(new CustomEvent('feedbacks:project-selected', { detail: { projectId: p.id } }))
+        router.push(`/projects/${encodeURIComponent(p.id)}`)
+      },
     }))
 
     return [...instantActions, ...navigation, ...deepLinks, ...projectSwitches]
@@ -376,7 +386,15 @@ export function CommandPalette({
     setSelectedIndex(0)
   }, [query])
 
+  React.useEffect(() => {
+    if (!open) return
+    const activeEl = dialogRef.current?.querySelector<HTMLElement>(`[data-cmd-idx="${selectedIndex}"]`)
+    activeEl?.scrollIntoView({ block: 'nearest' })
+  }, [open, selectedIndex])
+
   if (!open) return null
+
+  const activeCommand = filtered[selectedIndex]
 
   const runCommand = (item: CommandItem) => {
     setOpen(false)
@@ -409,6 +427,11 @@ export function CommandPalette({
           <input
             ref={inputRef}
             type="text"
+            role="combobox"
+            aria-expanded={open}
+            aria-controls="command-palette-listbox"
+            aria-activedescendant={activeCommand ? `cmd-option-${activeCommand.id}` : undefined}
+            aria-autocomplete="list"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -436,7 +459,7 @@ export function CommandPalette({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-1.5 pb-2.5">
+        <div id="command-palette-listbox" role="listbox" aria-label="Commands" className="min-h-0 flex-1 overflow-y-auto p-1.5 pb-2.5">
           {grouped.length === 0 ? (
             <p className="px-3 py-8 text-center font-mono text-xs text-muted-foreground">
               No matching actions or settings. Try &quot;key&quot;, &quot;domain&quot;, &quot;captcha&quot;, or &quot;slack&quot;.
@@ -454,7 +477,11 @@ export function CommandPalette({
                     return (
                       <button
                         key={item.id}
+                        id={`cmd-option-${item.id}`}
                         type="button"
+                        role="option"
+                        aria-selected={active}
+                        data-cmd-idx={flatIndex}
                         onMouseEnter={() => setSelectedIndex(flatIndex)}
                         onClick={() => runCommand(item)}
                         className={`group flex w-full items-center gap-3 px-2.5 py-2 text-left transition-colors ${

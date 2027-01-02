@@ -12,7 +12,7 @@ import { EarlyAdopterFeedbackForm } from './feedback-form'
 import { MascotSpotlight } from '@/components/mascot-spotlight'
 
 function formatDate(value: string | null) {
-  return value ? new Intl.DateTimeFormat('en', { dateStyle: 'long' }).format(new Date(value)) : 'Not scheduled yet'
+  return value ? new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(value)) : 'Not scheduled yet'
 }
 
 export default async function EarlyAdopterProgrammePage() {

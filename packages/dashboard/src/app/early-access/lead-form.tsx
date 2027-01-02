@@ -111,7 +111,7 @@ export function LeadForm({ open }: { open: boolean }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="v3-os-window overflow-hidden">
+    <form onSubmit={submit} noValidate className="v3-os-window max-w-full overflow-hidden">
       <div className="v3-os-titlebar">
         <span>EARLY_ADOPTER // CLAIM</span>
         <span className="text-paper/80">100 SEATS</span>
@@ -137,7 +137,7 @@ export function LeadForm({ open }: { open: boolean }) {
       <div className="absolute left-[-9999px]" aria-hidden="true"><label htmlFor="companyWebsite">Company website</label><input id="companyWebsite" name="companyWebsite" tabIndex={-1} autoComplete="off" /></div>
 
       {captchaProvider && captchaSiteKey ? (
-        <div className="border border-border/80 bg-surface-raised/50 p-2.5">
+        <div className="max-w-full overflow-x-auto border border-border/80 bg-surface-raised/50 p-2 sm:p-2.5">
           <AuthCaptcha
             provider={captchaProvider}
             siteKey={captchaSiteKey}

@@ -216,7 +216,7 @@ export function FeedbackTelemetryPanel({
                 <div className="space-y-1 border border-border bg-surface-raised p-3 font-mono text-[11px]">
                   {failedRequests.map((req, i) => (
                     <div key={`${req.timestamp}-${i}`} className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-foreground">
+                      <span className="min-w-0 break-all text-foreground">
                         <strong className="mr-1.5">{req.method}</strong>
                         {req.path}
                       </span>

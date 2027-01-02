@@ -1,6 +1,9 @@
+import { cookies } from 'next/headers'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { CheckCircle2, Circle, Code2, Inbox, ListChecks, PlugZap, Radio, Route } from 'lucide-react'
-import { createServerSupabase } from '@/lib/supabase-server'
+import { CURRENT_PROJECT_COOKIE, getSelectedProject } from '@/lib/project-selection'
+import { createServerSupabase, getOwnedProjects } from '@/lib/supabase-server'
 import { PageHeader } from '@/components/ui/workspace-shell'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -18,19 +21,12 @@ type ChecklistStep = {
 }
 
 export default async function TutorialsPage() {
-  const supabase = await createServerSupabase()
+  const [supabase, cookieStore] = await Promise.all([createServerSupabase(), cookies()])
   const { data: { user } } = await supabase.auth.getUser()
-  const { data: project } = user
-    ? await supabase
-        .from('projects')
-        .select('id,name')
-        .eq('owner_user_id', user.id)
-        .eq('environment', 'production')
-        .is('quarantined_at', null)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-    : { data: null }
+  if (!user) redirect('/auth')
+
+  const projects = await getOwnedProjects(user.id)
+  const project = getSelectedProject(projects, cookieStore.get(CURRENT_PROJECT_COOKIE)?.value) || null
 
   const [{ data: installation }, { count: feedbackCount }, { count: triagedCount }, { data: userSettings }] = project
     ? await Promise.all([
@@ -100,7 +96,7 @@ export default async function TutorialsPage() {
   const nextStep = steps.find((step) => !step.complete)
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader
         eyebrow="Activation"
         title="Setup checklist"

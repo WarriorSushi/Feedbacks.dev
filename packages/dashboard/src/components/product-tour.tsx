@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Check, Lightbulb, Loader2, Sparkles, X } from 'l
 import { createClient } from '@/lib/supabase-browser'
 import { Button } from '@/components/ui/button'
 import { ModalPortal } from '@/components/ui/modal-portal'
+import { useDialogFocusTrap } from '@/hooks/use-dialog-focus-trap'
 import { toast } from '@/hooks/use-toast'
 import { GUIDED_TUTORIAL_PROGRESS_KEY, getGuidedTutorial, isUsableTutorialProjectId, resolveTutorialHref, usesBuiltInTutorialWorkspace, withTutorialContext, type GuidedTutorialId, type GuidedTutorialProgress } from '@/lib/guided-tutorials'
 import { getTourPanelPosition } from '@/lib/tour-position'
@@ -157,6 +158,7 @@ export function ProductTour({
   const [saving, setSaving] = React.useState(false)
   const tutorialSaveQueue = React.useRef(Promise.resolve())
   const panelRef = React.useRef<HTMLDivElement>(null)
+  const welcomeDialogRef = React.useRef<HTMLElement>(null)
   const maskId = React.useId().replace(/:/g, '')
   const handledStandardInitialOffer = React.useRef(false)
   const previousNavigationTourRequest = React.useRef(false)
@@ -465,6 +467,14 @@ export function ProductTour({
     }
   }, [pathname, required, router, searchParams])
 
+  useDialogFocusTrap({
+    open: welcomeOpen,
+    containerRef: welcomeDialogRef,
+    onClose: required ? undefined : () => void skipTour(),
+    closeOnEscape: !required,
+    lockBodyScroll: true,
+  })
+
   const goToStep = (nextIndex: number) => {
     const safeIndex = clamp(nextIndex, 0, steps.length - 1)
     const nextStep = steps[safeIndex]
@@ -546,11 +556,13 @@ export function ProductTour({
       <ModalPortal>
       <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
         <section
+          ref={welcomeDialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-labelledby="onboarding-welcome-title"
           aria-describedby="onboarding-welcome-description"
-          className="relative w-full max-w-[520px] overflow-hidden rounded-xl border bg-card p-6 shadow-[0_30px_90px_rgb(0_0_0/0.38)] sm:p-8"
+          className="relative w-full max-w-[520px] overflow-hidden rounded-xl border bg-card p-6 shadow-[0_30px_90px_rgb(0_0_0/0.38)] focus:outline-none sm:p-8"
         >
           <MascotSpotlight variant="tour" className="pointer-events-none absolute -right-5 -top-5 h-36 w-36 sm:h-44 sm:w-44" sizes="176px" priority />
           <div className="relative max-w-[350px]">

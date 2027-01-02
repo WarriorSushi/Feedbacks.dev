@@ -4,7 +4,6 @@ import * as React from 'react'
 import Link from 'next/link'
 import { ArrowRight, BookOpen, Check, Code2, FolderOpen, Globe, Inbox, MessageSquare, Terminal, Webhook } from 'lucide-react'
 import { GUIDED_TUTORIAL_PROGRESS_KEY, GUIDED_TUTORIALS, resolveTutorialHref, type GuidedTutorialId } from '@/lib/guided-tutorials'
-import { PageHeader } from '@/components/ui/workspace-shell'
 import { cn } from '@/lib/utils'
 
 interface ProgressEntry {
@@ -26,9 +25,12 @@ const icons: Record<GuidedTutorialId, React.ComponentType<{ className?: string }
   'connect-agents': Terminal,
 }
 
-function tutorialHref(id: GuidedTutorialId, href: string, projectId?: string) {
+function tutorialHref(id: GuidedTutorialId, href: string, projectId?: string, stepIndex = 0) {
   const resolved = resolveTutorialHref(href, projectId)
-  return `${resolved}${resolved.includes('?') ? '&' : '?'}tutorial=${id}`
+  const sep = resolved.includes('?') ? '&' : '?'
+  return stepIndex > 0
+    ? `${resolved}${sep}tutorial=${id}&tourStep=${stepIndex}`
+    : `${resolved}${sep}tutorial=${id}`
 }
 
 export function TutorialCenter({
@@ -57,12 +59,18 @@ export function TutorialCenter({
   const completed = GUIDED_TUTORIALS.filter((tutorial) => progress[tutorial.id]?.completedAt).length
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader
-        eyebrow="Tutorials"
-        title="Learn one job at a time"
-        description="Each lesson opens the real product, dims the screen, and points to the exact control being explained."
-      />
+    <div className="space-y-6">
+      <div className="space-y-1.5">
+        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+          Tutorials
+        </p>
+        <h2 className="font-display text-2xl font-semibold tracking-tight text-foreground">
+          Learn one job at a time
+        </h2>
+        <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
+          Each lesson opens the real product, dims the screen, and points to the exact control being explained.
+        </p>
+      </div>
 
       <div className="workspace-panel flex flex-col gap-3 rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -80,9 +88,17 @@ export function TutorialCenter({
           const saved = progress[tutorial.id]
           const isComplete = Boolean(saved?.completedAt)
           const canResume = Boolean(saved && !isComplete && saved.stepIndex > 0)
+          const resumeStepIndex = canResume
+            ? Math.min(saved!.stepIndex, tutorial.steps.length - 1)
+            : 0
           const needsProject = tutorial.steps.some((step) => step.href.includes('{projectId}'))
           const disabled = needsProject && !defaultProjectId
-          const href = tutorialHref(tutorial.id, tutorial.steps[0].href, defaultProjectId)
+          const href = tutorialHref(
+            tutorial.id,
+            tutorial.steps[resumeStepIndex].href,
+            defaultProjectId,
+            resumeStepIndex,
+          )
 
           return (
             <article key={tutorial.id} className="workspace-panel group flex min-h-48 flex-col rounded-lg border bg-card p-5 shadow-[var(--shadow-card)] md:hover:-translate-y-1 md:hover:border-foreground/20 md:hover:shadow-[var(--shadow-float)]">
