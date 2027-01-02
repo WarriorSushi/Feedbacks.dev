@@ -100,7 +100,7 @@ export async function middleware(request: NextRequest) {
 
   const publicRequestUrl = resolvePublicRequestUrl(request.nextUrl, request.headers)
   const appHostname = new URL(getAppOrigin()).hostname
-  const isAppRootRequest = publicRequestUrl.hostname === appHostname && publicRequestUrl.pathname === '/'
+  const isSessionDependentAppRoot = publicRequestUrl.hostname === appHostname && publicRequestUrl.pathname === '/'
 
   // Rewrite verified custom-domain hostnames (e.g. feedback.acme.com) to the Node.js board resolver when enabled.
   const requestHost = publicRequestUrl.hostname.toLowerCase()
@@ -121,7 +121,7 @@ export async function middleware(request: NextRequest) {
   }
 
   const earlyCanonicalRedirect = getCanonicalHostRedirect(publicRequestUrl)
-  if (earlyCanonicalRedirect && !isAppRootRequest) {
+  if (earlyCanonicalRedirect && !isSessionDependentAppRoot) {
     return NextResponse.redirect(earlyCanonicalRedirect, 308)
   }
 
@@ -151,7 +151,7 @@ export async function middleware(request: NextRequest) {
   const needsSessionCheck =
     protectedPath ||
     request.nextUrl.pathname === '/auth' ||
-    isAppRootRequest ||
+    isSessionDependentAppRoot ||
     hasSupabaseAuthCookie(request)
 
   let user: unknown = null
@@ -191,7 +191,7 @@ export async function middleware(request: NextRequest) {
 
   const canonicalRedirect = getCanonicalHostRedirect(publicRequestUrl, Boolean(user))
   if (canonicalRedirect) {
-    return redirectWithCookies(canonicalRedirect, isAppRootRequest ? 307 : 308, supabaseResponse)
+    return redirectWithCookies(canonicalRedirect, isSessionDependentAppRoot ? 307 : 308, supabaseResponse)
   }
 
   if (protectedPath && !user) {
