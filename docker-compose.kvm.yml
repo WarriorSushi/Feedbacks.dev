@@ -37,7 +37,8 @@ services:
     volumes:
       - ./scripts/kvm-cron.mjs:/app/kvm-cron.mjs:ro
     # Non-drifting UTC minute scheduler for:
-    # /api/cron/webhook-jobs (every minute), /api/cron/account-deletions (02:45 UTC),
+    # /api/cron/webhook-jobs (every minute), /api/cron/notification-digests?mode=hourly (top of hour),
+    # /api/cron/account-deletions (02:45 UTC),
     # /api/cron/billing-lifecycle (03:15 UTC), /api/cron/early-adopter (03:30 UTC),
     # /api/cron/e2e-cleanup (04:00 UTC), /api/cron/notification-digests (13:00 UTC)
     command: ["node", "/app/kvm-cron.mjs"]

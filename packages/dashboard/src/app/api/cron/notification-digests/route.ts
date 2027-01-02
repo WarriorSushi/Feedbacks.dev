@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabase } from '@/lib/supabase-server'
 import { finishCronRun, startCronRun } from '@/lib/cron-runs'
-import { sendDailyFeedbackDigest } from '@/lib/notifications'
-import { peekScopedRateLimitCount } from '@/lib/rate-limit'
+import { sendDailyFeedbackDigest, sendHourlyProjectFeedbackRollup } from '@/lib/notifications'
+import {
+  buildRateLimitKey,
+  clearScopedRateLimit,
+  listActiveScopedRateLimitKeys,
+  peekScopedRateLimitCount,
+} from '@/lib/rate-limit'
 import { verifyBearerSecret } from '@/lib/secret-auth'
 
 function isAuthorized(request: NextRequest) {
@@ -24,11 +29,71 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
+  const isHourlyMode = request.nextUrl.searchParams.get('mode') === 'hourly'
   let admin: Awaited<ReturnType<typeof createAdminSupabase>> | null = null
   let cronRunId: string | null = null
 
   try {
     admin = await createAdminSupabase()
+
+    if (isHourlyMode) {
+      const activeKeys = await listActiveScopedRateLimitKeys(admin, 'owner-email-hourly-pending', 75 * 60)
+      if (activeKeys.size === 0) {
+        return NextResponse.json({ mode: 'hourly', processed: 0, sent: 0, steppedDown: 0 })
+      }
+
+      cronRunId = await startCronRun(admin, 'notification_digests')
+      const windowEnd = new Date()
+      const windowStart = new Date(windowEnd.getTime() - 65 * 60 * 1000)
+
+      const { data: projects } = await admin
+        .from('projects')
+        .select('id, name, owner_user_id, settings')
+        .eq('environment', 'production')
+        .is('quarantined_at', null)
+
+      let processed = 0
+      let sent = 0
+      let steppedDown = 0
+
+      for (const project of (projects || []) as Array<{
+        id: string
+        name: string
+        owner_user_id: string
+        settings?: Record<string, unknown> | null
+      }>) {
+        if (project.settings?.internal_feedback_project === true) continue
+        const markerKey = buildRateLimitKey('global', `owner-email-hourly-pending:${project.id}`)
+        if (!activeKeys.has(markerKey)) continue
+
+        processed += 1
+        const rollup = await sendHourlyProjectFeedbackRollup({
+          ownerUserId: project.owner_user_id,
+          projectId: project.id,
+          projectName: project.name,
+          windowStart: windowStart.toISOString(),
+          windowEnd: windowEnd.toISOString(),
+        })
+        await clearScopedRateLimit(admin, 'owner-email-hourly-pending', project.id)
+        if (rollup.sent) sent += 1
+        if (rollup.steppedDownToDaily) steppedDown += 1
+      }
+
+      await finishCronRun(admin, cronRunId, {
+        status: 'succeeded',
+        processedCount: processed,
+        sentCount: sent,
+        metadata: {
+          mode: 'hourly',
+          steppedDown,
+          windowStart: windowStart.toISOString(),
+          windowEnd: windowEnd.toISOString(),
+        },
+      })
+
+      return NextResponse.json({ mode: 'hourly', processed, sent, steppedDown })
+    }
+
     cronRunId = await startCronRun(admin, 'notification_digests')
     const { digestDate, windowStart, windowEnd } = getDigestWindow()
     const { data: settingsRows } = await admin

@@ -222,6 +222,39 @@ export async function peekScopedRateLimitCount(
 }
 
 /**
+ * Deletes active rows for a scoped rate-limit marker (e.g. after flushing a pending hourly rollup).
+ */
+export async function clearScopedRateLimit(
+  admin: SupabaseClient,
+  route: string,
+  scopeKey: string,
+): Promise<void> {
+  const key = buildRateLimitKey('global', `${route}:${scopeKey}`)
+  await admin.from('rate_limits').delete().eq('key', key).eq('route', route)
+}
+
+/**
+ * Returns the set of hashed scoped keys currently active within windowSeconds for a route.
+ */
+export async function listActiveScopedRateLimitKeys(
+  admin: SupabaseClient,
+  route: string,
+  windowSeconds: number,
+): Promise<Set<string>> {
+  const normalizedWindowSeconds = Math.max(1, Math.min(86400, Math.round(windowSeconds)))
+  const windowStart = new Date(Date.now() - normalizedWindowSeconds * 1000).toISOString()
+
+  const { data } = await admin
+    .from('rate_limits')
+    .select('key')
+    .eq('route', route)
+    .gte('created_at', windowStart)
+    .limit(500)
+
+  return new Set((data || []).map((row) => String(row.key)))
+}
+
+/**
  * Anti-poisoning guard for signal auto-clustering:
  * - At most 1 signal count/MRR/impact bump per actor (email or IP) per signal per 24h
  * - At most SIGNAL_BURST_INCREMENT_LIMIT bumps per signal per 10 min globally

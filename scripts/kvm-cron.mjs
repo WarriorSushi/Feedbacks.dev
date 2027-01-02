@@ -2,6 +2,7 @@ import { pathToFileURL } from 'node:url'
 
 export const DEFAULT_JOBS = [
   { name: 'webhook_jobs', path: '/api/cron/webhook-jobs', schedule: 'every-minute', timeoutMs: 45_000 },
+  { name: 'hourly_email_rollups', path: '/api/cron/notification-digests?mode=hourly', schedule: 'hourly', timeoutMs: 60_000 },
   { name: 'account_deletions', path: '/api/cron/account-deletions', schedule: '02:45', timeoutMs: 120_000 },
   { name: 'billing_lifecycle', path: '/api/cron/billing-lifecycle', schedule: '03:15', timeoutMs: 120_000 },
   { name: 'early_adopter', path: '/api/cron/early-adopter', schedule: '03:30', timeoutMs: 120_000 },
@@ -28,6 +29,14 @@ function formatUtcHhMm(nowMs) {
   return new Date(nowMs).toISOString().slice(11, 16)
 }
 
+function formatUtcDateHour(nowMs) {
+  return new Date(nowMs).toISOString().slice(0, 13)
+}
+
+function formatUtcMinute(nowMs) {
+  return new Date(nowMs).toISOString().slice(14, 16)
+}
+
 function defaultLog(stream, entry) {
   const line = JSON.stringify({ ts: new Date().toISOString(), ...entry }) + '\n'
   if (stream === 'stderr') process.stderr.write(line)
@@ -51,6 +60,7 @@ export function createCronRunner({
   const normalizedBaseUrl = baseUrl.replace(/\/$/, '')
   const inFlight = new Map()
   const lastSucceededDate = new Map()
+  const lastSucceededHour = new Map()
   const retryState = new Map()
   const consecutiveFailures = new Map()
   let lastHeartbeatAt = 0
@@ -158,7 +168,11 @@ export function createCronRunner({
     return pendingRetry.attempts < MAX_DAILY_RETRIES && currentMs >= pendingRetry.nextRetryAt
   }
 
-  async function executeJob(job, today) {
+  function isHourlyJobDue(job, todayHour, mm) {
+    return mm === '00' && lastSucceededHour.get(job.name) !== todayHour
+  }
+
+  async function executeJob(job, today, todayHour) {
     if (inFlight.has(job.name)) {
       log('stderr', {
         level: 'warn',
@@ -182,7 +196,9 @@ export function createCronRunner({
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}${text ? `: ${text.slice(0, 240)}` : ''}`)
         }
-        if (job.schedule !== 'every-minute') {
+        if (job.schedule === 'hourly') {
+          lastSucceededHour.set(job.name, todayHour)
+        } else if (job.schedule !== 'every-minute') {
           lastSucceededDate.set(job.name, today)
           retryState.delete(job.name)
         }
@@ -203,7 +219,7 @@ export function createCronRunner({
         const message = error instanceof Error ? error.message : String(error)
         let shouldAlert = false
         let alertAttempts = 1
-        if (job.schedule !== 'every-minute') {
+        if (job.schedule !== 'every-minute' && job.schedule !== 'hourly') {
           const prev = retryState.get(job.name)
           const attempts = prev && prev.date === today ? prev.attempts + 1 : 1
           retryState.set(job.name, {
@@ -245,15 +261,19 @@ export function createCronRunner({
 
   function tick(currentMs = now()) {
     const today = formatUtcDate(currentMs)
+    const todayHour = formatUtcDateHour(currentMs)
     const hhmm = formatUtcHhMm(currentMs)
+    const mm = formatUtcMinute(currentMs)
     const launched = []
 
     for (const job of jobs) {
       const due = job.schedule === 'every-minute'
         ? true
-        : isDailyJobDue(job, currentMs, today, hhmm)
+        : job.schedule === 'hourly'
+          ? isHourlyJobDue(job, todayHour, mm)
+          : isDailyJobDue(job, currentMs, today, hhmm)
       if (!due) continue
-      launched.push(executeJob(job, today))
+      launched.push(executeJob(job, today, todayHour))
     }
 
     return Promise.allSettled(launched)
@@ -307,6 +327,7 @@ export function createCronRunner({
     stop,
     getInFlightCount: () => inFlight.size,
     getLastSucceededDate: (name) => lastSucceededDate.get(name) || null,
+    getLastSucceededHour: (name) => lastSucceededHour.get(name) || null,
   }
 }
 

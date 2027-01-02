@@ -7,8 +7,12 @@ import type { Feedback, NotificationSettings, Project } from '@/lib/types'
 import { hashEmailRecipient, shouldSuppressEmail } from './resend-webhooks'
 import { classifyResendFailure } from './email-delivery-capability'
 import { canUserReceiveEmailAlerts } from './billing'
-import { checkScopedRateLimit } from './rate-limit'
+import { checkScopedRateLimit, peekScopedRateLimitCount } from './rate-limit'
 import {
+  OWNER_HOURLY_ROLLUP_DAILY_LIMIT,
+  OWNER_HOURLY_ROLLUP_WINDOW_SECONDS,
+  OWNER_INSTANT_EMAIL_DAILY_LIMIT,
+  OWNER_INSTANT_EMAIL_DAILY_WINDOW_SECONDS,
   OWNER_INSTANT_EMAIL_LIMIT,
   OWNER_INSTANT_EMAIL_WINDOW_SECONDS,
 } from './board-anti-abuse'
@@ -178,27 +182,67 @@ export async function notifyProjectOwnerOfNewFeedback(
     const { notificationSettings, emailAddress } = await getUserNotificationSettings(project.owner_user_id)
     if (!notificationSettings.email || !emailAddress) return
 
-    const burst = await checkScopedRateLimit({
+    const admin = await createAdminSupabase()
+    const dailyUsed = await peekScopedRateLimitCount(
+      admin,
+      'owner-email-daily-burst',
+      project.id,
+      OWNER_INSTANT_EMAIL_DAILY_WINDOW_SECONDS,
+    )
+    const enqueueCatchupRollup = async () => {
+      await Promise.all([
+        checkScopedRateLimit({
+          admin,
+          route: 'owner-email-hourly-pending',
+          scopeKey: project.id,
+          limit: 500,
+          windowSeconds: 7200,
+        }),
+        checkScopedRateLimit({
+          admin,
+          route: 'owner-email-digest-pending',
+          scopeKey: project.owner_user_id,
+          limit: 1000,
+          windowSeconds: 86400,
+        }),
+      ])
+    }
+
+    if (dailyUsed >= OWNER_INSTANT_EMAIL_DAILY_LIMIT) {
+      await enqueueCatchupRollup()
+      return
+    }
+
+    const hourlyBurst = await checkScopedRateLimit({
+      admin,
       route: 'owner-email-burst',
       scopeKey: project.id,
       limit: OWNER_INSTANT_EMAIL_LIMIT,
       windowSeconds: OWNER_INSTANT_EMAIL_WINDOW_SECONDS,
     })
-    if (!burst.allowed) {
-      await checkScopedRateLimit({
-        route: 'owner-email-digest-pending',
-        scopeKey: project.owner_user_id,
-        limit: 100,
-        windowSeconds: 86400,
-      })
+    if (!hourlyBurst.allowed) {
+      await enqueueCatchupRollup()
       return
     }
 
-    const burstNoticeText = burst.remaining === 0
-      ? '\n\nNote: To protect your inbox during traffic spikes, additional alerts for this project this hour will be bundled into your digest.'
+    const dailyBurst = await checkScopedRateLimit({
+      admin,
+      route: 'owner-email-daily-burst',
+      scopeKey: project.id,
+      limit: OWNER_INSTANT_EMAIL_DAILY_LIMIT,
+      windowSeconds: OWNER_INSTANT_EMAIL_DAILY_WINDOW_SECONDS,
+    })
+    if (!dailyBurst.allowed) {
+      await enqueueCatchupRollup()
+      return
+    }
+
+    const hittingBurstBrake = hourlyBurst.remaining === 0 || dailyBurst.remaining === 0
+    const burstNoticeText = hittingBurstBrake
+      ? '\n\nNote: To protect your inbox during traffic spikes, additional alerts for this project will be bundled into an hourly catch-up email.'
       : ''
-    const burstNoticeHtml = burst.remaining === 0
-      ? '<p style="margin:18px 0 0;color:#585D6E;font-size:12px;line-height:1.5;">To protect your inbox during traffic spikes, additional alerts for this project this hour will be bundled into your digest.</p>'
+    const burstNoticeHtml = hittingBurstBrake
+      ? '<p style="margin:18px 0 0;color:#585D6E;font-size:12px;line-height:1.5;">To protect your inbox during traffic spikes, additional alerts for this project will be bundled into an hourly catch-up email.</p>'
       : ''
 
     const subject = `[feedbacks.dev] New ${feedback.type || 'feedback'} on ${project.name}`
@@ -617,6 +661,96 @@ interface DigestFeedbackRow {
 interface DigestProjectRow {
   id: string
   name: string
+}
+
+export async function sendHourlyProjectFeedbackRollup(input: {
+  ownerUserId: string
+  projectId: string
+  projectName: string
+  windowStart: string
+  windowEnd: string
+}): Promise<{ sent: boolean; count: number; steppedDownToDaily?: boolean }> {
+  try {
+    if (!await canUserReceiveEmailAlerts(input.ownerUserId)) {
+      return { sent: false, count: 0 }
+    }
+    const { notificationSettings, emailAddress } = await getUserNotificationSettings(input.ownerUserId)
+    if (!notificationSettings.email || !emailAddress) {
+      return { sent: false, count: 0 }
+    }
+
+    const admin = await createAdminSupabase()
+    const rollupBudget = await checkScopedRateLimit({
+      admin,
+      route: 'owner-email-hourly-rollup-daily',
+      scopeKey: input.projectId,
+      limit: OWNER_HOURLY_ROLLUP_DAILY_LIMIT,
+      windowSeconds: OWNER_HOURLY_ROLLUP_WINDOW_SECONDS,
+    })
+    if (!rollupBudget.allowed) {
+      return { sent: false, count: 0, steppedDownToDaily: true }
+    }
+
+    const { data: rows, count } = await admin
+      .from('feedback')
+      .select('id, message, type, email, created_at', { count: 'exact' })
+      .eq('project_id', input.projectId)
+      .eq('is_archived', false)
+      .gte('created_at', input.windowStart)
+      .lt('created_at', input.windowEnd)
+      .order('created_at', { ascending: false })
+      .limit(50)
+
+    const items = (rows || []) as Array<{ id: string; message: string; type: string | null; email: string | null; created_at: string }>
+    const totalCount = typeof count === 'number' && count > 0 ? count : items.length
+    if (items.length === 0 || totalCount === 0) {
+      return { sent: false, count: 0 }
+    }
+
+    const safeProjectName = escapeEmailHtml(input.projectName)
+    const previewItems = items.slice(0, 8)
+    const remaining = Math.max(0, totalCount - previewItems.length)
+    const stepDownNoteText = rollupBudget.remaining === 0
+      ? '\n\nNote: This project hit its daily hourly-rollup cap. Further bursts today will bundle into your daily digest.'
+      : ''
+    const stepDownNoteHtml = rollupBudget.remaining === 0
+      ? '<p style="margin:18px 0 0;color:#585D6E;font-size:12px;line-height:1.5;">This project hit its daily hourly-rollup cap. Further bursts today will bundle into your daily digest.</p>'
+      : ''
+
+    const htmlList = previewItems
+      .map((item) => {
+        const typeLabel = escapeEmailHtml(item.type || 'feedback')
+        const msg = escapeEmailHtml(item.message.slice(0, 220))
+        return `<li style="margin:0 0 10px;color:#171923;font-size:14px;line-height:1.5;"><strong style="color:#346BCB;text-transform:uppercase;font-size:11px;letter-spacing:.06em;">${typeLabel}</strong>: ${msg}</li>`
+      })
+      .join('')
+    const textList = previewItems
+      .map((item) => `- [${item.type || 'feedback'}] ${item.message.slice(0, 220)}`)
+      .join('\n')
+
+    const subject = `[feedbacks.dev] ${totalCount} recent feedback${totalCount === 1 ? '' : 's'} on ${input.projectName} (hourly rollup)`
+    await sendResendEmail({
+      to: emailAddress,
+      subject,
+      unsubscribeUrl: buildEmailUnsubscribeUrl(emailAddress),
+      text: `Hourly catch-up rollup for ${input.projectName} (${totalCount} items)\n\n${textList}${remaining > 0 ? `\n+${remaining} more in your inbox.` : ''}${stepDownNoteText}`,
+      html: `
+        <h2 style="margin:0 0 10px;color:#171923;font-size:24px;line-height:1.2;">Hourly catch-up rollup</h2>
+        <p style="margin:0 0 18px;color:#585D6E;font-size:15px;line-height:1.6;"><strong style="color:#171923;">${safeProjectName}</strong> received ${totalCount} feedback item${totalCount === 1 ? '' : 's'} in the last hour.</p>
+        <div style="margin:0 0 22px;padding:18px;background:#F1F0E9;border:1px solid #DDDCD4;border-left:3px solid #346BCB;border-radius:1px;">
+          <ul style="margin:0;padding-left:18px;">${htmlList}</ul>
+          ${remaining > 0 ? `<p style="margin:8px 0 0;color:#585D6E;font-size:12px;">+${remaining} more in your inbox.</p>` : ''}
+        </div>
+        <p style="margin:0;"><a href="${escapeEmailHtml(`${env.NEXT_PUBLIC_APP_ORIGIN}/feedback`)}" style="display:inline-block;padding:12px 18px;border-radius:1px;background:#346BCB;color:#FAF9F5;text-decoration:none;font-size:14px;font-weight:700;">Open feedback inbox</a></p>
+        ${stepDownNoteHtml}
+      `,
+    })
+
+    return { sent: true, count: totalCount }
+  } catch (error) {
+    console.error('Failed to send hourly project feedback rollup', error)
+    return { sent: false, count: 0 }
+  }
 }
 
 export async function sendDailyFeedbackDigest(
