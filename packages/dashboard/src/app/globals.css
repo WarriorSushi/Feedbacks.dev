@@ -1669,6 +1669,17 @@ select.appearance-none {
   background-size: 24px 24px;
 }
 
+#scroll-flowchart,
+#demo,
+#features,
+#capabilities,
+#install,
+#pricing-calculator,
+#pricing,
+#faq {
+  scroll-margin-top: 96px;
+}
+
 /* ─── Reduced Motion ──────────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {

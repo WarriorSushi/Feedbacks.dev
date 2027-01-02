@@ -28,9 +28,9 @@ export function BoardFooter({ canModerate, projectId, slug, hidePoweredBy = fals
             className="font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
-              <span>Powered by</span>
+              <span>Powered by{' '}</span>
               <BrandWordmark markClassName="h-3.5 w-3.5" dotClassName="text-current" />
-              <span>· Feedback, roadmaps, and 36-tool AI MCP.</span>
+              <span>{' '}· Feedbacks, roadmaps, and 36-tool AI MCP.</span>
             </span>
           </a>
         ) : (

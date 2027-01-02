@@ -118,6 +118,35 @@ export function isCustomDomainHost(hostname: string) {
   return !isKnownProductionHost(currentHost, appHost, marketingHost)
 }
 
+export function resolvePublicRequestUrl(
+  nextUrl: URL,
+  headers: Pick<Headers, 'get'>,
+): URL {
+  const rawHost = (headers.get('x-forwarded-host') || headers.get('host') || '')
+    .split(',')[0]
+    ?.trim()
+  if (!rawHost) return nextUrl
+
+  const resolved = new URL(nextUrl.toString())
+  const forwardedProto = (headers.get('x-forwarded-proto') || '')
+    .split(',')[0]
+    ?.trim()
+    .toLowerCase()
+  if (forwardedProto === 'https' || forwardedProto === 'http') {
+    resolved.protocol = `${forwardedProto}:`
+  }
+
+  try {
+    const parsedHost = new URL(`${resolved.protocol}//${rawHost}`)
+    resolved.hostname = parsedHost.hostname
+    resolved.port = parsedHost.port
+  } catch {
+    return nextUrl
+  }
+
+  return resolved
+}
+
 export function getCanonicalHostRedirect(url: URL, authenticated?: boolean) {
   const appOrigin = getAppOrigin()
   const marketingOrigin = getMarketingOrigin()

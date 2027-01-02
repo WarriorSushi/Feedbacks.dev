@@ -15,9 +15,10 @@ export function PricingCardsToggle({
   const freePlan = PLAN_MATRIX.free
   const proPlan = PLAN_MATRIX.pro
   const proPrice = period === 'yearly' ? proPlan.yearlyMonthlyPrice : proPlan.monthlyPrice
+  const authSeparator = authHref.includes('?') ? '&' : '?'
   const proHref = `${proAuthHrefBase}${period === 'yearly' ? encodeURIComponent('&period=yearly') : ''}`
   const proCtaHref = proAuthHrefBase.includes('redirect=')
-    ? `${authHref}?redirect=${encodeURIComponent(`/billing?intent=pro&period=${period}`)}`
+    ? `${authHref}${authSeparator}redirect=${encodeURIComponent(`/billing?intent=pro&period=${period}`)}`
     : proHref
 
   return (

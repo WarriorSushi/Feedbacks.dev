@@ -374,7 +374,7 @@ export function LandingFeaturesInstall({
                       type="button"
                       aria-pressed={active}
                       onClick={() => setStackTab(key)}
-                      className={`lp-btn-3d lp-btn-xs ${active ? 'lp-btn-pink is-pressed' : ''}`}
+                      className={`lp-btn-3d lp-btn-xs min-h-8 ${active ? 'lp-btn-pink is-pressed' : ''}`}
                     >
                       {label}
                     </button>
@@ -398,15 +398,15 @@ export function LandingFeaturesInstall({
             </div>
 
             <div className="flex min-w-0 flex-col border-[1.5px] border-border bg-card shadow-[0_14px_36px_-14px_rgba(26,26,26,0.16)] dark:shadow-[0_18px_42px_-14px_rgba(0,0,0,0.65)]">
-              <div className="flex flex-wrap items-center gap-2 border-b-[1.5px] border-border bg-[#F2F2EC] p-3 dark:bg-surface-soft">
+              <div className="flex flex-wrap items-center gap-1.5 border-b-[1.5px] border-border bg-[#F2F2EC] p-3 dark:bg-surface-soft">
                 {(
                   [
-                    ['claude', 'Claude Code (OAuth)'],
+                    ['claude', 'Claude Code'],
                     ['chatgpt', 'ChatGPT'],
                     ['antigravity', 'Antigravity'],
                     ['cursor', 'Cursor'],
-                    ['codex', 'Codex App'],
-                    ['claude_desktop', 'Claude Desktop'],
+                    ['codex', 'Codex'],
+                    ['claude_desktop', 'Desktop'],
                   ] as const
                 ).map(([key, label]) => {
                   const active = mcpTab === key
@@ -416,7 +416,7 @@ export function LandingFeaturesInstall({
                       type="button"
                       aria-pressed={active}
                       onClick={() => setMcpTab(key)}
-                      className={`lp-btn-3d lp-btn-xs ${active ? 'lp-btn-primary is-pressed' : ''}`}
+                      className={`lp-btn-3d lp-btn-xs min-h-8 ${active ? 'lp-btn-primary is-pressed' : ''}`}
                     >
                       {label}
                     </button>

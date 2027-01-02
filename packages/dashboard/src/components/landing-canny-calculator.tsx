@@ -164,9 +164,9 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
               </div>
 
               <div className="mt-6">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[clamp(14.5px,1.65vw,18px)] font-bold tracking-[-0.02em]">
-                  <span className="text-muted-foreground">Canny Pro + Marker.io Team</span>
-                  <span className="tabular-nums text-[#C92A2A] line-through dark:text-rose-400">${cannyPlusMarker}/mo</span>
+                <div className="mb-2 flex flex-nowrap items-baseline justify-between gap-2 text-[clamp(14px,1.65vw,18px)] font-bold tracking-[-0.02em]">
+                  <span className="min-w-0 truncate text-muted-foreground">Canny Pro + Marker.io Team</span>
+                  <span className="shrink-0 tabular-nums text-[#C92A2A] line-through dark:text-rose-400">${cannyPlusMarker}/mo</span>
                 </div>
                 <div className="lp-bar-track">
                   <div
@@ -180,9 +180,9 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
               </div>
 
               <div className="mt-4">
-                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[13.5px] font-bold tracking-[-0.015em]">
-                  <span className="text-muted-foreground">Featurebase Pro ({seats} {seats === 1 ? 'seat' : 'seats'} + AI fees)</span>
-                  <span className="tabular-nums text-[#C92A2A] line-through dark:text-rose-400">${featurebasePro}/mo+</span>
+                <div className="mb-1.5 flex flex-nowrap items-baseline justify-between gap-2 text-[13.5px] font-bold tracking-[-0.015em]">
+                  <span className="min-w-0 truncate text-muted-foreground">Featurebase Pro ({seats} {seats === 1 ? 'seat' : 'seats'} + AI fees)</span>
+                  <span className="shrink-0 tabular-nums text-[#C92A2A] line-through dark:text-rose-400">${featurebasePro}/mo+</span>
                 </div>
                 <div className="lp-bar-track">
                   <div
@@ -196,9 +196,9 @@ export function LandingCannyCalculator({ authHref }: { authHref: string }) {
               </div>
 
               <div className="mt-4">
-                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[13.5px] font-bold tracking-[-0.015em]">
-                  <span className="text-muted-foreground">UserJot Pro (no bug telemetry)</span>
-                  <span className="tabular-nums text-muted-foreground line-through">${userJotPro}/mo</span>
+                <div className="mb-1.5 flex flex-nowrap items-baseline justify-between gap-2 text-[13.5px] font-bold tracking-[-0.015em]">
+                  <span className="min-w-0 truncate text-muted-foreground">UserJot Pro (no bug telemetry)</span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground line-through">${userJotPro}/mo</span>
                 </div>
                 <div className="lp-bar-track">
                   <div

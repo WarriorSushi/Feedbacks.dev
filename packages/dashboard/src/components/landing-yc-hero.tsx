@@ -958,18 +958,21 @@ export function LandingYcHero({ authHref }: { authHref: string }) {
                 <span className="mt-[0.04em] block">into what you ship next.</span>
               </h1>
 
-              <p className="mt-4 max-w-[500px] text-[15px] leading-relaxed text-muted-foreground sm:text-[17px]">
-                A ~20 KB gzip Flight-Recorder widget feeds MRR-weighted Signals straight into your coding agent via 36 Remote MCP tools. $0 Free or $19/mo flat ($15/mo annual).
+              <p className="mt-4 max-w-[520px] text-[15px] leading-relaxed text-muted-foreground sm:text-[17px]">
+                One ~20 KB widget replaces separate bug reporters and voting boards: captures console errors, HTTP traces, and customer MRR, then feeds fix packets straight to Claude Code or Cursor via 36 Remote MCP tools.
               </p>
 
               <div ref={heroCtasRef} className="mt-7 flex flex-wrap items-center gap-4">
-                <Link href={authHref} className="lp-btn-3d lp-btn-primary">
+                <Link href={authHref} className="lp-btn-3d lp-btn-primary min-h-11">
                   Start Free &rarr;
                 </Link>
-                <Link href="#install" className="lp-btn-3d">
+                <Link href="#install" className="lp-btn-3d min-h-11">
                   Connect MCP
                 </Link>
               </div>
+              <p className="mt-3.5 font-mono text-[11px] text-muted-foreground">
+                $0 Free forever (2 projects) · $19/mo Pro flat · 1-click Canny &amp; Featurebase import
+              </p>
             </div>
 
             <div className="relative z-[2] flex h-[290px] w-full items-center justify-center sm:h-[370px]">
@@ -1294,7 +1297,7 @@ avg triage: 4.2h   CTR: 18.4%`}</pre>
             <article className="lp-fnode lp-fnode-hub accent-purple" data-threshold="0.50" data-exit="0.60">
               <div className="relative z-[1] mb-2 flex items-start justify-between gap-2 text-left">
                 <div className="min-w-0">
-                  <span className="block text-[14.5px] font-bold leading-tight tracking-[-0.02em] text-white">Hosted Remote MCP Hub</span>
+                  <span className="block text-[14.5px] font-bold leading-tight tracking-[-0.02em] text-paper">Hosted Remote MCP Hub</span>
                   <span className="lp-fnode-tag mt-1">OAuth 2.1 · 36 Tools</span>
                 </div>
                 <span className="lp-fnode-dot mt-1" />
@@ -1472,11 +1475,11 @@ sync:    updated live via CDN`}</pre>
               Trigger a mock HTTP 504 export failure, inspect what our Flight-Recorder attaches automatically, and copy the exact Remote MCP Fix Packet your coding agent reads.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-              <Link href={authHref} className="lp-btn-3d lp-btn-sm lp-btn-primary">
+              <Link href={authHref} className="lp-btn-3d lp-btn-sm lp-btn-primary min-h-10">
                 Try on your app &rarr;
               </Link>
-              <Link href="/boards" className="lp-btn-3d lp-btn-sm">
-                See live boards
+              <Link href="#install" className="lp-btn-3d lp-btn-sm min-h-10">
+                Copy snippet &amp; MCP
               </Link>
             </div>
           </div>
@@ -1486,25 +1489,25 @@ sync:    updated live via CDN`}</pre>
               <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.06em] text-foreground">
                 Live 10-Second Sandbox
               </span>
-              <div className="flex items-center gap-1.5 font-mono text-[10px]">
+              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
                 <button
                   type="button"
                   onClick={() => setSandboxStep(0)}
-                  className={`border px-2 py-0.5 font-bold transition-colors ${sandboxStep === 0 ? 'border-border bg-foreground text-background' : 'border-border/50 text-muted-foreground hover:text-foreground'}`}
+                  className={`min-h-8 border px-2.5 py-1 font-bold transition-colors ${sandboxStep === 0 ? 'border-border bg-foreground text-background' : 'border-border/50 text-muted-foreground hover:text-foreground'}`}
                 >
                   1. Trigger Bug
                 </button>
                 <button
                   type="button"
                   onClick={() => setSandboxStep(1)}
-                  className={`border px-2 py-0.5 font-bold transition-colors ${sandboxStep === 1 ? 'border-[#9E2449] bg-[#9E2449] text-white' : 'border-border/50 text-muted-foreground hover:text-foreground'}`}
+                  className={`min-h-8 border px-2.5 py-1 font-bold transition-colors ${sandboxStep === 1 ? 'border-[#9E2449] bg-[#9E2449] text-paper' : 'border-border/50 text-muted-foreground hover:text-foreground'}`}
                 >
                   2. Capture
                 </button>
                 <button
                   type="button"
                   onClick={() => setSandboxStep(2)}
-                  className={`border px-2 py-0.5 font-bold transition-colors ${sandboxStep === 2 ? 'border-[#047843] bg-[#047843] text-white' : 'border-border/50 text-muted-foreground hover:text-foreground'}`}
+                  className={`min-h-8 border px-2.5 py-1 font-bold transition-colors ${sandboxStep === 2 ? 'border-[#047843] bg-[#047843] text-paper' : 'border-border/50 text-muted-foreground hover:text-foreground'}`}
                 >
                   3. Agent Output
                 </button>
@@ -1516,21 +1519,21 @@ sync:    updated live via CDN`}</pre>
                 <div className="space-y-4">
                   <div className="border border-border bg-background p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
-                      <div>
-                        <p className="font-mono text-[10px] uppercase text-muted-foreground">app.acme.io/billing/reports</p>
+                      <div className="min-w-0">
+                        <p className="truncate font-mono text-[10px] uppercase text-muted-foreground">app.acme.io/billing/reports</p>
                         <p className="text-sm font-bold text-foreground">Q4 Revenue Export</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => setSandboxStep(1)}
-                        className="border-[1.5px] border-[#DC2626] bg-[#DC2626] px-3 py-1.5 font-mono text-[11px] font-bold text-white transition-opacity hover:opacity-90"
+                        className="min-h-9 shrink-0 border-[1.5px] border-[#DC2626] bg-[#DC2626] px-3 py-1.5 font-mono text-[11px] font-bold text-paper transition-opacity hover:opacity-90"
                       >
                         Simulate 504 Bug &rarr;
                       </button>
                     </div>
                     <div className="mt-3 space-y-1.5 font-mono text-[11px] text-muted-foreground">
-                      <div className="flex justify-between"><span>Enterprise Accounts</span><span>142 rows</span></div>
-                      <div className="flex justify-between"><span>Current Customer</span><span className="font-semibold text-foreground">Acme Corp ($2,400/mo)</span></div>
+                      <div className="flex justify-between gap-2"><span>Enterprise Accounts</span><span className="shrink-0">142 rows</span></div>
+                      <div className="flex justify-between gap-2"><span>Current Customer</span><span className="shrink-0 font-semibold text-foreground">Acme Corp ($2,400/mo)</span></div>
                     </div>
                   </div>
                   <p className="font-mono text-[11px] text-muted-foreground">
@@ -1540,38 +1543,38 @@ sync:    updated live via CDN`}</pre>
               )}
 
               {sandboxStep === 1 && (
-                <div className="space-y-3.5">
-                  <div className="flex items-start justify-between gap-3 border border-[#DC2626]/40 bg-[#DC2626]/8 px-3 py-2 font-mono text-[11px] text-[#991B1B] dark:text-[#FCA5A5]">
-                    <span>POST /api/export failed with HTTP 504 (30.1s)</span>
+                <div className="min-w-0 space-y-3.5">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border border-[#DC2626]/40 bg-[#DC2626]/8 px-3 py-2 font-mono text-[11px] text-[#991B1B] dark:text-[#FCA5A5]">
+                    <span className="min-w-0 break-words">POST /api/export failed with HTTP 504 (30.1s)</span>
                     <span className="shrink-0 font-bold">AUTO-CAPTURED</span>
                   </div>
 
-                  <div className="border border-border bg-background p-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-bold text-foreground">Feedbacks Widget · Flight-Recorder Tray</p>
-                      <span className="border border-[#047843]/40 bg-[#03A658]/10 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[#046C3A] dark:text-emerald-300">
+                  <div className="min-w-0 overflow-hidden border border-border bg-background p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="min-w-0 text-xs font-bold text-foreground">Feedbacks Widget · Flight-Recorder Tray</p>
+                      <span className="shrink-0 border border-[#047843]/40 bg-[#03A658]/10 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[#046C3A] dark:text-emerald-300">
                         JWT VERIFIED
                       </span>
                     </div>
                     <p className="mt-1.5 text-xs text-muted-foreground">
                       &ldquo;Export CSV froze again and never downloaded the report.&rdquo;
                     </p>
-                    <div className="mt-3 grid gap-1.5 border-t border-border/60 pt-2.5 font-mono text-[10.5px]">
-                      <div className="flex justify-between gap-2">
-                        <span className="text-[#B45309] dark:text-amber-300">console.error</span>
-                        <span className="truncate text-foreground">TypeError: rows.map is not a function</span>
+                    <div className="mt-3 grid min-w-0 gap-2 border-t border-border/60 pt-2.5 font-mono text-[10.5px]">
+                      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                        <span className="shrink-0 text-[#B45309] dark:text-amber-300">console.error</span>
+                        <span className="min-w-0 max-w-full truncate text-right text-foreground">TypeError: rows.map is not a function</span>
                       </div>
-                      <div className="flex justify-between gap-2">
-                        <span className="text-[#DC2626] dark:text-rose-400">network.504</span>
-                        <span className="truncate text-foreground">POST /api/export · 30.1s</span>
+                      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                        <span className="shrink-0 text-[#DC2626] dark:text-rose-400">network.504</span>
+                        <span className="min-w-0 max-w-full truncate text-right text-foreground">POST /api/export · 30.1s</span>
                       </div>
-                      <div className="flex justify-between gap-2">
-                        <span className="text-lapis">breadcrumbs</span>
-                        <span className="truncate text-foreground">/billing &rarr; click: Export CSV (3)</span>
+                      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                        <span className="shrink-0 text-lapis">breadcrumbs</span>
+                        <span className="min-w-0 max-w-full truncate text-right text-foreground">/billing &rarr; click: Export CSV (3)</span>
                       </div>
-                      <div className="flex justify-between gap-2">
-                        <span className="text-[#047843] dark:text-emerald-400">customer.mrr</span>
-                        <span className="truncate font-bold text-foreground">Acme Corp · $2,400/mo</span>
+                      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                        <span className="shrink-0 text-[#047843] dark:text-emerald-400">customer.mrr</span>
+                        <span className="min-w-0 max-w-full truncate text-right font-bold text-foreground">Acme Corp · $2,400/mo</span>
                       </div>
                     </div>
                   </div>

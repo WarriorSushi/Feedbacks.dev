@@ -85,3 +85,24 @@ test('localhost surfaces are left alone even when local origins are configured',
   assert.equal(getCanonicalHostRedirect(new URL('http://localhost:3000/boards')), null)
   assert.equal(getCanonicalHostRedirect(new URL('http://127.0.0.1:3000/dashboard')), null)
 })
+
+test('resolvePublicRequestUrl honors Cloudflare Tunnel host headers behind container localhost', async () => {
+  const { resolvePublicRequestUrl, getCanonicalHostRedirect } = await loadDomainRouting()
+  const headers = new Headers({
+    'x-forwarded-host': 'app.feedbacks.dev',
+    'x-forwarded-proto': 'https',
+  })
+  const resolved = resolvePublicRequestUrl(new URL('http://127.0.0.1:3000/'), headers)
+  assert.equal(resolved.toString(), 'https://app.feedbacks.dev/')
+  assert.equal(getCanonicalHostRedirect(resolved, false)?.toString(), 'https://app.feedbacks.dev/auth')
+  assert.equal(getCanonicalHostRedirect(resolved, true)?.toString(), 'https://app.feedbacks.dev/dashboard')
+
+  const marketingAuth = resolvePublicRequestUrl(
+    new URL('http://0.0.0.0:3000/auth?mode=signup'),
+    new Headers({ host: 'www.feedbacks.dev', 'x-forwarded-proto': 'https' }),
+  )
+  assert.equal(
+    getCanonicalHostRedirect(marketingAuth)?.toString(),
+    'https://app.feedbacks.dev/auth?mode=signup',
+  )
+})

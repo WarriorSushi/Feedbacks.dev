@@ -18,7 +18,9 @@ import { SITE_ORIGIN } from '@/lib/site'
 
 const appOrigin = publicEnv.NEXT_PUBLIC_APP_ORIGIN
 const authHref = `${appOrigin}/auth`
-const proAuthHref = `${authHref}?redirect=${encodeURIComponent('/billing?intent=pro')}`
+const signupHref = `${authHref}?mode=signup`
+const signInHref = `${authHref}?mode=signin`
+const proAuthHref = `${authHref}?mode=signup&redirect=${encodeURIComponent('/billing?intent=pro')}`
 
 const installSnippet =
   generateInstallSnippets({ projectKey: 'fb_pub_your_project_key', appOrigin }).find(
@@ -195,13 +197,13 @@ export default async function LandingPage({
             <ThemeToggle landing />
             <LandingMobileMenu />
             <Link
-              href={authHref}
+              href={signInHref}
               className="hidden px-2.5 py-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground sm:inline-flex"
             >
               Log in
             </Link>
             <Link
-              href={authHref}
+              href={signupHref}
               className="lp-btn-3d lp-btn-sm lp-btn-primary hidden sm:inline-flex"
             >
               Start Free
@@ -211,16 +213,16 @@ export default async function LandingPage({
       </LandingScrollHeader>
 
       <main id="main-content">
-        <LandingPoweredByBanner authHref={authHref} initialUtm={initialUtm} />
+        <LandingPoweredByBanner authHref={signupHref} initialUtm={initialUtm} />
 
         {/* Textured ASCII Particle Hero + Live Ticker + Flamingo Scroll Flowchart + 10-Second Interactive Sandbox */}
-        <LandingYcHero authHref={authHref} />
+        <LandingYcHero authHref={signupHref} />
 
         {/* 4-Tab Interactive Product Stage + 6-Card Capabilities Grid + Install & Remote MCP Setup */}
         <LandingFeaturesInstall appOrigin={appOrigin} htmlSnippet={installSnippet} />
 
         {/* Signature Flamingo Band: 2-Slider Real-Stack Pricing Calculator & 3-Column Matrix */}
-        <LandingCannyCalculator authHref={authHref} />
+        <LandingCannyCalculator authHref={signupHref} />
 
         {/* Transparent Flat Pricing with Monthly / Annual Toggle */}
         <section id="pricing" className="border-b-[1.5px] border-border bg-[#F1F0E9] px-4 py-14 dark:bg-surface-canvas sm:px-8 sm:py-20">
@@ -231,7 +233,7 @@ export default async function LandingPage({
             <p className="mt-3 max-w-[660px] text-[15px] leading-relaxed text-muted-foreground">
               Start free with no card and no trial timer. Upgrade to Pro for JWT SSO, private boards, Stripe auto-MRR, branding removal, 365-day Analytics, and unlimited scale.
             </p>
-            <PricingCardsToggle authHref={authHref} proAuthHrefBase={proAuthHref} />
+            <PricingCardsToggle authHref={signupHref} proAuthHrefBase={proAuthHref} />
           </div>
         </section>
 
@@ -261,7 +263,7 @@ export default async function LandingPage({
             Ship what your paying users actually ask for.
           </h2>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link href={authHref} className="lp-btn-3d lp-btn-primary">
+            <Link href={signupHref} className="lp-btn-3d lp-btn-primary">
               Create Free Project &rarr;
             </Link>
             <Link href="/docs/quickstart" prefetch={false} className="lp-btn-3d">

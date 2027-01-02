@@ -1,7 +1,7 @@
 import { PLAN_MATRIX } from '@feedbacks/shared'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { getAppOrigin, getCanonicalHostRedirect, isCustomDomainHost, isProtectedAppPath } from '@/lib/domain-routing'
+import { getAppOrigin, getCanonicalHostRedirect, isCustomDomainHost, isProtectedAppPath, resolvePublicRequestUrl } from '@/lib/domain-routing'
 import { getLegacyProjectTabRedirect } from '@/lib/project-routes'
 import { isTrustedMutationOrigin, shouldEnforceCsrf } from '@/lib/csrf'
 import { sanitizeRedirectPath } from '@/lib/redirects'
@@ -98,8 +98,12 @@ export async function middleware(request: NextRequest) {
     return apiResponse
   }
 
+  const publicRequestUrl = resolvePublicRequestUrl(request.nextUrl, request.headers)
+  const appHostname = new URL(getAppOrigin()).hostname
+  const isAppRootRequest = publicRequestUrl.hostname === appHostname && publicRequestUrl.pathname === '/'
+
   // Rewrite verified custom-domain hostnames (e.g. feedback.acme.com) to the Node.js board resolver when enabled.
-  const requestHost = (request.headers.get('host') || request.nextUrl.hostname || '').toLowerCase()
+  const requestHost = publicRequestUrl.hostname.toLowerCase()
   if (
     PLAN_MATRIX.pro.customDomain
     && isCustomDomainHost(requestHost)
@@ -116,8 +120,8 @@ export async function middleware(request: NextRequest) {
     return NextResponse.rewrite(rewriteUrl)
   }
 
-  const earlyCanonicalRedirect = getCanonicalHostRedirect(request.nextUrl)
-  if (earlyCanonicalRedirect && !(request.nextUrl.hostname === new URL(getAppOrigin()).hostname && request.nextUrl.pathname === '/')) {
+  const earlyCanonicalRedirect = getCanonicalHostRedirect(publicRequestUrl)
+  if (earlyCanonicalRedirect && !isAppRootRequest) {
     return NextResponse.redirect(earlyCanonicalRedirect, 308)
   }
 
@@ -147,7 +151,7 @@ export async function middleware(request: NextRequest) {
   const needsSessionCheck =
     protectedPath ||
     request.nextUrl.pathname === '/auth' ||
-    (request.nextUrl.hostname === new URL(getAppOrigin()).hostname && request.nextUrl.pathname === '/') ||
+    isAppRootRequest ||
     hasSupabaseAuthCookie(request)
 
   let user: unknown = null
@@ -185,11 +189,9 @@ export async function middleware(request: NextRequest) {
     user = fetchedUser
   }
 
-  const canonicalRedirect = getCanonicalHostRedirect(request.nextUrl, Boolean(user))
+  const canonicalRedirect = getCanonicalHostRedirect(publicRequestUrl, Boolean(user))
   if (canonicalRedirect) {
-    const isSessionDependentAppRoot = request.nextUrl.hostname === new URL(getAppOrigin()).hostname
-      && request.nextUrl.pathname === '/'
-    return redirectWithCookies(canonicalRedirect, isSessionDependentAppRoot ? 307 : 308, supabaseResponse)
+    return redirectWithCookies(canonicalRedirect, isAppRootRequest ? 307 : 308, supabaseResponse)
   }
 
   if (protectedPath && !user) {
