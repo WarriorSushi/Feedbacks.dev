@@ -267,7 +267,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       && body.external_issue_provider !== null
       && !VALID_ISSUE_PROVIDERS.has(body.external_issue_provider)
     ) {
-      return NextResponse.json({ error: 'External issue provider must be github or linear' }, { status: 400 })
+      return NextResponse.json({ error: 'External issue provider must be github, linear, or jira' }, { status: 400 })
     }
     const sanitizedIssueUrl = sanitizeHttpUrl(body.external_issue_url)
     if (body.external_issue_url !== undefined && body.external_issue_url !== null && body.external_issue_url !== '' && sanitizedIssueUrl === undefined) {

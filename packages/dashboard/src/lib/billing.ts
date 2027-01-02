@@ -245,14 +245,16 @@ export async function canUserReceiveEmailAlerts(userId: string, email?: string |
   return getEntitlementsForPlan(resolvePlanTier(account)).emailAlerts
 }
 
-export async function incrementFeedbackUsage(userId: string) {
+export async function incrementFeedbackUsage(userId: string, amount = 1) {
+  const safeAmount = Math.max(0, Math.round(amount))
+  if (safeAmount <= 0) return
   const admin = await createAdminSupabase()
   const periodStart = startOfCurrentMonth()
   const { error } = await admin.rpc('increment_usage_counter', {
     p_user_id: userId,
     p_metric: FEEDBACK_USAGE_METRIC,
     p_period_start: periodStart,
-    p_amount: 1,
+    p_amount: safeAmount,
   })
 
   if (!error) {
@@ -283,7 +285,7 @@ export async function incrementFeedbackUsage(userId: string) {
       const { error: updateError } = await admin
         .from('usage_counters')
         .update({
-          count: (existing.count || 0) + 1,
+          count: (existing.count || 0) + safeAmount,
           updated_at: new Date().toISOString(),
         })
         .eq('id', existing.id)
@@ -304,7 +306,7 @@ export async function incrementFeedbackUsage(userId: string) {
         user_id: userId,
         metric: FEEDBACK_USAGE_METRIC,
         period_start: periodStart,
-        count: 1,
+        count: safeAmount,
       })
 
     if (insertError) {

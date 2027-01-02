@@ -431,7 +431,7 @@ server.tool(
     priority: z.enum(['low', 'medium', 'high', 'critical']).optional(),
     title: z.string().optional(),
     summary: z.string().optional(),
-    external_issue_provider: z.enum(['github', 'linear']).optional(),
+    external_issue_provider: z.enum(['github', 'linear', 'jira']).optional(),
     external_issue_id: z.string().optional(),
     external_issue_url: z.string().optional(),
   },

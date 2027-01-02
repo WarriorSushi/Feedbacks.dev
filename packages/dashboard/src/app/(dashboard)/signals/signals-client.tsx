@@ -829,7 +829,7 @@ export function SignalsClient({
                   {linkingId === inspectedSignal.id ? 'Cancel' : inspectedSignal.external_issue_id ? 'Update link' : 'Link GitHub / Linear'}
                 </Button>
               </div>
-              {inspectedSignal.external_issue_url ? (
+              {inspectedSignal.external_issue_url && /^https?:\/\//i.test(inspectedSignal.external_issue_url) ? (
                 <a
                   href={inspectedSignal.external_issue_url}
                   target="_blank"

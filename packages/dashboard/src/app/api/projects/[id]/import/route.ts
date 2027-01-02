@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthedUserAndProject } from '@/lib/api-auth'
 import { readJsonBody } from '@/lib/api-request'
-import { getBillingSummaryForUser } from '@/lib/billing'
+import { getBillingSummaryForUser, incrementFeedbackUsage } from '@/lib/billing'
+import { checkRateLimit } from '@/lib/rate-limit'
 import {
   makeDedupeKey,
   parseImportPayload,
+  sanitizeExternalHttpUrl,
   type ImportSource,
   type NormalizedImportItem,
 } from '@/lib/feedback-importer'
@@ -45,6 +47,21 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     const result = await getAuthedUserAndProject(id)
     if ('error' in result) return result.error
 
+    if (result.project.plan_frozen_at) {
+      return NextResponse.json(
+        { error: 'This project is frozen on your current plan. Upgrade to Pro to unfreeze it.' },
+        { status: 403 },
+      )
+    }
+
+    const rate = await checkRateLimit(request, 'project-import', 10, 1, id)
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Too many import requests. Please wait a minute and try again.' },
+        { status: 429 },
+      )
+    }
+
     const bodyResult = await readJsonBody<{
       source?: string
       payload?: string
@@ -81,11 +98,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       )
     }
 
-    // Deduplicate against existing project feedback messages/titles
+    // Deduplicate against most recent existing project feedback messages/titles
     const { data: existingRows } = await result.admin
       .from('feedback')
       .select('message, metadata')
       .eq('project_id', id)
+      .order('created_at', { ascending: false })
       .limit(2000)
 
     const existingKeys = new Set<string>()
@@ -134,28 +152,32 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       )
     }
 
-    const makePublic = bodyResult.data.makePublic !== false
+    const makePublic = bodyResult.data.makePublic === true
     const createSignals = bodyResult.data.createSignals !== false
     const nowIso = new Date().toISOString()
 
-    const insertRows = itemsToInsert.map((item) => ({
-      project_id: id,
-      message: item.message,
-      type: item.type,
-      status: item.status,
-      priority: item.type === 'bug' ? 'high' : 'medium',
-      email: item.email,
-      tags: item.tags,
-      vote_count: item.votes,
-      is_public: makePublic,
-      source: 'api',
-      metadata: {
-        imported_from: source,
-        ...(item.externalUrl ? { external_url: item.externalUrl } : {}),
-        ...(item.title ? { imported_title: item.title } : {}),
-      },
-      created_at: item.createdAt || nowIso,
-    }))
+    const insertRows = itemsToInsert.map((item) => {
+      const safeExternalUrl = sanitizeExternalHttpUrl(item.externalUrl)
+      return {
+        project_id: id,
+        message: item.message,
+        type: item.type,
+        status: item.status,
+        priority: item.type === 'bug' ? 'high' : 'medium',
+        email: item.email,
+        tags: item.tags,
+        vote_count: item.votes,
+        is_public: makePublic,
+        user_agent: 'feedbacks-importer/1.0',
+        metadata: {
+          source: 'import',
+          imported_from: source,
+          ...(safeExternalUrl ? { external_url: safeExternalUrl } : {}),
+          ...(item.title ? { imported_title: item.title } : {}),
+        },
+        created_at: item.createdAt || nowIso,
+      }
+    })
 
     const { data: inserted, error: insertError } = await result.admin
       .from('feedback')
@@ -166,34 +188,57 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Failed to save imported feedbacks.' }, { status: 500 })
     }
 
+    if (inserted && inserted.length > 0) {
+      await incrementFeedbackUsage(result.user.id, inserted.length)
+    }
+
     let signalsCreated = 0
     if (createSignals && inserted && inserted.length > 0) {
-      const topSignals = itemsToInsert
-        .filter((item) => item.votes >= 1)
+      const signalPairs = itemsToInsert
+        .map((item, idx) => ({ item, feedbackId: inserted[idx]?.id }))
+        .filter((pair): pair is { item: NormalizedImportItem; feedbackId: string } => Boolean(pair.feedbackId && pair.item.votes >= 1))
         .slice(0, 25)
-        .map((item, idx) => ({
-          project_id: id,
-          title: (item.title || item.message.split('\n')[0] || 'Imported signal').slice(0, 140),
-          summary: item.message.slice(0, 320),
-          category: item.type,
-          status: item.status === 'closed' ? 'shipped' : item.status === 'planned' ? 'planned' : 'open',
-          priority: item.type === 'bug' ? 'high' : 'medium',
-          feedback_count: 1,
-          vote_count: item.votes,
-          total_mrr_cents: 0,
-          impact_score: Math.min(9999, item.votes * (item.type === 'bug' ? 4 : 2.5)),
-          keywords: item.tags.slice(0, 5),
-          external_issue_provider: source === 'github' ? 'github' : null,
-          external_issue_url: source === 'github' ? item.externalUrl : null,
-          updated_at: new Date(Date.now() + idx).toISOString(),
-        }))
 
-      if (topSignals.length > 0) {
+      if (signalPairs.length > 0) {
+        const topSignals = signalPairs.map(({ item }, idx) => {
+          const safeExternalUrl = sanitizeExternalHttpUrl(item.externalUrl)
+          return {
+            project_id: id,
+            title: (item.title || item.message.split('\n')[0] || 'Imported signal').slice(0, 140),
+            summary: item.message.slice(0, 320),
+            category: item.type,
+            status: item.status === 'closed' ? 'shipped' : item.status === 'planned' ? 'planned' : 'open',
+            priority: item.type === 'bug' ? 'high' : 'medium',
+            feedback_count: 1,
+            vote_count: item.votes,
+            total_mrr_cents: 0,
+            impact_score: Math.min(9999, item.votes * (item.type === 'bug' ? 4 : 2.5)),
+            keywords: item.tags.slice(0, 5),
+            external_issue_provider: source === 'github' && safeExternalUrl ? 'github' : null,
+            external_issue_url: source === 'github' ? safeExternalUrl : null,
+            updated_at: new Date(Date.now() + idx).toISOString(),
+          }
+        })
+
         const { data: sigRows } = await result.admin
           .from('feedback_signals')
           .insert(topSignals)
           .select('id')
-        signalsCreated = sigRows?.length || 0
+
+        if (sigRows && sigRows.length > 0) {
+          signalsCreated = sigRows.length
+          await Promise.all(
+            sigRows.map((sig, idx) => {
+              const feedbackId = signalPairs[idx]?.feedbackId
+              if (!feedbackId) return Promise.resolve()
+              return result.admin
+                .from('feedback')
+                .update({ signal_id: sig.id })
+                .eq('id', feedbackId)
+                .eq('project_id', id)
+            }),
+          )
+        }
       }
     }
 

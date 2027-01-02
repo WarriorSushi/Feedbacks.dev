@@ -38,15 +38,28 @@ export default async function ReportCapturePage({
 
   const { data: project } = await admin
     .from('projects')
-    .select('name')
+    .select('name, plan_frozen_at')
     .eq('id', link.project_id)
     .maybeSingle()
+
+  if (!project || project.plan_frozen_at) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background p-6">
+        <div className="max-w-md border-[1.5px] border-border bg-card p-6 text-center shadow-[var(--shadow-card)]">
+          <h1 className="font-display text-xl font-bold text-foreground">Capture link unavailable</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            This project is currently paused and not accepting new reports.
+          </p>
+        </div>
+      </main>
+    )
+  }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
       <ReportCaptureClient
         token={token}
-        projectName={project?.name || 'Product Team'}
+        projectName={project.name || 'Product Team'}
         label={link.label || 'Share a bug or feedback'}
         defaultType={(link.default_type as 'bug' | 'idea' | 'praise' | 'question') || 'bug'}
       />

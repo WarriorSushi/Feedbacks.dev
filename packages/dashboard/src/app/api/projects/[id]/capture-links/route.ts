@@ -38,6 +38,13 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   const result = await getAuthedUserAndProject(id)
   if ('error' in result) return result.error
 
+  if (result.project.plan_frozen_at) {
+    return NextResponse.json(
+      { error: 'This project is frozen on your current plan. Upgrade to Pro to unfreeze it.' },
+      { status: 403 },
+    )
+  }
+
   const bodyResult = await readJsonBody<{
     label?: string
     defaultType?: string
@@ -48,11 +55,13 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
   const { entitlements } = await getUserEntitlementsOnly(result.user.id)
   if (entitlements.captureLinkLimit) {
+    const nowIso = new Date().toISOString()
     const { count } = await result.admin
       .from('capture_links')
       .select('id', { count: 'exact', head: true })
       .eq('project_id', id)
       .is('revoked_at', null)
+      .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
     if ((count || 0) >= entitlements.captureLinkLimit) {
       return NextResponse.json(
         {

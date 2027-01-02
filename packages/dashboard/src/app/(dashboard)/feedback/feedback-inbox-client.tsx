@@ -1214,7 +1214,10 @@ export function FeedbackInboxClient({
           open={importOpen}
           onClose={() => setImportOpen(false)}
           projectId={projectId}
-          onImported={() => window.location.reload()}
+          onImported={() => {
+            void fetchFeedback()
+            window.dispatchEvent(new CustomEvent('feedbacks:unread-count-changed'))
+          }}
         />
       )}
     </div>

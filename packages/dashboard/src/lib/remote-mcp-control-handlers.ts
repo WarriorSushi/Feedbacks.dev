@@ -325,7 +325,7 @@ export async function executeControlMcpTool(
         updates.is_archived = rawArgs.is_archived
       }
       if (typeof rawArgs.mark_read === 'boolean') {
-        updates.is_read = rawArgs.mark_read
+        updates.read_at = rawArgs.mark_read ? now : null
       }
 
       if (Object.keys(updates).length === 1) {

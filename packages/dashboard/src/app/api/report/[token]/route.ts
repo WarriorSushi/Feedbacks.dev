@@ -6,7 +6,14 @@ import { insertFeedbackWithAtomicQuota } from '@/lib/atomic-quota-writes'
 import { validateAndSanitizeFeedbackImage, MAX_SCREENSHOT_SIZE } from '@/lib/feedback-media-validation'
 import { enrichFeedbackMrrFromProviders } from '@/lib/mrr-enrichment'
 import { getUserEntitlementsOnly } from '@/lib/billing'
-import type { FeedbackType } from '@/lib/types'
+import { notifyProjectOwnerOfNewFeedback } from '@/lib/notifications'
+import { enqueueWebhookJobs, processWebhookJobs } from '@/lib/webhook-delivery'
+import {
+  buildCaptureLinkMediaRow,
+  sanitizeCapturePageUrl,
+  type CaptureLinkMediaRow,
+} from '@/lib/capture-links'
+import type { Feedback, FeedbackType, WebhookConfig } from '@/lib/types'
 
 type RouteParams = { params: Promise<{ token: string }> }
 
@@ -32,7 +39,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   if (link.expires_at && Date.parse(link.expires_at) <= Date.now()) {
     return NextResponse.json({ error: 'This capture link has expired.' }, { status: 410 })
   }
-  if (link.max_uses && link.use_count >= link.max_uses) {
+  if (link.max_uses && (link.use_count || 0) >= link.max_uses) {
     return NextResponse.json({ error: 'This capture link has reached its submission limit.' }, { status: 410 })
   }
 
@@ -50,6 +57,11 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: 'Please describe the issue (at least 3 characters).' }, { status: 400 })
   }
 
+  const urlCheck = sanitizeCapturePageUrl(bodyResult.data.pageUrl)
+  if (!urlCheck.ok) {
+    return NextResponse.json({ error: urlCheck.error }, { status: 400 })
+  }
+
   const type = (bodyResult.data.type && VALID_TYPES.has(bodyResult.data.type as FeedbackType)
     ? bodyResult.data.type
     : link.default_type || 'bug') as FeedbackType
@@ -58,7 +70,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
   const { data: project } = await admin
     .from('projects')
-    .select('id, name, owner_user_id, plan_frozen_at')
+    .select('id, name, owner_user_id, plan_frozen_at, webhooks')
     .eq('id', link.project_id)
     .maybeSingle()
 
@@ -68,115 +80,200 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
   const feedbackId = crypto.randomUUID()
   let screenshotPath: string | null = null
-  const mediaRows: Array<{
-    feedback_id: string
-    project_id: string
-    kind: 'screenshot'
-    storage_bucket: 'feedback_screenshots'
-    storage_path: string
-    mime_type: string
-    byte_size: number
-    width: number | null
-    height: number | null
-  }> = []
+  const mediaRows: CaptureLinkMediaRow[] = []
 
   const dataUrl = bodyResult.data.screenshotDataUrl
-  if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+  if (typeof dataUrl === 'string' && dataUrl.trim().length > 0) {
+    if (!dataUrl.startsWith('data:image/')) {
+      return NextResponse.json({ error: 'Screenshot must be a PNG, JPEG, or WebP image.' }, { status: 400 })
+    }
     const commaIdx = dataUrl.indexOf(',')
-    if (commaIdx > 0) {
-      const header = dataUrl.slice(5, commaIdx).split(';')[0]
-      const buf = Buffer.from(dataUrl.slice(commaIdx + 1), 'base64')
-      if (buf.length > 0 && buf.length <= MAX_SCREENSHOT_SIZE) {
-        const validated = await validateAndSanitizeFeedbackImage({
-          buffer: buf,
-          claimedMimeType: header,
-          originalFilename: 'capture-link-screenshot',
-          maxBytes: MAX_SCREENSHOT_SIZE,
-          outputMode: 'webp',
-        })
-        screenshotPath = `${project.id}/${feedbackId}.${validated.extension}`
-        const upload = await admin.storage
-          .from('feedback_screenshots')
-          .upload(screenshotPath, validated.buffer, { contentType: validated.mimeType, upsert: false })
-        if (!upload.error) {
-          mediaRows.push({
-            feedback_id: feedbackId,
-            project_id: project.id,
-            kind: 'screenshot',
-            storage_bucket: 'feedback_screenshots',
-            storage_path: screenshotPath,
-            mime_type: validated.mimeType,
-            byte_size: validated.size,
-            width: null,
-            height: null,
-          })
-        } else {
-          screenshotPath = null
-        }
-      }
+    if (commaIdx <= 0) {
+      return NextResponse.json({ error: 'Invalid screenshot image payload.' }, { status: 400 })
+    }
+    const header = dataUrl.slice(5, commaIdx).split(';')[0]
+    const buf = Buffer.from(dataUrl.slice(commaIdx + 1), 'base64')
+    if (buf.length === 0 || buf.length > MAX_SCREENSHOT_SIZE) {
+      return NextResponse.json(
+        { error: 'Screenshot exceeds the 3 MB limit. Please upload a smaller image.' },
+        { status: 400 },
+      )
+    }
+
+    let validated
+    try {
+      validated = await validateAndSanitizeFeedbackImage({
+        buffer: buf,
+        claimedMimeType: header,
+        originalFilename: 'capture-link-screenshot',
+        maxBytes: MAX_SCREENSHOT_SIZE,
+        outputMode: 'webp',
+      })
+    } catch (err) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : 'Invalid screenshot image.' },
+        { status: 400 },
+      )
+    }
+
+    screenshotPath = `${project.id}/${feedbackId}.${validated.extension}`
+    const upload = await admin.storage
+      .from('feedback_screenshots')
+      .upload(screenshotPath, validated.buffer, { contentType: validated.mimeType, upsert: false })
+    if (upload.error) {
+      return NextResponse.json({ error: 'Failed to upload screenshot. Please try again.' }, { status: 500 })
+    }
+
+    mediaRows.push(
+      buildCaptureLinkMediaRow({
+        mediaId: crypto.randomUUID(),
+        feedbackId,
+        projectId: project.id,
+        storagePath: screenshotPath,
+        safeFilename: validated.safeFilename,
+        mimeType: validated.mimeType,
+        sizeBytes: validated.size,
+        sha256: validated.sha256,
+        scannedAt: new Date().toISOString(),
+      }),
+    )
+  }
+
+  const cleanupScreenshot = async () => {
+    if (!screenshotPath) return
+    try {
+      await admin.storage.from('feedback_screenshots').remove([screenshotPath])
+    } catch {
+      // Best-effort orphan cleanup
     }
   }
 
+  // Optimistic CAS claim on capture_links.use_count to enforce max_uses without race conditions
+  let claimedUseCount: number | null = null
+  let expectedCount = link.use_count || 0
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (link.max_uses && expectedCount >= link.max_uses) {
+      await cleanupScreenshot()
+      return NextResponse.json({ error: 'This capture link has reached its submission limit.' }, { status: 410 })
+    }
+    const { data: claimed } = await admin
+      .from('capture_links')
+      .update({ use_count: expectedCount + 1 })
+      .eq('id', link.id)
+      .is('revoked_at', null)
+      .eq('use_count', expectedCount)
+      .select('use_count')
+      .maybeSingle()
+
+    if (claimed) {
+      claimedUseCount = claimed.use_count
+      break
+    }
+
+    const { data: refreshed } = await admin
+      .from('capture_links')
+      .select('use_count, revoked_at')
+      .eq('id', link.id)
+      .maybeSingle()
+    if (!refreshed || refreshed.revoked_at) {
+      await cleanupScreenshot()
+      return NextResponse.json({ error: 'This capture link is invalid or revoked.' }, { status: 404 })
+    }
+    expectedCount = refreshed.use_count || 0
+  }
+
+  if (claimedUseCount === null) {
+    await cleanupScreenshot()
+    return NextResponse.json({ error: 'Please retry your submission.' }, { status: 409 })
+  }
+
   const now = new Date().toISOString()
+  const feedbackPayload = {
+    id: feedbackId,
+    project_id: project.id,
+    message,
+    email: safeEmail,
+    url: urlCheck.url,
+    user_agent: request.headers.get('user-agent') || 'capture-link',
+    type,
+    rating: null,
+    priority: type === 'bug' ? 'high' : 'medium',
+    status: 'new' as const,
+    tags: ['capture-link'],
+    screenshot_url: null,
+    screenshot_path: screenshotPath,
+    attachments: null,
+    metadata: { source: 'capture_link', capture_link_id: link.id },
+    is_public: false,
+    is_archived: false,
+    read_at: null,
+    created_at: now,
+    updated_at: now,
+  }
+
   const write = await insertFeedbackWithAtomicQuota({
     admin,
-    feedback: {
-      id: feedbackId,
-      project_id: project.id,
-      message,
-      email: safeEmail,
-      url: bodyResult.data.pageUrl?.slice(0, 500) || null,
-      user_agent: request.headers.get('user-agent') || 'capture-link',
-      type,
-      rating: null,
-      priority: type === 'bug' ? 'high' : 'medium',
-      status: 'new',
-      tags: ['capture-link'],
-      screenshot_url: null,
-      screenshot_path: screenshotPath,
-      attachments: null,
-      metadata: { source: 'capture_link', capture_link_id: link.id },
-      is_public: false,
-      is_archived: false,
-      read_at: null,
-      created_at: now,
-      updated_at: now,
-    },
-    media: mediaRows,
+    feedback: feedbackPayload,
+    media: mediaRows as unknown as Array<Record<string, unknown>>,
     bypassQuota: false,
     allowReplay: false,
     recordFirstFeedback: true,
   })
 
   if (write.status !== 'created') {
+    await cleanupScreenshot()
+    await admin
+      .from('capture_links')
+      .update({ use_count: Math.max(0, claimedUseCount - 1) })
+      .eq('id', link.id)
+      .eq('use_count', claimedUseCount)
     return NextResponse.json(
       { error: write.status === 'quota_reached' ? 'This project reached its monthly feedback limit.' : 'Could not save report.' },
       { status: write.status === 'quota_reached' ? 403 : 500 },
     )
   }
 
-  await admin
-    .from('capture_links')
-    .update({ use_count: (link.use_count || 0) + 1 })
-    .eq('id', link.id)
-
-  if (safeEmail) {
-    after(async () => {
-      try {
-        const { entitlements } = await getUserEntitlementsOnly(project.owner_user_id)
-        if (entitlements.mrrEnrichment) {
-          await enrichFeedbackMrrFromProviders({
-            admin,
-            projectId: project.id,
-            feedbackId,
-            email: safeEmail,
-          })
+  after(async () => {
+    try {
+      const { entitlements } = await getUserEntitlementsOnly(project.owner_user_id)
+      if (project.webhooks && entitlements.webhooks) {
+        const jobIds = await enqueueWebhookJobs(
+          project.webhooks as WebhookConfig,
+          feedbackPayload as unknown as Feedback,
+          { id: project.id, name: project.name },
+          'feedback.new',
+          entitlements.webhookEndpointLimit,
+        )
+        if (jobIds.length > 0) {
+          await processWebhookJobs({ jobIds, limit: jobIds.length })
         }
-      } catch {
-        // Non-blocking enrichment
       }
-    })
-  }
+      if (safeEmail && entitlements.mrrEnrichment) {
+        await enrichFeedbackMrrFromProviders({
+          admin,
+          projectId: project.id,
+          feedbackId,
+          email: safeEmail,
+        })
+      }
+    } catch {
+      // Non-blocking fanout
+    }
+  })
+
+  after(() =>
+    notifyProjectOwnerOfNewFeedback(
+      { id: project.id, name: project.name, owner_user_id: project.owner_user_id },
+      {
+        message: feedbackPayload.message,
+        type: feedbackPayload.type,
+        email: feedbackPayload.email,
+        url: feedbackPayload.url,
+        rating: null,
+        created_at: feedbackPayload.created_at,
+      },
+    ),
+  )
 
   return NextResponse.json({ ok: true, id: feedbackId }, { status: 201 })
 }

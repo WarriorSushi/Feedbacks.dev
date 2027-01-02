@@ -417,7 +417,7 @@ export default async function FeedbackDetailPage({
                     </div>
                   </div>
                 )}
-                {fb.url && (
+                {fb.url && /^https?:\/\//i.test(fb.url) && (
                   <div className="py-3">
                     <span className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground">
                       <Globe className="h-3.5 w-3.5" />

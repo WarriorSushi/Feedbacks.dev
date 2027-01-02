@@ -136,6 +136,19 @@ function parseDate(raw: unknown): string | null {
   return Number.isNaN(ms) ? null : new Date(ms).toISOString()
 }
 
+export function sanitizeExternalHttpUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim().slice(0, 500)
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
+    return parsed.toString()
+  } catch {
+    return null
+  }
+}
+
 function buildMessage(title: string, body: string): string {
   const cleanTitle = normalizeText(title, 180)
   const cleanBody = normalizeText(body, 1800)
@@ -197,7 +210,7 @@ export function parseImportPayload(source: ImportSource, rawPayload: string): Im
           : []
         const title = normalizeText(issue.title, 180)
         const body = normalizeText(issue.body, 1800)
-        const url = typeof issue.html_url === 'string' ? issue.html_url : typeof issue.url === 'string' ? issue.url : null
+        const url = sanitizeExternalHttpUrl(typeof issue.html_url === 'string' ? issue.html_url : issue.url)
         const reactions = issue.reactions as Record<string, unknown> | undefined
         const votes = parsePositiveInt(reactions?.['+1'] ?? reactions?.total_count ?? issue.votes)
         const state = issue.state === 'closed' ? 'closed' : 'new'
@@ -244,7 +257,7 @@ export function parseImportPayload(source: ImportSource, rawPayload: string): Im
         const title = normalizeText(rec.title ?? rec.name, 180)
         const details = normalizeText(rec.details ?? rec.description ?? rec.message ?? rec.body, 1800)
         const message = buildMessage(title, details)
-        const url = typeof rec.url === 'string' ? rec.url : null
+        const url = sanitizeExternalHttpUrl(rec.url)
         const boardTag = typeof board?.name === 'string' ? board.name.toLowerCase().slice(0, 32) : ''
         return {
           title,
@@ -278,7 +291,7 @@ export function parseImportPayload(source: ImportSource, rawPayload: string): Im
       .split(/[;|]/)
       .map((t) => t.trim().toLowerCase().slice(0, 32))
       .filter(Boolean)
-    const url = row.url || row.link || row.html_url || null
+    const url = sanitizeExternalHttpUrl(row.url || row.link || row.html_url || null)
     const message = buildMessage(title, body)
     return {
       title,

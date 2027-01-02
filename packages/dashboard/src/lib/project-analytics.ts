@@ -89,7 +89,7 @@ export async function computeProjectAnalytics(input: {
     }),
     input.admin
       .from('feedback')
-      .select('id, type, status, priority, rating, url, tags, agent_name, customer_mrr_cents, telemetry, created_at, resolved_at, is_read')
+      .select('id, type, status, priority, rating, url, tags, agent_name, customer_mrr_cents, telemetry, created_at, resolved_at, read_at')
       .eq('project_id', input.projectId)
       .eq('is_archived', false)
       .gte('created_at', trendStartIso)
@@ -138,7 +138,7 @@ export async function computeProjectAnalytics(input: {
     telemetry: Record<string, unknown> | null
     created_at: string
     resolved_at: string | null
-    is_read: boolean | null
+    read_at: string | null
   }>
 
   const byType: Record<string, number> = { bug: 0, idea: 0, question: 0, praise: 0 }
@@ -181,7 +181,7 @@ export async function computeProjectAnalytics(input: {
     const p = row.priority || 'medium'
     byPriority[p] = (byPriority[p] || 0) + 1
 
-    if (!row.is_read) unreadCount += 1
+    if (!row.read_at) unreadCount += 1
     if (row.agent_name) agentSubmissions += 1
     if (typeof row.customer_mrr_cents === 'number' && row.customer_mrr_cents > 0) {
       mrrCentsTotal += row.customer_mrr_cents
@@ -237,7 +237,9 @@ export async function computeProjectAnalytics(input: {
     average_rating?: number | null
   } | null
 
-  const totalFeedback = rows.length || Number(rpcData?.total || 0)
+  const rpcTotal = typeof rpcData?.total === 'number' ? rpcData.total : 0
+  const totalFeedback = rpcTotal > rows.length ? rpcTotal : rows.length || rpcTotal
+  const finalUnreadCount = rows.length === 0 && typeof rpcData?.unread === 'number' ? rpcData.unread : unreadCount
   const averageRating = ratingCount > 0
     ? Number((ratingSum / ratingCount).toFixed(2))
     : typeof rpcData?.average_rating === 'number'
@@ -269,7 +271,7 @@ export async function computeProjectAnalytics(input: {
     isPro,
     summary: {
       totalFeedback,
-      unreadFeedback: unreadCount,
+      unreadFeedback: finalUnreadCount,
       averageRating,
       ratingCount,
       agentSubmissions,
