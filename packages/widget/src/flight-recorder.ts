@@ -153,8 +153,8 @@ export function installFlightRecorder(appVersion?: string): void {
   addEventListener('popstate', pushNav);
 
   document.addEventListener('click', (e: MouseEvent) => {
-    const t = e.target as HTMLElement | null;
-    if (!t || t.closest('.fb-overlay,.fb-launcher,.fb-inline,.fb-update-overlay')) return;
+    const t = (e.target as Element | null)?.closest ? (e.target as Element) : (e.target as Node | null)?.parentElement;
+    if (!t || t.closest('[data-feedbacks-capture-exclude]')) return;
     const el = t.closest('button,a,[role="button"]') as HTMLElement | null;
     const label = el && scrubSecrets((el.getAttribute('aria-label') || el.textContent || el.tagName).replace(/\s+/g, ' ').trim()).slice(0, 80);
     if (el && label) pushRing(state._fb_b, { type: 'click', label: `${el.tagName.toLowerCase()}: ${label}`, timestamp: d() });

@@ -116,6 +116,8 @@ class FeedbacksWidget {
   private _fb_mo: MutationObserver | null = null;
   private _fb_mr: number | null = null;
   private _fb_sid: string | null = null;
+  private _fb_bo: string | null = null;
+  private _fb_mt = false;
   private _fb_ds = false;
   private manualPresentation: boolean;
 
@@ -133,6 +135,7 @@ class FeedbacksWidget {
 
   private _fb_su(): void {
     if (this._fb_ds) return;
+    this._fb_mt = true;
     activeWidgetInstances += 1;
     if (!doc.getElementById('fb-widget-styles')) {
       this._fb_st = mk('style');
@@ -442,7 +445,7 @@ class FeedbacksWidget {
     ov.append(modal);
     this._fb_at(ov);
     doc.body.append(ov);
-    if (!isPop) doc.body.style.overflow = 'hidden';
+    if (!isPop) { this._fb_bo = doc.body.style.overflow; doc.body.style.overflow = 'hidden'; }
 
     requestAnimationFrame(() => ov.classList.add('fb-visible'));
     on(modal, 'keydown', (e) => trapTab(e as KeyboardEvent, modal));
@@ -470,7 +473,7 @@ class FeedbacksWidget {
     ov.classList.remove('fb-visible');
     setTimeout(() => ov.remove(), 300);
     this._fb_ov = null;
-    doc.body.style.overflow = '';
+    if (this._fb_bo !== null) { doc.body.style.overflow = this._fb_bo; this._fb_bo = null; }
     if (this._fb_lf?.isConnected && this._fb_lf.focus) this._fb_lf.focus();
     else this._fb_ln?.focus();
   }
@@ -479,8 +482,8 @@ class FeedbacksWidget {
     const t = this.cfg, id = isModal ? 'm' : 'i';
     const cats = t.enableType !== false ? `<div class="fb-field"><label class="fb-label">Category</label><div class="fb-categories" role="radiogroup" aria-label="Feedback category">${CATS.map(([c, ic, lb]) => `<button type="button" class="fb-cat-btn" data-cat="${c}" role="radio" aria-checked="false" aria-label="${lb}"><span class="fb-cat-icon">${ic}</span>${lb}</button>`).join('')}</div></div>` : '';
     const stars = t.enableRating !== false ? `<div class="fb-field"><label class="fb-label">Rating</label><div class="fb-stars" role="radiogroup" aria-label="Rating">${[1,2,3,4,5].map((n) => `<button type="button" class="fb-star" data-val="${n}" role="radio" aria-checked="false" aria-label="${n} star${n>1?'s':''}">${STAR_SVG}</button>`).join('')}<span class="fb-star-label"></span></div></div>` : '';
-    const shot = t.enableScreenshot ? `<div class="fb-field"><div class="fb-screenshot-row"><button type="button" class="fb-btn-sm fb-capture-btn">\u{1F4F8} Capture screenshot</button><button type="button" class="fb-btn-sm fb-choose-screenshot-btn">Choose image</button><input id="fb-screenshot-${id}" type="file" class="fb-screenshot-input" accept="image/png,image/jpeg" tabindex="-1" aria-hidden="true"/><span class="fb-screenshot-badge" role="status" aria-live="polite"></span></div><span class="fb-help">Captures visible page or upload PNG/JPG.${t.screenshotRequired ? ' Required.' : ''}</span></div>` : '';
-    const att = t.enableAttachment ? `<div class="fb-field"><label for="fb-file-${id}" class="fb-label">Attachment (optional)</label><input id="fb-file-${id}" type="file" class="fb-file-input" accept="image/png,image/jpeg"/><span class="fb-help">PNG or JPG, max ${t.attachmentMaxMB || 5} MB</span></div>` : '';
+    const shot = t.enableScreenshot ? `<div class="fb-field"><div class="fb-screenshot-row"><button type="button" class="fb-btn-sm fb-capture-btn">\u{1F4F8} Capture screenshot</button><button type="button" class="fb-btn-sm fb-choose-screenshot-btn">Choose image</button><input id="fb-screenshot-${id}" type="file" class="fb-screenshot-input" accept="image/png,image/jpeg,image/webp" tabindex="-1" aria-hidden="true"/><span class="fb-screenshot-badge" role="status" aria-live="polite"></span></div><span class="fb-help">Captures page or upload PNG/JPG/WebP.${t.screenshotRequired ? ' Required.' : ''}</span></div>` : '';
+    const att = t.enableAttachment ? `<div class="fb-field"><label for="fb-file-${id}" class="fb-label">Attachment (optional)</label><input id="fb-file-${id}" type="file" class="fb-file-input" accept="image/png,image/jpeg,image/webp"/><span class="fb-help">PNG/JPG/WebP, max ${t.attachmentMaxMB || 5} MB</span></div>` : '';
     const cap = t.requireCaptcha ? `<div class="fb-field"><div class="fb-captcha" id="fb-captcha-${id}"></div></div>` : '';
     const ea = t.headerArt || 'rocket';
     const art = ea === 'custom' && t.headerArtUrl
@@ -739,8 +742,8 @@ class FeedbacksWidget {
       const file = fileInput?.files?.[0];
       if (file) {
         const maxMB = this.cfg.attachmentMaxMB || 5;
-        const allowed: string[] = (this.cfg.allowedAttachmentMimes || ['image/png', 'image/jpeg']).filter((t) => t === 'image/png' || t === 'image/jpeg');
-        if (!allowed.includes(file.type)) return err('PNG or JPG only.', fileInput);
+        const allowed: string[] = (this.cfg.allowedAttachmentMimes || ['image/png', 'image/jpeg', 'image/webp']).filter((t) => /^image\/(png|jpeg|webp)$/.test(t));
+        if (!allowed.includes(file.type)) return err('PNG/JPG/WebP only.', fileInput);
         if (file.size > maxMB * 1048576) return err(`Under ${maxMB} MB.`, fileInput);
       }
 
@@ -871,7 +874,7 @@ class FeedbacksWidget {
   }
 
   private async _fb_esf(file: File): Promise<string> {
-    if (file.type !== 'image/png' && file.type !== 'image/jpeg') throw new ScreenshotError('IMAGE_TYPE_UNSUPPORTED', 'PNG or JPG only.');
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new ScreenshotError('IMAGE_TYPE_UNSUPPORTED', 'PNG/JPG/WebP only.');
     if (file.size > 12 * 1048576) throw new ScreenshotError('IMAGE_TOO_LARGE', 'Max 12 MB.');
     let cleanup = () => {};
     try {
@@ -944,16 +947,17 @@ class FeedbacksWidget {
     hidden.type = 'hidden'; hidden.id = `fb-captcha-token-${id}`;
     el.parentElement?.append(hidden);
     const src = isT ? 'https://challenges.cloudflare.com/turnstile/v0/api.js' : 'https://js.hcaptcha.com/1/api.js?render=explicit';
+    const api = () => (window as unknown as Record<string, { render?: (e: HTMLElement, o: unknown) => void }>)[isT ? 'turnstile' : 'hcaptcha'];
     try {
-      if (!doc.querySelector(`script[src="${src}"]`)) {
+      if (!api()?.render) {
+        let s = doc.querySelector<HTMLScriptElement>(`script[src="${src}"]`);
         await new Promise<void>((res, rej) => {
-          const s = mk('script');
-          s.src = src; s.async = true; s.onload = () => res(); s.onerror = () => rej();
-          doc.head.append(s);
+          if (!s) { s = mk('script'); s.src = src; s.async = true; doc.head.append(s); }
+          on(s, 'load', () => res()); on(s, 'error', () => rej());
+          if (api()?.render) res();
         });
       }
-      (window as unknown as Record<string, { render?: (e: HTMLElement, o: unknown) => void }>)[isT ? 'turnstile' : 'hcaptcha']
-        ?.render?.(el, { sitekey, callback: (tok: string) => { hidden.value = tok; } });
+      api()?.render?.(el, { sitekey, callback: (tok: string) => { hidden.value = tok; } });
     } catch { /* ignore */ }
   }
 
@@ -996,7 +1000,8 @@ class FeedbacksWidget {
       const closeSuccess = body.querySelector('.fb-btn-submit');
       if (closeSuccess) on(closeSuccess, 'click', () => this.close());
     }
-    if (isModal) setTimeout(() => { if (this._fb_io) this.close(); }, 4000);
+    const ov = this._fb_ov;
+    if (isModal) setTimeout(() => { if (this._fb_io && this._fb_ov === ov) this.close(); }, 4000);
     else setTimeout(() => {
       if (container.parentElement) {
         container.innerHTML = this._fb_bf(false);
@@ -1017,11 +1022,10 @@ class FeedbacksWidget {
     this._fb_upd = null;
     releaseOverlay(this);
     this._fb_ov?.remove();
-    if ((activeWidgetInstances = Math.max(0, activeWidgetInstances - 1)) === 0) {
+    if (this._fb_mt && (this._fb_mt = false, (activeWidgetInstances = Math.max(0, activeWidgetInstances - 1)) === 0)) {
       doc.getElementById('fb-widget-styles')?.remove();
     }
     this._fb_st = null;
-    doc.body.style.overflow = '';
   }
 
   openUpdates(): Promise<boolean> { return this._fb_upd?.openUpdates() || Promise.resolve(false); }

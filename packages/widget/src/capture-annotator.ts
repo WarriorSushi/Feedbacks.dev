@@ -44,7 +44,7 @@ function drawBlurRegion(
   const rh = Math.min(base.height - ry, Math.round(Math.abs(y2 - y1)));
   if (rw < 4 || rh < 4) return;
 
-  const block = 10;
+  const block = Math.max(12, Math.round(Math.max(base.width, base.height) / 110));
   const sw = Math.max(1, Math.ceil(rw / block));
   const sh = Math.max(1, Math.ceil(rh / block));
   const off = document.createElement('canvas');
@@ -121,15 +121,19 @@ export async function annotateScreenshotCanvas(source: HTMLCanvasElement): Promi
     const ops: DrawOp[] = [];
     let activeTool: ToolKind = 'rect';
     let dragging: DrawOp | null = null;
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     const overlay = document.createElement('div');
     overlay.setAttribute('data-feedbacks-capture-exclude', 'true');
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', 'Annotate screenshot');
     overlay.style.cssText =
       'position:fixed;inset:0;z-index:2147483647;background:rgba(15,15,18,0.84);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;';
 
     const toolbar = document.createElement('div');
     toolbar.style.cssText =
-      'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;width:min(96vw,1080px);background:#ffffff;border:1px solid #27272a;border-radius:10px;padding:8px 12px;box-shadow:0 12px 32px rgba(0,0,0,0.35);';
+      'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;width:min(96vw,1080px);background:#faf9f5;border:1px solid #27272a;border-radius:10px;padding:8px 12px;box-shadow:0 12px 32px rgba(0,0,0,0.35);';
 
     const toolGroup = document.createElement('div');
     toolGroup.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:6px;';
@@ -148,8 +152,9 @@ export async function annotateScreenshotCanvas(source: HTMLCanvasElement): Promi
     const syncToolStyles = () => {
       (Object.keys(toolButtons) as ToolKind[]).forEach((k) => {
         const active = k === activeTool;
-        toolButtons[k].style.background = active ? '#18181b' : '#ffffff';
-        toolButtons[k].style.color = active ? '#ffffff' : '#18181b';
+        toolButtons[k].setAttribute('aria-pressed', String(active));
+        toolButtons[k].style.background = active ? '#18181b' : '#faf9f5';
+        toolButtons[k].style.color = active ? '#faf9f5' : '#18181b';
         toolButtons[k].style.borderColor = active ? '#18181b' : '#d4d4d8';
       });
     };
@@ -189,6 +194,7 @@ export async function annotateScreenshotCanvas(source: HTMLCanvasElement): Promi
     overlay.append(toolbar, stage);
     document.body.appendChild(overlay);
     syncToolStyles();
+    doneBtn.focus();
 
     const toCanvasCoords = (ev: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
@@ -203,16 +209,31 @@ export async function annotateScreenshotCanvas(source: HTMLCanvasElement): Promi
     const cleanup = (result: HTMLCanvasElement | null) => {
       window.removeEventListener('keydown', onKeyDown, true);
       overlay.remove();
+      if (prevFocus?.isConnected) prevFocus.focus();
       resolve(result);
     };
 
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') {
         ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
         cleanup(null);
-      } else if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z') {
+      } else if ((ev.metaKey || ev.ctrlKey) && !ev.shiftKey && ev.key.toLowerCase() === 'z') {
         ev.preventDefault();
+        ev.stopPropagation();
         if (ops.pop() && ctx) renderOps(ctx, base, ops);
+      } else if (ev.key === 'Tab') {
+        const btns = Array.from(overlay.querySelectorAll<HTMLButtonElement>('button:not([disabled])'));
+        if (!btns.length) return;
+        const first = btns[0], last = btns[btns.length - 1];
+        if (ev.shiftKey && (document.activeElement === first || !overlay.contains(document.activeElement))) {
+          ev.preventDefault();
+          last.focus();
+        } else if (!ev.shiftKey && (document.activeElement === last || !overlay.contains(document.activeElement))) {
+          ev.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown, true);

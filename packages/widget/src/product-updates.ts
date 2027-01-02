@@ -7,8 +7,8 @@ type MetricType = 'impression' | 'dismissal' | 'cta_click'
 const doc = document
 const matchPrefix = (p: string, x: string) => x === '/' || p === x || p.startsWith(`${x}/`)
 const pathOk = (raw: string, s: Pick<ProductUpdatePublicSettings, 'includePaths' | 'excludePaths'>) => {
-  const p = raw.startsWith('/') ? raw : `/${raw}`
-  return !s.excludePaths.some((x) => matchPrefix(p, x)) && (!s.includePaths.length || s.includePaths.some((x) => matchPrefix(p, x)))
+  const p = raw.startsWith('/') ? raw : `/${raw}`, inc = s.includePaths || [], exc = s.excludePaths || []
+  return !exc.some((x) => matchPrefix(p, x)) && (!inc.length || inc.some((x) => matchPrefix(p, x)))
 }
 
 export class ProductUpdatesController {
@@ -68,8 +68,9 @@ export class ProductUpdatesController {
   }
 
   async openUpdates(): Promise<boolean> {
-    if (!this._fb_own || this._fb_isOpen() || hasActiveOverlay()) return false
-    const u = this._fb_res && pathOk(location.pathname, this._fb_res.settings) ? this._fb_res.updates[0] : undefined
+    const res = this._fb_res
+    if (!this._fb_own || this._fb_isOpen() || hasActiveOverlay() || !res || !pathOk(location.pathname, res.settings)) return false
+    const seen = this._fb_store.read().seen, u = res.updates.find((i) => !seen[i.id]) || res.updates[0]
     if (!u) return false
     this._fb_open(u, true)
     return true
@@ -140,7 +141,7 @@ export class ProductUpdatesController {
     const p = this._fb_el('p', u.summary, 'fb-update-summary'); p.id = sid
     m.append(this._fb_el('p', u.versionLabel || "What's New", 'fb-update-eyebrow'), h, p)
 
-    if (u.highlights.length) {
+    if (u.highlights?.length) {
       const ul = this._fb_el('ul', '', 'fb-update-list')
       u.highlights.forEach((x) => ul.append(this._fb_el('li', x)))
       m.append(ul)
