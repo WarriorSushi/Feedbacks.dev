@@ -175,12 +175,29 @@ export function ProductUpdatesSettings({
             />
           </ProductUpdateField>
           <ProductUpdateField label="Accent color">
-            <Input
-              value={draft.accentColor}
-              onChange={(event) =>
-                setDraft({ ...draft, accentColor: event.target.value })
-              }
-            />
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                aria-label="Pick accent color"
+                value={/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(draft.accentColor.trim()) ? draft.accentColor.trim() : "#6366f1"}
+                onChange={(event) =>
+                  setDraft({ ...draft, accentColor: event.target.value })
+                }
+                className="h-10 w-11 shrink-0 cursor-pointer border border-border bg-background p-1"
+              />
+              <Input
+                value={draft.accentColor}
+                placeholder="#6366f1"
+                onChange={(event) =>
+                  setDraft({ ...draft, accentColor: event.target.value })
+                }
+              />
+            </div>
+            {draft.accentColor.trim() && !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(draft.accentColor.trim()) && (
+              <p className="mt-1 text-xs text-destructive" role="alert">
+                Enter a valid hex color such as #346BCB.
+              </p>
+            )}
           </ProductUpdateField>
           <details className="rounded-md border p-4">
             <summary className="cursor-pointer text-sm font-medium">

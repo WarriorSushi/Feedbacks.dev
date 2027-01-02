@@ -143,14 +143,56 @@ export function subscribeRightDrawerState(listener: (count: number) => void): ()
   return () => window.removeEventListener(RIGHT_DRAWER_STATE_EVENT, handler)
 }
 
+const PENDING_CHANGELOG_DRAFT_KEY = 'feedbacks:pending-changelog-draft'
+const PENDING_CHANGELOG_DRAFT_EVENT = 'feedbacks:pending-changelog-draft-updated'
+
 export function setPendingChangelogDraft(draft: PendingChangelogDraft | null) {
   pendingChangelogDraft = draft
+  if (typeof window === 'undefined') return
+  try {
+    if (draft) {
+      window.sessionStorage.setItem(PENDING_CHANGELOG_DRAFT_KEY, JSON.stringify(draft))
+    } else {
+      window.sessionStorage.removeItem(PENDING_CHANGELOG_DRAFT_KEY)
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+  if (draft) {
+    window.dispatchEvent(new CustomEvent(PENDING_CHANGELOG_DRAFT_EVENT))
+  }
 }
 
 export function consumePendingChangelogDraft(): PendingChangelogDraft | null {
-  const draft = pendingChangelogDraft
+  let draft = pendingChangelogDraft
   pendingChangelogDraft = null
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = window.sessionStorage.getItem(PENDING_CHANGELOG_DRAFT_KEY)
+      window.sessionStorage.removeItem(PENDING_CHANGELOG_DRAFT_KEY)
+      if (!draft && stored) {
+        const parsed = JSON.parse(stored) as PendingChangelogDraft
+        if (parsed && typeof parsed.title === 'string' && typeof parsed.summary === 'string') {
+          draft = {
+            versionLabel: typeof parsed.versionLabel === 'string' ? parsed.versionLabel : undefined,
+            title: parsed.title,
+            summary: parsed.summary,
+            highlights: Array.isArray(parsed.highlights) ? parsed.highlights.filter((h): h is string => typeof h === 'string') : [],
+            sourceFeedbackIds: Array.isArray(parsed.sourceFeedbackIds) ? parsed.sourceFeedbackIds : undefined,
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed sessionStorage entry
+    }
+  }
   return draft
+}
+
+export function subscribePendingChangelogDraft(listener: () => void): () => void {
+  if (typeof window === 'undefined') return () => undefined
+  window.addEventListener(PENDING_CHANGELOG_DRAFT_EVENT, listener)
+  return () => window.removeEventListener(PENDING_CHANGELOG_DRAFT_EVENT, listener)
 }
 
 export function dispatchOpenShortcutsModal() {

@@ -291,7 +291,7 @@ function PreviewForm({
         }}
       >
         <div
-          className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500 text-white"
+          className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500 text-[#FAF9F5]"
         >
           <Check className="h-6 w-6" />
         </div>
@@ -411,7 +411,7 @@ function PreviewForm({
             {field.type === 'checkbox' ? (
               <div className={cn('flex items-center gap-2 text-xs', isDark ? 'text-zinc-300' : 'text-zinc-700')}>
                 <span
-                  className={cn('h-3.5 w-3.5 shrink-0 border', isDark ? 'border-zinc-600 bg-zinc-900' : 'border-zinc-300 bg-white')}
+                  className={cn('h-3.5 w-3.5 shrink-0 border', isDark ? 'border-zinc-600 bg-zinc-900' : 'border-zinc-300 bg-[#FAF9F5]')}
                   style={{ borderRadius: isSharp ? '0px' : '3px' }}
                 />
                 <span>{field.label || 'Checkbox field'}{field.required ? ' *' : ''}</span>
@@ -478,7 +478,7 @@ function PreviewForm({
               <div
                 className={cn(
                   'inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-medium',
-                  isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-200' : 'border-zinc-200 bg-white text-zinc-700',
+                  isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-200' : 'border-zinc-200 bg-[#FAF9F5] text-zinc-700',
                 )}
                 style={{ borderRadius: fieldRadius }}
               >
@@ -488,7 +488,7 @@ function PreviewForm({
               <div
                 className={cn(
                   'inline-flex items-center border px-2.5 py-1.5 text-xs font-medium',
-                  isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-200' : 'border-zinc-200 bg-white text-zinc-700',
+                  isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-200' : 'border-zinc-200 bg-[#FAF9F5] text-zinc-700',
                 )}
                 style={{ borderRadius: fieldRadius }}
               >
@@ -507,7 +507,7 @@ function PreviewForm({
               type="button"
               className={cn(
                 'h-9 border px-3.5 text-xs font-medium',
-                isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-300' : 'border-zinc-200 bg-white text-zinc-600',
+                isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-300' : 'border-zinc-200 bg-[#FAF9F5] text-zinc-600',
               )}
               style={{ borderRadius: fieldRadius }}
             >
@@ -723,7 +723,7 @@ export function WidgetFormPreview({
                   'inline-flex items-center gap-2 border px-3.5 py-2 text-xs font-semibold shadow-sm transition-transform active:scale-[0.98]',
                   backdrop === 'dark'
                     ? 'border-zinc-700 bg-zinc-900 text-zinc-100'
-                    : 'border-border bg-white text-zinc-900',
+                    : 'border-border bg-[#FAF9F5] text-zinc-900',
                 )}
               >
                 <MousePointerClick className="h-3.5 w-3.5" />

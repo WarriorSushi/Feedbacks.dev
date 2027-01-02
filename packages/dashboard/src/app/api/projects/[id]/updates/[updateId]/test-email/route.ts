@@ -11,6 +11,9 @@ export async function POST(
   const { id, updateId } = await params
   const auth = await getAuthedUserAndProject(id)
   if ('error' in auth) return auth.error
+  if (auth.project.plan_frozen_at) {
+    return NextResponse.json({ code: 'project_frozen', error: 'This project is frozen while your workspace exceeds the Free project limit.' }, { status: 403 })
+  }
 
   const rate = await checkRateLimit(request, 'release-note-test-email', 5, 1, auth.user.id)
   if (!rate.allowed) {

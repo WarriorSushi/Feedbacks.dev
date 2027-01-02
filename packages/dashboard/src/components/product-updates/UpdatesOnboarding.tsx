@@ -367,7 +367,7 @@ function ChoiceButton({
               : "border-muted-foreground/45 bg-background group-hover:border-lapis/70"
           }`}
         >
-          {active ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
+          {active ? <span className="h-1.5 w-1.5 rounded-full bg-[#FAF9F5]" /> : null}
         </span>
       </div>
       <span className="mt-2 block text-xs leading-5 text-muted-foreground">

@@ -93,3 +93,22 @@ test('MCP tools guard frozen projects, filter embargoed scheduled releases, and 
   assert.match(mcpCtrl, /entitlements\.webhookEndpointLimit/)
   assert.match(v1Notes, /Missing board:write scope for public reply/)
 })
+
+test('WidgetPreviewSurface uses textContent instead of innerHTML and Updates/Form Studio guard dirty state & CAPTCHA completeness', () => {
+  const previewSurface = read('src/app/(dashboard)/projects/[id]/widget-preview-surface.tsx')
+  assert.doesNotMatch(previewSurface, /content\.innerHTML\s*=/)
+  assert.match(previewSurface, /bodyEl\.textContent = instruction/)
+
+  const updatesTab = read('src/components/product-updates/ProductUpdatesTab.tsx')
+  assert.match(updatesTab, /const summary = data\?\.audience \?\? data/)
+  assert.match(updatesTab, /summary\.totalSubscribers/)
+  assert.match(updatesTab, /data\?\.broadcastScheduled/)
+  assert.match(updatesTab, /data\?\.recipientEmail \|\| data\?\.sentTo/)
+  assert.match(updatesTab, /onSave=\{async \(\) => Boolean\(await saveDraft\(\)\)\}/)
+  assert.match(updatesTab, /expiresAt:\s*form\.expiresAt \? new Date\(form\.expiresAt\)\.toISOString\(\) : null/)
+
+  const customize = read('src/app/(dashboard)/projects/[id]/customize-tab.tsx')
+  assert.match(customize, /hasRawInvalidOrPendingDraft/)
+  assert.match(customize, /saveCaptchaSecret\(\)/)
+  assert.match(customize, /moveCustomField/)
+})

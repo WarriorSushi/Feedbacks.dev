@@ -130,6 +130,22 @@ function ProjectTabsInner({ project, billingSummary, initialTab, updatesView, up
 
   return (
     <div className="space-y-6" data-project-tabs-ready={isInteractive ? 'true' : 'false'}>
+      {project.plan_frozen_at && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-amber-500/45 bg-amber-500/10 px-4 py-3 text-xs">
+          <p className="text-foreground">
+            <strong>Project frozen:</strong>{' '}
+            <span className="text-muted-foreground">
+              Your workspace currently exceeds the Free plan project limit. Public widget collection and What&apos;s New popups are paused until you upgrade to Pro or delete an excess project.
+            </span>
+          </p>
+          <a
+            href="/billing?intent=pro"
+            className="inline-flex h-8 shrink-0 items-center border border-primary bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+          >
+            Upgrade to Pro ($19/mo)
+          </a>
+        </div>
+      )}
       {activeTab === 'install' && <SetupProgress projectId={project.id} activeStep="install" />}
 
       {activeTab === 'home' && <ProjectHome project={project} />}
@@ -233,11 +249,15 @@ function SettingsTab({ project }: { project: Project }) {
         setSaveError(readErrorMessage(payload, 'Project settings could not be saved. Check your connection and try again.'))
         return false
       }
+      const savedName = payload.name || name.trim()
+      const savedDomain = typeof payload.domain === 'string' ? payload.domain : ''
+      setName(savedName)
+      setDomain(savedDomain)
       setProjectVersion(payload.updated_at)
       setSavedSnapshot(
         JSON.stringify({
-          name: payload.name || name.trim(),
-          domain: domain.trim(),
+          name: savedName,
+          domain: savedDomain,
           restrictOrigins,
           allowedOriginsText,
         }),

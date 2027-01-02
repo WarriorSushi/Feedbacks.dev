@@ -177,11 +177,12 @@ export function ProductUpdatesTab({
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data) return;
+        const summary = data?.audience ?? data;
         const next = {
-          subscriberCount: Number(data.subscriberCount || 0),
-          alreadySent: Boolean(data.alreadySent),
-          canBroadcast: Boolean(data.canBroadcast),
-          deliveryReady: Boolean(data.deliveryReady),
+          subscriberCount: Number(summary.totalSubscribers ?? summary.subscriberCount ?? 0),
+          alreadySent: Boolean(summary.alreadyBroadcast ?? summary.alreadySent),
+          canBroadcast: Boolean(summary.canBroadcast),
+          deliveryReady: Boolean(summary.emailDeliveryConfigured ?? summary.deliveryReady),
         };
         setAudience(next);
         setNotifySubscribers(
@@ -198,21 +199,27 @@ export function ProductUpdatesTab({
   }, [projectId, selected?.id, view]);
 
   async function sendTestEmailToMe() {
-    if (!selected) return;
+    let targetUpdate = selected;
+    if (!targetUpdate || hasUnsavedEditorChanges()) {
+      const saved = await saveDraft();
+      if (!saved) return;
+      targetUpdate = saved;
+    }
     setSendingTestEmail(true);
     try {
       const data = await request(
-        `/api/projects/${projectId}/updates/${selected.id}/test-email`,
+        `/api/projects/${projectId}/updates/${targetUpdate.id}/test-email`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({}),
         },
       );
+      const deliveredTo = data?.recipientEmail || data?.sentTo;
       toast({
         title: "Test changelog email sent",
-        description: data?.sentTo
-          ? `Delivered a preview to ${data.sentTo}.`
+        description: deliveredTo
+          ? `Delivered a preview to ${deliveredTo}.`
           : "Check your inbox for the preview release note.",
       });
     } catch (error) {
@@ -247,7 +254,7 @@ export function ProductUpdatesTab({
     if (view === "settings") setSettingsOpen(true);
   }, [view]);
 
-  const saveDraftRef = React.useRef<() => Promise<void>>(async () => {});
+  const saveDraftRef = React.useRef<() => Promise<unknown>>(async () => {});
   saveDraftRef.current = saveDraft;
 
   React.useEffect(() => {
@@ -348,8 +355,8 @@ export function ProductUpdatesTab({
     }
   }, [updateId, updates, view]);
 
-  React.useEffect(() => {
-    if (view !== "composer" || updateId || selectedId) return;
+  const applyPendingDraftIfPresent = React.useCallback(() => {
+    if (loading || view !== "composer" || updateId || selectedId) return;
     const pending = consumePendingChangelogDraft();
     if (!pending) return;
     setForm((current) => ({
@@ -363,7 +370,17 @@ export function ProductUpdatesTab({
       title: "Draft pre-filled from shipped feedback",
       description: "Review and save when ready.",
     });
-  }, [selectedId, updateId, view]);
+  }, [loading, selectedId, updateId, view]);
+
+  React.useEffect(() => {
+    applyPendingDraftIfPresent();
+  }, [applyPendingDraftIfPresent]);
+
+  React.useEffect(() => {
+    const onPendingUpdated = () => applyPendingDraftIfPresent();
+    window.addEventListener("feedbacks:pending-changelog-draft-updated", onPendingUpdated);
+    return () => window.removeEventListener("feedbacks:pending-changelog-draft-updated", onPendingUpdated);
+  }, [applyPendingDraftIfPresent]);
 
   async function draftFromShippedFeedback(openNewRoute: boolean) {
     setDraftingFromShipped(true);
@@ -596,11 +613,12 @@ export function ProductUpdatesTab({
         .map((item) => item.trim())
         .filter(Boolean),
       ctas: form.ctas,
+      expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null,
       imageAltText: form.imageAltText,
     };
   }
 
-  async function saveDraft() {
+  async function saveDraft(): Promise<Update | null> {
     setSaving(true);
     setFieldErrors({});
     try {
@@ -643,6 +661,7 @@ export function ProductUpdatesTab({
         dismissToast(conflictToastIdRef.current);
         conflictToastIdRef.current = null;
       }
+      return (data.update as Update | undefined) || selected;
     } catch (error) {
       const conflicted = captureEditConflict(error);
       const errors =
@@ -671,13 +690,13 @@ export function ProductUpdatesTab({
           variant: "destructive",
         });
       }
+      return null;
     } finally {
       setSaving(false);
     }
   }
 
   async function publish(scheduled = false) {
-    if (!selected) return;
     if (scheduled && !publishAt) {
       toast({
         title: "Choose a publication time",
@@ -686,16 +705,22 @@ export function ProductUpdatesTab({
       });
       return;
     }
+    let targetUpdate = selected;
+    if (!targetUpdate || hasUnsavedEditorChanges()) {
+      const saved = await saveDraft();
+      if (!saved) return;
+      targetUpdate = saved;
+    }
     setSaving(true);
     try {
       const data = await request(
-        `/api/projects/${projectId}/updates/${selected.id}/publish`,
+        `/api/projects/${projectId}/updates/${targetUpdate.id}/publish`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             ...mutationVersionHeaders(
-              selectedVersionRef.current || selected.updated_at,
+              selectedVersionRef.current || targetUpdate.updated_at,
             ),
           },
           body: JSON.stringify({
@@ -713,12 +738,13 @@ export function ProductUpdatesTab({
         selectedVersionRef.current = data.update.updated_at;
         mergeSavedUpdate(data.update);
       }
-      const emailedCount = Number(data?.broadcast?.sent || 0);
+      const broadcastQueued = Boolean(data?.broadcastScheduled);
+      const subscriberCount = audience?.subscriberCount || 0;
       toast({
         title: scheduled ? "Update scheduled" : "Update published",
         description:
-          emailedCount > 0
-            ? `Live in the widget, synced to your public changelog, and emailed to ${emailedCount} ${emailedCount === 1 ? "subscriber" : "subscribers"}.`
+          broadcastQueued && subscriberCount > 0
+            ? `Live in the widget, synced to your public changelog, and sending email broadcast to ${subscriberCount} ${subscriberCount === 1 ? "subscriber" : "subscribers"}.`
             : "It is usually visible in the widget and public changelog within a minute.",
       });
       setPublishConfirmation(scheduled ? "scheduled" : "published");
@@ -1003,7 +1029,6 @@ export function ProductUpdatesTab({
   }
 
   async function saveSettings(next: Settings) {
-    setSettings(next);
     try {
       const result = await request(
         `/api/projects/${projectId}/updates/settings`,
@@ -1028,7 +1053,6 @@ export function ProductUpdatesTab({
         description: error instanceof Error ? error.message : "Try again.",
         variant: "destructive",
       });
-      void load();
       return false;
     }
   }
@@ -1086,8 +1110,8 @@ export function ProductUpdatesTab({
     );
   if (!modules || !embedStatus || !settings) return null;
   if (
-    !settings.enabled ||
-    (view !== "composer" && updates.length === 0 && embedStatus.state !== "connected")
+    view === "overview" &&
+    (!settings.enabled || (updates.length === 0 && embedStatus.state !== "connected"))
   ) {
     return (
       <UpdatesOnboarding
@@ -1273,10 +1297,7 @@ export function ProductUpdatesTab({
       <UnsavedChangesGuard
         isDirty={isComposerDirty}
         saving={saving}
-        onSave={async () => {
-          await saveDraft();
-          return !hasUnsavedEditorChanges();
-        }}
+        onSave={async () => Boolean(await saveDraft())}
         onDiscard={() => {
           if (savedFormRef.current) {
             setForm(savedFormRef.current);
@@ -1286,6 +1307,24 @@ export function ProductUpdatesTab({
           setFieldErrors({});
         }}
       />
+      {!settings.enabled && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs">
+          <p className="text-foreground">
+            <strong>In-app What&apos;s New popups are currently paused.</strong>{" "}
+            <span className="text-muted-foreground">
+              You can draft, configure settings, or publish to your public changelog now, and turn on in-app popups in one click.
+            </span>
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void saveSettings({ ...settings, enabled: true })}
+          >
+            Turn on What&apos;s New
+          </Button>
+        </div>
+      )}
       {editorConflict && selected ? (
         <section
           className="flex flex-col gap-4 rounded-md border border-destructive/40 bg-destructive/10 p-4 sm:flex-row sm:items-center sm:justify-between"

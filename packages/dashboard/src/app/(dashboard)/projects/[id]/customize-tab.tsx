@@ -285,7 +285,21 @@ export function CustomizeTab({
     () => fingerprintConfig(config),
     [config, fingerprintConfig],
   )
-  const hasUnsavedChanges = savedFingerprint !== draftFingerprint
+  const savedCustomFieldIds = React.useMemo(
+    () => new Set((savedConfig.customFields || []).map((field) => field.id)),
+    [savedConfig.customFields],
+  )
+  const hasRawInvalidOrPendingDraft = React.useMemo(() => {
+    const rawBg = config.backgroundColor?.trim() || ''
+    const rawArtUrl = config.headerArtUrl?.trim() || ''
+    return (
+      captchaSecretDraft.trim().length > 0 ||
+      Boolean(rawBg && !HEX_COLOR_RE.test(rawBg)) ||
+      Boolean(config.headerArt === 'custom' && rawArtUrl && !/^https:\/\//i.test(rawArtUrl)) ||
+      Boolean(config.customFields?.some((field) => !field.label.trim()))
+    )
+  }, [captchaSecretDraft, config.backgroundColor, config.customFields, config.headerArt, config.headerArtUrl])
+  const hasUnsavedChanges = savedFingerprint !== draftFingerprint || hasRawInvalidOrPendingDraft
   const runtimePreviewConfig = React.useMemo(
     () => buildRuntimeWidgetConfig(previewProjectKey, config, { appOrigin }),
     [appOrigin, config, previewProjectKey],
@@ -387,11 +401,11 @@ export function CustomizeTab({
     : (config.turnstileSiteKey || '').trim()
   const activeCaptchaSecret = captchaSecrets[activeCaptchaProvider]
 
-  const saveCaptchaSecret = async () => {
+  const saveCaptchaSecret = async (): Promise<boolean> => {
     const trimmed = captchaSecretDraft.trim()
     if (trimmed.length < 10) {
       setCaptchaSecretError('Enter a valid secret key (at least 10 characters).')
-      return
+      return false
     }
     setCaptchaSecretBusy(true)
     setCaptchaSecretError('')
@@ -414,8 +428,10 @@ export function CustomizeTab({
         title: 'CAPTCHA secret saved',
         description: `Encrypted ${activeCaptchaProvider === 'hcaptcha' ? 'hCaptcha' : 'Turnstile'} secret stored securely for server-side verification.`,
       })
+      return true
     } catch (error) {
       setCaptchaSecretError(error instanceof Error ? error.message : 'Failed to save captcha secret key.')
+      return false
     } finally {
       setCaptchaSecretBusy(false)
     }
@@ -478,6 +494,21 @@ export function CustomizeTab({
     updateConfig('customFields', existing.length > 0 ? existing : undefined)
   }
 
+  const moveCustomField = (index: number, direction: -1 | 1) => {
+    const existing = [...(config.customFields || [])]
+    const targetIndex = index + direction
+    if (targetIndex < 0 || targetIndex >= existing.length) return
+    const [moved] = existing.splice(index, 1)
+    existing.splice(targetIndex, 0, moved)
+    setCustomFieldKeys((prev) => {
+      const nextKeys = [...prev]
+      const [movedKey] = nextKeys.splice(index, 1)
+      nextKeys.splice(targetIndex, 0, movedKey)
+      return nextKeys
+    })
+    updateConfig('customFields', existing)
+  }
+
   const selectEmbedMode = (mode: EmbedMode) => {
     setConfig((current) => {
       const currentMode = current.embedMode || 'modal'
@@ -534,6 +565,64 @@ export function CustomizeTab({
       setSaveError('Review the highlighted feedbacks form field.')
       window.requestAnimationFrame(() => document.getElementById('primary-color-hex')?.focus())
       return false
+    }
+    const bgHex = config.backgroundColor?.trim() || ''
+    if (bgHex && !HEX_COLOR_RE.test(bgHex)) {
+      setActiveTab('design')
+      setSaveError('Surface background color must be a valid hex value such as #FAF9F5.')
+      window.requestAnimationFrame(() => document.getElementById('surface-bg-hex')?.focus())
+      return false
+    }
+    if (config.headerArt === 'custom') {
+      const artUrl = config.headerArtUrl?.trim() || ''
+      let validArtUrl = false
+      if (artUrl) {
+        try {
+          validArtUrl = new URL(artUrl).protocol === 'https:'
+        } catch {
+          validArtUrl = false
+        }
+      }
+      if (!validArtUrl) {
+        setActiveTab('design')
+        setSaveError('Custom header artwork requires a valid https:// image URL.')
+        window.requestAnimationFrame(() => document.getElementById('header-art-url')?.focus())
+        return false
+      }
+    }
+    if (config.customFields?.some((field) => !field.label.trim())) {
+      setActiveTab('fields')
+      setSaveError('Every custom field needs a label before saving.')
+      return false
+    }
+    let secretReady = activeCaptchaSecret.configured
+    if (captchaSecretDraft.trim().length > 0) {
+      const savedSecret = await saveCaptchaSecret()
+      if (!savedSecret) {
+        setActiveTab('placement')
+        setSaveError('Save a valid CAPTCHA secret key before publishing.')
+        window.requestAnimationFrame(() => document.getElementById('captcha-secret-key')?.focus())
+        return false
+      }
+      secretReady = true
+    }
+    if (config.requireCaptcha) {
+      const managedActive =
+        activeCaptchaProvider === 'hcaptcha' &&
+        !activeCaptchaSiteKey &&
+        captchaSecrets.managedHcaptchaAvailable
+      if (!managedActive && (!activeCaptchaSiteKey || !secretReady)) {
+        setActiveTab('placement')
+        const missingMsg = !activeCaptchaSiteKey
+          ? 'Enter your CAPTCHA site key (or leave blank with hCaptcha for Managed protection).'
+          : 'Save your encrypted CAPTCHA secret key so server-side verification can succeed.'
+        setCaptchaSecretError(missingMsg)
+        setSaveError(missingMsg)
+        window.requestAnimationFrame(() =>
+          document.getElementById(!activeCaptchaSiteKey ? 'captcha-site-key' : 'captcha-secret-key')?.focus(),
+        )
+        return false
+      }
     }
     setSaving(true)
     try {
@@ -863,7 +952,15 @@ export function CustomizeTab({
                               }`}
                               style={{ backgroundColor: hex }}
                             >
-                              {selected && <Check className="h-3 w-3 text-white drop-shadow" />}
+                              {selected && (
+                                <Check
+                                  className={`h-3 w-3 drop-shadow ${
+                                    hex.toUpperCase() === '#F386A1' || hex.toUpperCase() === '#FBBF24'
+                                      ? 'text-[#171923]'
+                                      : 'text-[#FAF9F5]'
+                                  }`}
+                                />
+                              )}
                             </button>
                           )
                         })}
@@ -882,19 +979,32 @@ export function CustomizeTab({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="position-select" className="text-xs">Corner position</Label>
+                          <Label htmlFor="position-select" className="text-xs">
+                            {config.embedMode === 'sidebar-tab' ? 'Screen edge' : 'Corner position'}
+                          </Label>
                           <CustomSelect
                             id="position-select"
                             ariaLabel="Widget position"
-                            value={config.position || 'bottom-right'}
+                            value={
+                              config.embedMode === 'sidebar-tab'
+                                ? ((config.position || 'bottom-right').includes('left') ? 'bottom-left' : 'bottom-right')
+                                : (config.position || 'bottom-right')
+                            }
                             onChange={(nextPosition) => updateConfig('position', nextPosition)}
                             triggerClassName="h-10"
-                            options={[
-                              { value: 'bottom-right', label: 'Bottom right' },
-                              { value: 'bottom-left', label: 'Bottom left' },
-                              { value: 'top-right', label: 'Top right' },
-                              { value: 'top-left', label: 'Top left' },
-                            ]}
+                            options={
+                              config.embedMode === 'sidebar-tab'
+                                ? [
+                                    { value: 'bottom-right', label: 'Right edge' },
+                                    { value: 'bottom-left', label: 'Left edge' },
+                                  ]
+                                : [
+                                    { value: 'bottom-right', label: 'Bottom right' },
+                                    { value: 'bottom-left', label: 'Bottom left' },
+                                    { value: 'top-right', label: 'Top right' },
+                                    { value: 'top-left', label: 'Top left' },
+                                  ]
+                            }
                           />
                         </div>
                       </div>
@@ -1632,8 +1742,10 @@ export function CustomizeTab({
                     <CustomizeCustomFieldsBody
                       customFields={config.customFields || []}
                       customFieldKeys={customFieldKeys}
+                      savedFieldIds={savedCustomFieldIds}
                       onAddField={addCustomField}
                       onUpdateField={updateCustomField}
+                      onMoveField={moveCustomField}
                       onRemoveField={removeCustomField}
                     />
                   </details>

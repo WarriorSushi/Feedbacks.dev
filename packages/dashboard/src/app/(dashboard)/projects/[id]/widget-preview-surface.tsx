@@ -172,12 +172,14 @@ export function WidgetPreviewSurface({
         : `Click the "${runtimeConfig.buttonText || 'Feedback'}" button fixed to the ${getWidgetLauncherPositionLabel(runtimeConfig.position)} of this page.`
     const content = document.createElement('div')
     content.className = 'max-w-lg space-y-2'
-    content.innerHTML = `
-      <p class="text-sm font-medium text-foreground">Look here</p>
-      <p class="text-sm text-muted-foreground">
-        ${instruction}
-      </p>
-    `
+    const headingEl = document.createElement('p')
+    headingEl.className = 'text-sm font-medium text-foreground'
+    headingEl.textContent = 'Look here'
+    const bodyEl = document.createElement('p')
+    bodyEl.className = 'text-sm text-muted-foreground'
+    bodyEl.textContent = instruction
+    content.appendChild(headingEl)
+    content.appendChild(bodyEl)
     host.appendChild(content)
 
     const applySelectorToElement = (el: HTMLElement, selector: string) => {

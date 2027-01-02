@@ -16,11 +16,17 @@ import {
 const headers = { 'Cache-Control': 'no-store' }
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string; updateId: string }> }) {
   const { id, updateId } = await params; const auth = await getAuthedUserAndProject(id); if ('error' in auth) return auth.error
+  if (auth.project.plan_frozen_at) {
+    return NextResponse.json({ code: 'project_frozen', error: 'This project is frozen while your workspace exceeds the Free project limit. Upgrade to Pro or remove an excess project before publishing updates.' }, { status: 403, headers })
+  }
   const bodyResult = await readJsonBody(request, { allowEmpty: true })
   if (!bodyResult.ok) return bodyResult.response
   const body: unknown = bodyResult.data
   const { data: update } = await auth.admin.from('product_updates').select(OWNER_PRODUCT_UPDATE_COLUMNS).eq('project_id', id).eq('id', updateId).maybeSingle()
   if (!update) return NextResponse.json({ error: 'Update not found.' }, { status: 404, headers })
+  if (update.status === 'archived') {
+    return NextResponse.json({ error: 'Archived release notes cannot be published directly. Restore or duplicate as a draft first.' }, { status: 400, headers })
+  }
   const expectedVersion = parseMutationVersion(request.headers)
   if (!expectedVersion) return NextResponse.json(
     { code: 'PRECONDITION_REQUIRED', error: 'Reload this update before publishing it.' },

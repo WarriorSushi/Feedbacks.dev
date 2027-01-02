@@ -44,6 +44,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { id } = await params
   const auth = await getAuthedUserAndProject(id)
   if ('error' in auth) return auth.error
+  if (auth.project.plan_frozen_at) {
+    return NextResponse.json({ code: 'project_frozen', error: 'This project is frozen while your workspace exceeds the Free project limit.' }, { status: 403, headers })
+  }
   const bodyResult = await readJsonBody(request)
   if (!bodyResult.ok) return bodyResult.response
   const body: unknown = bodyResult.data
@@ -56,6 +59,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     cta_label: dataValue(parsed.data.ctas?.[0]?.label || parsed.data.ctaLabel),
     cta_url: dataValue(parsed.data.ctas?.[0]?.url || parsed.data.ctaUrl),
     ctas: parsed.data.ctas || [],
+    expires_at: parsed.data.expiresAt || null,
     image_alt_text: dataValue(parsed.data.imageAltText),
   }).select(OWNER_PRODUCT_UPDATE_COLUMNS).single()
   if (error || !data) {

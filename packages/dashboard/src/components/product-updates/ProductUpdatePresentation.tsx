@@ -97,15 +97,17 @@ export function ProductUpdatePreview({
   dark,
   mobile,
   accent,
+  showPoweredBy = true,
 }: {
   form: ProductUpdateForm;
   dark: boolean;
   mobile: boolean;
   accent: string;
+  showPoweredBy?: boolean;
 }) {
   return (
     <div
-      className={`mx-auto mt-4 rounded-lg border p-5 shadow-sm ${mobile ? "max-w-[280px]" : ""} ${dark ? "border-slate-700 bg-slate-950 text-slate-100" : "bg-white text-slate-900"}`}
+      className={`mx-auto mt-4 rounded-lg border p-5 shadow-sm ${mobile ? "max-w-[280px]" : ""} ${dark ? "border-slate-700 bg-slate-950 text-slate-100" : "bg-[#FAF9F5] text-slate-900"}`}
     >
       <p
         className="text-xs font-semibold uppercase tracking-[0.12em]"
@@ -159,6 +161,11 @@ export function ProductUpdatePreview({
             </span>
           ))}
         </div>
+      )}
+      {showPoweredBy && (
+        <p className={`mt-4 border-t pt-2.5 text-center font-mono text-[10px] ${dark ? "border-slate-800 text-slate-400" : "border-slate-200 text-slate-500"}`}>
+          Powered by feedbacks.dev
+        </p>
       )}
     </div>
   );
@@ -219,6 +226,9 @@ export function ProductUpdatePrivateTestDialog({
       aria-modal="true"
       aria-label="Private release note test"
       onKeyDown={handleKeyDown}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
       <div className="w-full max-w-lg rounded-lg border bg-background p-5 shadow-xl">
         <div className="flex items-center justify-between">
@@ -243,6 +253,7 @@ export function ProductUpdatePrivateTestDialog({
           dark={settings.theme === "dark"}
           mobile={false}
           accent={settings.accentColor}
+          showPoweredBy={settings.showPoweredBy}
         />
         <p className="mt-4 text-xs text-muted-foreground">
           Only you can see this preview. Nothing has been published by opening

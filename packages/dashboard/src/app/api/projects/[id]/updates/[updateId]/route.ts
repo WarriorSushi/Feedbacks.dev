@@ -26,10 +26,14 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 }
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string; updateId: string }> }) {
   const { id, updateId, auth } = await resolve(params); if ('error' in auth) return auth.error
+  if (auth.project.plan_frozen_at) {
+    return NextResponse.json({ code: 'project_frozen', error: 'This project is frozen while your workspace exceeds the Free project limit.' }, { status: 403, headers })
+  }
   const bodyResult = await readJsonBody(request)
   if (!bodyResult.ok) return bodyResult.response
   const body: unknown = bodyResult.data
-  if (!body || typeof body !== 'object' || ['status', 'projectId', 'project_id', 'publishedAt', 'published_at', 'expiresAt', 'expires_at'].some((key) => key in body)) return NextResponse.json({ error: 'Lifecycle fields require their explicit action.' }, { status: 400, headers })
+  if (!body || typeof body !== 'object' || ['status', 'projectId', 'project_id', 'publishedAt', 'published_at'].some((key) => key in body)) return NextResponse.json({ error: 'Lifecycle fields require their explicit action.' }, { status: 400, headers })
+  const bodyObj = body as Record<string, unknown>
   const { data: existing, error: existingError } = await auth.admin.from('product_updates').select(OWNER_PRODUCT_UPDATE_COLUMNS).eq('project_id', id).eq('id', updateId).maybeSingle()
   if (existingError || !existing) return NextResponse.json({ error: 'Update not found.' }, { status: 404, headers })
   const expectedVersion = parseMutationVersion(request.headers)
@@ -48,6 +52,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       headers: { ...headers, ETag: formatVersionEtag(existing.updated_at) },
     })
   }
+  const hasExplicitCtas = 'ctas' in bodyObj
+  const hasLegacyCtaOverride = !hasExplicitCtas && ('ctaLabel' in bodyObj || 'ctaUrl' in bodyObj)
+  const explicitExpiresClear = bodyObj.expiresAt === null || bodyObj.expiresAt === '' || bodyObj.expires_at === null || bodyObj.expires_at === ''
   const parsed = sanitizeProductUpdateInput({
     versionLabel: existing.version_label,
     title: existing.title,
@@ -55,11 +62,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     highlights: existing.highlights,
     ctaLabel: existing.cta_label,
     ctaUrl: existing.cta_url,
-    ctas: existing.ctas,
+    ...(hasLegacyCtaOverride ? {} : { ctas: existing.ctas }),
     ...(typeof existing.published_at === 'string' ? { publishedAt: existing.published_at } : {}),
-    ...(typeof existing.expires_at === 'string' ? { expiresAt: existing.expires_at } : {}),
+    ...(!explicitExpiresClear && typeof existing.expires_at === 'string' ? { expiresAt: existing.expires_at } : {}),
     ...(typeof existing.image_alt_text === 'string' ? { imageAltText: existing.image_alt_text } : {}),
-    ...body,
+    ...bodyObj,
+    ...(explicitExpiresClear ? { expiresAt: undefined } : {}),
   }, { requirePublishFields: true }); if (Object.keys(parsed.errors).length) return NextResponse.json({ errors: parsed.errors }, { status: 400, headers })
   const { data, error } = await auth.admin.from('product_updates').update({
     version_label: parsed.data.versionLabel || null, title: parsed.data.title, summary: parsed.data.summary,
@@ -67,6 +75,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     cta_label: parsed.data.ctas?.[0]?.label || parsed.data.ctaLabel || null,
     cta_url: parsed.data.ctas?.[0]?.url || parsed.data.ctaUrl || null,
     ctas: parsed.data.ctas || [],
+    expires_at: explicitExpiresClear ? null : (parsed.data.expiresAt ?? existing.expires_at ?? null),
     image_alt_text: parsed.data.imageAltText || null,
     updated_at: new Date().toISOString(),
   }).eq('project_id', id).eq('id', updateId).eq('updated_at', expectedVersion).select(OWNER_PRODUCT_UPDATE_COLUMNS).maybeSingle()
