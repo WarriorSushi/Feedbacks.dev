@@ -6,7 +6,7 @@ import type {
   WebhookEndpointGroup,
   WebhookRules,
 } from '@/lib/types'
-import { isE2ETestWebhookUrl } from '@/lib/e2e'
+import { isE2ETestWebhookUrl } from './e2e.ts'
 
 export type WebhookKind = 'slack' | 'discord' | 'generic' | 'github'
 export type EndpointHealthStatus = 'healthy' | 'attention' | 'failing' | 'disabled' | 'idle'

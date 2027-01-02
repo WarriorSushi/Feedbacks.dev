@@ -5,8 +5,8 @@ import {
   boardUnlockCookieName,
   isEmailDomainAllowed,
   verifyBoardCookiePayload,
-} from '@/lib/jwt-sso'
-import { isBoardPubliclyAccessible } from '@/lib/public-board'
+} from './jwt-sso.ts'
+import { isBoardPubliclyAccessible } from './public-board.ts'
 
 export type RestrictedBoardAccessMode = 'password' | 'domain_allowlist' | 'jwt_only'
 export type EffectiveBoardAccessMode = 'public' | 'unlisted' | RestrictedBoardAccessMode

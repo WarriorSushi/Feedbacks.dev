@@ -1,4 +1,4 @@
-import { isSafeE2EEnvironment } from '@/lib/e2e-environment'
+import { isSafeE2EEnvironment } from './e2e-environment.ts'
 
 const TEST_WEBHOOK_TARGET_PREFIX = '/api/test/webhook-target/'
 
