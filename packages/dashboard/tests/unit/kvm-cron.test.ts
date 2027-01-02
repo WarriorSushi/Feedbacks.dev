@@ -230,3 +230,30 @@ test('cron runner pings external heartbeat URL on webhook_jobs success with thro
   assert.ok(logs.some((l) => l.entry.event === 'cron.heartbeat_failed'))
   assert.ok(!logs.some((l) => l.entry.event === 'cron.failed'))
 })
+
+test('hourly jobs fire once at :00 UTC and skip duplicates within the same hour', async () => {
+  const calls: string[] = []
+  const runner = createCronRunner({
+    baseUrl: 'http://feedbacks-web:3000',
+    cronSecret: 'test-secret',
+    jobs: [{ name: 'hourly_email_rollups', path: '/api/cron/notification-digests?mode=hourly', schedule: 'hourly', timeoutMs: 5_000 }],
+    fetchImpl: async (url) => {
+      calls.push(String(url))
+      return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    },
+  })
+
+  await runner.tick(Date.parse('2027-01-02T10:00:00.050Z'))
+  assert.equal(calls.length, 1)
+  assert.equal(runner.getLastSucceededHour('hourly_email_rollups'), '2027-01-02T10')
+
+  await runner.tick(Date.parse('2027-01-02T10:00:30.000Z'))
+  assert.equal(calls.length, 1)
+
+  await runner.tick(Date.parse('2027-01-02T10:15:00.000Z'))
+  assert.equal(calls.length, 1)
+
+  await runner.tick(Date.parse('2027-01-02T11:00:00.050Z'))
+  assert.equal(calls.length, 2)
+  assert.equal(runner.getLastSucceededHour('hourly_email_rollups'), '2027-01-02T11')
+})

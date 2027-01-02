@@ -78,3 +78,12 @@ Maintained continuously across audit -> build -> test -> deploy cycles.
 ### Deferred / Owner Notes
 - Dev-only transitive advisories in `osv-scanner` (`@humanfs/node`, `baseline-browser-mapping`, `brace-expansion`, `browserslist`, `js-yaml`, `minimatch`) have no runtime exposure in the standalone Docker image; can be refreshed during a scheduled tooling upgrade.
 - Zero new `sql/*.sql` migrations were introduced; all anti-abuse brakes reuse existing live `check_rate_limit`, `rate_limits`, `webhook_digest_items`, `notification_digests`, and `public_board_settings.branding`.
+
+---
+
+## Cycle 6: 3-Stage Adaptive Email Rollup Brake & Fast Inline Public Board Email Verification (2027-01-02)
+
+### Shipped Improvements
+- **3-Stage Adaptive Email Brake (`9c5bc47`):** Upgraded `notifyProjectOwnerOfNewFeedback` to cap instant owner emails at `3/hr` and `6/day` per project, automatically queuing overflow items into an end-of-hour catch-up rollup (`sendHourlyProjectFeedbackRollup`, capped at `3` hourly rollups/day per project) via `/api/cron/notification-digests?mode=hourly` scheduled by `scripts/kvm-cron.mjs` (`hourly_email_rollups`), and stepping down to the daily digest on sustained multi-hour floods (worst-case 24h botnet spend capped at `10` emails/project/day while normal busy hours deliver item #4 within <= 60 minutes).
+- **10-Second Inline Board Verification & Post-Vote Capture:** Added `createVoterVerifyChallenge` / `verifyVoterVerifyChallenge` and `fb_board_voter_<slug>` 30-day signed HttpOnly cookies (`lib/jwt-sso.ts`, `lib/board-access.ts`), `POST /api/boards/[slug]/verify-email` with global OTP send/verify rate caps and optional changelog subscription, `require_email_to_vote` enforcement across `/api/boards/[slug]/vote` and `/api/boards/[slug]/submit` (returning `401` `email_verification_required` and keying verified votes by `email:<addr>`), `BoardQuickVerifyModal.tsx` (no password, 6-digit email code or Google/GitHub auth link, auto-completes pending vote/post), non-blocking post-vote `"Upvoted! Want a heads-up when this ships?"` email capture bar on `PublicBoard`, and the `"Quick email verification"` toggle in `BoardVisualInspector.tsx` / `BoardContentSection.tsx`.
+- **Tests:** Extended `kvm-cron.test.ts` for hourly scheduling and added `adaptive-email-and-quick-verify.test.ts`. Zero new SQL migrations needed (`require_email_to_vote` already exists on live `public_board_settings`).
